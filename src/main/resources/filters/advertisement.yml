@@ -1,0 +1,16 @@
+# Filtro ADVERTISEMENT: IPs, dominios y enlaces, incluso disfrazados.
+# Detecta "play . ejemplo . com", "ejemplo(dot)com", "ejemplo punto com", letras acentuadas/cirílicas y caracteres invisibles.
+enabled: true
+
+# Dominios permitidos (el dominio y sus subdominios).
+whitelist: [youtube.com, youtu.be, github.com, minecraft.net, discord.com]
+
+# Extensiones que cuentan como dominio.
+tlds: [com, net, org, gg, io, xyz, es, mx, ar, co, tk, ml, me, tv, cc, us, info, club, online, site, top, pro, dev, app, gl, ly, fun, lol]
+
+builtin:
+  ip:
+    points: 4
+  domain:
+    points: 4
+rules: {}

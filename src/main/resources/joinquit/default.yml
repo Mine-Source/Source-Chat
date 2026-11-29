@@ -1,0 +1,56 @@
+# Perfil de bienvenida y despedida · Source Chat
+# Gana el perfil con mayor "priority" cuyo permiso tenga el jugador ("" = todos).
+# Texto: MiniMessage (https://docs.papermc.io/adventure/minimessage/format/) y PlaceholderAPI si está instalado.
+# Variables: <player> <displayname> <online>
+# Para crear otro perfil copia este archivo (ej. donador.yml), cambia "permission" y sube "priority".
+priority: 0
+permission: ""
+
+join:
+  # Se elige una al azar. Si el jugador compró un mensaje de entrada en la tienda, ese tiene prioridad.
+  messages:
+    - "<dark_gray>[<green>+</green>] <gradient:#8B5CF6:#22D3EE><displayname></gradient> <gray>entró al servidor"
+    - "<dark_gray>[<green>+</green>] <white><displayname> <gray>apareció por aquí <dark_gray>(<online> en línea)"
+    - "<dark_gray>[<green>+</green>] <gradient:#F59E0B:#F43F5E><displayname></gradient> <gray>se unió a la aventura"
+  # Primera vez que entra al servidor.
+  first-messages:
+    - "<newline><gradient:#F59E0B:#F43F5E><bold>✦ ¡Bienvenido por primera vez, <player>! ✦</bold></gradient><newline><gray>Eres el jugador número <white><online></white> en línea. ¡Pásala bien!<newline>"
+  # Líneas privadas solo para quien entra (vacío = ninguna).
+  private:
+    - "<gradient:#8B5CF6:#22D3EE>━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━</gradient>"
+    - " <white>Hola, <player><gray>. Abre el menú con <click:run_command:'/sourcechat'><hover:show_text:'<gray>Click para abrir'><aqua><u>/sourcechat</u></aqua></hover></click>"
+    - " <gray>Tienda de cosméticos: <click:run_command:'/cosmetics'><hover:show_text:'<gray>Click para abrir'><gold><u>/cosmetics</u></gold></hover></click> <dark_gray>· <gray>Idioma: <click:run_command:'/lang'><green><u>/lang</u></green></click>"
+    - "<gradient:#8B5CF6:#22D3EE>━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━</gradient>"
+  title:
+    title: "<gradient:#8B5CF6:#22D3EE><bold>Source Chat</bold></gradient>"
+    subtitle: "<gray>Bienvenido, <white><player>"
+    fade-in: 10
+    stay: 50
+    fade-out: 20
+  actionbar: "<gradient:#8B5CF6:#22D3EE>✦ Hay <online> jugadores en línea ✦</gradient>"
+  bossbar:
+    text: "<gradient:#F59E0B:#F43F5E>¡Bienvenido a <bold>Source Chat</bold>!"
+    color: PURPLE      # PINK BLUE RED GREEN YELLOW PURPLE WHITE
+    overlay: PROGRESS  # PROGRESS NOTCHED_6 NOTCHED_10 NOTCHED_12 NOTCHED_20
+    seconds: 6
+  sound: "entity.player.levelup 0.5 1.8"
+  commands: []         # comandos de consola al entrar, ej: "give %player% bread 5"
+  # Avatar del jugador junto al mensaje (8 líneas de texto). Necesita acceso a internet del servidor;
+  # si falla, se envía el mensaje normal. Configura el proveedor en config.yml → avatar.
+  avatar:
+    enabled: true
+    text:
+      - ""
+      - "<gradient:#8B5CF6:#22D3EE><bold><player></bold></gradient>"
+      - "<gray>se unió al servidor"
+      - ""
+      - "<dark_gray>En línea: <white><online>"
+      - ""
+      - ""
+      - ""
+
+quit:
+  messages:
+    - "<dark_gray>[<red>-</red>] <gray><displayname> salió del servidor"
+    - "<dark_gray>[<red>-</red>] <gray><displayname> se despidió <dark_gray>(<online> en línea)"
+  sound: ""

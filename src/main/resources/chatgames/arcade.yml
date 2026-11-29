@@ -1,0 +1,18 @@
+# Arcade en menús: /chatgame arcade (o el botón del Games Hub). Permiso: sourcechat.arcade
+enabled: true
+daily-cap-coins: 2000       # tope diario de monedas ganadas en juegos SIN apuesta (0 = sin tope)
+bets: [10, 50, 100, 500, 1000]   # apuestas disponibles para tragaperras, ruleta y blackjack
+# reward = monedas base (× dificultad × booster). cooldown = segundos entre partidas.
+games:
+  memory:   { enabled: true, reward: 40, cooldown: 60 }
+  lights:   { enabled: true, reward: 40, cooldown: 60 }
+  slide:    { enabled: true, reward: 50, cooldown: 90 }
+  colors:   { enabled: true, reward: 30, cooldown: 45 }
+  mole:     { enabled: true, reward: 35, cooldown: 60 }
+  pattern:  { enabled: true, reward: 40, cooldown: 60 }
+  reaction: { enabled: true, reward: 30, cooldown: 45 }
+  gift:     { enabled: true, reward: 100, cooldown: 1800 }   # premio = reward × (0 a 10)
+  # Con apuesta (retorno teórico: tragaperras ≈ 96,6 %, ruleta europea ≈ 97,3 %, blackjack 3:2)
+  slots:     { enabled: true }
+  roulette:  { enabled: true }
+  blackjack: { enabled: true }
