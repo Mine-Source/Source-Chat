@@ -32,8 +32,13 @@ join:
     seconds: 6
   sound: "ui.toast.challenge_complete 0.7 1.0"
   commands: []
-  avatar:
-    enabled: false
+  # Imagen junto al mensaje (cabeza, imagen o GIF). Todas las opciones están explicadas en default.yml.
+  image:
+    enabled: false          # pon true para que los VIP tengan su propia imagen
+    source: player
+    hat: true
+    width: 8
+    height: 8
     text:
       - ""
       - "<gradient:#F59E0B:#F43F5E><bold>★ <player> ★</bold></gradient>"

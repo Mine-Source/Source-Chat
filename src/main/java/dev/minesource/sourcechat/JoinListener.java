@@ -50,8 +50,7 @@ final class JoinListener implements Listener {
                 msg = s.fmt("join", Placeholder.unparsed("player", p.getName()),
                         Placeholder.component("displayname", plugin.names().name(p, pr)));
             }
-            boolean avatar = custom == null && w != null && wp != null && wp.avatar() && !wp.avatarText().isEmpty()
-                    && w.avatar().enabled();
+            boolean avatar = custom == null && w != null && wp != null && w.hasImage(wp) && wp.image().everyone();
             if (avatar) {
                 e.joinMessage(null);
                 w.announceJoin(p, wp, msg);

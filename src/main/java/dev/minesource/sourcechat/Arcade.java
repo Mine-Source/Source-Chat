@@ -53,6 +53,26 @@ final class Arcade {
 
     void reload() {
         cfg = Cfg.load(plugin, "chatgames/arcade.yml");
+        loadPayouts();
+    }
+
+    /** Ajuste por dificultad: games.<id>.<dificultad>.<clave>, luego games.<id>.<clave> y, si no hay, el valor de fábrica. */
+    private int pi(String id, String diff, String key, int def) {
+        String a = "games." + id + "." + diff + "." + key;
+        return cfg.contains(a) ? cfg.getInt(a, def) : cfg.getInt("games." + id + "." + key, def);
+    }
+
+    /** Material de una clave de arcade.yml (icons.<juego>, board-background...); null si no existe o no es válido. */
+    private Material mat(String path, Material def) {
+        String v = cfg.getString(path, "");
+        if (v == null || v.isBlank()) return def;
+        if (v.equalsIgnoreCase("none")) return null;
+        Material m = Material.matchMaterial(v.trim());
+        if (m == null || !m.isItem()) {
+            plugin.getLogger().warning("arcade.yml: el material '" + v + "' (" + path + ") no es válido; se usa el de fábrica.");
+            return def;
+        }
+        return m;
     }
 
     /** Al apagar: cierra los menús abiertos; las apuestas sin resolver se devuelven. */
@@ -158,12 +178,29 @@ final class Arcade {
 
     // ------------------------------------------------------------ menú principal
 
+    private Material defIcon(String id) {
+        return switch (id) {
+            case "memory" -> Material.ENDER_EYE;
+            case "lights" -> Material.REDSTONE_LAMP;
+            case "slide" -> Material.OAK_SIGN;
+            case "colors" -> Material.CYAN_DYE;
+            case "mole" -> Material.ZOMBIE_HEAD;
+            case "gift" -> Material.CHEST;
+            case "pattern" -> Material.NOTE_BLOCK;
+            case "reaction" -> Material.CLOCK;
+            case "slots" -> Material.GOLD_INGOT;
+            case "roulette" -> Material.COMPASS;
+            default -> Material.PAPER;
+        };
+    }
+
     void open(Player p) {
         if (!p.hasPermission("sourcechat.arcade")) {
             p.sendMessage(st().msg(p, "no-permission"));
             return;
         }
-        new Gui(p, t(p, "arcade-title"), 5, g -> {
+        Menus mn = plugin.menus();
+        mn.gui(p, "arcade", t(p, "arcade-title"), 5, Menus.ARCADE_IDS, g -> {
             int[] slots = {10, 11, 12, 13, 14, 15, 16, 20, 21, 22, 23};
             for (int i = 0; i < IDS.size(); i++) {
                 final String id = IDS.get(i);
@@ -178,38 +215,27 @@ final class Arcade {
                     if (left > 0) lore.add(t(p, "arcade-line-cooldown", Placeholder.unparsed("time", GameManager.dur(left))));
                 }
                 lore.add(t(p, on ? "arcade-line-play" : "arcade-line-off"));
-                Material icon = switch (id) {
-                    case "memory" -> Material.ENDER_EYE;
-                    case "lights" -> Material.REDSTONE_LAMP;
-                    case "slide" -> Material.OAK_SIGN;
-                    case "colors" -> Material.CYAN_DYE;
-                    case "mole" -> Material.ZOMBIE_HEAD;
-                    case "gift" -> Material.CHEST;
-                    case "pattern" -> Material.NOTE_BLOCK;
-                    case "reaction" -> Material.CLOCK;
-                    case "slots" -> Material.GOLD_INGOT;
-                    case "roulette" -> Material.COMPASS;
-                    default -> Material.PAPER;
-                };
-                g.set(slots[i], Items.of(icon, t(p, "arcade-name-" + id), lore), c -> launch(p, id));
+                Material icon = mat("icons." + id, defIcon(id));
+                mn.put(g, p, "arcade", id, slots[i], mn.look(icon == null ? defIcon(id) : icon, t(p, "arcade-name-" + id), lore),
+                        c -> launch(p, id), Placeholder.unparsed("coins", plugin.eco().fmt(reward(id))));
             }
-            g.set(38, Items.of(Material.REDSTONE_TORCH, t(p, "arcade-diff-name"),
+            mn.put(g, p, "arcade", "difficulty", 38, mn.look(Material.REDSTONE_TORCH, t(p, "arcade-diff-name"),
                     st().lines(p, "arcade-diff-lore", Placeholder.parsed("difficulty", st().raw(p, "difficulty-" + diff(p))))), c -> {
                 List<String> d = gm.difficulties();
                 int i = d.indexOf(diff(p));
                 diffOf.put(p.getUniqueId(), d.get(Math.floorMod(i + (c.isRightClick() ? -1 : 1), d.size())));
                 g.render();
-            });
-            g.set(40, Items.of(Material.GOLD_NUGGET, t(p, "arcade-bet-name"),
+            }, Placeholder.parsed("difficulty", st().raw(p, "difficulty-" + diff(p))));
+            mn.put(g, p, "arcade", "bet", 40, mn.look(Material.GOLD_NUGGET, t(p, "arcade-bet-name"),
                     st().lines(p, "arcade-bet-lore", Placeholder.unparsed("bet", plugin.eco().fmt(bet(p))),
                             Placeholder.unparsed("coins", plugin.eco().fmt(plugin.eco().balance(p))))), c -> {
                 betIdx.merge(p.getUniqueId(), c.isRightClick() ? -1 : 1, Integer::sum);
                 g.render();
-            });
-            g.set(42, Items.of(Material.PAPER, t(p, "arcade-cap-name"), st().lines(p, "arcade-cap-lore",
+            }, Placeholder.unparsed("bet", plugin.eco().fmt(bet(p))));
+            mn.put(g, p, "arcade", "cap", 42, mn.look(Material.PAPER, t(p, "arcade-cap-name"), st().lines(p, "arcade-cap-lore",
                     Placeholder.unparsed("left", capLeft(p) == Long.MAX_VALUE ? "∞" : plugin.eco().fmt(capLeft(p))))), null);
-            g.set(44, Items.of(Material.ARROW, t(p, "menu-back"), null), c -> plugin.menus().openGames(p));
-        }).background(Material.BLACK_STAINED_GLASS_PANE).open();
+            mn.put(g, p, "arcade", "back", 44, mn.look(Material.ARROW, t(p, "menu-back"), null), c -> plugin.menus().openGames(p));
+        }).open();
     }
 
     private long cooldownLeft(Player p, String id) {
@@ -295,7 +321,7 @@ final class Arcade {
 
         Gui open(int rows, Consumer<Gui> renderer) {
             gui = new Gui(p, t(p, "arcade-title-" + id), rows, renderer).quiet().onClose(this::closed);
-            gui.background(Material.BLACK_STAINED_GLASS_PANE);
+            gui.background(mat("board-background", Material.BLACK_STAINED_GLASS_PANE));
             sessions.put(p.getUniqueId(), this);
             gui.open();
             return gui;
@@ -399,7 +425,7 @@ final class Arcade {
 
         @Override
         void begin() {
-            pairs = lv == 0 ? 6 : lv == 1 ? 8 : 10;
+            pairs = Math.max(2, Math.min(10, pi("memory", diff, "pairs", lv == 0 ? 6 : lv == 1 ? 8 : 10)));
             List<Material> list = new ArrayList<>();
             for (int i = 0; i < pairs; i++) {
                 list.add(CARDS.get(i));
@@ -477,7 +503,7 @@ final class Arcade {
 
         @Override
         void begin() {
-            n = lv == 0 ? 3 : lv == 1 ? 4 : 5;
+            n = Math.max(2, Math.min(5, pi("lights", diff, "size", lv == 0 ? 3 : lv == 1 ? 4 : 5)));
             on = new boolean[n][n];
             ThreadLocalRandom r = ThreadLocalRandom.current();
             do {
@@ -532,7 +558,7 @@ final class Arcade {
             for (int i = 0; i < 8; i++) b[i] = i + 1;
             b[8] = 0;
             ThreadLocalRandom r = ThreadLocalRandom.current();
-            int moves = lv == 0 ? 14 : lv == 1 ? 40 : 90, prev = -1;
+            int moves = Math.max(2, Math.min(500, pi("slide", diff, "shuffle-moves", lv == 0 ? 14 : lv == 1 ? 40 : 90))), prev = -1;
             for (int k = 0; k < moves || solved(); k++) {
                 int e = empty();
                 List<Integer> opts = new ArrayList<>();
@@ -591,7 +617,7 @@ final class Arcade {
 
         @Override
         void begin() {
-            n = lv == 0 ? 5 : lv == 1 ? 7 : 9;
+            n = Math.max(3, Math.min(9, pi("colors", diff, "colors", lv == 0 ? 5 : lv == 1 ? 7 : 9)));
             row = new ArrayList<>(RAINBOW.subList(0, n));
             do {
                 Collections.shuffle(row);
@@ -630,8 +656,8 @@ final class Arcade {
 
         @Override
         void begin() {
-            goal = lv == 0 ? 8 : lv == 1 ? 12 : 16;
-            period = lv == 0 ? 22 : lv == 1 ? 16 : 11;
+            goal = Math.max(1, Math.min(100, pi("mole", diff, "hits", lv == 0 ? 8 : lv == 1 ? 12 : 16)));
+            period = Math.max(4, Math.min(80, pi("mole", diff, "speed-ticks", lv == 0 ? 22 : lv == 1 ? 16 : 11)));
             open(3, g -> {
                 for (int i = 0; i < 27; i++) {
                     final int idx = i;
@@ -671,7 +697,7 @@ final class Arcade {
     // ------------------------------------------------------------ Present pick
 
     private final class Gift extends Sess {
-        double[] prize = {0, 0.5, 1, 1, 1.5, 2, 3, 5, 10};
+        final double[] prize = prizes();
         boolean picked;
 
         Gift(Player p, String d) {
@@ -729,7 +755,7 @@ final class Arcade {
 
         @Override
         void begin() {
-            int len = lv == 0 ? 4 : lv == 1 ? 6 : 8;
+            int len = Math.max(2, Math.min(14, pi("pattern", diff, "length", lv == 0 ? 4 : lv == 1 ? 6 : 8)));
             seq = new int[len];
             for (int i = 0; i < len; i++) seq[i] = ThreadLocalRandom.current().nextInt(4);
             open(3, g -> {
@@ -783,7 +809,7 @@ final class Arcade {
         }
 
         long limit() {
-            return lv == 0 ? 1200 : lv == 1 ? 800 : 550;
+            return Math.max(200, Math.min(5000, pi("reaction", diff, "limit-ms", lv == 0 ? 1200 : lv == 1 ? 800 : 550)));
         }
 
         @Override
@@ -910,14 +936,69 @@ final class Arcade {
 
     private static final Material[] SYM = {Material.COAL, Material.COPPER_INGOT, Material.GOLD_INGOT, Material.EMERALD,
             Material.DIAMOND, Material.NETHER_STAR};
-    private static final int[] SYM_W = {30, 25, 20, 14, 8, 3};
+    private static final int[] DEF_W = {30, 25, 20, 14, 8, 3};
     // Multiplicador por tres iguales. Dos iguales devuelven 0.8x. Retorno teórico al jugador ≈ 96,6 %.
-    private static final int[] SYM_X = {6, 10, 16, 28, 75, 280};
+    private static final int[] DEF_X = {6, 10, 16, 28, 75, 280};
+
+    private int[] symW = DEF_W, symX = DEF_X;
+    private int pair10 = 8;
+    private int roulColor = 2, roulParity = 2, roulDozen = 3, roulZero = 36;
+    private double bjWin = 2.0, bjNatural = 2.5;
+
+    /** Lee los pagos de tragaperras, ruleta y blackjack de arcade.yml (valores no válidos = los de fábrica). */
+    private void loadPayouts() {
+        List<Integer> w = cfg.getIntegerList("games.slots.weights");
+        List<Integer> x = cfg.getIntegerList("games.slots.multipliers");
+        symW = DEF_W;
+        symX = DEF_X;
+        if (w.size() == 6 && x.size() == 6) {
+            int total = 0;
+            boolean ok = true;
+            for (int i = 0; i < 6; i++) {
+                if (w.get(i) < 0 || w.get(i) > 10_000 || x.get(i) < 0 || x.get(i) > 10_000) ok = false;
+                total += w.get(i);
+            }
+            if (ok && total > 0) {
+                symW = new int[6];
+                symX = new int[6];
+                for (int i = 0; i < 6; i++) {
+                    symW[i] = w.get(i);
+                    symX[i] = x.get(i);
+                }
+            } else {
+                plugin.getLogger().warning("arcade.yml: games.slots.weights/multipliers no son válidos; se usan los de fábrica.");
+            }
+        }
+        pair10 = (int) Math.max(0, Math.min(100, Math.round(cfg.getDouble("games.slots.pair-return", 0.8) * 10)));
+        roulColor = Math.max(1, Math.min(100, cfg.getInt("games.roulette.payouts.color", 2)));
+        roulParity = Math.max(1, Math.min(100, cfg.getInt("games.roulette.payouts.parity", 2)));
+        roulDozen = Math.max(1, Math.min(100, cfg.getInt("games.roulette.payouts.dozen", 3)));
+        roulZero = Math.max(1, Math.min(500, cfg.getInt("games.roulette.payouts.zero", 36)));
+        bjWin = Math.max(1.0, Math.min(10.0, cfg.getDouble("games.blackjack.win-payout", 2.0)));
+        bjNatural = Math.max(1.0, Math.min(10.0, cfg.getDouble("games.blackjack.natural-payout", 2.5)));
+    }
+
+    /** Premios del regalo sorpresa: 9 multiplicadores (games.gift.prizes). */
+    private double[] prizes() {
+        List<Double> l = cfg.getDoubleList("games.gift.prizes");
+        if (l.size() == 9) {
+            double[] out = new double[9];
+            boolean ok = true;
+            for (int i = 0; i < 9; i++) {
+                out[i] = l.get(i);
+                if (out[i] < 0 || out[i] > 1000) ok = false;
+            }
+            if (ok) return out;
+        }
+        return new double[]{0, 0.5, 1, 1, 1.5, 2, 3, 5, 10};
+    }
 
     private int drawSym() {
-        int r = ThreadLocalRandom.current().nextInt(100), acc = 0;
-        for (int i = 0; i < SYM_W.length; i++) {
-            acc += SYM_W[i];
+        int total = 0;
+        for (int w : symW) total += w;
+        int r = ThreadLocalRandom.current().nextInt(Math.max(1, total)), acc = 0;
+        for (int i = 0; i < symW.length; i++) {
+            acc += symW[i];
             if (r < acc) return i;
         }
         return 0;
@@ -951,8 +1032,8 @@ final class Arcade {
             spinning = true;
             final int[] fin = {drawSym(), drawSym(), drawSym()};
             long mult10;
-            if (fin[0] == fin[1] && fin[1] == fin[2]) mult10 = SYM_X[fin[0]] * 10L;
-            else if (fin[0] == fin[1] || fin[1] == fin[2] || fin[0] == fin[2]) mult10 = 8;
+            if (fin[0] == fin[1] && fin[1] == fin[2]) mult10 = symX[fin[0]] * 10L;
+            else if (fin[0] == fin[1] || fin[1] == fin[2] || fin[0] == fin[2]) mult10 = pair10;
             else mult10 = 0;
             final long pay = bet * mult10 / 10;
             payNow(pay);
@@ -1022,9 +1103,10 @@ final class Arcade {
             };
             if (!win) return 0;
             int mult = switch (key) {
-                case "d1", "d2", "d3" -> 3;
-                case "zero" -> 36;
-                default -> 2;
+                case "d1", "d2", "d3" -> roulDozen;
+                case "zero" -> roulZero;
+                case "red", "black" -> roulColor;
+                default -> roulParity;
             };
             return bet * mult;
         }
@@ -1133,7 +1215,7 @@ final class Arcade {
                 playing = false;
                 gui.render();
                 if (value(dealer) == 21) settle(stake, false, "arcade-bj-push");
-                else settle(bet * 5 / 2, true, null);
+                else settle(Math.round(bet * bjNatural), true, null);
             }
         }
 
@@ -1171,7 +1253,7 @@ final class Arcade {
             while (value(dealer) < 17) dealer.add(draw());
             gui.render();
             int pv = value(hand), dv = value(dealer);
-            if (dv > 21 || pv > dv) settle(bet * 2, true);
+            if (dv > 21 || pv > dv) settle(Math.round(bet * bjWin), true);
             else if (pv == dv) settle(stake, false, "arcade-bj-push");
             else settle(0, false);
         }

@@ -82,7 +82,7 @@ final class PartyGames {
     }
 
     private int minPlayers() {
-        return Math.max(2, plugin.getConfig().getInt("games.party.min-players", 3));
+        return Math.max(2, gm.gc().getInt("party.min-players", 3));
     }
 
     /** Abre la fase de inscripción. Devuelve false si ya hay una partida de chat o de grupo. */
@@ -92,7 +92,7 @@ final class PartyGames {
         joining = true;
         startedAt = System.currentTimeMillis();
         alive.clear();
-        int secs = Math.max(5, plugin.getConfig().getInt("games.party.join-seconds", 25));
+        int secs = Math.max(5, gm.gc().getInt("party.join-seconds", 25));
         for (Player p : Bukkit.getOnlinePlayers()) {
             p.sendMessage(st().fmt(p, "party-announce", Placeholder.parsed("title", st().raw(p, "party-title-" + k)),
                     Placeholder.unparsed("seconds", String.valueOf(secs)),
@@ -150,7 +150,7 @@ final class PartyGames {
         String name = w == null ? "?" : w.getName();
         broadcast("party-win", Placeholder.unparsed("player", name));
         if (w != null) {
-            long base = Math.max(0, plugin.getConfig().getLong("games.party.reward", 150));
+            long base = Math.max(0, gm.gc().getLong("party.reward", 150));
             long coins = gm.payout(w, "normal", base, 3);
             w.sendMessage(st().msg(w, "game-reward", Placeholder.unparsed("coins", plugin.eco().fmt(coins))));
             plugin.sounds().playAsync(w, "game-win");
@@ -183,7 +183,7 @@ final class PartyGames {
 
     private void giveTo(UUID id) {
         holder = id;
-        int secs = Math.max(3, plugin.getConfig().getInt("games.party.pass-seconds", 6));
+        int secs = Math.max(3, gm.gc().getInt("party.pass-seconds", 6));
         passDeadline = System.currentTimeMillis() + secs * 1000L;
         Player h = Bukkit.getPlayer(id);
         if (h == null) return;
@@ -257,7 +257,7 @@ final class PartyGames {
         long wait = (60 + ThreadLocalRandom.current().nextInt(100));
         later(wait, () -> {
             music = false;
-            int window = Math.max(2, plugin.getConfig().getInt("games.party.sit-seconds", 4));
+            int window = Math.max(2, gm.gc().getInt("party.sit-seconds", 4));
             for (Player p : Bukkit.getOnlinePlayers()) {
                 p.sendMessage(st().fmt(p, "party-sit", Placeholder.unparsed("chairs", String.valueOf(chairs)),
                         Placeholder.component("button", button(p, "party-sit-button", "/chatgame sit", "party-sit-hover"))));

@@ -6,6 +6,7 @@ import org.bukkit.command.PluginCommand;
 import org.bukkit.command.TabCompleter;
 import org.bukkit.plugin.java.JavaPlugin;
 
+import java.io.File;
 import java.util.List;
 import java.util.logging.Level;
 
@@ -27,6 +28,7 @@ public final class SourceChat extends JavaPlugin {
     private TokenService tokens;
     private Menus menus;
     private MenuFile menuFile;
+    private Pics pics;
     private Names names;
     private Sounds sounds;
     private ChatState state;
@@ -48,6 +50,7 @@ public final class SourceChat extends JavaPlugin {
     public void onEnable() {
         saveDefaultConfig();
         Cfg.migrate(this);
+        defaultImages();
         state = new ChatState();
         sounds = new Sounds(this);
         sounds.load();
@@ -61,6 +64,7 @@ public final class SourceChat extends JavaPlugin {
         prompts = new Prompts(this);
         tokens = new TokenService(this);
         tokens.start();
+        pics = new Pics(this);
         menus = new Menus(this);
         menuFile = new MenuFile(this);
         menuFile.load();
@@ -83,7 +87,7 @@ public final class SourceChat extends JavaPlugin {
 
         getServer().getPluginManager().registerEvents(new ChatListener(this), this);
         getServer().getPluginManager().registerEvents(new JoinListener(this), this);
-        getServer().getPluginManager().registerEvents(new MenuListener(), this);
+        getServer().getPluginManager().registerEvents(new MenuListener(this), this);
 
         bind(new AdminCommand(this), "sourcechat");
         commands = new Commands(this);
@@ -95,6 +99,19 @@ public final class SourceChat extends JavaPlugin {
 
         getLogger().info("SourceChat " + getPluginMeta().getVersion() + " listo · identidad: "
                 + (profiles.nameMode() ? "nombre (servidor no premium)" : "UUID") + " · idiomas: " + lang.codes());
+    }
+
+    /** Crea la carpeta images/ con dos imágenes de ejemplo solo si todavía no existe (nunca pisa las del usuario). */
+    private void defaultImages() {
+        File dir = new File(getDataFolder(), "images");
+        if (dir.exists()) return;
+        if (!dir.mkdirs()) {
+            getLogger().warning("No se pudo crear la carpeta images/");
+            return;
+        }
+        for (String n : new String[]{"logo.png", "ejemplo.gif"}) {
+            if (getResource("images/" + n) != null) saveResource("images/" + n, false);
+        }
     }
 
     private <T extends CommandExecutor & TabCompleter> void bind(T handler, String... commandNames) {
@@ -116,6 +133,7 @@ public final class SourceChat extends JavaPlugin {
     @Override
     public void onDisable() {
         stopModules();
+        if (pics != null) pics.shutdown();
         if (tokens != null) tokens.stop();
         if (profiles != null) profiles.saveNow();
     }
@@ -195,7 +213,7 @@ public final class SourceChat extends JavaPlugin {
         cosmetics = null;
         if (filters != null) filters.stop();
         filters = null;
-        if (welcome != null) welcome.avatar().clear();
+        if (pics != null) pics.clear();
         welcome = null;
         if (names != null) names.resetAll();
     }
@@ -251,6 +269,8 @@ public final class SourceChat extends JavaPlugin {
         settings.reload();
         lang.load();
         sounds.load();
+        menuFile.load();
+        pics.clear();
         startModules();
     }
 
@@ -262,6 +282,7 @@ public final class SourceChat extends JavaPlugin {
     TokenService tokens() { return tokens; }
     Menus menus() { return menus; }
     MenuFile menuFile() { return menuFile; }
+    Pics pics() { return pics; }
     Names names() { return names; }
     Sounds sounds() { return sounds; }
     Filters filters() { return filters; }

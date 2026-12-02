@@ -7,9 +7,37 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.event.player.PlayerCommandPreprocessEvent;
+
+import java.util.Locale;
 
 /** Protege los inventarios de SourceChat y enruta los clicks a su menú. */
 final class MenuListener implements Listener {
+
+    private final SourceChat plugin;
+
+    MenuListener(SourceChat plugin) {
+        this.plugin = plugin;
+    }
+
+    /**
+     * Comandos propios de los menús (open-command en menus/*.yml). Solo se atienden si ese comando no existe ya en el
+     * servidor, para no tapar comandos de otros plugins.
+     */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onMenuCommand(PlayerCommandPreprocessEvent e) {
+        MenuFile mf = plugin.menuFile();
+        if (mf == null) return;
+        String msg = e.getMessage();
+        if (msg.length() < 2 || msg.charAt(0) != '/') return;
+        int sp = msg.indexOf(' ');
+        String label = (sp < 0 ? msg.substring(1) : msg.substring(1, sp)).toLowerCase(Locale.ROOT);
+        if (label.indexOf(':') >= 0) return;
+        String menu = mf.byCommand(label);
+        if (menu == null || org.bukkit.Bukkit.getCommandMap().getCommand(label) != null) return;
+        e.setCancelled(true);
+        mf.open(e.getPlayer(), menu);
+    }
 
     @EventHandler(priority = EventPriority.HIGH)
     public void onClick(InventoryClickEvent e) {

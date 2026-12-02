@@ -95,7 +95,7 @@ final class GameManager {
     private PartyGames party;
     private final Map<String, List<String>> lists = new HashMap<>();
     private final Map<String, List<Map<?, ?>>> maps = new HashMap<>();
-    private static final String[] DATA_FILES = {"words", "trivia", "riddles", "shopping", "phrases", "arcade"};
+    private static final String[] DATA_FILES = {"games", "words", "trivia", "riddles", "shopping", "phrases", "arcade"};
 
     /** Progreso de un desafío (diario o semanal). */
     record Chal(int progress, int target, long coins, boolean claimed) {
@@ -111,6 +111,7 @@ final class GameManager {
     private static final String VOWELS = "aeiouáéíóúü";
 
     private final SourceChat plugin;
+    private volatile GameCfg gc;
     private BukkitTask timer;
     private BukkitTask timeout;
     private volatile Game current;
@@ -157,15 +158,20 @@ final class GameManager {
         return out;
     }
 
+    GameCfg gc() {
+        return gc;
+    }
+
     void start() {
-        loadData();
+        loadData();   // primero: crea la carpeta chatgames/ con todos sus archivos si todavía no existe
+        gc = new GameCfg(plugin);
         arcade = new Arcade(plugin, this);
         party = new PartyGames(plugin, this);
         if (actionListener == null) {
             actionListener = new ActionListener();
             Bukkit.getPluginManager().registerEvents(actionListener, plugin);
         }
-        long ticks = Math.max(30, plugin.getConfig().getLong("games.interval-seconds", 300)) * 20L;
+        long ticks = Math.max(30, gc.getLong("interval-seconds", 300)) * 20L;
         timer = Bukkit.getScheduler().runTaskTimer(plugin, this::auto, ticks, ticks);
     }
 
@@ -240,20 +246,18 @@ final class GameManager {
     /** Inicia un juego (kind null = aleatorio, diff null = el predeterminado). Con force=true ignora el mínimo de jugadores. */
     boolean startGame(boolean force, String kind, String diff) {
         if (current != null || (party != null && party.active())) return false;
-        var cfg = plugin.getConfig();
-        if (!force && Bukkit.getOnlinePlayers().size() < cfg.getInt("games.min-players", 2)) return false;
+        if (!force && Bukkit.getOnlinePlayers().size() < gc.getInt("min-players", 2)) return false;
 
         String chosen = kind;
-        if (chosen == null) {
-            List<String> types = enabledKinds();
-            chosen = types.get(ThreadLocalRandom.current().nextInt(types.size()));
-        }
+        if (chosen == null) chosen = pickKind(enabledKinds());
+        if (chosen == null) return false;
         String d = diff != null && DIFFS.contains(diff) ? diff : defaultDiff();
         Game g = build(chosen, d);
         if (g == null) return false;
         current = g;
 
-        int seconds = secondsFor(d);
+        int own = gc.getInt("kinds." + chosen + ".answer-seconds", 0);
+        int seconds = own > 0 ? Math.max(5, own) : secondsFor(d);
         Settings s = plugin.settings();
         announce(g, seconds);
         long delay = seconds * 20L + Math.max(0, (g.openAt - g.startedAt) / 50);
@@ -306,26 +310,57 @@ final class GameManager {
 
     /** Cada intervalo: con votación activa se proponen 3 juegos; si no, se elige uno al azar. */
     private void auto() {
-        if (plugin.getConfig().getBoolean("games.vote.enabled", true) && Bukkit.getOnlinePlayers().size() >= plugin.getConfig().getInt("games.min-players", 2)) {
+        if (gc.getBoolean("vote.enabled", true) && Bukkit.getOnlinePlayers().size() >= gc.getInt("min-players", 2)) {
             startVote();
         } else {
             startGame(false);
         }
     }
 
-    private List<String> enabledKinds() {
-        List<String> types = new ArrayList<>();
-        for (String t : plugin.getConfig().getStringList("games.types")) if (KINDS.contains(t.toLowerCase(Locale.ROOT))) types.add(t.toLowerCase(Locale.ROOT));
-        return types.isEmpty() ? new ArrayList<>(KINDS) : types;
+    boolean kindOn(String k) {
+        return gc.getBoolean("kinds." + k + ".enabled", true);
+    }
+
+    /** Juegos activados en games.yml (kinds.<juego>.enabled). */
+    List<String> enabledKinds() {
+        List<String> out = new ArrayList<>();
+        for (String k : KINDS) if (kindOn(k)) out.add(k);
+        return out;
+    }
+
+    private int weight(String k) {
+        return Math.max(0, Math.min(1000, gc.getInt("kinds." + k + ".weight", 10)));
+    }
+
+    /** Elige un juego al azar según su "weight" (peso 0 = nunca sale solo). null si no hay ninguno posible. */
+    private String pickKind(List<String> pool) {
+        int total = 0;
+        for (String k : pool) total += weight(k);
+        if (total <= 0) return null;
+        int r = ThreadLocalRandom.current().nextInt(total);
+        for (String k : pool) {
+            r -= weight(k);
+            if (r < 0) return k;
+        }
+        return null;
     }
 
     boolean startVote() {
         if (current != null || !voteOptions.isEmpty()) return false;
-        List<String> pool = enabledKinds();
-        Collections.shuffle(pool);
-        voteOptions = List.copyOf(pool.subList(0, Math.min(3, pool.size())));
+        List<String> pool = new ArrayList<>();
+        for (String k : enabledKinds()) if (weight(k) > 0) pool.add(k);
+        if (pool.isEmpty()) return false;
+        List<String> picked = new ArrayList<>();
+        while (picked.size() < 3 && !pool.isEmpty()) {
+            String k = pickKind(pool);
+            if (k == null) break;
+            picked.add(k);
+            pool.remove(k);
+        }
+        if (picked.isEmpty()) return false;
+        voteOptions = List.copyOf(picked);
         voted.clear();
-        int secs = Math.max(5, plugin.getConfig().getInt("games.vote.seconds", 15));
+        int secs = Math.max(5, gc.getInt("vote.seconds", 15));
         Settings s = plugin.settings();
         for (Player p : Bukkit.getOnlinePlayers()) {
             p.sendMessage(s.fmt(p, "vote-header", Placeholder.unparsed("seconds", String.valueOf(secs))));
@@ -436,9 +471,8 @@ final class GameManager {
         if (timeout != null) timeout.cancel();
 
         Profile pr = plugin.profiles().of(p);
-        var cfg = plugin.getConfig();
         long now = System.currentTimeMillis();
-        long window = Math.max(1, cfg.getLong("games.streak.window-minutes", 30)) * 60_000L;
+        long window = Math.max(1, gc.getLong("streak.window-minutes", 30)) * 60_000L;
         pr.streak = pr.lastWin > 0 && now - pr.lastWin <= window ? pr.streak + 1 : 1;
         pr.lastWin = now;
         pr.bestStreak = Math.max(pr.bestStreak, pr.streak);
@@ -448,8 +482,8 @@ final class GameManager {
         pr.dailyWins++;
         pr.weeklyWins++;
 
-        double bonusPer = Math.max(0, cfg.getDouble("games.streak.bonus-per-win", 0.10));
-        double bonusMax = Math.max(0, cfg.getDouble("games.streak.max-bonus", 1.0));
+        double bonusPer = Math.max(0, gc.getDouble("streak.bonus-per-win", 0.10));
+        double bonusMax = Math.max(0, gc.getDouble("streak.max-bonus", 1.0));
         double streakMult = 1 + Math.min(bonusMax, (pr.streak - 1) * bonusPer);
         double boost = boosterMult(pr);
         double mult = diffMult(g.diff()) * streakMult * boost;
@@ -462,7 +496,9 @@ final class GameManager {
                 Placeholder.unparsed("time", String.format(Locale.ROOT, "%.2f", secs))));
 
         plugin.sounds().playAsync(p, "game-win");
-        long base = cfg.getLong("games.rewards.coins", 0);
+        long own = gc.getLong("kinds." + g.kind() + ".coins", -1);
+        long base = own >= 0 ? own : gc.getLong("rewards.coins", 0);
+        mult *= Math.max(0, gc.getDouble("kinds." + g.kind() + ".reward-multiplier", 1.0));
         long coins = Math.round(base * mult);
         if (coins > 0) {
             plugin.eco().deposit(p, coins);
@@ -472,9 +508,10 @@ final class GameManager {
                     Placeholder.unparsed("streak", String.valueOf(pr.streak)),
                     Placeholder.unparsed("points", String.valueOf(pr.points))));
         }
-        runRewards(p, cfg.getStringList("games.rewards.commands"));
-        runRewards(p, cfg.getStringList("games.rewards.by-difficulty." + g.diff() + ".commands"));
-        runRewards(p, cfg.getStringList("games.rewards.milestones." + pr.wins));
+        runRewards(p, gc.getStringList("rewards.commands"));
+        runRewards(p, gc.getStringList("kinds." + g.kind() + ".commands"));
+        runRewards(p, gc.getStringList("rewards.by-difficulty." + g.diff() + ".commands"));
+        runRewards(p, gc.getStringList("rewards.milestones." + pr.wins));
         claim(p, pr, false);
         claim(p, pr, true);
         plugin.profiles().touch();
@@ -530,8 +567,8 @@ final class GameManager {
 
     Chal chal(Profile pr, boolean weekly) {
         roll(pr);
-        String base = "games.challenges." + (weekly ? "weekly" : "daily");
-        var cfg = plugin.getConfig();
+        String base = "challenges." + (weekly ? "weekly" : "daily");
+        var cfg = gc;
         return new Chal(weekly ? pr.weeklyWins : pr.dailyWins, Math.max(1, cfg.getInt(base + ".wins", weekly ? 15 : 3)),
                 Math.max(0, cfg.getLong(base + ".coins", weekly ? 600 : 100)), weekly ? pr.weeklyClaimed : pr.dailyClaimed);
     }
@@ -541,7 +578,7 @@ final class GameManager {
         if (c.claimed() || c.progress() < c.target()) return;
         if (weekly) pr.weeklyClaimed = true;
         else pr.dailyClaimed = true;
-        long pts = Math.max(0, plugin.getConfig().getLong("games.challenges." + (weekly ? "weekly" : "daily") + ".points", 0));
+        long pts = Math.max(0, gc.getLong("challenges." + (weekly ? "weekly" : "daily") + ".points", 0));
         pr.points += pts;
         if (c.coins() > 0) plugin.eco().deposit(p, c.coins());
         p.sendMessage(plugin.settings().fmt(p, "challenge-done",
@@ -575,12 +612,12 @@ final class GameManager {
     }
 
     String defaultDiff() {
-        String d = plugin.getConfig().getString("games.default-difficulty", "normal").toLowerCase(Locale.ROOT);
+        String d = gc.getString("default-difficulty", "normal").toLowerCase(Locale.ROOT);
         return DIFFS.contains(d) ? d : "normal";
     }
 
     double diffMult(String d) {
-        return Math.max(0.1, Math.min(20, plugin.getConfig().getDouble("games.difficulties." + d + ".reward-multiplier",
+        return Math.max(0.1, Math.min(20, gc.getDouble("difficulties." + d + ".reward-multiplier",
                 switch (d) {
                     case "easy" -> 1.0;
                     case "hard" -> 2.5;
@@ -589,16 +626,16 @@ final class GameManager {
     }
 
     int secondsFor(String d) {
-        return Math.max(5, plugin.getConfig().getInt("games.difficulties." + d + ".answer-seconds",
+        return Math.max(5, gc.getInt("difficulties." + d + ".answer-seconds",
                 switch (d) {
                     case "easy" -> 40;
                     case "hard" -> 20;
-                    default -> plugin.getConfig().getInt("games.answer-seconds", 30);
+                    default -> gc.getInt("answer-seconds", 30);
                 }));
     }
 
     long rewardFor(String d) {
-        return Math.round(plugin.getConfig().getLong("games.rewards.coins", 0) * diffMult(d));
+        return Math.round(gc.getLong("rewards.coins", 0) * diffMult(d));
     }
 
     // ------------------------------------------------------------ Games Hub
@@ -614,7 +651,7 @@ final class GameManager {
     void cycleKind(Player p, int dir) {
         List<String> all = new ArrayList<>();
         all.add("random");
-        all.addAll(KINDS);
+        all.addAll(enabledKinds());
         int i = all.indexOf(hubKind(p));
         hubKind.put(p.getUniqueId(), all.get(Math.floorMod(i + dir, all.size())));
     }
@@ -630,13 +667,14 @@ final class GameManager {
         if (!p.hasPermission("sourcechat.games.start") && !p.hasPermission("sourcechat.admin")) return st.msg(p, "no-permission");
         long now = System.currentTimeMillis();
         if (!p.hasPermission("sourcechat.admin")) {
-            long wait = Math.max(0, plugin.getConfig().getLong("games.hub-cooldown-seconds", 120)) * 1000L;
+            long wait = Math.max(0, gc.getLong("hub-cooldown-seconds", 120)) * 1000L;
             Long last = hubCooldown.get(p.getUniqueId());
             if (last != null && now - last < wait) {
                 return st.msg(p, "game-hub-cooldown", Placeholder.unparsed("seconds", String.valueOf((wait - (now - last)) / 1000 + 1)));
             }
         }
         String kind = hubKind(p).equals("random") ? null : hubKind(p);
+        if (kind != null && !kindOn(kind)) return st.msg(p, "game-kind-disabled");
         if (!startGame(true, kind, hubDiff(p))) return st.msg(p, "game-already");
         hubCooldown.put(p.getUniqueId(), now);
         return null;
@@ -668,8 +706,8 @@ final class GameManager {
     }
 
     private static String roman(int n) {
-        int[] v = {400, 100, 90, 50, 40, 10, 9, 5, 4, 1};
-        String[] r = {"CD", "C", "XC", "L", "XL", "X", "IX", "V", "IV", "I"};
+        int[] v = {1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1};
+        String[] r = {"M", "CM", "D", "CD", "C", "XC", "L", "XL", "X", "IX", "V", "IV", "I"};
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < v.length; i++) {
             while (n >= v[i]) {
@@ -706,17 +744,37 @@ final class GameManager {
         return materialWords.isEmpty() ? null : materialWords.get(ThreadLocalRandom.current().nextInt(materialWords.size()));
     }
 
+    /** Ajuste de un juego por dificultad: kinds.<juego>.<dificultad>.<clave>, luego kinds.<juego>.<clave>, luego el de fábrica. */
+    private int gi(String kind, String diff, String key, int def) {
+        String a = "kinds." + kind + "." + diff + "." + key;
+        return gc.has(a) ? gc.getInt(a, def) : gc.getInt("kinds." + kind + "." + key, def);
+    }
+
+    private static int lim(int v, int min, int max) {
+        return Math.max(min, Math.min(max, v));
+    }
+
     private Game build(String kind, String diff) {
         ThreadLocalRandom r = ThreadLocalRandom.current();
         long now = System.currentTimeMillis();
         int lv = Math.max(0, DIFFS.indexOf(diff));
         switch (kind) {
             case "math" -> {
-                int a = lv == 0 ? r.nextInt(2, 15) : lv == 1 ? r.nextInt(2, 30) : r.nextInt(10, 100);
-                int b = lv == 0 ? r.nextInt(2, 6) : lv == 1 ? r.nextInt(2, 12) : r.nextInt(3, 20);
-                return switch (r.nextInt(lv == 0 ? 2 : 3)) {
-                    case 0 -> new Game(kind, a + " + " + b + " = ?", String.valueOf(a + b), now, diff);
-                    case 1 -> new Game(kind, (a + b) + " - " + b + " = ?", String.valueOf(a), now, diff);
+                int aMin = lim(gi(kind, diff, "a-min", lv == 2 ? 10 : 2), 0, 9999), aMax = lim(gi(kind, diff, "a-max", lv == 0 ? 14 : lv == 1 ? 29 : 99), 0, 9999);
+                int bMin = lim(gi(kind, diff, "b-min", lv == 2 ? 3 : 2), 0, 9999), bMax = lim(gi(kind, diff, "b-max", lv == 0 ? 5 : lv == 1 ? 11 : 19), 0, 9999);
+                int a = r.nextInt(Math.min(aMin, aMax), Math.max(aMin, aMax) + 1);
+                int b = r.nextInt(Math.min(bMin, bMax), Math.max(bMin, bMax) + 1);
+                List<String> ops = new ArrayList<>();
+                List<String> cfgOps = gc.has("kinds.math." + diff + ".operations") ? gc.getStringList("kinds.math." + diff + ".operations")
+                        : gc.getStringList("kinds.math.operations");
+                for (String o : cfgOps) {
+                    String k = o.trim().toLowerCase(Locale.ROOT);
+                    if (k.equals("add") || k.equals("sub") || k.equals("mul")) ops.add(k);
+                }
+                if (ops.isEmpty()) ops = lv == 0 ? List.of("add", "sub") : List.of("add", "sub", "mul");
+                return switch (ops.get(r.nextInt(ops.size()))) {
+                    case "add" -> new Game(kind, a + " + " + b + " = ?", String.valueOf(a + b), now, diff);
+                    case "sub" -> new Game(kind, (a + b) + " - " + b + " = ?", String.valueOf(a), now, diff);
                     default -> new Game(kind, a + " x " + b + " = ?", String.valueOf(a * b), now, diff);
                 };
             }
@@ -725,8 +783,9 @@ final class GameManager {
                 return w == null ? null : new Game(kind, scramble(w), norm(w), now, diff);
             }
             case "type" -> {
+                int len = lim(gi(kind, diff, "length", 8), 3, 20);
                 StringBuilder sb = new StringBuilder();
-                for (int i = 0; i < 8; i++) sb.append(CODE_CHARS.charAt(r.nextInt(CODE_CHARS.length())));
+                for (int i = 0; i < len; i++) sb.append(CODE_CHARS.charAt(r.nextInt(CODE_CHARS.length())));
                 return new Game(kind, sb.toString(), sb.toString(), now, diff);
             }
             case "trivia" -> {
@@ -747,11 +806,13 @@ final class GameManager {
                 return w == null ? null : new Game(kind, scramble(w), w, now, diff);
             }
             case "roman" -> {
-                int n = r.nextInt(1, lv == 0 ? 30 : lv == 1 ? 100 : 400);
+                int max = lim(gi(kind, diff, "max", lv == 0 ? 29 : lv == 1 ? 99 : 399), 2, 3999);
+                int n = r.nextInt(1, max + 1);
                 return new Game(kind, roman(n), String.valueOf(n), now, diff);
             }
             case "binary" -> {
-                int n = r.nextInt(2, lv == 0 ? 16 : lv == 1 ? 64 : 256);
+                int max = lim(gi(kind, diff, "max", lv == 0 ? 15 : lv == 1 ? 63 : 255), 3, 65535);
+                int n = r.nextInt(2, max + 1);
                 return new Game(kind, Integer.toBinaryString(n), String.valueOf(n), now, diff);
             }
             case "vowels" -> {
@@ -762,13 +823,15 @@ final class GameManager {
                 return new Game(kind, w, String.valueOf(count), now, diff);
             }
             case "guess" -> {
-                int max = lv == 0 ? 50 : lv == 1 ? 100 : 500;
+                // El intento se reconoce con hasta 3 cifras, por eso el máximo es 999.
+                int max = lim(gi(kind, diff, "max", lv == 0 ? 50 : lv == 1 ? 100 : 500), 5, 999);
                 return new Game(kind, "1 - " + max, String.valueOf(r.nextInt(1, max + 1)), now, diff);
             }
             case "sort" -> {
+                int count = lim(gi(kind, diff, "count", lv == 0 ? 4 : lv == 1 ? 5 : 7), 3, 9);
                 List<Integer> nums = new ArrayList<>(List.of(1, 2, 3, 4, 5, 6, 7, 8, 9));
                 Collections.shuffle(nums);
-                List<Integer> five = new ArrayList<>(nums.subList(0, lv == 0 ? 4 : lv == 1 ? 5 : 7));
+                List<Integer> five = new ArrayList<>(nums.subList(0, count));
                 StringBuilder q = new StringBuilder();
                 five.forEach(n -> q.append(n).append(' '));
                 Collections.sort(five);
@@ -780,10 +843,10 @@ final class GameManager {
                 return qa(kind, maps("riddles", null), diff, now);
             }
             case "algebra" -> {
-                int x = r.nextInt(2, lv == 0 ? 10 : lv == 1 ? 20 : 40);
-                int a = r.nextInt(2, lv == 0 ? 5 : lv == 1 ? 9 : 15);
-                int b = r.nextInt(1, lv == 0 ? 10 : lv == 1 ? 30 : 80);
-                boolean minus = lv > 0 && r.nextBoolean();
+                int x = r.nextInt(2, lim(gi(kind, diff, "x-max", lv == 0 ? 9 : lv == 1 ? 19 : 39), 2, 999) + 1);
+                int a = r.nextInt(2, lim(gi(kind, diff, "a-max", lv == 0 ? 4 : lv == 1 ? 8 : 14), 2, 99) + 1);
+                int b = r.nextInt(1, lim(gi(kind, diff, "b-max", lv == 0 ? 9 : lv == 1 ? 29 : 79), 1, 999) + 1);
+                boolean minus = gi(kind, diff, "subtraction", lv > 0 ? 1 : 0) > 0 && r.nextBoolean();
                 int rhs = minus ? a * x - b : a * x + b;
                 return new Game(kind, a + "x " + (minus ? "- " : "+ ") + b + " = " + rhs + "   →   x = ?", String.valueOf(x), now, diff);
             }
@@ -791,8 +854,9 @@ final class GameManager {
                 List<String> ph = list("phrases", null);
                 String t;
                 if (ph.isEmpty()) {
+                    int len = lim(gi(kind, diff, "length", 5 + lv * 2), 3, 20);
                     StringBuilder sb = new StringBuilder();
-                    for (int i = 0; i < 5 + lv * 2; i++) sb.append(CODE_CHARS.charAt(r.nextInt(CODE_CHARS.length())));
+                    for (int i = 0; i < len; i++) sb.append(CODE_CHARS.charAt(r.nextInt(CODE_CHARS.length())));
                     t = sb.toString();
                 } else {
                     t = ph.get(r.nextInt(ph.size())).trim();
@@ -801,14 +865,15 @@ final class GameManager {
             }
             case "shopping" -> {
                 List<String> items = list("shopping", null);
-                int n = lv == 0 ? 4 : lv == 1 ? 6 : 8;
+                int n = lim(gi(kind, diff, "items", lv == 0 ? 4 : lv == 1 ? 6 : 8), 2, 12);
+                int secs = lim(gi(kind, diff, "memorize-seconds", lv == 0 ? 8 : lv == 1 ? 7 : 6), 2, 30);
                 if (items.size() < n) return null;
                 List<String> pick = new ArrayList<>(items);
                 Collections.shuffle(pick);
                 pick = new ArrayList<>(pick.subList(0, n));
                 int idx = r.nextInt(n);
                 Game g = new Game(kind, String.join(", ", pick), norm(pick.get(idx)), now, diff);
-                g.openAt = now + (long) (lv == 0 ? 8 : lv == 1 ? 7 : 6) * 1000L;
+                g.openAt = now + secs * 1000L;
                 g.target = idx + 1;
                 return g;
             }
@@ -820,15 +885,21 @@ final class GameManager {
                 return w == null ? null : new Game(kind, "hover", norm(w), now, diff);
             }
             case "action" -> {
-                String[] acts = {"break", "place", "kill", "sneak"};
-                String act = acts[r.nextInt(acts.length)];
+                List<String> acts = new ArrayList<>();
+                for (String a : gc.getStringList("kinds.action.actions")) {
+                    String k = a.trim().toLowerCase(Locale.ROOT);
+                    if (List.of("break", "place", "kill", "sneak").contains(k) && !acts.contains(k)) acts.add(k);
+                }
+                if (acts.isEmpty()) acts = List.of("break", "place", "kill", "sneak");
+                String act = acts.get(r.nextInt(acts.size()));
                 Game g = new Game(kind, "action", "action", now, diff);
                 g.action = act;
-                g.target = switch (act) {
+                int def = switch (act) {
                     case "kill" -> lv == 0 ? 3 : lv == 1 ? 5 : 8;
                     case "sneak" -> lv == 0 ? 6 : lv == 1 ? 10 : 16;
                     default -> lv == 0 ? 8 : lv == 1 ? 15 : 25;
                 };
+                g.target = lim(gi(kind, diff, act, def), 1, 500);
                 return g;
             }
             default -> {
@@ -889,7 +960,7 @@ final class GameManager {
                     s.sendMessage(st.msg(s, "only-players"));
                 }
             }
-            case "types" -> s.sendMessage(st.msg(s, "game-types", Placeholder.unparsed("list", String.join(", ", KINDS))));
+            case "types" -> s.sendMessage(st.msg(s, "game-types", Placeholder.unparsed("list", String.join(", ", enabledKinds()))));
             case "start" -> {
                 if (!s.hasPermission("sourcechat.admin")) {
                     s.sendMessage(st.msg(s, "no-permission"));
@@ -904,6 +975,10 @@ final class GameManager {
                 }
                 if (kind != null && !KINDS.contains(kind)) {
                     s.sendMessage(st.msg(s, "game-types", Placeholder.unparsed("list", String.join(", ", KINDS))));
+                    return;
+                }
+                if (kind != null && !kindOn(kind)) {
+                    s.sendMessage(st.msg(s, "game-kind-disabled"));
                     return;
                 }
                 s.sendMessage(st.msg(s, startGame(true, kind, diff) ? "game-started-admin" : "game-already"));

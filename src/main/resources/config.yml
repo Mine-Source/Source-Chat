@@ -1,11 +1,11 @@
 # ╔═══════════════════════════════════════════════════════════════════╗
-# ║  Source Chat 3.0 — configuración                                     ║
+# ║  Source Chat 3.1 — configuración                                     ║
 # ║  Casi todo se puede hacer desde el juego: /sourcechat (menú)        ║
 # ║  Textos: carpeta lang/ (es.yml, en.yml, o crea otro idioma).      ║
 # ║  Formato de texto: MiniMessage · PlaceholderAPI opcional.         ║
 # ╚═══════════════════════════════════════════════════════════════════╝
 
-config-version: 6        # no lo cambies: lo usa la migración automática
+config-version: 7        # no lo cambies: lo usa la migración automática
 
 prefix: "<gradient:#8B5CF6:#22D3EE><bold>Source Chat</bold></gradient> <dark_gray>›</dark_gray> "
 
@@ -179,63 +179,24 @@ nick:
   blocked: ["admin", "owner", "staff", "mod"]
 
 # ── Minijuegos ────────────────────────────────────────────────────────
-games:
-  interval-seconds: 300
-  answer-seconds: 30
-  min-players: 2
-  # math unscramble type trivia reverse missing item roman binary vowels guess sort
-  # algebra reaction clue shopping click hover action
-  types: [math, unscramble, type, trivia, reverse, missing, item, roman, binary, vowels, guess, sort, algebra, reaction, clue, shopping, click, hover, action]
-  vote:                         # cada intervalo se proponen 3 juegos y se vota con /chatgame vote <1-3>
-    enabled: true
-    seconds: 15
-  party:                        # Patata caliente y Sillas musicales: /chatgame party hotpotato|chairs
-    min-players: 3
-    join-seconds: 25
-    pass-seconds: 6
-    sit-seconds: 4
-    reward: 150
-  sound: "entity.experience_orb.pickup"
-  words: [creeper, diamante, netherite, esqueleto, redstone, aldeano, obsidiana, enderman, encantamiento, pepita, zombie, pickaxe, village, dragon, lightning]
-  trivia:
-    - { q: "¿Cuántos corazones tiene un jugador por defecto?", a: "10" }
-    - { q: "¿Qué mob explota cerca de los jugadores?", a: "creeper" }
-    - { q: "¿Qué material se necesita para encender un portal al Nether?", a: "obsidiana" }
-    - { q: "What drops from a Ghast when killed besides gunpowder?", a: "ghast tear" }
-  default-difficulty: normal    # easy | normal | hard (los juegos automáticos usan esta)
-  difficulties:                 # multiplicador de recompensa y tiempo de respuesta por dificultad
-    easy: { reward-multiplier: 1.0, answer-seconds: 40 }
-    normal: { reward-multiplier: 1.5, answer-seconds: 30 }
-    hard: { reward-multiplier: 2.5, answer-seconds: 20 }
-  streak:                       # racha: victorias seguidas dentro de la ventana
-    window-minutes: 30
-    bonus-per-win: 0.10         # +10% por victoria seguida
-    max-bonus: 1.0              # máximo +100%
-  challenges:                   # se completan solos y pagan al llegar a la meta
-    daily: { wins: 3, coins: 100, points: 5 }
-    weekly: { wins: 15, coins: 600, points: 25 }
-  hub-cooldown-seconds: 120     # enfriamiento para iniciar partidas desde el Games Hub (admins sin límite)
-  rewards:
-    coins: 25                   # monedas base por victoria (internas o Vault)
-    commands: []                # ej: "give %player% diamond 1"
-    by-difficulty:              # comandos extra según la dificultad
-      easy: { commands: [] }
-      normal: { commands: [] }
-      hard: { commands: [] }
-    milestones:                 # comandos al llegar a N victorias totales
-      10: []
-      50: []
-      100: []
+# Todos los ajustes de los minijuegos están en sus propios archivos, explicados paso a paso:
+#   chatgames/games.yml    juegos del chat: frecuencia, tiempos, recompensas, dificultades, retos y cada juego
+#   chatgames/arcade.yml   Arcade (juegos en menú): premios, apuestas, iconos y dificultad
+#   chatgames/*.yml        palabras, trivia, acertijos, frases y lista de compras
+# (Si venías de una versión anterior y aún tienes un bloque "games:" aquí, solo se usa para lo que falte en games.yml.)
 
-# ── Avatar en la bienvenida ───────────────────────────────────────────
-# Cara del jugador dibujada con bloques de color en el chat (sin mods). Se descarga en segundo plano y se guarda en caché.
-avatar:
+# ── Imágenes en el chat (bienvenida con cabeza/skin, imagen o GIF) ────
+# Cada perfil de joinquit/*.yml decide qué imagen usar (ver joinquit/default.yml). Aquí van los ajustes generales.
+# Las imágenes se descargan en segundo plano y se guardan en caché; si algo falla, el mensaje sale igualmente sin imagen.
+images:
   enabled: true
-  url: "https://minotar.net/avatar/<name>/<size>.png"   # <name> <uuid> <size>; usa tu propio servicio si quieres
-  size: 8
-  character: "█"
-  cache-minutes: 60
-  timeout-ms: 3000
+  allow-urls: true              # false = no se permite descargar imágenes de internet (solo la skin y archivos de images/)
+  player-provider: "https://minotar.net/avatar/{name}/64.png"   # si no se puede leer la skin directamente. {name} = nombre
+  cache-minutes: 60             # cuánto tiempo se recuerda cada imagen
+  timeout-ms: 4000              # tiempo máximo de espera de la descarga (se envía el mensaje sin imagen si se pasa)
+  max-kb: 1024                  # tamaño máximo de una imagen (50-4096 KB)
+  pad-ratio: 1.5                # espacios por bloque cuando una fila de texto no tiene imagen (ajusta si el texto se desalinea)
+  char-aspect: 0.66             # proporción alto/ancho de un carácter, para calcular el alto automático (height: 0)
 
 # ── Discord (módulo discord, desactivado hasta que pongas tu webhook) ─
 # Saliente: crea un webhook en Discord (Ajustes del canal > Integraciones) y pega la URL abajo.

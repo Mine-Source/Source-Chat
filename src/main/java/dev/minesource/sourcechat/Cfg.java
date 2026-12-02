@@ -18,7 +18,7 @@ import java.util.logging.Level;
  */
 final class Cfg {
 
-    static final int VERSION = 6;
+    static final int VERSION = 7;
 
     /** Secciones donde las claves las define el usuario: no se rellenan con valores por defecto. */
     private static final Set<String> USER_MAPS = Set.of("channels.list", "custom-placeholders", "emojis", "games.trivia", "chat.formats");

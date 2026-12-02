@@ -22,8 +22,10 @@ join:
     seconds: 5
   sound: "block.note_block.chime 0.8 1.3"
   commands: []
-  avatar:
+  # Imagen junto al mensaje (opciones explicadas en default.yml).
+  image:
     enabled: false
+    source: player
     text: []
 
 quit:

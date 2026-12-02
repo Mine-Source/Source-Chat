@@ -9,33 +9,74 @@ import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.event.inventory.ClickType;
+import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.inventory.meta.SkullMeta;
 
+import java.io.File;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import java.util.function.Consumer;
 
 /**
- * Menús definidos en menu.yml (estructura al estilo DeluxeMenus). Cada ítem tiene material, nombre, lore, slot, model-data,
- * brillo, permisos, condiciones, sonido y acciones. Los permisos y condiciones se validan al hacer click (no basta con ocultar el botón),
- * y solo existen acciones de una lista fija: nada de texto libre ejecutado como comando privilegiado.
- * Si el archivo falla o un menú no existe, se usa el diseño integrado.
+ * Motor de menús por YAML. Cada archivo de menus/ es un menú (el nombre del archivo es el nombre del menú) y define:
+ * tipo de inventario (cofre, tolva, mesa de crafteo...), filas, título, relleno, marco y sus ítems.
+ * <p>
+ * Los menús integrados (preferencias, idioma, juegos, tienda...) también se leen de aquí: el archivo cambia su aspecto y
+ * la posición de cada botón y, además, se pueden añadir botones propios con acciones. Todo lo que dependa de permisos o
+ * condiciones se vuelve a comprobar al hacer click (ocultar un botón no es una protección) y solo existen las acciones de
+ * una lista fija: nada de texto libre ejecutado como comando privilegiado.
+ * <p>
+ * Si un archivo falla o un menú no existe se usa el diseño integrado y se avisa en la consola.
  */
 final class MenuFile {
 
-    private record Item(String id, int slot, Material material, String name, List<String> lore, int model, boolean glow,
-                        String head, boolean flag, String viewPerm, String clickPerm, List<String> conditions, String sound,
-                        List<String> any, List<String> left, List<String> right) {
+    /** Aspecto base de un botón integrado: lo que se ve si el archivo YAML no dice otra cosa. */
+    record Look(Material mat, Component name, List<Component> lore, boolean glow, ItemStack ready) {
+        static Look of(Material m, Component name, List<Component> lore) {
+            return new Look(m, name, lore == null ? List.of() : lore, false, null);
+        }
+
+        static Look ready(ItemStack it) {
+            return new Look(it.getType(), null, List.of(), false, it);
+        }
+
+        Look glow(boolean on) {
+            return new Look(mat, name, lore, on, ready);
+        }
     }
 
-    private record Def(String name, String title, int rows, Material background, List<Item> items) {
+    /** Un ítem de un menú: propio (con acciones) o ajuste de un botón integrado (mismo id). */
+    record Item(String id, int[] slots, Boolean enabled, Material material, int amount, String name, List<String> lore,
+                int model, Boolean glow, String head, boolean flag, String viewPerm, String clickPerm,
+                List<String> conditions, String sound, List<String> any, List<String> left, List<String> right) {
     }
+
+    record Def(String name, InventoryType type, int rows, String title, Material background, Material border,
+               String openSound, String permission, List<String> commands, Map<String, Item> items) {
+        int size() {
+            return type == InventoryType.CHEST ? rows * 9 : type.getDefaultSize();
+        }
+    }
+
+    private static final Map<String, String> TYPE_ALIASES = Map.ofEntries(
+            Map.entry("CRAFTING_TABLE", "WORKBENCH"), Map.entry("CRAFTING", "WORKBENCH"), Map.entry("MESA_DE_CRAFTEO", "WORKBENCH"),
+            Map.entry("ENCHANTING_TABLE", "ENCHANTING"), Map.entry("BREWING_STAND", "BREWING"),
+            Map.entry("SMITHING_TABLE", "SMITHING"), Map.entry("CARTOGRAPHY_TABLE", "CARTOGRAPHY"),
+            Map.entry("COFRE", "CHEST"), Map.entry("TOLVA", "HOPPER"), Map.entry("DISPENSADOR", "DISPENSER"),
+            Map.entry("LANZADOR", "DROPPER"), Map.entry("HORNO", "FURNACE"), Map.entry("YUNQUE", "ANVIL"));
+
+    private static final String[] DEFAULT_MENUS = {"hub", "prefs", "lang", "games", "arcade", "shop", "category", "confirm", "admin", "info"};
 
     private final SourceChat plugin;
     private volatile Map<String, Def> menus = Map.of();
+    private volatile Map<String, String> commands = Map.of();
     private volatile boolean allowConsole;
     private volatile Map<String, String> texts = Map.of();
     private volatile Map<String, Material> materials = Map.of();
@@ -44,7 +85,9 @@ final class MenuFile {
         this.plugin = plugin;
     }
 
-    /** Texto sustituto para una clave de lang de un menú integrado (null si no hay). */
+    // ------------------------------------------------------------ consultas
+
+    /** Texto sustituto para una clave de lang de un menú integrado (overrides.text de menu.yml; null si no hay). */
     String text(String key) {
         return texts.get(key);
     }
@@ -57,19 +100,37 @@ final class MenuFile {
         return menus.containsKey(name.toLowerCase(Locale.ROOT));
     }
 
+    Def def(String name) {
+        return menus.get(name.toLowerCase(Locale.ROOT));
+    }
+
+    /** Ajuste de un botón integrado (null si el archivo no lo menciona o no hay archivo). */
+    Item elem(String menu, String id) {
+        Def d = menus.get(menu);
+        return d == null ? null : d.items().get(id);
+    }
+
     List<String> names() {
         return new ArrayList<>(menus.keySet());
     }
 
+    /** Menú que se abre con un comando definido en open-command (null si no hay). */
+    String byCommand(String label) {
+        return commands.get(label.toLowerCase(Locale.ROOT));
+    }
+
+    // ------------------------------------------------------------ carga
+
     void load() {
         YamlConfiguration y = Cfg.load(plugin, "menu.yml");
-        Map<String, Def> out = new LinkedHashMap<>();
         if (!y.getBoolean("enabled", true)) {
             menus = Map.of();
+            commands = Map.of();
+            texts = Map.of();
+            materials = Map.of();
             return;
         }
         allowConsole = y.getBoolean("allow-console-actions", false);
-        // Cambios a los menús integrados: textos (cualquier clave menu-*) y materiales de botones.
         Map<String, String> tx = new LinkedHashMap<>();
         ConfigurationSection ot = y.getConfigurationSection("overrides.text");
         if (ot != null) for (String k : ot.getKeys(false)) if (k.startsWith("menu-") && ot.isString(k)) tx.put(k, ot.getString(k, ""));
@@ -84,56 +145,155 @@ final class MenuFile {
         }
         texts = tx;
         materials = mt;
+
+        Map<String, Def> out = new LinkedHashMap<>();
+        // 1) carpeta menus/ (un archivo = un menú). Se crea con los archivos de ejemplo solo si la carpeta no existe.
+        File dir = new File(plugin.getDataFolder(), "menus");
+        if (!dir.exists()) {
+            if (!dir.mkdirs()) plugin.getLogger().warning("No se pudo crear la carpeta menus/");
+            for (String d : DEFAULT_MENUS) {
+                if (plugin.getResource("menus/" + d + ".yml") != null) plugin.saveResource("menus/" + d + ".yml", false);
+            }
+        }
+        File[] files = dir.listFiles((d, n) -> n.toLowerCase(Locale.ROOT).endsWith(".yml"));
+        if (files != null) {
+            Arrays.sort(files);
+            for (File f : files) {
+                String name = f.getName().substring(0, f.getName().length() - 4).toLowerCase(Locale.ROOT);
+                try {
+                    YamlConfiguration m = Cfg.load(plugin, "menus/" + f.getName());
+                    Def d = parse(name, m, "menus/" + f.getName());
+                    if (d != null) out.put(name, d);
+                } catch (RuntimeException ex) {
+                    plugin.getLogger().warning("menus/" + f.getName() + " tiene errores y se ignora (" + ex.getMessage() + ").");
+                }
+            }
+        }
+        // 2) menu.yml → menus: (formato de la versión 3.0; el archivo de menus/ gana si hay el mismo nombre)
         ConfigurationSection root = y.getConfigurationSection("menus");
         if (root != null) {
             for (String name : root.getKeys(false)) {
+                String n = name.toLowerCase(Locale.ROOT);
+                if (out.containsKey(n)) continue;
                 try {
-                    Def d = parse(name.toLowerCase(Locale.ROOT), root.getConfigurationSection(name));
-                    if (d != null) out.put(d.name(), d);
+                    Def d = parse(n, root.getConfigurationSection(name), "menu.yml → " + name);
+                    if (d != null) out.put(n, d);
                 } catch (RuntimeException ex) {
                     plugin.getLogger().warning("menu.yml: el menú '" + name + "' tiene errores y se ignora (" + ex.getMessage() + ").");
                 }
             }
         }
+        Map<String, String> cmds = new LinkedHashMap<>();
+        for (Def d : out.values()) {
+            for (String c : d.commands()) {
+                String label = c.trim().toLowerCase(Locale.ROOT);
+                if (label.startsWith("/")) label = label.substring(1);
+                if (label.isEmpty() || label.contains(" ")) continue;
+                cmds.put(label, d.name());
+            }
+        }
+        commands = cmds;
         menus = out;
     }
 
-    private Def parse(String name, ConfigurationSection c) {
+    private Def parse(String name, ConfigurationSection c, String where) {
         if (c == null) return null;
+        InventoryType type = InventoryType.CHEST;
+        String ts = c.getString("type", "CHEST").trim().toUpperCase(Locale.ROOT).replace(' ', '_');
+        ts = TYPE_ALIASES.getOrDefault(ts, ts);
+        try {
+            InventoryType t = InventoryType.valueOf(ts);
+            if (t == InventoryType.CHEST || t.isCreatable()) type = t;
+            else plugin.getLogger().warning(where + ": el tipo '" + ts + "' no se puede usar como menú; se usa CHEST.");
+        } catch (IllegalArgumentException ex) {
+            plugin.getLogger().warning(where + ": tipo desconocido '" + ts + "'; se usa CHEST (ejemplos: CHEST, HOPPER, WORKBENCH, DROPPER).");
+        }
         int rows = Math.max(1, Math.min(6, c.getInt("rows", 3)));
-        Material bg = c.getString("background", "").isBlank() ? null : Material.matchMaterial(c.getString("background", ""));
-        List<Item> items = new ArrayList<>();
+        Material bg = material(c.getString("background", ""), where + " background");
+        Material border = material(c.getString("border", ""), where + " border");
+        Map<String, Item> items = new LinkedHashMap<>();
+        int capacity = type == InventoryType.CHEST ? rows * 9 : type.getDefaultSize();
         ConfigurationSection is = c.getConfigurationSection("items");
         if (is != null) {
-            for (String id : is.getKeys(false)) {
-                ConfigurationSection i = is.getConfigurationSection(id);
+            for (String rawId : is.getKeys(false)) {
+                // YAML 1.1 convierte yes/no sin comillas en true/false: se devuelven a su nombre
+                String id = rawId.equals("true") ? "yes" : rawId.equals("false") ? "no" : rawId;
+                ConfigurationSection i = is.getConfigurationSection(rawId);
                 if (i == null) continue;
-                int slot = i.getInt("slot", -1);
-                if (slot < 0 || slot >= rows * 9) {
-                    plugin.getLogger().warning("menu.yml: " + name + "." + id + " tiene un slot fuera del menú (0-" + (rows * 9 - 1) + ").");
-                    continue;
-                }
-                Material m = Material.matchMaterial(i.getString("material", "STONE"));
-                if (m == null || !m.isItem()) {
-                    plugin.getLogger().warning("menu.yml: " + name + "." + id + " usa un material inválido.");
-                    continue;
-                }
-                List<String> acts = new ArrayList<>();
-                for (String key : new String[]{"actions", "left-actions", "right-actions"}) {
-                    for (String a : list(i, key)) {
-                        if (!validAction(a)) {
-                            plugin.getLogger().warning("menu.yml: " + name + "." + id + " tiene una acción desconocida: " + a);
-                        }
-                    }
-                }
-                items.add(new Item(id, slot, m, i.getString("name", ""), list(i, "lore"), i.getInt("model-data", 0),
-                        i.getBoolean("glow", false), i.getString("head", ""), i.getBoolean("flag", false),
-                        i.getString("view-permission", ""), i.getString("click-permission", ""), list(i, "conditions"),
-                        i.getString("sound", ""), list(i, "actions"), list(i, "left-actions"), list(i, "right-actions")));
-                acts.clear();
+                Item it = item(id, i, capacity, where);
+                if (it != null) items.put(id, it);
             }
         }
-        return new Def(name, c.getString("title", name), rows, bg, items);
+        List<String> cmds = new ArrayList<>(list(c, "open-command"));
+        cmds.addAll(list(c, "commands"));
+        return new Def(name, type, rows, c.getString("title", ""), bg, border, c.getString("open-sound", ""),
+                c.getString("permission", ""), cmds, items);
+    }
+
+    private Material material(String s, String where) {
+        if (s == null || s.isBlank()) return null;
+        Material m = Material.matchMaterial(s.trim());
+        if (m == null || !m.isItem()) {
+            plugin.getLogger().warning(where + ": el material '" + s + "' no existe y se ignora.");
+            return null;
+        }
+        return m;
+    }
+
+    private Item item(String id, ConfigurationSection i, int capacity, String where) {
+        String at = where + " → " + id;
+        int[] slots = slots(i, capacity, at);
+        Material m = null;
+        if (i.contains("material")) m = material(i.getString("material", ""), at);
+        for (String key : new String[]{"actions", "left-actions", "right-actions"}) {
+            for (String a : list(i, key)) {
+                if (!validAction(a)) plugin.getLogger().warning(at + ": acción desconocida '" + a + "' (se ignorará).");
+            }
+        }
+        return new Item(id, slots, i.contains("enabled") ? i.getBoolean("enabled", true) : null, m,
+                Math.max(1, Math.min(64, i.getInt("amount", 1))),
+                i.contains("name") ? i.getString("name", "") : null,
+                i.isList("lore") || i.isString("lore") ? list(i, "lore") : null,
+                i.getInt("model-data", 0), i.contains("glow") ? i.getBoolean("glow", false) : null,
+                i.getString("head", ""), i.getBoolean("flag", false), i.getString("view-permission", ""),
+                i.getString("click-permission", ""), list(i, "conditions"), i.getString("sound", ""),
+                list(i, "actions"), list(i, "left-actions"), list(i, "right-actions"));
+    }
+
+    /** Admite slot: 10 · slots: [10, 12, "14-16"] · slots: "0-8" · slots: "1,3,5". Descarta los que no caben. */
+    private int[] slots(ConfigurationSection i, int capacity, String at) {
+        List<Integer> out = new ArrayList<>();
+        List<String> raw = new ArrayList<>();
+        for (String key : new String[]{"slot", "slots"}) {
+            if (i.isList(key)) {
+                for (Object o : i.getList(key, List.of())) raw.add(String.valueOf(o));
+            } else if (i.contains(key)) {
+                raw.add(String.valueOf(i.get(key)));
+            }
+        }
+        for (String r : raw) {
+            for (String part : r.split(",")) {
+                String t = part.trim();
+                if (t.isEmpty()) continue;
+                try {
+                    int dash = t.indexOf('-', 1);
+                    int a = Integer.parseInt(dash > 0 ? t.substring(0, dash).trim() : t);
+                    int b = dash > 0 ? Integer.parseInt(t.substring(dash + 1).trim()) : a;
+                    for (int s = Math.min(a, b); s <= Math.max(a, b); s++) {
+                        if (s < 0 || s >= capacity) {
+                            plugin.getLogger().warning(at + ": el slot " + s + " no cabe en este menú (válidos: 0-" + (capacity - 1) + ").");
+                        } else if (!out.contains(s)) {
+                            out.add(s);
+                        }
+                    }
+                } catch (NumberFormatException ex) {
+                    plugin.getLogger().warning(at + ": slot no válido '" + t + "'.");
+                }
+            }
+        }
+        int[] arr = new int[out.size()];
+        for (int k = 0; k < arr.length; k++) arr[k] = out.get(k);
+        return arr;
     }
 
     private static List<String> list(ConfigurationSection s, String key) {
@@ -146,51 +306,75 @@ final class MenuFile {
         if (a == null || !a.startsWith("[") || a.indexOf(']') < 0) return false;
         String tag = a.substring(1, a.indexOf(']')).toLowerCase(Locale.ROOT);
         return switch (tag) {
-            case "close", "menu", "message", "sound", "command", "console", "nick", "nickreset", "help", "refresh" -> true;
+            case "close", "menu", "message", "sound", "command", "console", "nick", "nickreset", "help", "refresh",
+                 "toggle", "lang", "actionbar" -> true;
             default -> false;
         };
     }
 
-    // ------------------------------------------------------------ abrir
+    // ------------------------------------------------------------ crear menús
 
-    /** Abre un menú de menu.yml. Devuelve false si no existe (para usar el diseño integrado). */
+    /**
+     * Crea el Gui de un menú. Si hay archivo para "menu", manda el archivo (tipo, filas, título, relleno, marco, sonido) y
+     * se añaden sus ítems propios; si no, se usan los valores integrados. "known" = ids de los botones integrados de ese
+     * menú (el resto de ítems del archivo son botones propios con acciones).
+     */
+    Gui make(Player p, String menu, Component defTitle, int defRows, Material defBg, Set<String> known,
+             Consumer<Gui> renderer, TagResolver... titleVars) {
+        Def d = menus.get(menu);
+        if (d == null) return new Gui(p, defTitle, defRows, renderer).background(defBg);
+        Component title = d.title().isBlank() ? defTitle : text(p, d.title(), join(vars(p), titleVars));
+        return new Gui(p, title, d.type(), d.rows(), g -> {
+            renderer.accept(g);
+            custom(p, g, d, known);
+        }).background(d.background()).border(d.border()).openSound(d.openSound());
+    }
+
+    /** Abre un menú que solo existe en archivos (sin botones integrados). Devuelve false si no existe o falla. */
     boolean openCustom(Player p, String name) {
         Def d = menus.get(name.toLowerCase(Locale.ROOT));
         if (d == null) return false;
+        if (!d.permission().isEmpty() && !p.hasPermission(d.permission())) {
+            plugin.sounds().play(p, "error");
+            p.sendMessage(plugin.settings().msg(p, "no-permission"));
+            return true;
+        }
         try {
-            new Gui(p, text(p, d.title(), vars(p)), d.rows(), g -> {
-                for (Item it : d.items()) {
-                    if (!it.viewPerm().isEmpty() && !p.hasPermission(it.viewPerm())) continue;
-                    if (!conds(p, it.conditions())) continue;
-                    g.set(it.slot(), build(p, it), c -> run(p, it, c, g));
-                }
-            }).background(d.background()).open();
+            make(p, d.name(), Component.text(d.name()), d.rows(), null, Set.of(), g -> {
+            }).open();
             return true;
         } catch (RuntimeException ex) {
-            plugin.getLogger().warning("menu.yml: error al abrir el menú '" + name + "' (" + ex.getMessage() + "); se usa el diseño integrado.");
+            plugin.getLogger().warning("menus: error al abrir '" + name + "' (" + ex.getMessage() + "); se usa el diseño integrado.");
             return false;
         }
     }
 
-    /** Abre un menú por nombre: primero menu.yml y luego los integrados. */
+    /** Abre un menú por nombre: los integrados con su lógica y, si no, los que solo existen como archivo. */
     void open(Player p, String name) {
         String n = name.toLowerCase(Locale.ROOT);
-        if (openCustom(p, n)) return;
         Menus m = plugin.menus();
+        Def d = menus.get(n);
+        if (d != null && !d.permission().isEmpty() && !p.hasPermission(d.permission())) {
+            plugin.sounds().play(p, "error");
+            p.sendMessage(plugin.settings().msg(p, "no-permission"));
+            return;
+        }
         switch (n) {
-            case "hub" -> m.openHubBuiltin(p);
-            case "shop" -> {
-                if (plugin.cosmetics() == null) p.sendMessage(plugin.settings().msg(p, "module-disabled"));
-                else m.openShop(p);
-            }
+            case "category", "confirm" -> p.sendMessage(plugin.settings().msg(p, "menu-unknown"));
+            case "hub" -> m.openHub(p);
+            case "shop" -> m.openShop(p);
             case "prefs" -> m.openPrefs(p);
             case "lang" -> m.openLang(p);
             case "games" -> m.openGames(p);
             case "admin" -> m.openAdmin(p);
             case "arcade" -> m.openArcade(p);
-            default -> p.sendMessage(plugin.settings().msg(p, "menu-unknown"));
+            default -> {
+                if (!openCustom(p, n)) p.sendMessage(plugin.settings().msg(p, "menu-unknown"));
+            }
         }
     }
+
+    // ------------------------------------------------------------ ítems
 
     private TagResolver[] vars(Player p) {
         Profile pr = plugin.profiles().of(p);
@@ -205,33 +389,89 @@ final class MenuFile {
         };
     }
 
-    private Component text(Player p, String s, TagResolver[] r) {
-        if (s.startsWith("lang:")) return plugin.settings().fmt(p, s.substring(5), r);
-        return Text.MM.deserialize(s, r);
+    private static TagResolver[] join(TagResolver[] a, TagResolver[] b) {
+        if (b == null || b.length == 0) return a;
+        TagResolver[] all = Arrays.copyOf(a, a.length + b.length);
+        System.arraycopy(b, 0, all, a.length, b.length);
+        return all;
     }
 
-    private ItemStack build(Player p, Item it) {
-        TagResolver[] r = vars(p);
-        if (it.flag()) return plugin.menus().flag(p, plugin.lang().of(p), true, "menu-hub-lang");
-        Component name = it.name().isEmpty() ? Component.empty() : text(p, it.name(), r);
+    private Component text(Player p, String s, TagResolver[] r) {
+        if (s.startsWith("lang:")) return plugin.settings().fmt(p, s.substring(5), r);
+        String t = plugin.papi() ? PapiHook.safe(p, s) : s;
+        return Text.MM.deserialize(Text.legacyToMini(t), r);
+    }
+
+    private List<Component> lore(Player p, List<String> lines, TagResolver[] r) {
         List<Component> lore = new ArrayList<>();
-        for (String l : it.lore()) {
+        for (String l : lines) {
             if (l.startsWith("lang:")) lore.addAll(plugin.settings().lines(p, l.substring(5), r));
-            else lore.add(Text.MM.deserialize(l, r));
+            else lore.add(text(p, l, r));
         }
-        ItemStack stack = it.head().isBlank() ? Items.of(it.material(), name, lore) : Items.head(it.head(), name, lore);
-        if (it.model() > 0) {
+        return lore;
+    }
+
+    /** ¿Debe mostrarse este ítem a este jugador? (permiso de ver y condiciones). */
+    boolean visible(Player p, Item it) {
+        if (it.enabled() != null && !it.enabled()) return false;
+        if (!it.viewPerm().isEmpty() && !p.hasPermission(it.viewPerm())) return false;
+        return conds(p, it.conditions());
+    }
+
+    /** Construye el ítem final: el aspecto del archivo sobre el aspecto integrado. */
+    ItemStack render(Player p, Item e, Look base, TagResolver... extra) {
+        if (base.ready() != null && e.material() == null && e.name() == null && e.lore() == null && e.head().isBlank() && e.glow() == null) {
+            ItemStack r = base.ready().clone();
+            r.setAmount(e.amount());
+            return r;
+        }
+        TagResolver[] r = join(vars(p), extra);
+        Material m = e.material() != null ? e.material() : base.mat();
+        Component name = e.name() != null ? text(p, e.name(), r) : base.name();
+        List<Component> lore = e.lore() != null ? lore(p, e.lore(), r) : base.lore();
+        boolean glow = e.glow() != null ? e.glow() : base.glow();
+        ItemStack stack;
+        String head = e.head().trim();
+        if (head.equalsIgnoreCase("self") || head.equalsIgnoreCase("player")) {
+            stack = Items.of(Material.PLAYER_HEAD, name, lore);
+            try {
+                if (stack.getItemMeta() instanceof SkullMeta sm) {
+                    sm.setOwningPlayer(p);
+                    stack.setItemMeta(sm);
+                }
+            } catch (RuntimeException ignored) {
+                // se queda la cabeza por defecto
+            }
+        } else if (!head.isEmpty()) {
+            stack = Items.head(head, name, lore);
+        } else {
+            stack = Items.of(m, name, lore);
+        }
+        stack.setAmount(e.amount());
+        if (e.model() > 0) {
             try {
                 ItemMeta meta = stack.getItemMeta();
                 if (meta != null) {
-                    meta.setCustomModelData(it.model());
+                    meta.setCustomModelData(e.model());
                     stack.setItemMeta(meta);
                 }
-            } catch (Throwable ignored) {
+            } catch (RuntimeException | LinkageError ignored) {
                 // la versión del servidor no admite este método: se omite
             }
         }
-        return it.glow() ? Items.glow(stack, true) : stack;
+        return glow ? Items.glow(stack, true) : stack;
+    }
+
+    /** Pinta los ítems propios de un menú (los que no son botones integrados). */
+    private void custom(Player p, Gui g, Def d, Set<String> known) {
+        for (Item it : d.items().values()) {
+            if (known.contains(it.id()) || it.slots().length == 0 || !visible(p, it)) continue;
+            Look base = it.flag() ? Look.ready(plugin.menus().flag(p, plugin.lang().of(p), true, "menu-hub-lang"))
+                    : Look.of(it.material() != null ? it.material() : Material.STONE, Component.empty(), List.of());
+            ItemStack st = render(p, it, base);
+            boolean clickable = !it.any().isEmpty() || !it.left().isEmpty() || !it.right().isEmpty();
+            for (int s : it.slots()) g.set(s, st.clone(), clickable ? c -> run(p, it, c, g) : null);
+        }
     }
 
     // ------------------------------------------------------------ condiciones y acciones
@@ -247,6 +487,9 @@ final class MenuFile {
                 case "permission" -> p.hasPermission(v);
                 case "module" -> plugin.settings().module(v);
                 case "world" -> p.getWorld().getName().equalsIgnoreCase(v);
+                case "pref" -> pref(plugin.profiles().of(p), v);
+                case "coins" -> plugin.eco().balance(p) >= num(v);
+                case "wins" -> plugin.profiles().of(p).wins >= num(v);
                 default -> true;
             };
             if (ok == neg) return false;
@@ -254,8 +497,26 @@ final class MenuFile {
         return true;
     }
 
-    private void run(Player p, Item it, ClickType click, Gui g) {
-        // Se vuelve a validar aquí: ocultar el botón no es una protección.
+    private static double num(String v) {
+        try {
+            return Double.parseDouble(v.replace(',', '.'));
+        } catch (NumberFormatException ex) {
+            return Double.MAX_VALUE;
+        }
+    }
+
+    private static boolean pref(Profile pr, String name) {
+        return switch (name.toLowerCase(Locale.ROOT)) {
+            case "mentions" -> pr.mentions;
+            case "sounds" -> pr.sounds;
+            case "messages" -> pr.messages;
+            case "chat" -> pr.chat;
+            default -> false;
+        };
+    }
+
+    /** Clic en un botón propio. Los permisos y condiciones se vuelven a validar aquí. */
+    void run(Player p, Item it, ClickType click, Gui g) {
         if (!it.viewPerm().isEmpty() && !p.hasPermission(it.viewPerm())) return;
         if (!conds(p, it.conditions())) return;
         if (!it.clickPerm().isEmpty() && !p.hasPermission(it.clickPerm())) {
@@ -269,6 +530,19 @@ final class MenuFile {
         for (String a : acts) exec(p, a, g);
     }
 
+    /** Comprobación de clic para un botón integrado con ajustes del archivo (permiso/condiciones/sonido). false = bloqueado. */
+    boolean allowClick(Player p, Item it) {
+        if (!it.viewPerm().isEmpty() && !p.hasPermission(it.viewPerm())) return false;
+        if (!conds(p, it.conditions())) return false;
+        if (!it.clickPerm().isEmpty() && !p.hasPermission(it.clickPerm())) {
+            plugin.sounds().play(p, "error");
+            p.sendMessage(plugin.settings().msg(p, "no-permission"));
+            return false;
+        }
+        if (!it.sound().isEmpty()) Sounds.raw(p, it.sound());
+        return true;
+    }
+
     private void exec(Player p, String a, Gui g) {
         if (!validAction(a)) return;
         int i = a.indexOf(']');
@@ -279,7 +553,8 @@ final class MenuFile {
             case "menu" -> {
                 if (!arg.isEmpty()) open(p, arg);
             }
-            case "message" -> p.sendMessage(Text.MM.deserialize(arg, vars(p)));
+            case "message" -> p.sendMessage(text(p, arg, vars(p)));
+            case "actionbar" -> p.sendActionBar(text(p, arg, vars(p)));
             case "sound" -> Sounds.raw(p, arg);
             case "command" -> {
                 String cmd = arg.replace("%player%", p.getName());
@@ -288,7 +563,7 @@ final class MenuFile {
             }
             case "console" -> {
                 if (!allowConsole) {
-                    plugin.getLogger().warning("menu.yml: acción [console] bloqueada (allow-console-actions: false).");
+                    plugin.getLogger().warning("menús: acción [console] bloqueada (allow-console-actions: false en menu.yml).");
                 } else if (!arg.isBlank()) {
                     Bukkit.dispatchCommand(Bukkit.getConsoleSender(), arg.replace("%player%", p.getName()));
                 }
@@ -310,6 +585,29 @@ final class MenuFile {
                 p.sendMessage(plugin.settings().fmt(p, "help"));
             }
             case "refresh" -> g.render();
+            case "toggle" -> {
+                Profile pr = plugin.profiles().of(p);
+                switch (arg.toLowerCase(Locale.ROOT)) {
+                    case "mentions" -> pr.mentions = !pr.mentions;
+                    case "sounds" -> pr.sounds = !pr.sounds;
+                    case "messages" -> pr.messages = !pr.messages;
+                    case "chat" -> pr.chat = !pr.chat;
+                    default -> {
+                        return;
+                    }
+                }
+                plugin.profiles().touch();
+                g.render();
+            }
+            case "lang" -> {
+                String code = arg.toLowerCase(Locale.ROOT);
+                if (!plugin.lang().has(code)) return;
+                plugin.profiles().of(p).lang = code;
+                plugin.profiles().touch();
+                p.sendMessage(plugin.settings().msg(p, "language-set",
+                        Placeholder.unparsed("language", Styler.plain(plugin.lang().meta(code).name(), 30))));
+                g.render();
+            }
             default -> {
             }
         }

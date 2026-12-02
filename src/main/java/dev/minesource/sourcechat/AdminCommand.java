@@ -89,12 +89,62 @@ final class AdminCommand implements TabExecutor {
                 if (plugin.games() == null) s.sendMessage(st.msg(s, "module-disabled"));
                 else plugin.games().command(s, Arrays.copyOfRange(a, 1, a.length));
             }
+            case "welcome" -> {
+                if (admin(s)) welcome(s, a);
+            }
+            case "menus" -> {
+                if (admin(s)) menusList(s);
+            }
             case "delmsg" -> delmsg(s, a);
             case "chatlog" -> chatlog(s, a);
             case "actions" -> actions(s, a);
             default -> s.sendMessage(st.fmt(s, "help"));
         }
         return true;
+    }
+
+    // ---------------------------------------------------------------- bienvenida y menús
+
+    /** /sourcechat welcome list | preview [perfil]: lista los perfiles de bienvenida o muestra uno solo a quien lo ejecuta. */
+    private void welcome(CommandSender s, String[] a) {
+        Settings st = plugin.settings();
+        Welcome w = plugin.welcome();
+        if (w == null) {
+            s.sendMessage(st.msg(s, "module-disabled"));
+            return;
+        }
+        String sub = a.length > 1 ? a[1].toLowerCase(Locale.ROOT) : "";
+        if (sub.equals("list")) {
+            s.sendMessage(st.msg(s, "welcome-list", Placeholder.unparsed("list", String.join(", ", w.ids()))));
+        } else if (sub.equals("preview")) {
+            if (!(s instanceof Player p)) {
+                s.sendMessage(st.msg(s, "only-players"));
+                return;
+            }
+            String id = a.length > 2 ? a[2] : null;
+            if (!w.preview(p, id)) {
+                s.sendMessage(st.msg(s, "welcome-unknown", Placeholder.unparsed("id", id == null ? "-" : Styler.plain(id, 30))));
+            }
+        } else {
+            s.sendMessage(st.msg(s, "usage-welcome"));
+        }
+    }
+
+    /** /sourcechat menus: lista los menús cargados desde menus/ con su tipo y tamaño. */
+    private void menusList(CommandSender s) {
+        MenuFile mf = plugin.menuFile();
+        StringBuilder sb = new StringBuilder();
+        if (mf != null) {
+            for (String n : mf.names()) {
+                MenuFile.Def d = mf.def(n);
+                if (d == null) continue;
+                if (sb.length() > 0) sb.append(", ");
+                sb.append(n).append(" (").append(d.type().name().toLowerCase(Locale.ROOT));
+                if (d.type() == org.bukkit.event.inventory.InventoryType.CHEST) sb.append(' ').append(d.rows()).append('x').append(9);
+                sb.append(')');
+            }
+        }
+        s.sendMessage(plugin.settings().msg(s, "menus-list", Placeholder.unparsed("list", sb.length() == 0 ? "-" : sb.toString())));
     }
 
     // ---------------------------------------------------------------- herramientas de moderación
@@ -483,7 +533,7 @@ final class AdminCommand implements TabExecutor {
             if (s.hasPermission("sourcechat.mod")) out.add("admin");
             if (s.hasPermission("sourcechat.delete")) out.add("delmsg");
             if (s.hasPermission("sourcechat.logs")) out.addAll(List.of("chatlog", "actions"));
-            if (adm) out.addAll(List.of("reload", "module", "quick", "cosmetic", "coins", "info", "game"));
+            if (adm) out.addAll(List.of("reload", "module", "quick", "cosmetic", "coins", "info", "game", "welcome", "menus"));
         } else if (a.length == 2 && (a[0].equalsIgnoreCase("chatlog") || a[0].equalsIgnoreCase("actions")
                 || a[0].equalsIgnoreCase("delmsg")) && s.hasPermission("sourcechat.logs")) {
             for (Player p : Bukkit.getOnlinePlayers()) out.add(p.getName());
@@ -504,6 +554,9 @@ final class AdminCommand implements TabExecutor {
             } else if (sub.equals("coins")) {
                 if (a.length == 2) out.addAll(List.of("give", "take", "set", "balance"));
                 else if (a.length == 3) for (Player p : Bukkit.getOnlinePlayers()) out.add(p.getName());
+            } else if (sub.equals("welcome")) {
+                if (a.length == 2) out.addAll(List.of("list", "preview"));
+                else if (a.length == 3 && a[1].equalsIgnoreCase("preview") && plugin.welcome() != null) out.addAll(plugin.welcome().ids());
             } else if (sub.equals("game") && plugin.games() != null) {
                 out.addAll(plugin.games().tab(s, Arrays.copyOfRange(a, 1, a.length)));
             }

@@ -23,7 +23,7 @@ import java.util.concurrent.ThreadLocalRandom;
 final class Welcome {
 
     record Prof(String id, int priority, String permission, List<String> join, List<String> first, List<String> quit,
-                List<String> priv, List<String> avatarText, boolean avatar, String title, String subtitle, int in, int stay,
+                List<String> priv, Pics.Spec image, String title, String subtitle, int in, int stay,
                 int out, String actionbar, String bossText, String bossColor, String bossOverlay, int bossSeconds,
                 String sound, List<String> commands, String quitSound, String toastIcon, String toastFrame,
                 String toastTitle, String toastDesc, Map<String, String> joinPlayers, Map<String, String> quitPlayers) {
@@ -33,15 +33,26 @@ final class Welcome {
 
     private final SourceChat plugin;
     private volatile List<Prof> profiles = List.of();
-    private final Avatar avatar;
 
     Welcome(SourceChat plugin) {
         this.plugin = plugin;
-        this.avatar = new Avatar(plugin);
     }
 
-    Avatar avatar() {
-        return avatar;
+    /** Ids de los perfiles cargados (nombre del archivo sin .yml). */
+    List<String> ids() {
+        List<String> out = new ArrayList<>();
+        for (Prof p : profiles) out.add(p.id());
+        return out;
+    }
+
+    Prof find(String id) {
+        for (Prof p : profiles) if (p.id().equalsIgnoreCase(id)) return p;
+        return null;
+    }
+
+    /** ¿Este perfil dibuja imagen junto al mensaje de entrada? */
+    boolean hasImage(Prof pr) {
+        return pr != null && pr.image() != null && pr.image().enabled() && !pr.image().text().isEmpty() && plugin.pics().enabled();
     }
 
     void load() {
@@ -63,13 +74,16 @@ final class Welcome {
         }
         list.sort((a, b) -> Integer.compare(b.priority(), a.priority()));
         profiles = List.copyOf(list);
-        avatar.clear();
+        plugin.pics().clear();
     }
 
     private static Prof parse(String id, YamlConfiguration y) {
+        // "join.image" es la sección actual; "join.avatar" (versión 3.0) se sigue entendiendo.
+        ConfigurationSection img = y.getConfigurationSection("join.image");
+        if (img == null) img = y.getConfigurationSection("join.avatar");
         return new Prof(id, y.getInt("priority", 0), y.getString("permission", ""),
                 y.getStringList("join.messages"), y.getStringList("join.first-messages"), y.getStringList("quit.messages"),
-                y.getStringList("join.private"), y.getStringList("join.avatar.text"), y.getBoolean("join.avatar.enabled", false),
+                y.getStringList("join.private"), Pics.Spec.parse(img),
                 y.getString("join.title.title", ""), y.getString("join.title.subtitle", ""),
                 y.getInt("join.title.fade-in", 10), y.getInt("join.title.stay", 50), y.getInt("join.title.fade-out", 20),
                 y.getString("join.actionbar", ""), y.getString("join.bossbar.text", ""), y.getString("join.bossbar.color", "PURPLE"),
@@ -137,32 +151,68 @@ final class Welcome {
         return raw == null ? null : line(p, raw);
     }
 
-    /** Publica la entrada con avatar (si está disponible) o el mensaje normal. */
+    private Component composed(Player p, Pics.Spec s, List<Component> rows) {
+        List<Component> text = new ArrayList<>();
+        for (String raw : s.text()) text.add(line(p, raw));
+        return Pics.compose(rows, text, s, plugin.getConfig().getDouble("images.pad-ratio", 1.5));
+    }
+
+    /** Publica la entrada con imagen (si está disponible) o el mensaje normal. Solo para show-to: everyone. */
     void announceJoin(Player p, Prof pr, Component fallback) {
-        if (pr == null || !pr.avatar() || pr.avatarText().isEmpty() || !avatar.enabled()) {
+        if (!hasImage(pr)) {
             if (fallback != null) Bukkit.broadcast(fallback);
             return;
         }
-        avatar.get(p, rows -> {
+        final Pics.Spec s = pr.image();
+        plugin.pics().get(p, s, rows -> {
+            if (!p.isOnline()) return;
             if (rows == null) {
                 if (fallback != null) Bukkit.broadcast(fallback);
                 return;
             }
-            Component all = Component.empty();
-            int n = Math.max(rows.size(), pr.avatarText().size());
-            for (int i = 0; i < n; i++) {
-                Component row = i < rows.size() ? rows.get(i) : Component.text("        ");
-                Component txt = i < pr.avatarText().size() ? line(p, pr.avatarText().get(i)) : Component.empty();
-                all = all.append(row).append(Component.text("  ")).append(txt);
-                if (i < n - 1) all = all.append(Component.newline());
-            }
-            Bukkit.broadcast(all);
+            Bukkit.broadcast(composed(p, s, rows));
         });
+    }
+
+    /** Imagen + texto solo para quien entra (show-to: self). */
+    private void showPrivateImage(Player p, Prof pr) {
+        final Pics.Spec s = pr.image();
+        plugin.pics().get(p, s, rows -> {
+            if (rows != null && p.isOnline()) p.sendMessage(composed(p, s, rows));
+        });
+    }
+
+    /** Vista previa para administradores: solo la ve quien ejecuta el comando; no ejecuta comandos de consola. */
+    boolean preview(Player p, String id) {
+        Prof pr = id == null ? pick(p) : find(id);
+        if (pr == null) return false;
+        Component msg = joinMessage(p, pr, false);
+        if (hasImage(pr)) {
+            final Pics.Spec s = pr.image();
+            plugin.pics().get(p, s, rows -> {
+                if (!p.isOnline()) return;
+                if (rows != null) p.sendMessage(composed(p, s, rows));
+                else {
+                    p.sendMessage(plugin.settings().msg(p, "welcome-preview-noimage"));
+                    if (msg != null) p.sendMessage(msg);
+                }
+                effects(p, pr, false);
+            });
+        } else {
+            if (msg != null) p.sendMessage(msg);
+            effects(p, pr, false);
+        }
+        return true;
     }
 
     /** Efectos privados al jugador (título, actionbar, bossbar, sonido, mensajes, comandos). Hilo principal. */
     void effects(Player p, Prof pr) {
+        effects(p, pr, true);
+    }
+
+    void effects(Player p, Prof pr, boolean runCommands) {
         if (pr == null || !p.isOnline()) return;
+        if (runCommands && hasImage(pr) && !pr.image().everyone()) showPrivateImage(p, pr);
         if (!pr.title().isEmpty() || !pr.subtitle().isEmpty()) {
             if (Fx.animated(pr.title()) || Fx.animated(pr.subtitle())) {
                 Fx.title(plugin, p, resolve(p, pr.title()), resolve(p, pr.subtitle()), pr.in(), pr.stay(), pr.out(),
@@ -184,6 +234,7 @@ final class Welcome {
         }
         for (String l : pr.priv()) p.sendMessage(line(p, l));
         if (!pr.sound().isEmpty()) Sounds.raw(p, pr.sound());
+        if (!runCommands) return;
         for (String c : pr.commands()) {
             if (c.isBlank()) continue;
             String cmd = c.replace("%player%", p.getName());
