@@ -1,0 +1,1372 @@
+# Source Chat — La guía completa (wiki)
+
+**Plugin de chat para servidores de Minecraft, por Mine Source.**
+Versión 3.1 · Para **Paper 1.21+** · Java 21 · Funciona en servidores premium y no premium (cracked).
+
+Esta guía está escrita para personas que **nunca han configurado un plugin**. No necesitas saber programar: todo se cambia
+escribiendo en archivos de texto o con menús dentro del juego. Si es tu primera vez, lee las secciones 1 a 5 en orden y después
+usa el resto como consulta.
+
+---
+
+## Índice
+
+1. [¿Qué es Source Chat y qué hace?](#1-qué-es-source-chat-y-qué-hace)
+2. [Instalación paso a paso](#2-instalación-paso-a-paso)
+3. [Tu primer día: lo que debes hacer](#3-tu-primer-día-lo-que-debes-hacer)
+4. [Cómo se editan los archivos (YAML) — léelo antes de tocar nada](#4-cómo-se-editan-los-archivos-yaml)
+5. [Cómo escribir textos con color (MiniMessage)](#5-cómo-escribir-textos-con-color-minimessage)
+6. [Mapa de carpetas: qué archivo cambia qué](#6-mapa-de-carpetas-qué-archivo-cambia-qué)
+7. [Módulos: encender y apagar partes del plugin](#7-módulos-encender-y-apagar-partes-del-plugin)
+8. [El chat: formatos, canales y mensajes privados](#8-el-chat-formatos-canales-y-mensajes-privados)
+9. [Cosas interactivas del chat: [item], @menciones, emojis y placeholders propios](#9-cosas-interactivas-del-chat)
+10. [Moderación y filtros](#10-moderación-y-filtros)
+11. [Anuncios automáticos](#11-anuncios-automáticos)
+12. [Bienvenidas y despedidas (con cabeza, imagen o GIF)](#12-bienvenidas-y-despedidas)
+13. [Menús: cómo editarlos y crear los tuyos](#13-menús)
+14. [Minijuegos del chat](#14-minijuegos-del-chat)
+15. [El Arcade (juegos dentro de un menú)](#15-el-arcade)
+16. [Tienda de cosméticos y configuración rápida](#16-tienda-de-cosméticos-y-configuración-rápida)
+17. [Apodos, nombre en el tab y monedas](#17-apodos-nombre-en-el-tab-y-monedas)
+18. [Idiomas y textos del plugin](#18-idiomas-y-textos-del-plugin)
+19. [Sonidos](#19-sonidos)
+20. [Discord](#20-discord)
+21. [PlaceholderAPI (variables para otros plugins)](#21-placeholderapi)
+22. [Lista de comandos](#22-lista-de-comandos)
+23. [Lista de permisos](#23-lista-de-permisos)
+24. [Recetas: "quiero hacer X"](#24-recetas-quiero-hacer-x)
+25. [Solución de problemas](#25-solución-de-problemas)
+26. [Seguridad y rendimiento](#26-seguridad-y-rendimiento)
+27. [Límites conocidos (lo que NO hace)](#27-límites-conocidos)
+28. [Glosario](#28-glosario)
+
+---
+
+## 1. ¿Qué es Source Chat y qué hace?
+
+Un **plugin** es un programa que se añade a tu servidor de Minecraft para darle funciones nuevas. **Source Chat** se encarga de **todo lo que tiene que ver con el chat** y reemplaza a varios plugins a la vez:
+
+| Función | En palabras simples |
+|---|---|
+| **Formato del chat** | Cómo se ve cada mensaje: colores, degradados, rangos, texto al pasar el ratón, clic para escribir por privado. |
+| **Canales** | Varios "chats": global, local (solo gente cerca), staff, comercio… Cada uno con sus reglas. |
+| **Mensajes privados** | `/msg`, `/r`, conversaciones automáticas, ignorar jugadores. |
+| **Cosas interactivas** | Escribes `[item]` y todos ven el objeto que llevas en la mano; `@Steve` avisa a Steve; `:heart:` pone ❤. |
+| **Moderación** | Silenciar, limpiar chat, modo lento, borrar mensajes con un botón, registro de acciones. |
+| **Filtros antispam** | Bloquea publicidad, insultos, exploits, spam y clientes tramposos. Con puntos y castigos automáticos. |
+| **Anuncios** | Mensajes que salen solos cada cierto tiempo (chat, título, barra de acción, bossbar). |
+| **Bienvenidas** | Mensaje al entrar y salir, con la **cabeza (skin) del jugador, una imagen o un GIF** al lado. |
+| **Minijuegos** | 19 juegos que salen solos en el chat (matemáticas, trivia, ordenar letras…) y un **Arcade** de 11 juegos en menú. |
+| **Tienda de cosméticos** | Los jugadores compran prefijos, etiquetas, colores y mensajes con monedas. |
+| **Apodos** | Cambiar tu nombre con colores; también se ve en el tab. |
+| **Discord** | Lo que se escribe en el juego aparece en Discord y al revés. |
+| **Idiomas** | Español e inglés incluidos; cada jugador elige el suyo. |
+| **Menús** | Todo se puede manejar con menús, y **todos los menús los puedes rediseñar** desde archivos. |
+
+**No necesita otros plugins.** Si instalas **PlaceholderAPI** (para variables) o **Vault** (para economía compartida con otros plugins), Source Chat los aprovecha, pero son opcionales.
+
+**Idea clave de diseño:** *todo* se configura con archivos de texto. Nunca hace falta tocar código. Si algo está mal escrito, el plugin **no se rompe**: avisa en la consola y usa el valor de fábrica.
+
+---
+
+## 2. Instalación paso a paso
+
+**Requisitos**
+- Servidor **Paper 1.21 o superior** (no funciona en Spigot "puro" ni en Bukkit).
+- **Java 21**.
+- Permisos para subir archivos a tu servidor (por FTP, el panel de tu hosting, etc.).
+
+**Pasos**
+1. Consigue el archivo `SourceChat-3.1.0.jar` (si compilas desde GitHub, lo encuentras en la sección *Releases* del repositorio).
+2. Copia ese `.jar` dentro de la carpeta `plugins/` de tu servidor.
+3. **Reinicia** el servidor (no uses `/reload`).
+4. En la consola debe aparecer que Source Chat se activó. Se crea la carpeta `plugins/SourceChat/` con todos los archivos de configuración.
+5. Entra al juego y escribe `/sourcechat`: se abre el menú principal.
+
+**Actualizar a una versión nueva**
+- Reemplaza el `.jar` y reinicia. Los archivos que ya existen **nunca se pisan**: tus cambios están a salvo.
+- Los archivos nuevos que traiga la versión se crean solos.
+- `config.yml` recibe las opciones nuevas automáticamente (por eso tiene `config-version`; **no lo cambies**).
+- Si actualizas desde la 3.0: los minijuegos ahora se configuran en `chatgames/games.yml` (manda sobre el bloque `games:` antiguo de `config.yml`) y los menús en `menus/*.yml` (manda sobre `menu.yml`). Si tenías valores personalizados, pásalos a los archivos nuevos.
+
+**Compilar tú mismo (opcional, para quien use GitHub)**
+- Sube la carpeta del proyecto a un repositorio de GitHub. El archivo `.github/workflows/build.yml` ("Build & Release") compila solo cada vez que subes cambios y publica el `.jar` en *Releases*.
+- Para una versión con nombre fijo: crea una etiqueta (por ejemplo `v3.1.0`).
+- En GitHub: *Settings → Actions → General → Workflow permissions → Read and write permissions*.
+
+---
+
+## 3. Tu primer día: lo que debes hacer
+
+Una lista corta para dejar el servidor listo:
+
+1. **Hazte operador** (o dale el permiso `sourcechat.admin` a tu cuenta). Sin eso no verás los comandos de administración.
+2. Escribe `/sourcechat` y mira el menú. Escribe `/sourcechat admin` para el **panel de administración** (encender módulos, recargar, configuración rápida…).
+3. **Cambia el idioma por defecto** si hace falta: `config.yml` → `language: default: es` (o `en`).
+4. **Pon el nombre y los enlaces de tu servidor**: en `config.yml` → `custom-placeholders` cambia el enlace de Discord y la IP. Y en `joinquit/default.yml` cambia el texto de bienvenida.
+5. **Revisa los anuncios** de la carpeta `announcements/` (traen ejemplos con intervalo corto de 120 s para que veas que funcionan; súbelo en producción).
+6. **Decide qué módulos quieres** (sección 7). Apaga los que no uses.
+7. **Prueba las bienvenidas** sin entrar y salir: `/sourcechat welcome preview`.
+8. Cada vez que edites un archivo: guarda y escribe **`/sourcechat reload`**. No hace falta reiniciar.
+
+---
+
+## 4. Cómo se editan los archivos (YAML)
+
+Toda la configuración está en archivos `.yml` (formato **YAML**). Se abren con cualquier editor de texto: Bloc de notas, Notepad++, VS Code o el editor de archivos de tu panel de hosting. **No uses Word.**
+
+### Las 8 reglas de oro del YAML
+
+1. **La sangría se hace con ESPACIOS, nunca con tabulador.** Cada nivel son 2 espacios más. Es el error número uno.
+2. Una opción se escribe `nombre: valor`. **Después de los dos puntos va un espacio.**
+3. Los textos que tienen símbolos raros (`:`, `#`, `[`, `{`, `<`, `&`…) van **entre comillas**: `"así"`.
+4. Una línea que empieza con `#` es un **comentario**: el plugin la ignora. Úsalos para tus notas.
+5. Verdadero/falso se escribe `true` o `false` (en minúscula, sin comillas).
+6. Una lista se escribe con guiones, una línea por elemento, todas con la misma sangría:
+   ```yaml
+   whitelist:
+     - youtube.com
+     - github.com
+   ```
+   o en una sola línea: `whitelist: [youtube.com, github.com]`
+7. **`yes`, `no`, `on`, `off` sin comillas se leen como verdadero/falso.** Si los usas como nombre, ponlos entre comillas: `"yes"`, `"no"`.
+8. No borres los dos puntos ni cambies el nombre de las opciones: solo cambia los **valores** (lo que va después).
+
+### Ejemplo comentado
+
+```yaml
+interval-seconds: 300      # ← número: cada cuántos segundos sale un juego
+min-players: 2             # ← número
+vote:                      # ← un "bloque": lo que va debajo (con 2 espacios más) pertenece a él
+  enabled: true            # ← verdadero/falso
+  seconds: 15
+title: "<gold>Mi menú"     # ← texto entre comillas
+```
+
+### ¿Cómo sé si me equivoqué?
+
+- Escribe `/sourcechat reload`. Si hay un error, **la consola** (o los logs del servidor) te dice **el archivo y la línea**.
+- El plugin **no se rompe**: sigue funcionando con los valores de fábrica de ese archivo.
+- Puedes comprobar tu archivo en una web validadora de YAML (busca "YAML validator").
+
+### Volver a empezar
+
+Si destrozas un archivo: **bórralo** y reinicia el servidor. Se crea otra vez con los valores de fábrica. (Los menús de `menus/` son la excepción: sin su archivo, ese menú usa su diseño de fábrica integrado.)
+
+### Recargar sin reiniciar
+
+`/sourcechat reload` vuelve a leer **todos** los archivos. Todo se aplica al instante. Lo único que pide reinicio es actualizar el `.jar` del plugin.
+
+---
+
+## 5. Cómo escribir textos con color (MiniMessage)
+
+Todos los textos del plugin usan **MiniMessage**: etiquetas entre `<` y `>`.
+
+| Quiero… | Escribo |
+|---|---|
+| Color | `<red>Hola</red>` · `<#8B5CF6>Hola</#8B5CF6>` (cualquier color hexadecimal) |
+| Negrita / cursiva / subrayado | `<bold>…</bold>` · `<italic>…</italic>` · `<underline>…</underline>` |
+| **Degradado** | `<gradient:#8B5CF6:#22D3EE>Texto</gradient>` |
+| Arcoíris | `<rainbow>Texto</rainbow>` |
+| Salto de línea | `<newline>` |
+| Texto al pasar el ratón | `<hover:show_text:'<gray>Mensaje'>Texto</hover>` |
+| Clic: ejecutar comando | `<click:run_command:'/spawn'>Texto</click>` |
+| Clic: escribir en el chat sin enviar | `<click:suggest_command:'/msg Steve '>Texto</click>` |
+| Clic: abrir enlace | `<click:open_url:'https://discord.gg/ejemplo'>Texto</click>` |
+| Clic: copiar al portapapeles | `<click:copy_to_clipboard:'play.ejemplo.net'>Texto</click>` |
+
+Colores con nombre: `black dark_blue dark_green dark_aqua dark_red dark_purple gold gray dark_gray blue green aqua red light_purple yellow white`.
+
+**Consejos**
+- Cierra lo que abras: `<red>Hola</red>`. (Si te olvidas, muchas veces funciona igual, pero cerrar es más seguro.)
+- Un texto con comillas simples dentro (`'...'`) debe ir en un valor entre comillas dobles `"..."`.
+- También se aceptan los códigos antiguos `&a`, `&l` y `&#RRGGBB` en el chat de los jugadores con permiso.
+- Generador visual de degradados: busca "MiniMessage viewer" en internet.
+
+**Variables.** Dentro de los textos puedes usar variables entre `<` `>` que el plugin reemplaza. Por ejemplo `<player>` (nombre de quien entra), `<online>` (jugadores conectados), `<displayname>` (nombre con apodo y colores), `<message>` (el mensaje), `<coins>`, `<wins>`… Cada archivo dice cuáles admite en sus comentarios.
+
+**PlaceholderAPI.** Si lo tienes instalado, en la mayoría de textos también funcionan variables como `%player_name%` de cualquier otro plugin.
+
+---
+
+## 6. Mapa de carpetas: qué archivo cambia qué
+
+Todo está en `plugins/SourceChat/`:
+
+```
+plugins/SourceChat/
+├─ config.yml            Ajustes generales: módulos, chat, canales, formatos, emojis, placeholders propios, apodos, imágenes, Discord
+├─ menu.yml              Ajustes globales de los menús (acciones de consola, cambios rápidos de textos)
+├─ sounds.yml            Sonidos de cada evento
+├─ lang/                 TEXTOS que ven los jugadores
+│   ├─ es.yml            Español
+│   └─ en.yml            Inglés  (copia uno para añadir otro idioma)
+├─ menus/                UN ARCHIVO = UN MENÚ (aquí rediseñas todos los menús)
+│   ├─ hub.yml  shop.yml  category.yml  confirm.yml  prefs.yml
+│   └─ lang.yml  games.yml  arcade.yml  admin.yml  info.yml
+├─ channels/             UN ARCHIVO = UN CANAL (trade, help, admin de ejemplo)
+├─ formats/              Formatos de chat por permiso o mundo (vip, nether de ejemplo)
+├─ announcements/        UN ARCHIVO = UN GRUPO DE ANUNCIOS (server, features, events)
+├─ joinquit/             PERFILES de bienvenida/despedida (default, vip, staff)
+├─ images/               Imágenes y GIF para las bienvenidas (logo.png, ejemplo.gif de muestra)
+├─ chatgames/
+│   ├─ games.yml         TODOS los ajustes de los minijuegos del chat
+│   ├─ arcade.yml        Ajustes del Arcade
+│   └─ words / trivia / riddles / shopping / phrases .yml   Palabras, preguntas, acertijos…
+├─ filters/              Filtros: security, advertisement, offense, client, user, punishments
+├─ cosmetics/            Los cosméticos de la tienda (uno por tipo)
+├─ quick/                Configuración rápida: deja aquí listas .txt y se convierten en cosméticos
+├─ logs/                 Registros (filters.log, actions.log)
+└─ (profiles, infractions…)  Datos de jugadores. NO los edites con el servidor encendido.
+```
+
+**Regla fácil:**
+- ¿Quieres cambiar **cómo se ve un menú**? → `menus/`
+- ¿**Qué dice** un mensaje del plugin (errores, avisos, nombres de juegos)? → `lang/`
+- ¿**Cuándo y cómo salen** los minijuegos? → `chatgames/games.yml`
+- ¿**Cómo se ve el chat**? → `config.yml` (formatos) y `formats/`
+- ¿**Qué pasa cuando alguien entra**? → `joinquit/`
+
+---
+
+## 7. Módulos: encender y apagar partes del plugin
+
+En `config.yml`, sección `modules:`. Cada módulo se puede apagar por completo; apagado **no gasta recursos**, y si uno falla se apaga solo sin romper el chat.
+
+| Módulo | Qué controla |
+|---|---|
+| `cosmetics` | Tienda de prefijos, tags, colores, mensajes y títulos |
+| `namesync` | Apodos y nombre en el tab |
+| `games` | Minijuegos del chat y Arcade |
+| `announcements` | Anuncios automáticos |
+| `discord` | Conexión con Discord (apagado de fábrica) |
+| `tokens` | `[item]`, `[inv]`, `[ender]`, `[pos]` |
+| `mentions` | `@jugador` |
+| `joinquit` | Mensajes de entrada y salida |
+| `filters` | Antispam, publicidad, ofensas, clientes, reglas propias |
+
+**Desde el juego:** `/sourcechat module <nombre> on|off|toggle` o el panel `/sourcechat admin` (cada módulo es un botón).
+
+---
+
+## 8. El chat: formatos, canales y mensajes privados
+
+### 8.1 Formato del chat
+
+Es cómo se ve cada mensaje: `Prefijo Nombre › mensaje`. Se configura en `config.yml` → `chat.formats` o en archivos de `formats/`.
+
+**Variables del formato:** `<channel>` `<prefix>` `<tag>` `<player>` `<displayname>` `<world>` `<time>` `<message>`
+
+- `<displayname>` es el nombre con apodo y colores; `<player>` es el nombre real.
+- `<channel>` es la etiqueta del canal (ej. `[Local]`).
+- `<prefix>` y `<tag>` son los cosméticos que el jugador compró.
+
+**Cómo se elige el formato:** se usa el de **mayor prioridad** que cumpla el **permiso** y el **mundo** del jugador.
+
+**Crear un formato nuevo** (ej. para donadores): crea `formats/donador.yml`:
+```yaml
+permission: "sourcechat.format.vip"    # quien tenga este permiso lo usa ("" = todos)
+priority: 20                           # el número más alto gana
+worlds: []                             # [] = todos los mundos; o ["world_nether"]
+format: "<channel><prefix><tag><gold>★</gold> <yellow><displayname></yellow> <dark_gray>›</dark_gray> <white><message>"
+```
+Guarda y `/sourcechat reload`. Ahora los jugadores con el permiso `sourcechat.format.vip` (dalo con tu plugin de permisos, por ejemplo LuckPerms) verán ese formato.
+
+También funcionan `hover` (texto al pasar el ratón) y `click` (clic para escribir por privado) como en los ejemplos de fábrica.
+
+### 8.2 Canales
+
+Un canal es un "chat" separado. De fábrica:
+
+| Canal | Quién lo ve | Cómo se usa |
+|---|---|---|
+| `global` | Todos | Chat normal |
+| `local` | Solo jugadores a 100 bloques | Escribe `!hola` o `/channel local` |
+| `staff` | Solo quien tenga `sourcechat.staffchat` | Escribe `#hola`, `/staffchat` o `/staffchat hola` |
+| `trade` | Todos (con espera de 15 s) | `$vendo diamantes` o `/channel trade` |
+| `help`, `admin` | Ejemplos en `channels/` | — |
+
+- `/channel <id>` cambia tu canal. `/channel` sin nada te dice cuál es tu canal actual y cuáles hay.
+- Con el **atajo** (el símbolo `!`, `#`, `$`…) escribes en ese canal solo ese mensaje sin cambiar de canal.
+
+**Crear un canal nuevo:** crea `channels/ventas.yml` (el nombre del archivo es el id del canal):
+```yaml
+display: "<dark_gray>[<gold>Ventas</gold>]</dark_gray> "   # etiqueta que se ve en <channel>
+shortcut: "$"                # atajo para escribir sin cambiar de canal
+permission: ""               # permiso para ver y escribir ("" = cualquiera)
+radius: -1                   # -1 = sin límite de distancia; 100 = solo a 100 bloques
+world-only: false            # true = solo quienes están en el mismo mundo
+worlds: []                   # [] = todos los mundos
+cooldown: 15                 # segundos que debe esperar cada jugador entre mensajes de este canal
+# format: ""                 # formato propio de este canal (opcional)
+```
+También puedes declarar canales dentro de `config.yml` → `channels.list`. Si el mismo id está en ambos sitios, gana el archivo de `channels/`.
+
+`channels.default` es el canal donde empieza cada jugador.
+
+### 8.3 Mensajes privados
+
+| Comando | Qué hace |
+|---|---|
+| `/msg <jugador> <mensaje>` (alias `/m`, `/w`, `/tell`) | Mensaje privado |
+| `/r <mensaje>` | Responde al último que te escribió |
+| `/conv <jugador>` | **Conversación automática:** todo lo que escribas va por privado a esa persona. `/conv off` para salir |
+| `/ignore <jugador>` | Dejas de ver sus mensajes (repite para quitarlo) |
+| `/togglemsg` | Activa o desactiva recibir privados |
+| `/helpop <mensaje>` | Pide ayuda al staff (espera configurable: `helpop.cooldown-seconds`) |
+
+El staff con `sourcechat.spy` puede **espiar** canales restringidos y privados con `/chatspy`; `/chatspy commands` espía comandos (permiso `sourcechat.spy.commands`; los comandos de contraseña como `/login` nunca se muestran).
+
+### 8.4 Otros ajustes de `config.yml → chat`
+
+| Opción | Qué hace |
+|---|---|
+| `cooldown-ms` | Milisegundos mínimos entre mensajes de un jugador (1200 = 1,2 s) |
+| `block-duplicates` | Bloquea repetir el mismo mensaje |
+| `caps.min-letters` / `caps.percent` | Anti-mayúsculas: si un mensaje de 8+ letras tiene más del 70 % en mayúsculas, se baja a minúsculas |
+| `anti-link` | Bloquea enlaces (con `whitelist` de dominios permitidos) |
+| `anti-flood.max-repeat` | `holaaaaaaa` → `holaaaa` (0 = desactivado) |
+| `blocked-words` | Palabras prohibidas (expresiones regulares) |
+| `log-size` | Cuántos mensajes recientes se guardan para `/sourcechat chatlog` y el borrado |
+
+> Los filtros avanzados (publicidad disfrazada, insultos con trucos, puntos de infracción) están en `filters/` (sección 10).
+
+---
+
+## 9. Cosas interactivas del chat
+
+### 9.1 Tokens: `[item]`, `[inv]`, `[ender]`, `[pos]`
+
+Los jugadores escriben estas palabras en el chat y se transforman en algo clicable:
+
+| Escribe | Muestra |
+|---|---|
+| `[item]` | El objeto que llevas en la mano (con su nombre, encantamientos…). Al pasar el ratón se ve; al hacer clic se abre una **vista de solo lectura** |
+| `[inv]` | Tu inventario (vista de solo lectura) |
+| `[ender]` | Tu cofre de Ender (solo lectura) |
+| `[pos]` | Tus coordenadas; al hacer clic se **copian** |
+
+Permisos: `sourcechat.token.item`, `.inv`, `.ender`, `.pos` (dados a todos de fábrica). Se apagan todos con `modules.tokens: false`. Quien ve la vista **no puede llevarse nada**: es una copia. Las copias se guardan `tokens.snapshot-minutes` minutos (10 de fábrica).
+
+### 9.2 Menciones `@jugador`
+
+Escribe `@Steve` y Steve recibe un aviso con sonido y barra de acción; el nombre sale resaltado. En `config.yml` → `mentions:` cambias el `color` y el `sound`. Cada jugador puede desactivarlo en su menú de preferencias.
+
+### 9.3 Emojis
+
+En `config.yml` → `emojis:`. Cada línea es `":nombre:": "símbolo"`. Escribir `:heart:` pone ❤. Añade los tuyos:
+```yaml
+emojis:
+  ":corona:": "♛"
+```
+Permiso: `sourcechat.emoji` (dado a todos de fábrica).
+
+### 9.4 Placeholders propios clicables
+
+Palabras mágicas que se convierten en un texto con ayuda y clic. Ya vienen `[discord]`, `[ip]` y `[spawn]`. Crea otros en `config.yml` → `custom-placeholders`:
+```yaml
+custom-placeholders:
+  tienda:
+    trigger: "[tienda]"                          # lo que escribe el jugador
+    text: "<gold><bold>[Tienda]</bold></gold>"   # cómo se ve
+    hover: "<gray>Click para abrir la tienda"    # texto al pasar el ratón
+    click:
+      action: run_command                        # open_url | run_command | suggest_command | copy_to_clipboard
+      value: "/shop"
+```
+
+### 9.5 Borrar mensajes
+
+El staff con `sourcechat.delete` ve un botón **[✖]** al final de cada mensaje; con un clic se borra para todos. También: `/sourcechat delmsg <id|jugador>`. Modo configurable en `chat.delete.mode` (`auto`, `resend`, `signature`; déjalo en `auto`).
+
+---
+
+## 10. Moderación y filtros
+
+### 10.1 Comandos de moderación
+
+| Comando | Qué hace |
+|---|---|
+| `/mute <jugador> [tiempo] [motivo]` | Silencia. Tiempo: `10m`, `1h30m`, `2d`, `perm`. Sigue silenciado aunque se reinicie el servidor |
+| `/unmute <jugador>` | Quita el silencio |
+| `/channelmute <jugador> <canal> [tiempo\|perm]` | Silencia solo en un canal |
+| `/channelunmute <jugador> <canal>` | Lo quita |
+| `/clearchat` (`/cc`) | Limpia el chat de todos |
+| `/lockchat` | Bloquea o desbloquea el chat |
+| `/slowmode <segundos\|off>` | Modo lento global |
+| `/broadcast <mensaje>` (`/bc`) | Aviso a todo el servidor |
+| `/chatspy` | Espiar canales y privados |
+| `/sourcechat chatlog [jugador] [n]` | Últimos mensajes con su id |
+| `/sourcechat actions` | Registro de acciones de moderación (también en `logs/actions.log`) |
+
+Permiso para todo esto: `sourcechat.mod`. Los permisos `sourcechat.bypass.*` permiten saltarse filtros, bloqueo, etc.
+
+### 10.2 Filtros (carpeta `filters/`)
+
+Cada archivo es un **módulo de filtro**. Se activa con `enabled: true`.
+
+| Archivo | Qué detecta |
+|---|---|
+| `security.yml` | Exploits (Log4Shell/JNDI), caracteres invisibles o de control, etiquetas MiniMessage y placeholders escritos por jugadores, comandos prohibidos (`op`, `stop`, etc. para quien no tenga permiso) |
+| `advertisement.yml` | IPs y dominios, incluso disfrazados: `play . ejemplo . com`, `ejemplo(dot)com`, "ejemplo punto com". Tiene lista blanca (`whitelist`) |
+| `offense.yml` | Insultos, tolerando símbolos, letras repetidas y trucos tipo `1d10t4`. Lista de palabras editable (`words:`) |
+| `client.yml` | Spam típico de clientes tramposos y bots |
+| `user.yml` | Comportamiento: largo máximo, exceso de símbolos, mensajes muy parecidos, demasiados mensajes seguidos, spam de comandos |
+| `punishments.yml` | Puntos de infracción y castigos escalonados |
+
+**Cómo funcionan los puntos:** cada vez que un filtro bloquea algo, el jugador suma puntos (`points:`). Los puntos **bajan solos** con el tiempo (`decay-per-minute`). Al llegar a ciertos totales se aplican castigos, en `punishments.yml`:
+
+```yaml
+thresholds:
+  - points: 6
+    actions: ["warn"]                 # aviso
+  - points: 12
+    actions: ["mute:2m", "warn"]      # silencio de 2 minutos
+  - points: 25
+    actions: ["mute:15m"]
+  - points: 50
+    actions: ["kick"]                 # expulsión
+```
+Acciones posibles: `warn`, `mute:<duración>`, `kick`, `command:<comando de consola con %player%>`.
+
+**Reglas propias** (en `rules:` de cualquier filtro):
+```yaml
+rules:
+  no-spoilers:
+    regex: "\\bspoiler\\b"     # la palabra a buscar (expresión regular; si no sabes, escribe la palabra tal cual)
+    action: replace            # block = bloquea · replace = censura con *** · warn = solo avisa
+    replace: "***"
+    points: 1
+    alert: true                # avisa al staff
+    # message: "<red>No hagas spoilers"
+    # commands: ["kick %player% Spoilers"]
+    # whitelist: ["spoiler alert"]
+```
+Por seguridad, las expresiones regulares demasiado largas o peligrosas se rechazan.
+
+**Comandos de filtros:** `/sourcechat filter toggle <módulo>` · `reload` · `log [jugador]` · `points <jugador>` · `clear <jugador>` · `test <texto>` (prueba un texto sin enviarlo). Los avisos al staff los ven quienes tengan `sourcechat.alerts`.
+
+> Los filtros protegen el chat, los comandos, carteles, libros, yunque y autocompletado. No pueden interceptar mensajes que otros plugins envíen por su cuenta.
+
+---
+
+## 11. Anuncios automáticos
+
+Cada archivo de `announcements/` es un **grupo** de anuncios que salen en rotación. Vienen tres de ejemplo: `server.yml`, `features.yml`, `events.yml`.
+
+```yaml
+group:
+  enabled: true
+  interval: 120          # segundos entre anuncios de este grupo
+  start-delay: 20        # segundos de espera tras arrancar el servidor
+  random: false          # false = en orden · true = aleatorio
+  min-players: 1         # jugadores mínimos para que salgan
+  category: info         # los jugadores pueden silenciar la categoría: /sourcechat notify info
+  permission: ""         # "" = todos · "!permiso" = solo quien NO lo tiene
+  worlds: []             # [] = todos los mundos
+
+messages:
+  bienvenida:                       # nombre del anuncio (el que quieras)
+    priority: 10                    # más alto = sale antes / más a menudo
+    chat:                           # líneas en el chat
+      - "<gradient:#8B5CF6:#22D3EE><bold>¿Nuevo aquí?</bold></gradient> <gray>Escribe /sourcechat"
+    title: "..."                    # (opcionales) título, actionbar, bossbar, sound, commands
+    actionbar: "<aqua>Hay <online> jugadores"
+    sound: "block.note_block.harp 0.6 1.2"
+```
+Cada anuncio puede combinar **chat, title, actionbar, bossbar, sound y commands**. Para crear otro grupo, **copia un archivo** de la carpeta y cámbiale el nombre.
+
+**Comandos:** `/announce list` · `now <id>` · `send <tipo> <texto>` · `add <id> <tipo> <texto>` · `remove <id>` · `toggle <id>` · `interval <seg>` · `random on|off` · `on|off` · `reload`. Tipos: `chat`, `actionbar`, `title`, `bossbar`; para varias líneas sepáralas con `||`. Permiso: `sourcechat.announce`.
+
+Cada jugador puede silenciar una categoría con `/sourcechat notify <categoría>` (por ejemplo para no ver consejos).
+
+---
+
+## 12. Bienvenidas y despedidas
+
+Cada archivo de `joinquit/` es un **perfil**. Se usa el de **mayor `priority`** cuyo `permission` tenga el jugador. Vienen tres:
+
+| Perfil | Para quién |
+|---|---|
+| `default.yml` | Todos (permiso vacío, prioridad 0) |
+| `vip.yml` | Quien tenga `sourcechat.welcome.vip` |
+| `staff.yml` | Quien tenga `sourcechat.welcome.staff` (prioridad 100) |
+
+**Crear otro perfil:** copia `default.yml` como `donador.yml`, cambia `permission:` por tu permiso y sube `priority:`.
+
+### 12.1 Qué se puede mostrar al entrar (`join:`)
+
+| Opción | Qué es |
+|---|---|
+| `messages` | Mensajes para todos (se elige uno al azar). Si el jugador compró un mensaje de entrada en la tienda, ese tiene prioridad |
+| `first-messages` | Mensaje especial la **primera vez** que entra en el servidor |
+| `private` | Líneas solo para quien entra |
+| `title` | Título grande en pantalla (`title`, `subtitle`, `fade-in`, `stay`, `fade-out` en ticks) |
+| `actionbar` | Texto sobre la barra de objetos |
+| `bossbar` | Barra de jefe temporal (`color`, `overlay`, `seconds`) |
+| `sound` | Sonido |
+| `commands` | Comandos de consola al entrar (ej. `"give %player% bread 5"`) |
+| `image` | **Imagen junto al mensaje** (ver abajo) |
+
+Y en `quit:` los mensajes al salir (`messages`, `sound`).
+
+Variables: `<player>`, `<displayname>`, `<online>`.
+
+### 12.2 Imagen junto al mensaje: cabeza, logo o GIF
+
+Dibuja una imagen con **bloques de color en el chat** (no hace falta ningún mod ni resource pack) y pone tu texto **al lado**. De fábrica sale la **cara del jugador** a la izquierda y un mensaje con tu degradado a la derecha.
+
+```yaml
+join:
+  image:
+    enabled: true
+    source: player        # player | file | url
+    hat: true             # incluir el pelo/sombrero de la skin
+    width: 8              # ancho en bloques (2-48)
+    height: 8             # alto en líneas (0 = automático)
+    position: left        # left (imagen a la izquierda) | right
+    gap: 2                # espacios entre imagen y texto (0-8)
+    show-to: everyone     # everyone = todo el servidor · self = solo quien entra
+    text:                 # una línea de texto por cada fila de la imagen
+      - ""
+      - "<gradient:#8B5CF6:#22D3EE><bold>¡BIENVENIDO!</bold></gradient>"
+      - "<gray>Hola, <white><player></white>"
+      - "<dark_gray>Hay <white><online></white><dark_gray> jugadores en línea"
+```
+
+| Opción | Explicación |
+|---|---|
+| `source: player` | La **skin** de quien entra (cara 8×8). Funciona con premium y, vía `images.player-provider`, con no premium |
+| `source: file` + `value: "logo.png"` | Un archivo de la carpeta `images/` (PNG, JPG o GIF). Ya vienen `logo.png` y `ejemplo.gif` |
+| `source: url` + `value: "https://…/imagen.png"` | Una imagen de internet (solo si `images.allow-urls: true`) |
+| `frame` | Solo para GIF: `first` (primer fotograma), `random` (uno al azar cada vez), o un número (el fotograma nº N) |
+| `character` | Carácter para dibujar cada bloque (de fábrica `█`) |
+| `transparent-color` | Color de las zonas transparentes (ej. `"#1E1E1E"`) |
+| `text-offset` | Líneas vacías al principio del texto para bajarlo y centrarlo con la imagen (0-30) |
+
+**Imágenes rectangulares (logo):** pon `height: 0` y `width: 16` (o más), y `text-offset` para centrar el texto.
+
+**Cómo añadir tu propio logo:**
+1. Copia tu `.png` a `plugins/SourceChat/images/` (por ejemplo `miserver.png`).
+2. En el perfil: `source: file` y `value: "miserver.png"`.
+3. `/sourcechat reload` y prueba con `/sourcechat welcome preview`.
+
+**Ajustes globales** (`config.yml` → `images:`): `enabled`, `allow-urls`, `player-provider`, `cache-minutes`, `timeout-ms`, `max-kb`, `pad-ratio` (si el texto sin imagen se desalinea), `char-aspect`.
+
+**Importante:**
+- El chat de Minecraft **no puede animar**: un GIF sale como imagen **fija**.
+- Es un dibujo hecho de bloques de color: una foto real pierde detalle; los logos simples y las caras se ven mejor.
+- La imagen se descarga **en segundo plano**, no congela el servidor. Si falla o tarda más de `timeout-ms`, se envía el mensaje normal sin imagen.
+- La alineación texto/imagen puede variar un poco según el resource pack o el cliente.
+
+### 12.3 Probar sin entrar y salir
+
+- `/sourcechat welcome list` — lista los perfiles cargados.
+- `/sourcechat welcome preview [perfil]` — te muestra a ti cómo se vería.
+
+---
+
+## 13. Menús
+
+### 13.1 Idea general
+
+**Cada menú del plugin es un archivo de la carpeta `menus/`.** Los editas, guardas y haces `/sourcechat reload`. Si cometes un error, la consola te avisa y el menú usa su diseño de fábrica. Si borras el archivo de un menú, ese menú usa su diseño de fábrica.
+
+Menús incluidos:
+
+| Archivo | Menú |
+|---|---|
+| `hub.yml` | Menú principal (`/sourcechat`) |
+| `shop.yml` | Tienda de cosméticos |
+| `category.yml` | Lista de cosméticos de un tipo |
+| `confirm.yml` | Confirmar compra |
+| `prefs.yml` | Preferencias del jugador (menciones, sonidos, privados…) |
+| `lang.yml` | Selector de idioma con banderas |
+| `games.yml` | Games Hub (minijuegos) |
+| `arcade.yml` | Arcade |
+| `admin.yml` | Panel de administración |
+| `info.yml` | Información |
+
+Ver lista cargada: `/sourcechat menus`. Abrir uno: `/sourcechat menu <nombre>`.
+
+### 13.2 Qué puedes cambiar de un menú
+
+**Ajustes del menú (arriba del archivo):**
+
+| Opción | Qué hace |
+|---|---|
+| `title` | Título. MiniMessage o `lang:clave` para un texto traducible |
+| `type` | **Forma del inventario** (ver tabla abajo) |
+| `rows` | Filas, de 1 a 6 (solo para `type: CHEST`) |
+| `background` | Material que rellena los huecos vacíos (ej. `GRAY_STAINED_GLASS_PANE`; `""` = sin relleno) |
+| `border` | Material del marco exterior (cofres de 3+ filas) |
+| `open-sound` | Sonido al abrir: `"entity.experience_orb.pickup 1 1.2"` (sonido, volumen, tono) |
+| `permission` | Permiso para abrir el menú (vacío = todos) |
+| `open-command` | Comandos que abren este menú, sin barra: `[tienda, vip]`. Solo funcionan si ese comando **no existe ya** en el servidor (para no tapar otros plugins; por ejemplo `/shop` ya lo usa Source Chat) |
+
+**Tipos de inventario (`type`):**
+
+| Tipo | Forma | Huecos |
+|---|---|---|
+| `CHEST` (de fábrica) | Cofre | 9 × `rows` (9 a 54) |
+| `HOPPER` | Tolva | 5 (slots 0-4) |
+| `DROPPER` / `DISPENSER` | Lanzador / dispensador | 9 (3×3) |
+| `WORKBENCH` | Mesa de crafteo | 10 |
+| `ANVIL`, `FURNACE`, `BARREL`, `SHULKER_BOX`, `ENDER_CHEST`, `ENCHANTING`, `GRINDSTONE`, `LOOM`, `STONECUTTER`… | Otros | Tamaño fijo del tipo |
+
+También valen nombres en español: `COFRE`, `TOLVA`, `DISPENSADOR`, `LANZADOR`, `HORNO`, `YUNQUE`. Si el tipo no existe o no sirve, se usa `CHEST` y la consola avisa.
+Estos tipos **solo sirven como pantalla de botones**: una mesa de crafteo no craftea, un yunque no repara; los ítems no se pueden sacar.
+
+**Cada botón (dentro de `items:`)** — el nombre del bloque es el **id** del botón:
+
+| Opción | Qué hace |
+|---|---|
+| `slot` / `slots` | **Posición.** Se cuenta desde 0 arriba a la izquierda. Varias: `slots: [10, 12, "14-16"]` |
+| `material` | Ítem (`DIAMOND`, `PLAYER_HEAD`…). Lista: minecraft.wiki/w/Java_Edition_data_values |
+| `amount` | Cantidad (1-64) |
+| `name` / `lore` | Nombre y descripción (MiniMessage). `lang:clave` para texto traducible |
+| `glow` | `true` = brillo de encantamiento |
+| `model-data` | Número de CustomModelData (resource packs) |
+| `head` | `self` = tu cabeza · o textura base64 de una cabeza personalizada |
+| `enabled` | `false` = el botón no aparece (sin borrarlo) |
+| `view-permission` | Quien no tenga este permiso **no ve** el botón |
+| `click-permission` | Permiso para **pulsarlo** (se vuelve a comprobar al hacer clic) |
+| `conditions` | Lista de condiciones (abajo) |
+| `sound` | Sonido al pulsar |
+| `actions` / `left-actions` / `right-actions` | Qué ocurre al pulsar |
+
+**Posiciones en un cofre** (para saber qué número poner en `slot`):
+```
+fila 1:   0  1  2  3  4  5  6  7  8
+fila 2:   9 10 11 12 13 14 15 16 17
+fila 3:  18 19 20 21 22 23 24 25 26
+fila 4:  27 28 29 30 31 32 33 34 35
+fila 5:  36 37 38 39 40 41 42 43 44
+fila 6:  45 46 47 48 49 50 51 52 53
+```
+Un menú de 3 filas llega hasta el 26; de 6 filas, hasta el 53. Si pones un slot que no cabe, la consola te avisa.
+
+**Condiciones (`conditions`):** `"permission:x"`, `"!permission:x"`, `"module:games"`, `"world:nombre"`, `"!world:nombre"`, `"pref:sounds"`, `"coins:100"`, `"wins:10"`.
+
+**Acciones** (solo existen estas; no se puede ejecutar nada raro):
+
+| Acción | Qué hace |
+|---|---|
+| `[close]` | Cierra el menú |
+| `[menu] nombre` | Abre otro menú |
+| `[message] texto` | Envía un mensaje al jugador |
+| `[actionbar] texto` | Texto en la barra de acción |
+| `[sound] sonido volumen tono` | Reproduce un sonido |
+| `[command] comando` | El **jugador** ejecuta un comando (sin barra) |
+| `[console] comando` | La **consola** ejecuta un comando. **Desactivado de fábrica**: requiere `allow-console-actions: true` en `menu.yml`. Usa `%player%` para el jugador |
+| `[nick]`, `[nickreset]` | Cambiar o quitar apodo |
+| `[help]`, `[refresh]` | Ayuda / refrescar |
+| `[toggle] mentions\|sounds\|messages\|chat` | Alterna una preferencia |
+| `[lang] es\|en` | Cambia el idioma |
+
+Variables en los textos de menús: `<player>` `<coins>` `<wins>` `<points>` `<streak>` `<online>` `<language>`.
+
+### 13.3 Botones de fábrica vs. botones tuyos
+
+- Los botones que **ya vienen** en un archivo (por ejemplo `shop` en `hub.yml`) ya saben qué hacer. Para ellos solo cambia `slot`, `material`, `name`, `lore` o `enabled`.
+- Si añades un botón con un **id nuevo**, es un botón tuyo y necesita `actions` para hacer algo.
+
+### 13.4 Ejemplo: mover y cambiar un botón
+
+En `menus/hub.yml`, para mover la tienda al slot 22 y darle otro aspecto:
+```yaml
+items:
+  shop:
+    slot: 22
+    material: DIAMOND
+    name: "<gold><bold>Tienda VIP"
+    lore:
+      - "<gray>Compra prefijos y colores"
+```
+
+### 13.5 Ejemplo: crear un menú nuevo desde cero
+
+Crea `menus/vip.yml`:
+```yaml
+title: "<gradient:#F59E0B:#F43F5E><bold>Zona VIP</bold></gradient>"
+type: HOPPER                     # tolva: 5 huecos (slots 0 a 4)
+open-command: [vip]              # ahora /vip abre este menú
+background: GRAY_STAINED_GLASS_PANE
+open-sound: "block.ender_chest.open 0.5 1.4"
+items:
+  kit:
+    slot: 1
+    material: DIAMOND
+    name: "<aqua>Kit VIP"
+    lore: ["<gray>Solo para VIP"]
+    click-permission: "servidor.vip"
+    actions:
+      - "[command] kit vip"
+      - "[sound] entity.player.levelup 1 1.2"
+      - "[close]"
+  tienda:
+    slot: 3
+    material: GOLD_INGOT
+    name: "<gold>Ir a la tienda"
+    actions: ["[menu] shop"]
+```
+`/sourcechat reload` y abre con `/vip` (si ningún otro plugin usa ese comando) o con `/sourcechat menu vip`.
+
+### 13.6 Notas importantes
+
+- **`menus/` gana sobre `menu.yml`.** `menu.yml` es el formato antiguo (3.0) y sigue funcionando; si defines el mismo menú en ambos sitios, vale el de `menus/`.
+- `menu.yml` también tiene `overrides:` para cambiar textos y materiales de los menús integrados por clave (`menu-*` de `lang/`), útil para retoques rápidos.
+- Los botones **ocultos no son seguridad**: por eso `click-permission` se vuelve a comprobar al pulsar. Para cosas sensibles ponlo siempre.
+- Los clics en menús **nunca dejan sacar ítems**.
+
+---
+
+## 14. Minijuegos del chat
+
+### 14.1 Cómo funcionan
+
+Cada cierto tiempo (`interval-seconds`, 300 s de fábrica) y si hay jugadores suficientes (`min-players`), el plugin lanza un juego en el chat. **Quien responda primero gana monedas.** Los ganadores acumulan **victorias, puntos y rachas**.
+
+De fábrica, antes de lanzar uno se hace una **votación** de 15 segundos con 3 opciones (`/chatgame vote 1-3`).
+
+**Todo se configura en `chatgames/games.yml`.** Está comentado paso a paso. Después de editar: `/sourcechat reload`.
+
+### 14.2 Los 19 juegos
+
+| Id | Cómo se juega |
+|---|---|
+| `math` | Resolver una operación: `12 + 7 = ?` |
+| `unscramble` | Ordenar letras: `ecreepr` → creeper |
+| `type` | Escribir primero un código al azar |
+| `trivia` | Preguntas de `trivia.yml` |
+| `reverse` | Escribir la palabra al revés |
+| `missing` | Adivinar la letra que falta: `cre_per` |
+| `item` | Ordenar las letras del nombre de un ítem de Minecraft |
+| `roman` | Convertir un número romano |
+| `binary` | Convertir binario a decimal |
+| `vowels` | Contar las vocales de una palabra |
+| `guess` | Adivinar un número (con pistas "más alto / más bajo") |
+| `sort` | Ordenar números de menor a mayor |
+| `algebra` | Resolver una ecuación: `3x + 5 = 20` |
+| `reaction` | Escribir una frase exacta lo más rápido posible (`phrases.yml`) |
+| `clue` | Acertijos de `riddles.yml` |
+| `shopping` | Memorizar una lista de objetos y responder por uno |
+| `click` | Gana quien pulse primero un botón en el chat |
+| `hover` | La respuesta está escondida al pasar el ratón por `[?]` |
+| `action` | Retos: romper, colocar, matar o agacharse N veces |
+
+Además hay **fiestas de chat** para el staff: `/chatgame party hotpotato` (patata caliente) y `/chatgame party chairs` (sillas musicales).
+
+### 14.3 Ajustes generales (`games.yml`)
+
+```yaml
+interval-seconds: 300        # cada cuánto sale un juego solo (mínimo 30)
+min-players: 2               # jugadores en línea necesarios
+answer-seconds: 30           # tiempo de respuesta general
+default-difficulty: normal   # easy | normal | hard
+hub-cooldown-seconds: 120    # espera entre partidas lanzadas desde el menú
+
+vote:
+  enabled: true              # true = se vota entre 3 juegos antes de lanzar
+  seconds: 15
+
+difficulties:                # lo que vale cada dificultad
+  easy:   { reward-multiplier: 1.0, answer-seconds: 40 }
+  normal: { reward-multiplier: 1.5, answer-seconds: 30 }
+  hard:   { reward-multiplier: 2.5, answer-seconds: 20 }
+```
+
+### 14.4 Recompensas
+
+```yaml
+rewards:
+  coins: 25                  # monedas base por victoria (0 = no dar monedas)
+  commands: []               # comandos de consola al ganar; %player% = el ganador. Ej: "give %player% diamond 1"
+  by-difficulty:             # comandos extra según la dificultad
+    easy:   { commands: [] }
+    normal: { commands: [] }
+    hard:   { commands: ["give %player% emerald 2"] }
+  milestones:                # comandos al llegar a N victorias en total
+    10: ["give %player% emerald 5"]
+    50: []
+```
+**Fórmula:** monedas finales = `coins` × multiplicador de dificultad × bonus de racha × booster × `reward-multiplier` del juego.
+
+- Las monedas se pagan por **Vault** si lo tienes; si no, con las **monedas internas** del plugin (`/coins`).
+- **Racha:** ganar varios juegos seguidos aumenta la recompensa (`streak.bonus-per-win`: +10 % por victoria seguida; tope `max-bonus`; si pasan `window-minutes` sin ganar, vuelve a 1).
+- **Desafíos:** `challenges.daily` y `challenges.weekly` (ej. "gana 3 juegos hoy → 100 monedas"), se cobran solos.
+- **Booster:** `/chatgame booster <jugador|all> <multiplicador 1-10> <duración>` (ej. `2 1h`).
+
+### 14.5 Configurar cada juego (`kinds:`)
+
+Opciones que sirven para **cualquier juego**:
+
+| Opción | Qué hace |
+|---|---|
+| `enabled` | `true` / `false`: enciende o apaga el juego |
+| `weight` | Probabilidad relativa. Un juego con `20` sale el doble que uno con `10`. `0` = nunca solo (el staff aún puede lanzarlo a mano) |
+| `answer-seconds` | Tiempo propio de este juego |
+| `coins` | Monedas base propias de este juego |
+| `reward-multiplier` | Multiplica la recompensa de este juego (2.0 = el doble) |
+| `commands` | Comandos de consola extra solo para este juego |
+
+**Por dificultad:** casi todos los números se pueden poner distintos en `easy`, `normal` y `hard`. Lo que no pongas usa el valor general del juego, y si tampoco está, el de fábrica:
+
+```yaml
+kinds:
+  math:
+    enabled: true
+    weight: 25                          # sale más a menudo
+    easy:   { operations: [add, sub] }
+    hard:   { a-max: 200, b-max: 30, operations: [add, sub, mul] }
+  type:
+    length: 8                           # largo del código (3-20)
+  guess:
+    max: 100                            # número máximo (5-999)
+  action:
+    actions: [break, place, sneak]      # quita "kill" si no hay mobs
+    break: 15                           # cuántos bloques romper (1-500)
+  shopping:
+    items: 6                            # cuántos objetos se muestran (2-12)
+    memorize-seconds: 7
+```
+Opciones propias de cada juego: `math` (`operations`, `a-min/a-max`, `b-min/b-max`), `type` (`length`), `roman` (`max`), `binary` (`max`), `guess` (`max`), `sort` (`count`), `algebra` (`x-max`, `a-max`, `b-max`, `subtraction`), `shopping` (`items`, `memorize-seconds`), `action` (`actions`, `break`, `place`, `kill`, `sneak`). Los demás solo usan las opciones generales. El archivo trae todas comentadas.
+
+### 14.6 Fiestas de chat
+
+```yaml
+party:
+  min-players: 3       # jugadores necesarios
+  join-seconds: 25     # tiempo para apuntarse
+  pass-seconds: 6      # patata caliente: segundos entre cada explosión
+  sit-seconds: 4       # sillas musicales: segundos para sentarse
+  reward: 150          # monedas para el ganador
+```
+
+### 14.7 Tus propias palabras, preguntas y acertijos
+
+| Archivo | Se usa en | Formato |
+|---|---|---|
+| `words.yml` | unscramble, reverse, missing, vowels, guess | Lista `words:` con una palabra por línea |
+| `trivia.yml` | trivia | `- { q: "¿Pregunta?", a: "respuesta1\|respuesta2" }` |
+| `riddles.yml` | clue | igual que trivia |
+| `shopping.yml` | shopping | Lista `items:` |
+| `phrases.yml` | reaction | Lista `phrases:` |
+
+Para respuestas alternativas separa con `|` (en trivia: `a: "lobo|wolf"`). Añade las tuyas siguiendo el mismo formato y `/sourcechat reload`.
+
+### 14.8 Nombres y textos de los juegos
+
+Lo que los jugadores **leen** (anuncios, "¡Ganó!", nombres de juegos, descripciones) está en `lang/es.yml` y `lang/en.yml`. Cámbialo allí (sección 18).
+
+### 14.9 Comandos de minijuegos
+
+| Comando | Quién | Qué hace |
+|---|---|---|
+| `/chatgame hub` | Todos | Abre el Games Hub (menú) |
+| `/chatgame top` | Todos | Ranking de victorias |
+| `/chatgame stats` | Todos | Tus estadísticas |
+| `/chatgame types` | Todos | Juegos disponibles |
+| `/chatgame vote <n>` | Todos | Votar el siguiente juego |
+| `/chatgame arcade` | Todos | Abre el Arcade |
+| `/chatgame start [juego\|random] [dificultad]` | Admin | Lanza un juego ahora |
+| `/chatgame startvote` | Admin | Inicia una votación |
+| `/chatgame stop` | Admin | Detiene el juego actual |
+| `/chatgame party hotpotato\|chairs` | Admin | Fiesta de chat |
+| `/chatgame booster …` | Admin | Multiplicador de recompensas |
+
+Alias: `/cg`. Variables útiles para otros plugins: `%sourcechat_wins%`, `%sourcechat_game_active%`.
+
+---
+
+## 15. El Arcade
+
+Juegos que se juegan **dentro de un menú**: se abre con `/chatgame arcade` o desde el Games Hub. Permiso: `sourcechat.arcade` (de fábrica, todos). Se configura en **`chatgames/arcade.yml`**.
+
+### 15.1 Los 11 juegos
+
+| Juego | Tipo | Descripción |
+|---|---|---|
+| `memory` | Recompensa fija | Encuentra las parejas |
+| `lights` | Recompensa fija | Apaga todas las luces |
+| `slide` | Recompensa fija | Puzzle deslizante |
+| `colors` | Recompensa fija | Ordena los colores del arcoíris |
+| `mole` | Recompensa fija | Golpea los topos |
+| `pattern` | Recompensa fija | Repite el patrón de colores |
+| `reaction` | Recompensa fija | Pulsa a tiempo (3 rondas) |
+| `gift` | Recompensa fija | Regalo sorpresa: eliges una caja de 9 |
+| `slots` | **Con apuesta** | Tragaperras de 3 rodillos |
+| `roulette` | **Con apuesta** | Ruleta europea (0-36) |
+| `blackjack` | **Con apuesta** | Blackjack, paga 3:2 |
+
+### 15.2 Ajustes generales
+
+```yaml
+enabled: true                    # false = apaga todo el Arcade
+daily-cap-coins: 2000            # tope diario de monedas ganadas en juegos SIN apuesta (0 = sin tope)
+bets: [10, 50, 100, 500, 1000]   # apuestas que se pueden elegir
+board-background: BLACK_STAINED_GLASS_PANE   # relleno del tablero ("none" = sin relleno)
+icons:                           # material del icono de cada juego en el menú
+  memory: ENDER_EYE
+  slots: GOLD_INGOT
+```
+
+### 15.3 Cada juego
+
+Todos los juegos tienen `enabled`, `reward` (monedas base) y `cooldown` (segundos entre partidas del mismo jugador). Además:
+
+| Juego | Ajustes extra (rango) |
+|---|---|
+| `memory` | `pairs` (2-10) |
+| `lights` | `size` (2-5) |
+| `slide` | `shuffle-moves` (2-500) |
+| `colors` | `colors` (3-9) |
+| `mole` | `hits` (1-100), `speed-ticks` (4-80; menos = más rápido) |
+| `pattern` | `length` (2-14) |
+| `reaction` | `limit-ms` (200-5000) |
+| `gift` | `prizes`: exactamente **9** multiplicadores (0 = caja vacía) |
+
+Se pueden poner **una vez** (valen para las 3 dificultades) o **por dificultad**:
+```yaml
+games:
+  memory:
+    reward: 40
+    easy: { pairs: 4 }
+    hard: { pairs: 12 }
+```
+
+### 15.4 Juegos con apuesta (¡cuidado con la economía!)
+
+```yaml
+slots:
+  weights: [30, 25, 20, 14, 8, 3]            # probabilidad de cada símbolo (exactamente 6 números)
+  multipliers: [6, 10, 16, 28, 75, 280]      # premio con 3 iguales (exactamente 6 números)
+  pair-return: 0.8                           # con 2 iguales se devuelve la apuesta × 0.8
+roulette:
+  payouts: { color: 2, parity: 2, dozen: 3, zero: 36 }
+blackjack:
+  win-payout: 2.0
+  natural-payout: 2.5
+```
+Con los valores de fábrica el retorno teórico a los jugadores es del **96-97 %**: el servidor gana un poco a la larga. **Si subes los premios o bajas las probabilidades de los símbolos caros, tus jugadores ganarán más de lo que apuestan y se romperá tu economía.** Si no estás seguro, no los toques. Si una lista tiene un tamaño incorrecto, se usan los valores de fábrica y la consola avisa.
+
+La apuesta se descuenta al empezar. Si el servidor se reinicia en mitad de un blackjack, la apuesta se **devuelve** al entrar.
+
+### 15.5 Posición y tamaño del menú del Arcade
+
+En `menus/arcade.yml` (ver sección 13). Los nombres y descripciones de los juegos están en `lang/*.yml` (claves `arcade-name-*` y `arcade-desc-*`).
+
+---
+
+## 16. Tienda de cosméticos y configuración rápida
+
+### 16.1 Qué es
+
+Los jugadores gastan **monedas** (ver sección 17) en cosméticos para su chat. Se abre con `/cosmetics` (alias `/shop`, `/tienda`) o desde el menú principal.
+
+| Tipo | Comando | Qué cambia |
+|---|---|---|
+| `prefix` | `/prefix` | Prefijo antes del nombre |
+| `tag` | `/tag` | Etiqueta |
+| `namecolor` | `/namecolor` | Color/degradado del nombre |
+| `chatcolor` | `/chatcolor` (alias `/color`) | Color/degradado de lo que escribe |
+| `joinmsg` | `/joinmsg` | Mensaje propio al entrar |
+| `quitmsg` | `/quitmsg` | Mensaje propio al salir |
+| `jointitle` | `/jointitle` | Título propio al entrar |
+
+Uso de cada comando: `/prefix <id>` equipa uno que ya tienes · `/prefix buy <id>` lo compra · `/prefix off` lo quita.
+
+Se apaga todo con `modules.cosmetics: false`. En `config.yml` → `cosmetics:`: `auto-equip` (equipar al comprar) y `jointitle-audience` (`self` = solo el que entra ve el título; `all` = todos).
+
+### 16.2 Dónde están los cosméticos
+
+En `cosmetics/<tipo>.yml` (uno por tipo). Cada cosmético:
+```yaml
+items:
+  rey:
+    name: "Rey"                       # nombre que se ve en la tienda
+    value: "<gold>[Rey]</gold>"       # lo que se pone (texto con MiniMessage; mira cómo quedan los generados con /sourcechat quick)
+    price: 250                        # precio en monedas
+    icon: GOLDEN_HELMET               # material del icono
+    rarity: rare                      # common | rare | epic | legendary
+    permission: ""                    # si lo pones, solo quien lo tenga puede comprarlo
+    enabled: true
+```
+Al editar a mano, `/sourcechat reload`. Pero la forma fácil es la **configuración rápida**.
+
+### 16.3 Configuración rápida (crear muchos cosméticos de golpe)
+
+Escribe una lista de nombres y el plugin crea los cosméticos con colores, degradados, rareza y precios automáticamente.
+
+**Formas de usarla:**
+
+1. **En el chat:** `/sourcechat quick prefix` → el plugin te pide en el chat la lista; escribes `Rey, Reina, VIP` y se crean.
+2. **En una sola línea:** `/sourcechat quick prefix Rey, Reina, VIP`
+3. **Con un archivo:** crea `quick/prefix.txt` (el nombre del archivo indica el tipo) con **un nombre por línea**. Se procesa solo (cada `quick.auto-scan-seconds`, 30 s) o con `/sourcechat quick scan`. El archivo se **mueve a `quick/procesado/`** para no repetirse.
+4. **Desde el panel admin:** `/sourcechat admin` tiene botones para cada tipo.
+
+**Formato de cada línea:** `Nombre | precio | colores | rareza` (todo lo de después del nombre es opcional y va en cualquier orden):
+```
+Rey
+Reina | 500 | red > gold | epic
+Mago | #8B5CF6 > #22D3EE
+Fantasma | rainbow | legendary
+```
+Colores: `#ff0000`, `red`, **degradado** con `red > gold`, o `rainbow`. Para mensajes de entrada/salida, separa varios con `//` y usa `<player>` (ej. `¡Ha llegado <player>!`). Para títulos de entrada, separa título y subtítulo con `;` (ej. `Bienvenido;<player>`).
+
+**Precios:** `quick.base-price` en `config.yml` (250 de fábrica): común ×1, raro ×2, épico ×4, legendario ×8. `quick.small-caps: true` convierte los tags a ꜱᴍᴀʟʟ ᴄᴀᴘꜱ.
+
+### 16.4 Comandos de administración de cosméticos
+
+| Comando | Qué hace |
+|---|---|
+| `/sourcechat cosmetic list <tipo>` | Lista los cosméticos |
+| `/sourcechat cosmetic add <tipo> <id> <precio> <formato>` | Añade uno |
+| `/sourcechat cosmetic remove <tipo> <id>` | Elimina uno |
+| `/sourcechat cosmetic price <tipo> <id> <precio>` | Cambia el precio |
+| `/sourcechat cosmetic toggle <tipo> <id>` | Activa/desactiva |
+| `/sourcechat cosmetic give <jugador> <tipo> <id>` | Regala uno |
+| `/sourcechat cosmetic take <jugador> <tipo> <id>` | Se lo quita |
+| `/sourcechat cosmetic test <jugador> <tipo> <id>` | **Prueba sin comprar** (se quita al salir) |
+| `/sourcechat cosmetic reset <jugador>` | Restablece sus cosméticos |
+
+---
+
+## 17. Apodos, nombre en el tab y monedas
+
+### 17.1 Apodos
+
+`/nick <apodo>` cambia tu nombre visible; `/nick off` lo quita. Con permiso `sourcechat.nick.color`, el apodo puede llevar colores y degradados. Admins: `/nick <jugador> <apodo|off>`. `/realname <apodo>` muestra quién es.
+
+El apodo y su color se reflejan en el **tab** (lista de jugadores). Ajustes en `config.yml`:
+```yaml
+namesync:
+  tab: true                     # el apodo también se ve en el tab
+  tab-format: "<prefix><name>"  # variables: <prefix> <tag> <name> <player>
+  nametag: false                # prefijo/tag sobre la cabeza (puede chocar con otros plugins)
+nick:
+  min-length: 3                 # longitud visible mínima
+  max-length: 16
+  max-raw-length: 140           # longitud con etiquetas de color
+  allowed-regex: "^[\\p{L}\\p{N}_ ]+$"   # caracteres permitidos
+  unique: true                  # no se pueden repetir apodos
+  blocked: ["admin", "owner", "staff", "mod"]   # apodos prohibidos
+```
+Permisos: `sourcechat.nick` (todos), `sourcechat.nick.others`, `sourcechat.nick.bypass`.
+
+### 17.2 Premium y no premium (cracked)
+
+`identity.mode` en `config.yml`: `auto` detecta si el servidor es premium (`online-mode`); `uuid` o `name` fuerzan cómo se reconoce a cada jugador. Para servidores no premium o detrás de un proxy, **`name` es lo más seguro**.
+
+### 17.3 Monedas
+
+| Comando | Qué hace |
+|---|---|
+| `/coins` | Ver tus monedas |
+| `/pay <jugador> <cantidad>` | Enviar monedas |
+| `/sourcechat coins <give\|take\|set\|balance> <jugador> [cantidad]` | Administrar (admin) |
+
+`economy.provider`: `auto` (usa **Vault** si existe; si no, monedas internas), `internal` o `vault`. `economy.symbol` es el símbolo que se muestra (`⛁`).
+
+---
+
+## 18. Idiomas y textos del plugin
+
+- `language.default` (en `config.yml`): idioma por defecto del servidor.
+- `language.per-player: true`: cada jugador elige el suyo con `/lang` (menú con banderas).
+- Los textos están en `lang/es.yml` y `lang/en.yml`. **Cada línea es `clave: "texto"`**. Cambia solo el texto, no la clave:
+  ```yaml
+  welcome-message: "<gray>¡Hola, <white><player></white>!"
+  ```
+- Si falta una clave, se usa la copia que trae el `.jar`: **actualizar nunca deja textos vacíos**.
+- **Añadir un idioma nuevo:** copia `lang/es.yml` a `lang/fr.yml`, traduce los textos, ajusta `meta-flag` (textura de la bandera) o `meta-icon`, y `/sourcechat reload`. Aparece solo en el menú `/lang`.
+- Los textos que lleven `<variable>` (como `<player>`) **conserva esas variables**: el plugin las reemplaza.
+
+---
+
+## 19. Sonidos
+
+`sounds.yml` define el sonido de cada evento con el formato `"id.del.sonido volumen tono"`:
+```yaml
+enabled: true            # false = silencio total
+sounds:
+  menu-click: "ui.button.click 0.6 1.2"
+  mention: "block.note_block.bell 0.9 1.4"
+  game-win: ""           # vacío o "none" = sin sonido
+```
+Eventos: `menu-open`, `menu-click`, `success`, `error`, `purchase`, `equip`, `reward`, `notify`, `pm`, `mention`, `announce`, `game-start`, `game-win`, `warn`, `join`. Lista de sonidos: minecraft.wiki/w/Sounds.json. Cada jugador puede apagar los sonidos en sus preferencias.
+
+---
+
+## 20. Discord
+
+Apagado de fábrica (`modules.discord: false`).
+
+### 20.1 Del juego a Discord (webhook)
+
+1. En Discord: *Ajustes del canal → Integraciones → Webhooks → Nuevo webhook* → **Copiar URL**.
+2. En `config.yml`:
+   ```yaml
+   modules:
+     discord: true
+   discord:
+     webhook-url: "PEGA_AQUÍ_LA_URL"
+   ```
+3. `/sourcechat reload`.
+
+Opciones: `username`, `avatar-url`, `chat-format` (`**{player}** › {message}`), `events` (`chat`, `alerts` = moderación/seguridad, `joins`), `channels` (canales del juego que se envían), y `embed:` para las alertas (color, título, pie, miniatura, campos con `{online}` `{max}` `{server}`).
+
+### 20.2 De Discord al juego (bot, opcional)
+
+1. En el portal de desarrolladores de Discord crea un **bot**, activa **Message Content Intent** e invítalo a tu canal.
+2. Pon el **token** del bot. **Mejor** como variable de entorno `SOURCECHAT_DISCORD_TOKEN` que escrito en el archivo.
+3. En `config.yml`:
+   ```yaml
+   discord:
+     inbound:
+       enabled: true
+       channels:
+         "123456789012345678": "discord"   # id del canal de Discord: nombre que se ve en el juego
+   ```
+
+> **Nunca compartas el token del bot ni la URL del webhook.** Quien los tenga puede escribir en tu Discord.
+
+---
+
+## 21. PlaceholderAPI
+
+Si tienes PlaceholderAPI, estas variables están disponibles para otros plugins (scoreboard, tab, hologramas…). Identificador: `sourcechat`.
+
+| Variable | Devuelve |
+|---|---|
+| `%sourcechat_nick%` | Apodo (o nombre real) |
+| `%sourcechat_displayname%` | Nombre con apodo y colores (formato clásico) |
+| `%sourcechat_displayname_mini%` | Igual, en MiniMessage |
+| `%sourcechat_displayname_plain%` | Sin colores |
+| `%sourcechat_prefix%` / `_prefix_mini` | Prefijo equipado |
+| `%sourcechat_tag%` / `_tag_mini` | Tag equipado |
+| `%sourcechat_channel%` | Canal actual |
+| `%sourcechat_coins%` | Monedas |
+| `%sourcechat_wins%` | Victorias en minijuegos |
+| `%sourcechat_language%` | Idioma |
+| `%sourcechat_muted%` | `true`/`false` si está silenciado |
+| `%sourcechat_ignored%` | Cuántos jugadores ignora |
+| `%sourcechat_mentions%` `_sounds` `_messages` `_chat` | Sus preferencias (`true`/`false`) |
+| `%sourcechat_game_active%` | `true` si hay un minijuego en curso |
+
+Y al revés: en los textos de Source Chat puedes usar variables de **otros** plugins.
+
+---
+
+## 22. Lista de comandos
+
+**Para todos**
+
+| Comando | Alias | Uso |
+|---|---|---|
+| `/sourcechat` | `/schat` `/nchat` `/nc` | Menú principal |
+| `/msg` | `/m` `/w` `/tell` `/whisper` | Privado |
+| `/reply` | `/r` | Responder |
+| `/conv <jugador\|off>` | | Conversación automática |
+| `/ignore <jugador>` | `/unignore` | Ignorar |
+| `/togglemsg` | `/tm` | Activar/desactivar privados |
+| `/helpop <mensaje>` | | Pedir ayuda al staff |
+| `/channel <id>` | `/ch` | Cambiar de canal |
+| `/chatgame …` | `/cg` | Minijuegos (sección 14) |
+| `/cosmetics` | `/shop` `/tienda` | Tienda |
+| `/chatcolor` `/namecolor` `/prefix` `/tag` `/joinmsg` `/quitmsg` `/jointitle` | | Tus cosméticos |
+| `/nick` | `/nickname` | Apodo |
+| `/realname <apodo>` | | Nombre real |
+| `/coins` · `/pay` | | Monedas |
+| `/lang` | `/idioma` `/language` | Idioma |
+| `/sourcechat notify <categoría>` | | Silenciar una categoría de anuncios |
+
+**Staff** (`sourcechat.mod` y similares)
+
+`/mute` `/unmute` `/channelmute` `/channelunmute` `/clearchat` `/lockchat` `/slowmode` `/chatspy` `/broadcast` `/staffchat` (`/sc`) `/announce` (`/ann`, `/anuncio`) · `/sourcechat delmsg|chatlog|actions` · `/sourcechat filter …`
+
+**Administración** (`sourcechat.admin`)
+
+| Comando | Qué hace |
+|---|---|
+| `/sourcechat reload` | Recarga todos los archivos |
+| `/sourcechat admin` | Panel de administración |
+| `/sourcechat module <nombre> on\|off\|toggle` | Módulos |
+| `/sourcechat quick …` | Configuración rápida |
+| `/sourcechat cosmetic …` | Cosméticos |
+| `/sourcechat coins …` | Monedas |
+| `/sourcechat info` | Información del plugin |
+| `/sourcechat game …` | Control de minijuegos |
+| `/sourcechat welcome list\|preview [perfil]` | Probar bienvenidas |
+| `/sourcechat menus` | Lista de menús cargados |
+| `/sourcechat menu <nombre>` | Abrir un menú |
+
+---
+
+## 23. Lista de permisos
+
+Asígnalos con tu plugin de permisos (LuckPerms, por ejemplo). Los que dicen "todos" ya vienen activos.
+
+| Permiso | De fábrica | Para qué |
+|---|---|---|
+| `sourcechat.use` | todos | Comandos básicos |
+| `sourcechat.admin` | OP | Administración total |
+| `sourcechat.mod` | OP | Mute, clearchat, lockchat, slowmode, broadcast y panel de staff |
+| `sourcechat.staffchat` | OP | Canal de staff |
+| `sourcechat.spy` · `sourcechat.spy.commands` | OP | Espiar chat/comandos |
+| `sourcechat.announce` | OP | `/announce` |
+| `sourcechat.helpop` · `.helpop.receive` | todos · OP | Pedir ayuda · recibir pedidos |
+| `sourcechat.delete` | OP | Botón [✖] y `/sourcechat delmsg` |
+| `sourcechat.logs` | OP | `chatlog` y `actions` |
+| `sourcechat.alerts` | OP | Ver alertas de filtros |
+| `sourcechat.minimessage` | OP | Usar colores/degradados al escribir |
+| `sourcechat.emoji` | todos | Usar `:emoji:` |
+| `sourcechat.token.item` `.inv` `.ender` `.pos` | todos | Usar cada token |
+| `sourcechat.nick` | todos | Cambiarse el apodo |
+| `sourcechat.nick.color` | OP | Colores en el apodo |
+| `sourcechat.nick.others` · `.nick.bypass` | OP | Apodo de otros · saltarse límites |
+| `sourcechat.format.admin` | OP | Formato de chat de admin |
+| `sourcechat.format.vip` | nadie | Formato VIP (`formats/vip.yml`) |
+| `sourcechat.welcome.vip` · `.welcome.staff` | nadie | Perfiles de bienvenida |
+| `sourcechat.arcade` | todos | Arcade |
+| `sourcechat.games.start` | OP | Lanzar juegos desde el Games Hub |
+| `sourcechat.games.vote` | todos | Votar juegos |
+| `sourcechat.bypass.filter` | OP | Saltarse todos los filtros |
+| `sourcechat.bypass.filter.<módulo>` | OP | Saltarse uno (`security`, `client`, `advertisement`, `offense`, `user`) |
+| `sourcechat.bypass.links` · `.lock` · `.clear` · `.ignore` · `.commands` | OP | Saltarse enlaces, bloqueo, limpieza, ignorados, bloqueo de comandos |
+| `sourcechat.filter.list` `.log` `.points` `.clear` `.test` `.toggle` `.reload` | OP | Subcomandos de `/sourcechat filter` |
+
+Los permisos que tú inventes para menús (`click-permission`), formatos, canales o perfiles también valen: Source Chat solo comprueba si el jugador los tiene.
+
+---
+
+## 24. Recetas: "quiero hacer X"
+
+**Cambiar el mensaje de bienvenida** → `joinquit/default.yml`, sección `join:` → `messages`. Guarda y `/sourcechat reload`; pruébalo con `/sourcechat welcome preview`.
+
+**Mostrar la cara del jugador al entrar** → ya viene activado: `join.image.source: player`. Para quitarlo: `join.image.enabled: false`.
+
+**Poner el logo de mi servidor en la bienvenida** → copia `logo.png` a `images/`, y en el perfil `source: file`, `value: "logo.png"`, `height: 0`, `width: 16`.
+
+**Cambiar el título del menú principal** → `menus/hub.yml`, línea `title:`.
+
+**Cambiar un menú a tolva o a mesa de crafteo** → en el archivo del menú, `type: HOPPER` o `type: WORKBENCH` (y recoloca los `slot:` dentro de esos huecos).
+
+**Mover un botón** → en el archivo del menú, cambia el `slot:` de ese botón.
+
+**Esconder un botón** → `enabled: false` en ese botón.
+
+**Hacer que un juego salga más seguido** → `chatgames/games.yml` → `kinds:` → el juego → `weight:` más alto.
+
+**Apagar un juego** → `enabled: false` en ese juego.
+
+**Dar un diamante al ganador de cada juego** → `games.yml` → `rewards:` → `commands: ["give %player% diamond 1"]`.
+
+**Que los juegos salgan cada 10 minutos** → `interval-seconds: 600`.
+
+**Poner un canal de comercio** → crea `channels/comercio.yml` (sección 8.2).
+
+**Dar un formato especial a los VIP** → `formats/vip.yml` y dales el permiso `sourcechat.format.vip`.
+
+**Prohibir una palabra** → en `filters/offense.yml`, añade la palabra a `words:`.
+
+**Permitir un dominio en el chat** → en `filters/advertisement.yml`, añádelo a `whitelist:`.
+
+**Crear 20 prefijos de golpe** → `/sourcechat quick prefix` y pega los nombres separados por comas.
+
+**Hacer un anuncio nuevo** → copia un archivo de `announcements/` y cambia sus `messages:`.
+
+**Silenciar a alguien 1 hora** → `/mute Steve 1h spam`.
+
+**Poner mi enlace de Discord clicable** → `config.yml` → `custom-placeholders` → `discord` → cambia `value:`. Los jugadores escriben `[discord]`.
+
+**Cambiar de español a inglés por defecto** → `config.yml` → `language: default: en`.
+
+---
+
+## 25. Solución de problemas
+
+| Problema | Qué hacer |
+|---|---|
+| El plugin no carga | Mira la consola al iniciar. Comprueba **Paper 1.21+** y **Java 21**. No uses Spigot |
+| `/sourcechat reload` dice que un archivo tiene errores | Abre el archivo que indica la consola. Casi siempre es una **sangría con tabulador**, unas comillas sin cerrar o un `:` sin espacio. Corrige y recarga. Si no lo encuentras, borra el archivo y reinicia para recuperar el de fábrica |
+| Un menú sale con el diseño de fábrica | Su `menus/*.yml` tiene un error; la consola dice cuál y por qué |
+| Un botón del menú no aparece | ¿`enabled: false`? ¿Un `view-permission` o `conditions` que no cumples? ¿Un `slot` fuera del tamaño del menú? |
+| Un botón nuevo no hace nada | Le faltan `actions:` |
+| Los cambios no se ven | Guarda el archivo y escribe `/sourcechat reload` |
+| No sale la cara/imagen en la bienvenida | Revisa `images.enabled`, que el perfil tenga `image.enabled: true`, y que el servidor tenga internet para skins ajenas y URLs. Prueba `/sourcechat welcome preview`. Sin imagen sale el mensaje normal |
+| La imagen y el texto no se alinean | Ajusta `images.pad-ratio` y `text-offset` en el perfil |
+| El GIF no se mueve | Normal: el chat no anima. Se muestra un fotograma |
+| Los minijuegos no salen solos | ¿Módulo `games` activo? ¿Hay al menos `min-players` jugadores? ¿`interval-seconds` muy alto? ¿Todos los juegos con `weight: 0`? |
+| `[item]` no funciona | ¿Módulo `tokens` activo? ¿Tiene el permiso `sourcechat.token.item`? ¿Lleva algo en la mano? |
+| No veo el botón [✖] | Te falta `sourcechat.delete` |
+| Mi apodo no se ve en el tab | Revisa `namesync.tab: true` y que no haya otro plugin de tab que lo sobrescriba |
+| Un jugador no puede comprar | Le faltan monedas (`/coins`); revisa el `price` y que el cosmético no tenga un `permission` que no cumple |
+| Los colores no funcionan en el chat | Los jugadores necesitan `sourcechat.minimessage` (o comprar un color en la tienda) |
+| Discord no recibe nada | `modules.discord: true`, URL del webhook bien pegada, `events` incluye `chat`, y el canal está en `discord.channels` |
+| Los filtros bloquean demasiado | Baja `points`, añade excepciones (`whitelist`) o da `sourcechat.bypass.filter` al staff. Prueba textos con `/sourcechat filter test <texto>` |
+| Algo raro con otro plugin de chat | Source Chat reemplaza a los plugins de chat/formato. No uses dos a la vez |
+
+**Antes de pedir ayuda, reúne:** el mensaje de error de la consola, el archivo que editaste y la versión de Paper.
+
+---
+
+## 26. Seguridad y rendimiento
+
+- **Los jugadores no pueden inyectar formato:** lo que escriben se limpia de etiquetas peligrosas y de placeholders (a menos que tengan `sourcechat.minimessage`).
+- **Los menús no permiten sacar ítems**, y las acciones se comprueban de nuevo al hacer clic (permiso y condiciones).
+- **`[console]` en menús está apagado** de fábrica.
+- **Las expresiones regulares** de los filtros se validan contra construcciones que podrían congelar el servidor.
+- **Las imágenes** se descargan en segundo plano, con límite de tamaño y tiempo, con caché, y se rechazan direcciones internas de red.
+- **El token de Discord** mejor en una variable de entorno, nunca en un repositorio público.
+- **Rendimiento:** apagar un módulo lo desconecta por completo. Los datos se guardan en segundo plano. Las operaciones lentas (red, disco) no se hacen en el hilo principal del servidor.
+- **Copias de seguridad:** copia `plugins/SourceChat/` antes de actualizar o de cambios grandes.
+
+---
+
+## 27. Límites conocidos
+
+Para que sepas qué esperar:
+
+- **Solo Paper 1.21+.** Spigot puro no está soportado.
+- Los **menús de tipo mesa de crafteo, yunque, horno**, etc. son solo pantallas de botones: no calculan recetas ni permiten guardar ítems.
+- Los **GIF no se animan** en el chat (se muestra un fotograma). Las imágenes son dibujos de bloques de color y pierden detalle.
+- Las **imágenes** están en las bienvenidas, **no** en los anuncios automáticos.
+- La alineación texto/imagen depende un poco del cliente y del resource pack.
+- La descarga de imágenes por URL resuelve el nombre de dominio dos veces; la protección contra direcciones internas es buena pero no perfecta frente a ataques avanzados de DNS (la URL solo la define el administrador).
+- Los filtros no pueden interceptar mensajes que **otros plugins** envíen directamente.
+- No hay editor web ni base de datos externa: todo son archivos YAML.
+- Si actualizas desde la 3.0 y tenías ajustes personalizados de minijuegos o un menú `hub` propio en `menu.yml`, **pásalos a `games.yml` y `menus/hub.yml`** (los archivos nuevos mandan).
+
+---
+
+## 28. Glosario
+
+| Término | Significado |
+|---|---|
+| **Plugin** | Programa que añade funciones a tu servidor |
+| **Paper** | Tipo de servidor de Minecraft optimizado que usa este plugin |
+| **YAML / `.yml`** | Formato de los archivos de configuración |
+| **Sangría** | Espacios al principio de una línea que indican a qué bloque pertenece |
+| **MiniMessage** | Sistema de etiquetas `<red>` `<gradient>` para dar formato al texto |
+| **Placeholder / variable** | Palabra entre `< >` o `% %` que se reemplaza por un dato real |
+| **PlaceholderAPI** | Plugin opcional que permite usar variables entre plugins |
+| **Vault** | Plugin opcional que une las economías de varios plugins |
+| **Permiso** | Una "llave" que se da a jugadores o rangos para permitirles algo |
+| **LuckPerms** | Plugin popular para gestionar permisos y rangos |
+| **Canal** | Un chat separado (global, local, staff…) |
+| **Slot** | Posición de un hueco en un menú (empieza en 0) |
+| **Módulo** | Parte del plugin que se puede encender o apagar |
+| **Cooldown** | Tiempo de espera obligatorio entre usos |
+| **Cosmético** | Objeto de la tienda que cambia cómo se ve el jugador en el chat |
+| **Token** | Palabra mágica del chat como `[item]` que se transforma |
+| **Webhook** | Dirección que permite a un programa escribir en un canal de Discord |
+| **Cracked / no premium** | Servidor que no verifica cuentas oficiales de Minecraft |
+| **Ticks** | Unidad de tiempo del juego: 20 ticks = 1 segundo |
+| **Regex** | Expresión regular: patrón avanzado para buscar texto |
+| **Reload** | Volver a leer los archivos sin reiniciar el servidor (`/sourcechat reload`) |
+
+---
+
+*Source Chat — por Mine Source.*
