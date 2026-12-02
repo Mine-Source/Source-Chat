@@ -1,7 +1,0 @@
-# Acertijos (juego "clue"). "a" admite alternativas separadas por |
-riddles:
-  - { q: "Me rompes con pico, brillo azul y valgo más que el oro. ¿Qué soy?", a: "diamante|diamond" }
-  - { q: "Siseo, me acerco en silencio y exploto. ¿Quién soy?", a: "creeper" }
-  - { q: "Soy cuadrado, se me cae la comida si me clicas y alimento a cuatro. ¿Qué soy?", a: "cofre|chest" }
-  - { q: "No tengo piernas, pero te sigo de noche con arco. ¿Quién soy?", a: "esqueleto|skeleton" }
-  - { q: "Vivo en el Nether, soy blanco y lloro bolas de fuego. ¿Quién soy?", a: "ghast" }

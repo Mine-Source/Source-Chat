@@ -1,8 +1,0 @@
-# Canal de ayuda: para preguntas de jugadores nuevos. Atajo: ?mensaje
-display: "<dark_gray>[<aqua>Ayuda</aqua>]</dark_gray> "
-shortcut: "?"
-permission: ""
-radius: -1
-world-only: false
-worlds: []
-cooldown: 5

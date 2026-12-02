@@ -1,6 +1,0 @@
-# Formato de chat por permiso. Se aplica el de mayor "priority" que cumpla permiso y mundo.
-# Placeholders: <channel> <prefix> <tag> <player> <displayname> <world> <time> <message>
-permission: "sourcechat.format.vip"
-priority: 20
-worlds: []            # [] = todos los mundos
-format: "<channel><prefix><tag><gold>★</gold> <hover:show_text:'<gradient:#F59E0B:#FDE047><bold><player></bold></gradient><newline><gray>Click para escribirle por privado'><click:suggest_command:'/msg <player> '><yellow><displayname></yellow></click></hover> <dark_gray>›</dark_gray> <white><message>"
