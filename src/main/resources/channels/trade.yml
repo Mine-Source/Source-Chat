@@ -1,0 +1,10 @@
+# Canal de comercio. El nombre del archivo es el id del canal. Cámbialo o bórralo a tu gusto.
+# Se usa con el atajo ($mensaje) o con /channel trade.
+display: "<dark_gray>[<gold>Trade</gold>]</dark_gray> "
+shortcut: "$"
+permission: ""        # vacío = cualquiera
+radius: -1            # -1 = sin límite de distancia
+world-only: false
+worlds: []            # [] = todos los mundos
+cooldown: 15          # segundos entre mensajes en este canal
+# format: ""          # formato propio (opcional). Placeholders: <channel> <prefix> <tag> <player> <displayname> <world> <time> <message>

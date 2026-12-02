@@ -1,0 +1,223 @@
+# ╔═══════════════════════════════════════════════════════════════════╗
+# ║  Source Chat 3.1 — configuración                                     ║
+# ║  Casi todo se puede hacer desde el juego: /sourcechat (menú)        ║
+# ║  Textos: carpeta lang/ (es.yml, en.yml, o crea otro idioma).      ║
+# ║  Formato de texto: MiniMessage · PlaceholderAPI opcional.         ║
+# ╚═══════════════════════════════════════════════════════════════════╝
+
+config-version: 7        # no lo cambies: lo usa la migración automática
+
+prefix: "<gradient:#8B5CF6:#22D3EE><bold>Source Chat</bold></gradient> <dark_gray>›</dark_gray> "
+
+# ── Módulos ───────────────────────────────────────────────────────────
+# Si un módulo se desactiva (o falla) el chat sigue funcionando y no consume recursos.
+modules:
+  cosmetics: true       # tienda: prefijos, tags, color de nombre/chat, mensajes y títulos
+  namesync: true        # apodos + nombre en tab (displayName/playerListName)
+  games: true           # minijuegos de chat
+  announcements: true   # anuncios automáticos (announcements.yml)
+  discord: false        # chat -> Discord por webhook
+  tokens: true          # [item] [inv] [ender] [pos]
+  mentions: true        # @jugador
+  joinquit: true        # mensajes de entrada y salida (perfiles en joinquit/)
+  filters: true         # antispam, publicidad, ofensas, clientes y reglas propias (filters/)
+
+# ── Idioma ────────────────────────────────────────────────────────────
+language:
+  default: es           # código de un archivo de lang/ (es, en, ...)
+  per-player: true      # cada jugador puede elegir el suyo con /lang
+
+# ── Identidad (servidores premium y no premium) ──────────────────────
+identity:
+  mode: auto            # auto = detecta online-mode · uuid · name (recomendado para cracked/proxies)
+
+# ── Economía ──────────────────────────────────────────────────────────
+economy:
+  provider: auto        # auto (Vault si existe, si no interna) · internal · vault
+  symbol: "⛁"
+
+# ── Chat ──────────────────────────────────────────────────────────────
+chat:
+  enabled: true
+  cooldown-ms: 1200
+  block-duplicates: true
+  caps:
+    min-letters: 8
+    percent: 70
+  blocked-words: []     # expresiones regulares (sin distinguir mayúsculas)
+  anti-link:
+    enabled: true
+    regex: '(?:https?://|www\.)\S+|\b[a-z0-9-]{2,}\.(?:com|net|org|gg|io|xyz|es|mx|ar|co|tk|ml)\b'
+    whitelist: ["youtube.com", "youtu.be", "github.com"]
+  anti-flood:
+    max-repeat: 4       # "holaaaaaa" -> "holaaaa" (0 = desactivado)
+  log-size: 300          # mensajes recientes guardados para /sourcechat chatlog y el borrado
+  # Botón [✖] para staff (permiso sourcechat.delete) al final de cada mensaje.
+  delete:
+    mode: auto           # auto = usa la firma del chat de Minecraft si existe (limpio, sin borrar la pantalla) y si no, resend
+                         # resend = borra la vista y reenvía el chat sin ese mensaje (funciona siempre)
+                         # signature = solo firma (solo servidores con chat firmado)
+    blank-lines: 100
+    replay: 40           # mensajes que se reenvían tras borrar
+    command: sourcechat
+  # Se usa el PRIMER formato cuyo permiso tenga el jugador ("" = todos).
+  # Placeholders: <channel> <prefix> <tag> <player> <displayname> <message>
+  formats:
+    - permission: "sourcechat.format.admin"
+      format: "<channel><prefix><tag><dark_red><bold>ADMIN</bold></dark_red> <hover:show_text:'<gradient:#F43F5E:#F59E0B><bold><player></bold></gradient><newline><gray>Click para escribirle por privado'><click:suggest_command:'/msg <player> '><displayname></click></hover> <dark_gray>›</dark_gray> <white><message>"
+    - permission: ""
+      format: "<channel><prefix><tag><hover:show_text:'<gradient:#8B5CF6:#22D3EE><bold><player></bold></gradient><newline><gray>Click para escribirle por privado'><click:suggest_command:'/msg <player> '><gray><displayname></gray></click></hover> <dark_gray>›</dark_gray> <white><message>"
+
+channels:
+  default: global
+  # Escribe con el atajo (ej. "!hola") o cambia de canal con /channel <id>.
+  # radius: -1 = sin límite · world-only: solo el mismo mundo · permission: ver y escribir
+  list:
+    global:
+      display: ""
+      shortcut: ""
+    local:
+      display: "<dark_gray>[<green>Local</green>]</dark_gray> "
+      radius: 100
+      shortcut: "!"
+    staff:
+      display: "<dark_gray>[<red><bold>STAFF</bold></red>]</dark_gray> "
+      permission: "sourcechat.staffchat"
+      shortcut: "#"
+      format: "<channel><red><player></red> <dark_gray>›</dark_gray> <yellow><message>"
+
+# Moderación: registro de acciones (/sourcechat actions) y archivo logs/actions.log
+moderation:
+  log-memory: 300
+  log-to-file: true
+
+# Efectos visuales
+toasts:
+  enabled: true          # notificaciones tipo logro (avance temporal); si falla usa la ActionBar
+fx:
+  animation-seconds: 5   # duración de los textos animados con {phase}
+
+staffchat:
+  channel: staff        # canal que alterna /staffchat
+
+helpop:
+  cooldown-seconds: 30
+
+# Texto del chat que se convierte en algo interactivo. Ej: escribir "[discord]".
+custom-placeholders:
+  discord:
+    trigger: "[discord]"
+    text: "<#5865F2><bold>[Discord]</bold></#5865F2>"
+    hover: "<gray>Click para unirte a nuestro Discord"
+    click:
+      action: open_url
+      value: "https://discord.gg/ejemplo"
+  ip:
+    trigger: "[ip]"
+    text: "<aqua>[IP]</aqua>"
+    hover: "<gray>Click para copiar la IP"
+    click:
+      action: copy_to_clipboard
+      value: "play.ejemplo.net"
+  spawn:
+    trigger: "[spawn]"
+    text: "<green>[Spawn]</green>"
+    hover: "<gray>Click para ir al spawn"
+    click:
+      action: run_command
+      value: "/spawn"
+
+# :nombre: se reemplaza por el símbolo (permiso sourcechat.emoji).
+emojis:
+  ":smile:": "☺"
+  ":heart:": "❤"
+  ":star:": "★"
+  ":check:": "✔"
+  ":x:": "✘"
+  ":sword:": "⚔"
+  ":fire:": "🔥"
+  ":skull:": "☠"
+  ":arrow:": "➜"
+
+mentions:
+  color: "#22D3EE"
+  sound: "block.note_block.bell"
+
+tokens:
+  snapshot-minutes: 10
+
+welcome:
+  enabled: true         # mensaje de bienvenida privado (texto en lang/*.yml: welcome-message)
+
+# ── Anuncios ──────────────────────────────────────────────────────────
+# Se administran con /announce y se guardan en announcements.yml
+announcements:
+  prefix: "<gradient:#8B5CF6:#22D3EE><bold>SOURCE</bold></gradient> <dark_gray>›</dark_gray> "
+
+# ── Cosméticos ────────────────────────────────────────────────────────
+cosmetics:
+  auto-equip: true              # equipar al comprar
+  jointitle-audience: self      # self = solo el que entra · all = todos ven el título
+
+quick:                          # configuración rápida (/sourcechat quick, carpeta quick/)
+  base-price: 250               # precio común; rare x2, epic x4, legendary x8
+  small-caps: false             # tags en ꜱᴍᴀʟʟ ᴄᴀᴘꜱ
+  auto-scan-seconds: 30         # cada cuánto busca archivos nuevos en quick/ (0 = nunca)
+
+# ── Nombres, apodos y tab ─────────────────────────────────────────────
+namesync:
+  tab: true                     # el apodo/color también se ve en el tab (playerListName)
+  tab-format: "<prefix><name>"  # placeholders: <prefix> <tag> <name> <player> (+ PlaceholderAPI)
+  nametag: false                # prefijo/tag sobre la cabeza con equipos del scoreboard (puede chocar con otros plugins)
+
+nick:
+  min-length: 3                 # longitud visible (sin colores)
+  max-length: 16
+  max-raw-length: 140           # longitud con etiquetas de color
+  allowed-regex: "^[\\p{L}\\p{N}_ ]+$"
+  unique: true
+  blocked: ["admin", "owner", "staff", "mod"]
+
+# ── Minijuegos ────────────────────────────────────────────────────────
+# Todos los ajustes de los minijuegos están en sus propios archivos, explicados paso a paso:
+#   chatgames/games.yml    juegos del chat: frecuencia, tiempos, recompensas, dificultades, retos y cada juego
+#   chatgames/arcade.yml   Arcade (juegos en menú): premios, apuestas, iconos y dificultad
+#   chatgames/*.yml        palabras, trivia, acertijos, frases y lista de compras
+# (Si venías de una versión anterior y aún tienes un bloque "games:" aquí, solo se usa para lo que falte en games.yml.)
+
+# ── Imágenes en el chat (bienvenida con cabeza/skin, imagen o GIF) ────
+# Cada perfil de joinquit/*.yml decide qué imagen usar (ver joinquit/default.yml). Aquí van los ajustes generales.
+# Las imágenes se descargan en segundo plano y se guardan en caché; si algo falla, el mensaje sale igualmente sin imagen.
+images:
+  enabled: true
+  allow-urls: true              # false = no se permite descargar imágenes de internet (solo la skin y archivos de images/)
+  player-provider: "https://minotar.net/avatar/{name}/64.png"   # si no se puede leer la skin directamente. {name} = nombre
+  cache-minutes: 60             # cuánto tiempo se recuerda cada imagen
+  timeout-ms: 4000              # tiempo máximo de espera de la descarga (se envía el mensaje sin imagen si se pasa)
+  max-kb: 1024                  # tamaño máximo de una imagen (50-4096 KB)
+  pad-ratio: 1.5                # espacios por bloque cuando una fila de texto no tiene imagen (ajusta si el texto se desalinea)
+  char-aspect: 0.66             # proporción alto/ancho de un carácter, para calcular el alto automático (height: 0)
+
+# ── Discord (módulo discord, desactivado hasta que pongas tu webhook) ─
+# Saliente: crea un webhook en Discord (Ajustes del canal > Integraciones) y pega la URL abajo.
+# Entrante (opcional): crea un bot, activa "Message Content Intent", invítalo al canal y define inbound.
+discord:
+  webhook-url: ""
+  username: "Source Chat"
+  avatar-url: ""
+  chat-format: "**{player}** › {message}"
+  events: [chat, alerts, joins]         # chat · alerts (moderación/seguridad) · joins
+  embed:
+    color: "#8B5CF6"
+    title: "{title}"                    # formato del título del embed ({title} = título de la alerta)
+    footer: "Source Chat"
+    thumbnail-url: ""
+    fields:                             # campos extra opcionales ({online} {max} {server})
+      - { name: "Jugadores", value: "{online}/{max}", inline: true }
+  channels: [global]                    # canales del juego que se envían a Discord
+  inbound:
+    enabled: false
+    # Mejor usa la variable de entorno SOURCECHAT_DISCORD_TOKEN que escribir el token aquí.
+    bot-token: ""
+    channels:                           # id del canal de Discord: nombre que se muestra en el juego
+      "000000000000000000": "discord"
