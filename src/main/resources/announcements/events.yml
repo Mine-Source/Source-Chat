@@ -1,0 +1,36 @@
+# Grupo de anuncios: eventos, recompensas y novedades. Desactívalo con /announce group events off
+group:
+  enabled: true
+  interval: 240
+  start-delay: 80
+  random: false
+  min-players: 2         # solo se anuncia si hay al menos 2 jugadores
+  category: events
+  permission: ""
+  worlds: []
+
+messages:
+  rewards:
+    chat:
+      - "<gradient:#F59E0B:#F43F5E><bold>🎁 Recompensas</bold></gradient> <gray>Cada minijuego ganado te da monedas. Úsalas en <click:run_command:'/cosmetics'><gold><u>/cosmetics</u></gold></click>."
+
+  daily-hint:
+    chat:
+      - "<aqua><bold>★ Desafío</bold></aqua> <gray>¿Cuántos minijuegos puedes ganar hoy? Consulta tus victorias con <click:run_command:'/chatgame stats'><yellow><u>/chatgame stats</u></yellow></click>."
+    condition:
+      min-players: 2
+
+  updates:
+    enabled: false        # ejemplo desactivado: actívalo con /announce toggle updates
+    chat:
+      - "<gradient:#22D3EE:#8B5CF6><bold>NOVEDAD</bold></gradient> <gray>Escribe aquí tus novedades del servidor."
+    title:
+      title: "<gradient:#22D3EE:#8B5CF6><bold>¡Novedades!</bold></gradient>"
+      subtitle: "<gray>Mira el chat para más detalles"
+    toast:                # notificación tipo logro (opcional)
+      icon: NETHER_STAR
+      frame: goal
+      title: "<aqua>¡Novedades!"
+      description: "<gray>Mira el chat"
+    sound: "ui.toast.challenge_complete 0.7 1.0"
+    commands: []          # comandos de consola al anunciar, ej: "give @a bread 1" (%online% = jugadores)

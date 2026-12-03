@@ -1,7 +1,7 @@
 # Source Chat — La guía completa (wiki)
 
 **Plugin de chat para servidores de Minecraft, por Mine Source.**
-Versión 3.1 · Para **Paper 1.21+** · Java 21 · Funciona en servidores premium y no premium (cracked).
+Versión 3.2 · Para **Paper 1.21+** · Java 21 · Funciona en servidores premium y no premium (cracked).
 
 Esta guía está escrita para personas que **nunca han configurado un plugin**. No necesitas saber programar: todo se cambia
 escribiendo en archivos de texto o con menús dentro del juego. Si es tu primera vez, lee las secciones 1 a 5 en orden y después
@@ -77,7 +77,7 @@ Un **plugin** es un programa que se añade a tu servidor de Minecraft para darle
 - Permisos para subir archivos a tu servidor (por FTP, el panel de tu hosting, etc.).
 
 **Pasos**
-1. Consigue el archivo `SourceChat-3.1.0.jar` (si compilas desde GitHub, lo encuentras en la sección *Releases* del repositorio).
+1. Consigue el archivo `SourceChat-3.2.0.jar` (si compilas desde GitHub, lo encuentras en la sección *Releases* del repositorio).
 2. Copia ese `.jar` dentro de la carpeta `plugins/` de tu servidor.
 3. **Reinicia** el servidor (no uses `/reload`).
 4. En la consola debe aparecer que Source Chat se activó. Se crea la carpeta `plugins/SourceChat/` con todos los archivos de configuración.
@@ -91,7 +91,7 @@ Un **plugin** es un programa que se añade a tu servidor de Minecraft para darle
 
 **Compilar tú mismo (opcional, para quien use GitHub)**
 - Sube la carpeta del proyecto a un repositorio de GitHub. El archivo `.github/workflows/build.yml` ("Build & Release") compila solo cada vez que subes cambios y publica el `.jar` en *Releases*.
-- Para una versión con nombre fijo: crea una etiqueta (por ejemplo `v3.1.0`).
+- Para una versión con nombre fijo: crea una etiqueta (por ejemplo `v3.2.0`).
 - En GitHub: *Settings → Actions → General → Workflow permissions → Read and write permissions*.
 
 ---
@@ -332,6 +332,28 @@ El staff con `sourcechat.spy` puede **espiar** canales restringidos y privados c
 
 > Los filtros avanzados (publicidad disfrazada, insultos con trucos, puntos de infracción) están en `filters/` (sección 10).
 
+### 8.5 Chat por mundo (grupos de mundos)
+
+Para que cada mundo (o grupo de mundos) tenga su propio chat, en `config.yml`:
+
+```yaml
+world-chat:
+  enabled: true
+  apply-to: [global]          # canales que se separan por mundo
+  unlisted: own               # own = un mundo que no esté en ningún grupo habla solo consigo mismo · shared = todos juntos
+  groups:
+    survival: [world, world_nether, world_the_end]   # estos tres mundos se escuchan entre sí
+    lobby: [lobby]
+```
+
+- Los canales que **no** estén en `apply-to` (por ejemplo `trade` o `staff`) siguen siendo globales.
+- Quien tenga `sourcechat.worldchat.bypass` (staff) escribe a todos los mundos y lee todos.
+- Los espías (`/chatspy`) siguen viendo lo que pasa en los demás grupos.
+- También puedes limitar **un canal** a ciertos mundos con `worlds: [lobby]` y/o `world-only: true` en `channels/<canal>.yml`.
+- **Chat local por distancia:** `radius: 100` en el canal; en el formato puedes escribir `<radius>` para mostrar el radio.
+- **Canal inicial:** `channels.join-channel: global` hace que todos empiecen en ese canal al entrar.
+- **Espía automático:** `spy.auto-enable: true` activa el espía de chat al staff al entrar (`spy.auto-enable-commands` para comandos).
+
 ---
 
 ## 9. Cosas interactivas del chat
@@ -352,6 +374,12 @@ Permisos: `sourcechat.token.item`, `.inv`, `.ender`, `.pos` (dados a todos de f�
 ### 9.2 Menciones `@jugador`
 
 Escribe `@Steve` y Steve recibe un aviso con sonido y barra de acción; el nombre sale resaltado. En `config.yml` → `mentions:` cambias el `color` y el `sound`. Cada jugador puede desactivarlo en su menú de preferencias.
+
+**Funciona con jugadores no premium, con nombres raros y con apodos:**
+- Se busca entre los jugadores que **reciben el mensaje**, por nombre (da igual mayúsculas/minúsculas), por apodo, o por el principio del nombre si es único (`@Ste` → Steve; se apaga con `mentions.partial: false`).
+- Los jugadores de Bedrock (`.Nombre`) y los nombres con `.`, `-` o `*` también valen. Un punto al final de la frase (`@Steve.`) no se confunde con el nombre.
+- `@everyone` (o `@all`, `@todos`; se cambian en `mentions.everyone-keywords`) avisa a todos, solo a quien tenga `sourcechat.mention.everyone`.
+- Solo se avisa a quien realmente ve el mensaje (canal, mundo, ignorados).
 
 ### 9.3 Emojis
 
@@ -448,6 +476,70 @@ Por seguridad, las expresiones regulares demasiado largas o peligrosas se rechaz
 **Comandos de filtros:** `/sourcechat filter toggle <módulo>` · `reload` · `log [jugador]` · `points <jugador>` · `clear <jugador>` · `test <texto>` (prueba un texto sin enviarlo). Los avisos al staff los ven quienes tengan `sourcechat.alerts`.
 
 > Los filtros protegen el chat, los comandos, carteles, libros, yunque y autocompletado. No pueden interceptar mensajes que otros plugins envíen por su cuenta.
+
+### 10.3 Registros (logs)
+
+Todo se guarda en `plugins/SourceChat/logs/`, sin ralentizar el servidor (un hilo aparte escribe en disco):
+
+| Archivo | Qué guarda |
+|---|---|
+| `chat-AAAA-MM-DD.log` | Todo lo que se escribe en el chat: hora, mundo, canal, jugador y mensaje |
+| `commands-AAAA-MM-DD.log` | Todos los comandos que ejecutan los jugadores |
+| `signs-AAAA-MM-DD.log` | Texto de los carteles, con jugador y coordenadas |
+| `filters.log` | Publicidad, insultos, spam, etc. detectados por los filtros (con la regla) |
+| `actions.log` | Acciones de staff (mutes, borrados...) |
+
+```yaml
+logs:
+  enabled: true
+  chat: true
+  commands: true
+  signs: true
+  keep-days: 30         # borra los registros diarios con más días (0 = nunca)
+  max-file-mb: 20       # filters.log y actions.log pasan a .old.log al llegar a este tamaño
+  excluded-commands: [login, l, register, reg, changepassword, passwd, unregister, 2fa]
+```
+
+`excluded-commands` es la lista de comandos que **nunca** se guardan (contraseñas). Añade los que quieras, por ejemplo `msg`, `tell`, `r` si no quieres guardar los privados.
+
+### 10.4 Anti-bot y recién llegados
+
+```yaml
+antibot:
+  enabled: true
+  min-distance: 1.0                 # bloques que debe moverse antes de poder hablar
+  block-commands: true
+  allowed-commands: [login, l, register, reg, 2fa]
+newbie:
+  enabled: true
+  minutes: 10                       # tiempo jugado total antes de poder hablar
+  block-chat: true
+  blocked-commands: [msg, tell, w, m, r, reply, whisper]
+```
+
+- **Anti-bot:** nadie escribe ni usa comandos hasta moverse un poco tras entrar. Viene apagado: si usas plugin de login, añade sus comandos a `allowed-commands`.
+- **Recién llegados:** durante los primeros minutos de juego no pueden hablar ni usar los comandos de la lista. Permiso para saltárselo: `sourcechat.bypass.newbie` / `sourcechat.bypass.antibot`.
+
+### 10.5 Caracteres raros y gramática
+
+En `config.yml` → `chat:`
+
+```yaml
+chat:
+  anti-unicode:
+    enabled: true
+    action: remove      # remove = quita los caracteres raros · block = no deja enviar el mensaje
+  grammar:
+    capitalize: true    # "hola a todos" -> "Hola a todos"
+    final-dot: false    # añade "." al final de mensajes largos
+    min-length: 12
+```
+
+Quien tenga `sourcechat.bypass.filter` queda exento. La gramática solo cambia lo que se ve; no afecta a las respuestas de los minijuegos.
+
+### 10.6 Colores en carteles
+
+Con el permiso `sourcechat.sign.color`, al escribir un cartel `&a`, `&#ff8800` o `<gradient:red:blue>` se convierten en color (apágalo con `signs.colors: false`). Los filtros revisan el cartel antes.
 
 ---
 
@@ -564,6 +656,31 @@ join:
 
 - `/sourcechat welcome list` — lista los perfiles cargados.
 - `/sourcechat welcome preview [perfil]` — te muestra a ti cómo se vería.
+
+### 12.4 Privacidad: quién ve cada mensaje
+
+- La **bienvenida** (líneas `join.private`, título, actionbar, bossbar, sonido y la imagen con `show-to: self`) la ve **solo quien entra**. Los demás jamás la ven.
+- Los demás solo ven la **línea corta pública**: `join.messages` (entró), `join.first-messages` (primera vez) y `quit.messages` (salió). Mantén `first-messages` en **una** línea.
+- `image.show-to: everyone` hace que **todo el servidor** vea el bloque de imagen cada vez que alguien entra: ruidoso, no recomendado. De fábrica ahora es `self`. *Si ya tenías `joinquit/default.yml` de una versión anterior, cámbialo a mano a `show-to: self`: el plugin no pisa tus archivos.*
+- `joinquit.log-to-console: false` en `config.yml` evita que las líneas de entrada/salida se escriban en la consola.
+- El **MOTD** (`motd.yml`) solo lo ve quien ejecuta `/motd`.
+
+### 12.5 Mensajes de muerte editables (`deaths.yml`)
+
+Cada causa de muerte tiene uno o varios textos (se elige uno al azar): `player` (lo mata otro jugador), `mob` (una criatura), `fall`, `drowning`, `fire`, `lava`, `void`, `explosion`, `starvation`, `suffocation`, `lightning`, `poison`, `wither`, `contact`, `freeze`, `suicide` y `default`. Variables: `<player> <displayname> <killer> <weapon> <world> <x> <y> <z>`.
+
+- `enabled: false` deja los mensajes de Minecraft; `hide-messages: true` oculta todos; `disabled-worlds: [mundo]` excluye mundos.
+- Si una causa no está en la lista se usa `default`.
+
+### 12.6 Reglas, MOTD, ping y listas
+
+| Comando | Qué hace | Archivo |
+|---|---|---|
+| `/rules [página]` | Reglas con páginas y botones « » | `rules.yml` (`pages:`, una lista por página) |
+| `/motd` | Mensaje del día privado | `motd.yml` (`lines:`) |
+| `/ping [jugador]` | Tu ping (verde/amarillo/rojo) | — |
+| `/players` | Jugadores en línea (sin los que estén en vanish) | — |
+| `/staff` | Staff en línea; quién cuenta como staff: `lists.staff-permission` | `config.yml` |
 
 ---
 
@@ -1173,6 +1290,11 @@ Y al revés: en los textos de Source Chat puedes usar variables de **otros** plu
 | `/togglemsg` | `/tm` | Activar/desactivar privados |
 | `/helpop <mensaje>` | | Pedir ayuda al staff |
 | `/channel <id>` | `/ch` | Cambiar de canal |
+| `/rules [página]` | `/reglas` | Reglas del servidor |
+| `/motd` | | Mensaje del día |
+| `/ping [jugador]` | | Tu ping o el de otro (`sourcechat.ping.others`) |
+| `/players` | `/online` `/plist` | Jugadores en línea |
+| `/staff` | `/stafflist` | Staff en línea |
 | `/chatgame …` | `/cg` | Minijuegos (sección 14) |
 | `/cosmetics` | `/shop` `/tienda` | Tienda |
 | `/chatcolor` `/namecolor` `/prefix` `/tag` `/joinmsg` `/quitmsg` `/jointitle` | | Tus cosméticos |
@@ -1213,6 +1335,13 @@ Asígnalos con tu plugin de permisos (LuckPerms, por ejemplo). Los que dicen "to
 | `sourcechat.use` | todos | Comandos básicos |
 | `sourcechat.admin` | OP | Administración total |
 | `sourcechat.mod` | OP | Mute, clearchat, lockchat, slowmode, broadcast y panel de staff |
+| `sourcechat.mention.everyone` | OP | Usar `@everyone` |
+| `sourcechat.worldchat.bypass` | OP | Escribir/leer todos los mundos con el chat por mundo activo |
+| `sourcechat.bypass.antibot` / `sourcechat.bypass.newbie` | OP | Saltarse el anti-bot / las restricciones de recién llegados |
+| `sourcechat.sign.color` | OP | Colores en carteles |
+| `sourcechat.rules` `sourcechat.motd` `sourcechat.ping` `sourcechat.list` | todos | `/rules` `/motd` `/ping` `/players` `/staff` |
+| `sourcechat.ping.others` | OP | Ver el ping de otros |
+| `sourcechat.list.vanished` | OP | Ver jugadores en vanish en las listas |
 | `sourcechat.staffchat` | OP | Canal de staff |
 | `sourcechat.spy` · `sourcechat.spy.commands` | OP | Espiar chat/comandos |
 | `sourcechat.announce` | OP | `/announce` |
@@ -1337,6 +1466,10 @@ Para que sepas qué esperar:
 - La descarga de imágenes por URL resuelve el nombre de dominio dos veces; la protección contra direcciones internas es buena pero no perfecta frente a ataques avanzados de DNS (la URL solo la define el administrador).
 - Los filtros no pueden interceptar mensajes que **otros plugins** envíen directamente.
 - No hay editor web ni base de datos externa: todo son archivos YAML.
+- **Consola:** el plugin no filtra el registro de la consola de Paper (requeriría tocar log4j, que es frágil). Lo que sí controlas: `joinquit.log-to-console`, y los logs propios van a archivos, no a consola.
+- **Centrar mensajes:** no existe un centrado fiable porque el ancho del texto depende de la fuente del cliente y del resource pack.
+- **Anti-bot:** frena bots simples que no se mueven; no sustituye a un plugin anti-bot de conexiones (proxy/firewall).
+- El chat por mundo y los logs usan el nombre del mundo tal cual está en el servidor: respeta mayúsculas/minúsculas.
 - Si actualizas desde la 3.0 y tenías ajustes personalizados de minijuegos o un menú `hub` propio en `menu.yml`, **pásalos a `games.yml` y `menus/hub.yml`** (los archivos nuevos mandan).
 
 ---

@@ -1,0 +1,91 @@
+# Perfil de bienvenida y despedida · Source Chat
+# Gana el perfil con mayor "priority" cuyo permiso tenga el jugador ("" = todos).
+# Texto: MiniMessage (https://docs.papermc.io/adventure/minimessage/format/) y PlaceholderAPI si está instalado.
+# Variables: <player> <displayname> <online>
+# Cualquier cambio: guarda y escribe /sourcechat reload. Se puede probar con /sourcechat welcome preview.
+# Para crear otro perfil copia este archivo (ej. donador.yml), cambia "permission" y sube "priority".
+priority: 0
+permission: ""
+
+join:
+  # Se elige una al azar. Si el jugador compró un mensaje de entrada en la tienda, ese tiene prioridad.
+  messages:
+    - "<dark_gray>[<green>+</green>] <gradient:#8B5CF6:#22D3EE><displayname></gradient> <gray>entró al servidor"
+    - "<dark_gray>[<green>+</green>] <white><displayname> <gray>apareció por aquí <dark_gray>(<online> en línea)"
+    - "<dark_gray>[<green>+</green>] <gradient:#F59E0B:#F43F5E><displayname></gradient> <gray>se unió a la aventura"
+  # Primera vez que entra al servidor (lo ven todos: déjalo en UNA línea corta).
+  first-messages:
+    - "<dark_gray>[<gold>★</gold>] <gradient:#F59E0B:#F43F5E><bold><displayname></bold></gradient> <gray>entró por primera vez. ¡Dale la bienvenida!"
+  # Líneas privadas: SOLO las ve quien entra (esta es tu bienvenida / MOTD personal). Vacío = ninguna.
+  private:
+    - "<gradient:#8B5CF6:#22D3EE>━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━</gradient>"
+    - " <white>Hola, <player><gray>. Abre el menú con <click:run_command:'/sourcechat'><hover:show_text:'<gray>Click para abrir'><aqua><u>/sourcechat</u></aqua></hover></click>"
+    - " <gray>Tienda de cosméticos: <click:run_command:'/cosmetics'><hover:show_text:'<gray>Click para abrir'><gold><u>/cosmetics</u></gold></hover></click> <dark_gray>· <gray>Idioma: <click:run_command:'/lang'><green><u>/lang</u></green></click>"
+    - "<gradient:#8B5CF6:#22D3EE>━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━</gradient>"
+  title:
+    title: "<gradient:#8B5CF6:#22D3EE><bold>Source Chat</bold></gradient>"
+    subtitle: "<gray>Bienvenido, <white><player>"
+    fade-in: 10
+    stay: 50
+    fade-out: 20
+  actionbar: "<gradient:#8B5CF6:#22D3EE>✦ Hay <online> jugadores en línea ✦</gradient>"
+  bossbar:
+    text: "<gradient:#F59E0B:#F43F5E>¡Bienvenido a <bold>Source Chat</bold>!"
+    color: PURPLE      # PINK BLUE RED GREEN YELLOW PURPLE WHITE
+    overlay: PROGRESS  # PROGRESS NOTCHED_6 NOTCHED_10 NOTCHED_12 NOTCHED_20
+    seconds: 6
+  sound: "entity.player.levelup 0.5 1.8"
+  commands: []         # comandos de consola al entrar, ej: "give %player% bread 5"
+  # ═══ IMAGEN JUNTO AL MENSAJE (cabeza del jugador, imagen o GIF) ═══════════════════════════════
+  # Dibuja una imagen hecha con bloques de color en el chat y escribe tu texto al lado. No hace falta ningún mod.
+  #   enabled        true = se muestra · false = solo el mensaje normal.
+  #   source         De dónde sale la imagen:
+  #                    player = la cara (skin) de quien entra (de fábrica, 8x8 bloques)
+  #                    file   = un archivo de la carpeta plugins/SourceChat/images/ (value: "logo.png")
+  #                    url    = una dirección de internet (value: "https://sitio.com/imagen.png")
+  #   value          El nombre del archivo o la dirección (solo con source: file o url).
+  #   hat            true = la cara incluye la capa de sombrero/pelo de la skin (solo source: player).
+  #   width          Ancho en bloques (2-48). Más ancho = más detalle pero ocupa más chat.
+  #   height         Alto en líneas (1-40). 0 = se calcula solo según la forma de la imagen (recomendado para file/url).
+  #   character      Carácter con el que se dibuja cada bloque. De fábrica "█".
+  #   transparent-color  Color de las partes transparentes (el color del fondo del chat, ej. "#1E1E1E").
+  #   frame          Solo para GIF animados: first = el primer fotograma · random = uno al azar cada vez · 5 = el fotograma nº 5.
+  #                  (El chat de Minecraft NO puede animar imágenes, por eso se muestra una imagen fija.)
+  #   position       left = imagen a la izquierda del texto · right = a la derecha.
+  #   gap            Espacios entre la imagen y el texto (0-8).
+  #   text-offset    Líneas de texto vacías al principio para bajar el texto y centrarlo con la imagen (0-30).
+  #   show-to        self = SOLO quien entra ve la bienvenida con imagen (recomendado; los demás ven solo la línea corta de entrada)
+  #                  everyone = todo el servidor ve el bloque con imagen cada vez que alguien entra (ruidoso, no recomendado).
+  #   text           El texto que va al lado: una línea por cada fila de la imagen. Admite MiniMessage, PlaceholderAPI,
+  #                  <player> <displayname> <online>. Líneas "" = vacías.
+  # Si la imagen no se puede descargar o falla, se envía el mensaje normal de arriba. Ajustes globales en config.yml → images.
+  # Prueba tu diseño sin entrar y salir:  /sourcechat welcome preview [perfil]
+  image:
+    enabled: true
+    source: player
+    hat: true
+    width: 8
+    height: 8
+    position: left
+    gap: 2
+    show-to: self
+    text:
+      - ""
+      - "<gradient:#8B5CF6:#22D3EE><bold>¡BIENVENIDO!</bold></gradient>"
+      - "<gray>Hola, <gradient:#8B5CF6:#22D3EE><player></gradient><gray>, entró a <white>Source Chat</white>"
+      - "<dark_gray>Hay <white><online></white><dark_gray> jugadores en línea"
+      - ""
+      - "<aqua>Menú:</aqua> <white>/sourcechat</white>  <dark_gray>·</dark_gray>  <green>Tienda:</green> <white>/cosmetics</white>"
+      - "<dark_gray>Edita este mensaje en <u>plugins/SourceChat/joinquit/default.yml</u>"
+      - ""
+    # ── Otros ejemplos (cambia "source" y "value" arriba) ──
+    #   source: file       value: "logo.png"                           (un logo en images/, ya incluido de ejemplo)
+    #   source: url        value: "https://ejemplo.com/logo.png"       (si config.yml → images.allow-urls es true)
+    #   source: file       value: "animacion.gif"    frame: random     (GIF: uno de sus fotogramas)
+    #   Para una imagen rectangular usa height: 0 y width: 16 (o más) y pon text-offset para centrar el texto.
+
+quit:
+  messages:
+    - "<dark_gray>[<red>-</red>] <gray><displayname> salió del servidor"
+    - "<dark_gray>[<red>-</red>] <gray><displayname> se despidió <dark_gray>(<online> en línea)"
+  sound: ""

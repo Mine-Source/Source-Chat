@@ -1,0 +1,125 @@
+# Source Chat · menu.yml — menús personalizables (estructura estilo DeluxeMenus)
+#
+# Cada menú: title, rows (1-6), background (material de relleno) e items.
+# Cada ítem:
+#   slot, material, name, lore (texto o lista), model-data, glow, head (textura de cabeza), flag (true = bandera del idioma actual)
+#   view-permission   quien no lo tenga no ve el ítem
+#   click-permission  se vuelve a validar al hacer click (ocultar un botón NO es protección)
+#   conditions        ["permission:x", "!permission:x", "module:games", "world:nombre", "!world:nombre"]
+#   sound             "id.del.sonido volumen tono"
+#   actions / left-actions / right-actions   lista de acciones
+#
+# Textos: MiniMessage, o "lang:clave" para usar un texto traducible de lang/*.yml.
+# Variables: <player> <coins> <wins> <points> <streak> <online> <language>
+#
+# Acciones permitidas (no existe nada más):
+#   [close]  [menu] <nombre>  [message] <texto>  [sound] <sonido>  [command] <comando como el jugador>
+#   [nick]  [nickreset]  [help]  [refresh]
+#   [console] <comando>  -> solo si allow-console-actions: true (usa %player%); desactivado por defecto por seguridad
+#
+# Menús integrados a los que puedes enlazar con [menu]: hub, shop, prefs, lang, games, admin.
+# Si defines un menú con uno de esos nombres, el tuyo reemplaza al integrado. Abre cualquiera con /sourcechat menu <nombre>.
+# Si este archivo tiene errores, se usa el diseño integrado y se avisa en consola.
+
+enabled: true
+allow-console-actions: false
+
+# Cambios rápidos a los menús integrados SIN rehacerlos. Cualquier clave menu-* de lang/*.yml
+# (títulos, nombres "-name" y lore "-lore", con \n para saltos) y el material de cada botón.
+# overrides:
+#   text:
+#     menu-games-title: "<gradient:#F59E0B:#F43F5E>Mis juegos</gradient>"
+#     menu-hub-shop-name: "<gold><bold>Tienda VIP"
+#   material:
+#     menu-hub-shop: DIAMOND
+
+menus:
+  hub:
+    title: "lang:menu-hub-title"
+    rows: 5
+    background: BLACK_STAINED_GLASS_PANE
+    items:
+      shop:
+        slot: 10
+        material: ENDER_CHEST
+        name: "lang:menu-hub-shop-name"
+        lore: "lang:menu-hub-shop-lore"
+        conditions: ["module:cosmetics"]
+        actions: ["[menu] shop"]
+      prefs:
+        slot: 12
+        material: COMPARATOR
+        name: "lang:menu-hub-prefs-name"
+        lore: "lang:menu-hub-prefs-lore"
+        actions: ["[menu] prefs"]
+      language:
+        slot: 14
+        flag: true
+        actions: ["[menu] lang"]
+      games:
+        slot: 16
+        material: FIREWORK_ROCKET
+        name: "lang:menu-hub-games-name"
+        lore: "lang:menu-hub-games-lore"
+        conditions: ["module:games"]
+        actions: ["[menu] games"]
+      coins:
+        slot: 22
+        material: GOLD_INGOT
+        name: "lang:menu-hub-coins-name"
+        lore: "lang:menu-hub-coins-lore"
+      nick:
+        slot: 28
+        material: NAME_TAG
+        name: "lang:menu-hub-nick-name"
+        lore: "lang:menu-hub-nick-lore"
+        click-permission: "sourcechat.nick"
+        left-actions: ["[nick]"]
+        right-actions: ["[nickreset]"]
+      help:
+        slot: 30
+        material: BOOK
+        name: "lang:menu-hub-help-name"
+        lore: "lang:menu-hub-help-lore"
+        actions: ["[help]"]
+      admin:
+        slot: 32
+        material: COMMAND_BLOCK
+        name: "lang:menu-hub-admin-name"
+        lore: "lang:menu-hub-admin-lore"
+        view-permission: "sourcechat.mod"
+        click-permission: "sourcechat.mod"
+        actions: ["[menu] admin"]
+      close:
+        slot: 34
+        material: BARRIER
+        name: "lang:menu-hub-close-name"
+        actions: ["[close]"]
+
+  # Ejemplo: un menú propio. Ábrelo con /sourcechat menu info
+  info:
+    title: "<gradient:#8B5CF6:#22D3EE><bold>Información</bold></gradient>"
+    rows: 3
+    background: GRAY_STAINED_GLASS_PANE
+    items:
+      discord:
+        slot: 11
+        material: PAPER
+        name: "<#5865F2><bold>Discord</bold>"
+        lore:
+          - "<gray>Únete a nuestra comunidad."
+          - ""
+          - "<yellow>Click para ver el enlace"
+        actions:
+          - "[message] <#5865F2>Discord › <white>https://discord.gg/ejemplo"
+          - "[close]"
+      players:
+        slot: 13
+        material: PLAYER_HEAD
+        name: "<white><bold>Jugadores en línea"
+        lore: ["<gray>Ahora mismo: <white><online>"]
+      back:
+        slot: 15
+        material: ARROW
+        name: "lang:menu-back"
+        actions: ["[menu] hub"]

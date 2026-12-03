@@ -1,0 +1,12 @@
+# Filtro CLIENT: spam típico de clientes modificados y bots.
+enabled: true
+builtin:
+  client-ad:            # "Meteor Client", "Wurst hacks"...
+    points: 3
+  client-spam:          # "meteor ... download/free"
+    points: 3
+  buy-hacks:
+    points: 3
+  long-token:           # cadenas de 40+ caracteres sin espacios (spam de bots)
+    points: 2
+rules: {}
