@@ -1,0 +1,45 @@
+# Grupo de anuncios: características del plugin, minijuegos, tienda e integraciones.
+group:
+  enabled: true
+  interval: 150
+  start-delay: 50
+  random: true
+  min-players: 1
+  category: features
+  permission: ""
+  worlds: []
+
+messages:
+  shop:
+    priority: 3
+    chat:
+      - "<gradient:#8B5CF6:#22D3EE><bold>✦ Tienda de cosméticos</bold></gradient>"
+      - "<gray>Prefijos, tags, colores de chat y nombre, mensajes de entrada y títulos. <click:run_command:'/cosmetics'><hover:show_text:'<gray>Abrir la tienda'><gold><u>[Abrir tienda]</u></gold></hover></click>"
+    title:
+      title: "<gradient:#8B5CF6:#22D3EE><bold>Cosméticos</bold></gradient>"
+      subtitle: "<gray>Personaliza tu chat en <white>/cosmetics"
+      stay: 50
+    sound: "entity.experience_orb.pickup 0.7 1.4"
+
+  games:
+    priority: 3
+    chat:
+      - "<gradient:#F59E0B:#F43F5E><bold>⚡ Minijuegos de chat</bold></gradient> <gray>Aparecen solos cada pocos minutos: matemáticas, trivia, letras desordenadas y más."
+      - "<gray>¡Gana monedas! Mira el ranking con <click:run_command:'/chatgame top'><yellow><u>/chatgame top</u></yellow></click>"
+    actionbar: "<gradient:#F59E0B:#F43F5E>⚡ ¿Listo para el próximo minijuego? ⚡</gradient>"
+
+  nick:
+    chat:
+      - "<green><bold>✎ Apodos</bold></green> <gray>Cámbialos con <white>/nick</white>. Se ven en el chat y en el tab."
+
+  placeholders:
+    chat:
+      - "<aqua><bold>⚙ Integraciones</bold></aqua> <gray>Compatible con <white>PlaceholderAPI</white> y <white>Vault</white> (opcionales)."
+
+  bossbar-demo:
+    priority: 1
+    bossbar:
+      text: "<gradient:#8B5CF6:#22D3EE>✦ Source Chat · escribe /sourcechat ✦"
+      color: PURPLE
+      overlay: NOTCHED_10
+      seconds: 8

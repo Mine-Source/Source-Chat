@@ -1,0 +1,17 @@
+# Lista de la compra (juego "shopping"): se muestran N ítems unos segundos y luego se pregunta por uno.
+items:
+  - manzana
+  - pan
+  - zanahoria
+  - espada
+  - pico
+  - antorcha
+  - flecha
+  - cubo
+  - tijeras
+  - brujula
+  - reloj
+  - mapa
+  - libro
+  - hacha
+  - pala

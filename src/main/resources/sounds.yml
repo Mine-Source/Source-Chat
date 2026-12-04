@@ -1,0 +1,19 @@
+# Source Chat · sonidos. Formato: "id.del.sonido volumen tono"  (vacío o none = sin sonido)
+# Lista de sonidos: https://minecraft.wiki/w/Sounds.json  (ej. entity.player.levelup)
+enabled: true
+sounds:
+  menu-open: "block.ender_chest.open 0.5 1.4"
+  menu-click: "ui.button.click 0.6 1.2"
+  success: "entity.player.levelup 0.6 1.4"
+  error: "entity.villager.no 0.8 1.0"
+  purchase: "entity.experience_orb.pickup 0.8 1.2"
+  equip: "item.armor.equip_diamond 0.7 1.2"
+  reward: "entity.player.levelup 0.7 1.6"
+  notify: "block.note_block.chime 0.8 1.3"
+  pm: "block.note_block.pling 0.6 1.6"
+  mention: "block.note_block.bell 0.9 1.4"
+  announce: "block.note_block.harp 0.6 1.2"
+  game-start: "entity.experience_orb.pickup 0.8 0.8"
+  game-win: "ui.toast.challenge_complete 0.8 1.0"
+  warn: "block.anvil.land 0.5 1.4"
+  join: "entity.player.levelup 0.5 1.8"

@@ -1,7 +1,7 @@
 # Source Chat — La guía completa (wiki)
 
 **Plugin de chat para servidores de Minecraft, por Mine Source.**
-Versión 3.2 · Para **Paper 1.21+** · Java 21 · Funciona en servidores premium y no premium (cracked).
+Versión 3.4 · Para **Paper 1.21+** · Java 21 · Funciona en servidores premium y no premium (cracked).
 
 Esta guía está escrita para personas que **nunca han configurado un plugin**. No necesitas saber programar: todo se cambia
 escribiendo en archivos de texto o con menús dentro del juego. Si es tu primera vez, lee las secciones 1 a 5 en orden y después
@@ -36,6 +36,7 @@ usa el resto como consulta.
 23. [Lista de permisos](#23-lista-de-permisos)
 24. [Recetas: "quiero hacer X"](#24-recetas-quiero-hacer-x)
 25. [Solución de problemas](#25-solución-de-problemas)
+    - [Autocomprobación y protección contra errores](#25b-autocomprobación-y-protección-contra-errores-poka-yoke)
 26. [Seguridad y rendimiento](#26-seguridad-y-rendimiento)
 27. [Límites conocidos (lo que NO hace)](#27-límites-conocidos)
 28. [Glosario](#28-glosario)
@@ -77,7 +78,7 @@ Un **plugin** es un programa que se añade a tu servidor de Minecraft para darle
 - Permisos para subir archivos a tu servidor (por FTP, el panel de tu hosting, etc.).
 
 **Pasos**
-1. Consigue el archivo `SourceChat-3.2.0.jar` (si compilas desde GitHub, lo encuentras en la sección *Releases* del repositorio).
+1. Consigue el archivo `SourceChat-3.4.0.jar` (si compilas desde GitHub, lo encuentras en la sección *Releases* del repositorio).
 2. Copia ese `.jar` dentro de la carpeta `plugins/` de tu servidor.
 3. **Reinicia** el servidor (no uses `/reload`).
 4. En la consola debe aparecer que Source Chat se activó. Se crea la carpeta `plugins/SourceChat/` con todos los archivos de configuración.
@@ -91,7 +92,7 @@ Un **plugin** es un programa que se añade a tu servidor de Minecraft para darle
 
 **Compilar tú mismo (opcional, para quien use GitHub)**
 - Sube la carpeta del proyecto a un repositorio de GitHub. El archivo `.github/workflows/build.yml` ("Build & Release") compila solo cada vez que subes cambios y publica el `.jar` en *Releases*.
-- Para una versión con nombre fijo: crea una etiqueta (por ejemplo `v3.2.0`).
+- Para una versión con nombre fijo: crea una etiqueta (por ejemplo `v3.4.0`).
 - En GitHub: *Settings → Actions → General → Workflow permissions → Read and write permissions*.
 
 ---
@@ -663,7 +664,7 @@ join:
 - Los demás solo ven la **línea corta pública**: `join.messages` (entró), `join.first-messages` (primera vez) y `quit.messages` (salió). Mantén `first-messages` en **una** línea.
 - `image.show-to: everyone` hace que **todo el servidor** vea el bloque de imagen cada vez que alguien entra: ruidoso, no recomendado. De fábrica ahora es `self`. *Si ya tenías `joinquit/default.yml` de una versión anterior, cámbialo a mano a `show-to: self`: el plugin no pisa tus archivos.*
 - `joinquit.log-to-console: false` en `config.yml` evita que las líneas de entrada/salida se escriban en la consola.
-- El **MOTD** (`motd.yml`) solo lo ve quien ejecuta `/motd`.
+- **MOTD ≠ bienvenida.** El *MOTD* es el texto de dos líneas que sale bajo el nombre del servidor en la **lista de multijugador**, antes de entrar (`motd.yml`). La *bienvenida* es lo que ves **al entrar** (con tu cabeza, comandos, web...; archivos de `joinquit/`). Son cosas distintas: ver 12.6.
 
 ### 12.5 Mensajes de muerte editables (`deaths.yml`)
 
@@ -672,12 +673,88 @@ Cada causa de muerte tiene uno o varios textos (se elige uno al azar): `player` 
 - `enabled: false` deja los mensajes de Minecraft; `hide-messages: true` oculta todos; `disabled-worlds: [mundo]` excluye mundos.
 - Si una causa no está en la lista se usa `default`.
 
-### 12.6 Reglas, MOTD, ping y listas
+### 12.6 El MOTD (lista de servidores)
+
+Es el mensaje de **2 líneas** que aparece bajo el nombre de tu servidor en el menú de multijugador de Minecraft, *antes* de entrar. No se escribe en el chat ni en la consola. Se configura en `motd.yml`:
+
+```yaml
+enabled: true            # false = se usa el MOTD de server.properties
+mode: random             # random = uno al azar · rotate = cambia con el tiempo (rotate-seconds)
+max-players: 0           # 0 = no tocar el máximo mostrado
+motds:
+  - - "<gradient:#8B5CF6:#22D3EE><bold>Mi Servidor</bold></gradient> <dark_gray>» <gray>Survival"
+    - "<gray>Hay <white><online></white> jugadores · <green>¡Entra ya!"
+```
+
+Variables: `<online>` y `<max>`. Cada elemento de `motds` es un MOTD de 1 o 2 líneas.
+
+**¿Dónde pongo la información que se ve al entrar (comandos, web, reglas)?** En la **bienvenida**: `joinquit/default.yml` → `join.private` (texto) y `join.image.text` (texto junto a tu cabeza/imagen). Si quieres que el jugador pueda volver a verla cuando quiera, el comando `/info` (`commands/info.yml`) muestra un bloque igual bajo demanda.
+
+### 12.7 Comandos propios: `/discord`, `/ayuda` con libro, `/web`... sin programar
+
+La carpeta `commands/` crea comandos nuevos. Vienen de ejemplo `discord.yml` (`/discord` y `/web`), `ayuda.yml` (`/ayuda`, abre un **libro**) e `info.yml` (`/info`). Un archivo puede tener varios comandos.
+
+```yaml
+commands:
+  discord:
+    aliases: [dc]
+    permission: ""         # vacío = todos
+    cooldown: 3            # segundos de espera por jugador
+    sound: "entity.experience_orb.pickup 1 1.4"
+    message:
+      - "<gradient:#5865F2:#8B5CF6><bold>✦ NUESTRO DISCORD ✦</bold></gradient>"
+      - "<click:open_url:'https://discord.gg/tuserver'><aqua><u>discord.gg/tuserver</u></aqua></click>"
+    actionbar: "<aqua>discord.gg/tuserver"
+    title: { title: "<bold>Discord", subtitle: "<gray>Mira el chat", fade-in: 5, stay: 40, fade-out: 10 }
+    book:                  # opcional: abre un libro
+      title: "Guía"
+      author: "Server"
+      pages:
+        - |
+          <dark_purple><bold>Guía</bold>
+          <click:run_command:'/discord'><dark_aqua><u>/discord</u></dark_aqua></click>
+    run: ["[player] spawn"]   # opcional: comandos al usarlo
+```
+
+| Opción | Para qué sirve |
+|---|---|
+| `aliases` | Otros nombres del comando |
+| `permission` | Permiso para usarlo (vacío = todos) |
+| `cooldown` | Espera entre usos (permiso `sourcechat.bypass.cooldown` la salta) |
+| `message` | Una línea o lista en el chat (solo la ve quien lo usa) |
+| `actionbar` / `title` / `sound` | Texto sobre la barra, título en pantalla y sonido |
+| `book` | Libro con `title`, `author` y `pages` (hasta 50 páginas) |
+| `run` | `[player] comando` lo ejecuta el jugador; `[console] comando` solo si activas `custom-commands.allow-console-actions` |
+| `override` | `true` reemplaza un comando que ya exista (si no, se registra como `/sourcechat:nombre`) |
+| `enabled` | `false` lo apaga sin borrarlo |
+
+- Variables: `<player> <displayname> <online> <max> <world> <args>`. Admiten colores, degradados, `<click:...>` y `<hover:...>`.
+- `/sourcechat reload` recarga los cambios. Un comando **nuevo** funciona al instante, pero aparece en el autocompletado del cliente tras reiniciar o al reentrar.
+- Para apagar todo el sistema: `custom-commands.enabled: false` en `config.yml`.
+
+**Libros: dónde más se pueden abrir**
+
+| Dónde | Cómo |
+|---|---|
+| Al escribir el comando | `/ayuda` (el comando tiene `book:`) |
+| Al entrar al servidor | en `joinquit/default.yml` → `join.commands: ["[book] ayuda"]` |
+| Desde un botón de un menú | acción `[book] ayuda` en `menus/*.yml` |
+| El staff a otro jugador | `/sourcechat book ayuda NombreJugador` |
+
+**Reglas de los libros:** hasta 50 páginas; el cliente muestra unas 14 líneas y ~250 letras por página (si te pasas, `/sourcechat check` te avisa de qué página). Dentro de un libro funcionan colores, degradados, `<click:run_command:'/cmd'>`, `<click:open_url:'...'>` y `<hover:...>`. Usa un bloque `|` de YAML para escribir cada página con saltos de línea reales. Minecraft no deja abrir un libro en una página concreta.
+
+**A prueba de errores en los comandos propios:**
+- Si guardas un archivo con un error de YAML, **tus comandos no desaparecen**: se mantiene la última versión que funcionaba y se te avisa.
+- Una opción mal escrita (`mesage`) se detecta y te sugiere la correcta (¿quisiste decir `message`?).
+- Comandos críticos (`stop`, `op`, `ban`, `reload`, `sourcechat`...) **no se pueden reemplazar** con `override`.
+- Los sonidos con nombre inválido, comandos que no hacen nada, nombres repetidos y los `run` de más de 10 acciones se avisan o se limitan.
+- Un comando no puede llamarse a sí mismo en bucle.
+
+### 12.8 Reglas, ping y listas
 
 | Comando | Qué hace | Archivo |
 |---|---|---|
 | `/rules [página]` | Reglas con páginas y botones « » | `rules.yml` (`pages:`, una lista por página) |
-| `/motd` | Mensaje del día privado | `motd.yml` (`lines:`) |
 | `/ping [jugador]` | Tu ping (verde/amarillo/rojo) | — |
 | `/players` | Jugadores en línea (sin los que estén en vanish) | — |
 | `/staff` | Staff en línea; quién cuenta como staff: `lists.staff-permission` | `config.yml` |
@@ -1291,7 +1368,7 @@ Y al revés: en los textos de Source Chat puedes usar variables de **otros** plu
 | `/helpop <mensaje>` | | Pedir ayuda al staff |
 | `/channel <id>` | `/ch` | Cambiar de canal |
 | `/rules [página]` | `/reglas` | Reglas del servidor |
-| `/motd` | | Mensaje del día |
+| `/discord` `/web` `/ayuda` `/info` | | Comandos propios de ejemplo (carpeta `commands/`, puedes crear los tuyos) |
 | `/ping [jugador]` | | Tu ping o el de otro (`sourcechat.ping.others`) |
 | `/players` | `/online` `/plist` | Jugadores en línea |
 | `/staff` | `/stafflist` | Staff en línea |
@@ -1321,6 +1398,8 @@ Y al revés: en los textos de Source Chat puedes usar variables de **otros** plu
 | `/sourcechat info` | Información del plugin |
 | `/sourcechat game …` | Control de minijuegos |
 | `/sourcechat welcome list\|preview [perfil]` | Probar bienvenidas |
+| `/sourcechat check` | Autocomprobación de la configuración (avisa de errores) |
+| `/sourcechat book <nombre> [jugador]` | Abrir un libro de `commands/` a ti o a otro jugador |
 | `/sourcechat menus` | Lista de menús cargados |
 | `/sourcechat menu <nombre>` | Abrir un menú |
 
@@ -1339,7 +1418,8 @@ Asígnalos con tu plugin de permisos (LuckPerms, por ejemplo). Los que dicen "to
 | `sourcechat.worldchat.bypass` | OP | Escribir/leer todos los mundos con el chat por mundo activo |
 | `sourcechat.bypass.antibot` / `sourcechat.bypass.newbie` | OP | Saltarse el anti-bot / las restricciones de recién llegados |
 | `sourcechat.sign.color` | OP | Colores en carteles |
-| `sourcechat.rules` `sourcechat.motd` `sourcechat.ping` `sourcechat.list` | todos | `/rules` `/motd` `/ping` `/players` `/staff` |
+| `sourcechat.rules` `sourcechat.ping` `sourcechat.list` | todos | `/rules` `/ping` `/players` `/staff` |
+| `sourcechat.bypass.cooldown` | OP | Saltarse la espera de los comandos propios |
 | `sourcechat.ping.others` | OP | Ver el ping de otros |
 | `sourcechat.list.vanished` | OP | Ver jugadores en vanish en las listas |
 | `sourcechat.staffchat` | OP | Canal de staff |
@@ -1441,6 +1521,19 @@ Los permisos que tú inventes para menús (`click-permission`), formatos, canale
 
 ---
 
+## 25b. Autocomprobación y protección contra errores (Poka-Yoke)
+
+Source Chat está pensado para que sea difícil equivocarse y fácil darse cuenta cuando pasa:
+
+- **`/sourcechat check`** (permiso `sourcechat.admin`) revisa toda tu configuración y te dice en lenguaje claro qué está mal y cómo arreglarlo. También se ejecuta solo al arrancar y al hacer `/sourcechat reload` (los avisos salen en la consola).
+- Qué detecta: mundos mal escritos en el chat por mundo o en canales, canal inicial que no existe, imágenes de bienvenida que no están en `images/`, sonidos inválidos, `show-to: everyone` (ruidoso), varias líneas en `first-messages`, `[book]` que apunta a un libro que no existe, causas de muerte mal escritas (con sugerencia), reglas vacías, `%variables%` de PlaceholderAPI sin PlaceholderAPI, YAML roto, opciones peligrosas activadas (`allow-console-actions`), anti-bot con plugin de login, logs que nunca se borran y libros con páginas demasiado largas.
+- **Los valores se limitan solos** (tiempos, tamaños, páginas, acciones) para que un número absurdo no cause problemas.
+- **Un archivo roto no tumba nada:** si un YAML tiene un error, se usan los valores de fábrica (o la última versión buena en `commands/`) y se escribe el error en la consola con el nombre del archivo.
+- **Lo peligroso viene apagado:** `[console]` en menús y en comandos propios, anti-bot, chat por mundo y restricciones de nuevos requieren activarse a propósito.
+- **Nada del texto de los jugadores se ejecuta como comando ni como formato:** lo que escriben se muestra como texto.
+
+---
+
 ## 26. Seguridad y rendimiento
 
 - **Los jugadores no pueden inyectar formato:** lo que escriben se limpia de etiquetas peligrosas y de placeholders (a menos que tengan `sourcechat.minimessage`).
@@ -1460,6 +1553,7 @@ Para que sepas qué esperar:
 
 - **Solo Paper 1.21+.** Spigot puro no está soportado.
 - Los **menús de tipo mesa de crafteo, yunque, horno**, etc. son solo pantallas de botones: no calculan recetas ni permiten guardar ítems.
+- Los **libros** de `/ayuda` los abre el servidor al jugador; el cliente decide el tamaño de página (unas 14 líneas), así que prueba cómo se ve.
 - Los **GIF no se animan** en el chat (se muestra un fotograma). Las imágenes son dibujos de bloques de color y pierden detalle.
 - Las **imágenes** están en las bienvenidas, **no** en los anuncios automáticos.
 - La alineación texto/imagen depende un poco del cliente y del resource pack.

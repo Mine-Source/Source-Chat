@@ -1,0 +1,19 @@
+# MOTD de la lista de servidores · Source Chat
+# ¿Qué es el MOTD? Es el texto de DOS líneas que aparece bajo el nombre de tu servidor en la lista de
+# multijugador de Minecraft, ANTES de entrar. NO es el mensaje que ves al entrar (ese es la bienvenida:
+# joinquit/*.yml, con cabeza/imagen, comandos, web...). Si quieres un comando que muestre información, mira commands/info.yml.
+#
+# Texto: MiniMessage (colores, degradados). Variables: <online> <max>
+# Después de editar: /sourcechat reload
+
+enabled: false          # true = Source Chat controla el MOTD (si lo dejas en false se usa el de server.properties)
+mode: random            # random = uno al azar cada vez que alguien actualiza la lista · rotate = cambia con el tiempo
+rotate-seconds: 30      # solo con mode: rotate
+max-players: 0          # 0 = no tocar el máximo de jugadores que se muestra · otro número = mostrar ese máximo
+
+# Lista de MOTDs. Cada uno son 1 o 2 líneas (Minecraft no muestra más).
+motds:
+  - - "<gradient:#8B5CF6:#22D3EE><bold>Mi Servidor</bold></gradient> <dark_gray>» <gray>Survival, minijuegos y más"
+    - "<gray>Hay <white><online></white> jugadores · <green>¡Entra ya!"
+  - - "<gradient:#F59E0B:#F43F5E><bold>Mi Servidor</bold></gradient> <dark_gray>» <gray>Nueva temporada"
+    - "<gray>Tienda, eventos y premios en el chat"
