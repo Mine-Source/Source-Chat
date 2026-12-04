@@ -38,3 +38,4 @@ jobs:
           files: target/SourceChat-*.jar
           generate_release_notes: true
 
+
