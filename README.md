@@ -1,7 +1,7 @@
 # Source Chat — La guía completa (wiki)
 
 **Plugin de chat para servidores de Minecraft, por Mine Source.**
-Versión 3.4 · Para **Paper 1.21+** · Java 21 · Funciona en servidores premium y no premium (cracked).
+Versión 4.0 · Para **Paper 1.21+** · Java 21 · Funciona en servidores premium y no premium (cracked).
 
 Esta guía está escrita para personas que **nunca han configurado un plugin**. No necesitas saber programar: todo se cambia
 escribiendo en archivos de texto o con menús dentro del juego. Si es tu primera vez, lee las secciones 1 a 5 en orden y después
@@ -26,7 +26,7 @@ usa el resto como consulta.
 13. [Menús: cómo editarlos y crear los tuyos](#13-menús)
 14. [Minijuegos del chat](#14-minijuegos-del-chat)
 15. [El Arcade (juegos dentro de un menú)](#15-el-arcade)
-16. [Tienda de cosméticos y configuración rápida](#16-tienda-de-cosméticos-y-configuración-rápida)
+16. [Cosméticos: ahora en el plugin SourceCosmetics](#16-cosméticos-ahora-en-el-plugin-sourcecosmetics)
 17. [Apodos, nombre en el tab y monedas](#17-apodos-nombre-en-el-tab-y-monedas)
 18. [Idiomas y textos del plugin](#18-idiomas-y-textos-del-plugin)
 19. [Sonidos](#19-sonidos)
@@ -58,7 +58,7 @@ Un **plugin** es un programa que se añade a tu servidor de Minecraft para darle
 | **Anuncios** | Mensajes que salen solos cada cierto tiempo (chat, título, barra de acción, bossbar). |
 | **Bienvenidas** | Mensaje al entrar y salir, con la **cabeza (skin) del jugador, una imagen o un GIF** al lado. |
 | **Minijuegos** | 19 juegos que salen solos en el chat (matemáticas, trivia, ordenar letras…) y un **Arcade** de 11 juegos en menú. |
-| **Tienda de cosméticos** | Los jugadores compran prefijos, etiquetas, colores y mensajes con monedas. |
+| **Cosméticos** | La tienda de prefijos, tags y colores es el plugin aparte **SourceCosmetics**; Source Chat lo muestra solo (y funciona igual sin él). |
 | **Apodos** | Cambiar tu nombre con colores; también se ve en el tab. |
 | **Discord** | Lo que se escribe en el juego aparece en Discord y al revés. |
 | **Idiomas** | Español e inglés incluidos; cada jugador elige el suyo. |
@@ -102,7 +102,7 @@ Un **plugin** es un programa que se añade a tu servidor de Minecraft para darle
 Una lista corta para dejar el servidor listo:
 
 1. **Hazte operador** (o dale el permiso `sourcechat.admin` a tu cuenta). Sin eso no verás los comandos de administración.
-2. Escribe `/sourcechat` y mira el menú. Escribe `/sourcechat admin` para el **panel de administración** (encender módulos, recargar, configuración rápida…).
+2. Escribe `/sourcechat` y mira el menú. Escribe `/sourcechat admin` para el **panel de administración** (encender módulos, recargar…).
 3. **Cambia el idioma por defecto** si hace falta: `config.yml` → `language: default: es` (o `en`).
 4. **Pon el nombre y los enlaces de tu servidor**: en `config.yml` → `custom-placeholders` cambia el enlace de Discord y la IP. Y en `joinquit/default.yml` cambia el texto de bienvenida.
 5. **Revisa los anuncios** de la carpeta `announcements/` (traen ejemplos con intervalo corto de 120 s para que veas que funcionan; súbelo en producción).
@@ -204,7 +204,7 @@ plugins/SourceChat/
 │   ├─ es.yml            Español
 │   └─ en.yml            Inglés  (copia uno para añadir otro idioma)
 ├─ menus/                UN ARCHIVO = UN MENÚ (aquí rediseñas todos los menús)
-│   ├─ hub.yml  shop.yml  category.yml  confirm.yml  prefs.yml
+│   ├─ hub.yml  prefs.yml
 │   └─ lang.yml  games.yml  arcade.yml  admin.yml  info.yml
 ├─ channels/             UN ARCHIVO = UN CANAL (trade, help, admin de ejemplo)
 ├─ formats/              Formatos de chat por permiso o mundo (vip, nether de ejemplo)
@@ -216,8 +216,6 @@ plugins/SourceChat/
 │   ├─ arcade.yml        Ajustes del Arcade
 │   └─ words / trivia / riddles / shopping / phrases .yml   Palabras, preguntas, acertijos…
 ├─ filters/              Filtros: security, advertisement, offense, client, user, punishments
-├─ cosmetics/            Los cosméticos de la tienda (uno por tipo)
-├─ quick/                Configuración rápida: deja aquí listas .txt y se convierten en cosméticos
 ├─ logs/                 Registros (filters.log, actions.log)
 └─ (profiles, infractions…)  Datos de jugadores. NO los edites con el servidor encendido.
 ```
@@ -237,7 +235,6 @@ En `config.yml`, sección `modules:`. Cada módulo se puede apagar por completo;
 
 | Módulo | Qué controla |
 |---|---|
-| `cosmetics` | Tienda de prefijos, tags, colores, mensajes y títulos |
 | `namesync` | Apodos y nombre en el tab |
 | `games` | Minijuegos del chat y Arcade |
 | `announcements` | Anuncios automáticos |
@@ -261,7 +258,7 @@ Es cómo se ve cada mensaje: `Prefijo Nombre › mensaje`. Se configura en `conf
 
 - `<displayname>` es el nombre con apodo y colores; `<player>` es el nombre real.
 - `<channel>` es la etiqueta del canal (ej. `[Local]`).
-- `<prefix>` y `<tag>` son los cosméticos que el jugador compró.
+- `<prefix>` y `<tag>` son los cosméticos que el jugador lleva puestos (los publica SourceCosmetics; sin él quedan vacíos).
 
 **Cómo se elige el formato:** se usa el de **mayor prioridad** que cumpla el **permiso** y el **mundo** del jugador.
 
@@ -592,7 +589,7 @@ Cada archivo de `joinquit/` es un **perfil**. Se usa el de **mayor `priority`** 
 
 | Opción | Qué es |
 |---|---|
-| `messages` | Mensajes para todos (se elige uno al azar). Si el jugador compró un mensaje de entrada en la tienda, ese tiene prioridad |
+| `messages` | Mensajes para todos (se elige uno al azar). Si el jugador equipó un mensaje de entrada en SourceCosmetics, ese tiene prioridad |
 | `first-messages` | Mensaje especial la **primera vez** que entra en el servidor |
 | `private` | Líneas solo para quien entra |
 | `title` | Título grande en pantalla (`title`, `subtitle`, `fade-in`, `stay`, `fade-out` en ticks) |
@@ -772,9 +769,6 @@ Menús incluidos:
 | Archivo | Menú |
 |---|---|
 | `hub.yml` | Menú principal (`/sourcechat`) |
-| `shop.yml` | Tienda de cosméticos |
-| `category.yml` | Lista de cosméticos de un tipo |
-| `confirm.yml` | Confirmar compra |
 | `prefs.yml` | Preferencias del jugador (menciones, sonidos, privados…) |
 | `lang.yml` | Selector de idioma con banderas |
 | `games.yml` | Games Hub (minijuegos) |
@@ -1153,77 +1147,34 @@ En `menus/arcade.yml` (ver sección 13). Los nombres y descripciones de los jueg
 
 ---
 
-## 16. Tienda de cosméticos y configuración rápida
+## 16. Cosméticos: ahora en el plugin SourceCosmetics
 
-### 16.1 Qué es
+Desde la versión 4.0 la **tienda de cosméticos** (prefijos, tags, color de nombre, color de chat, mensajes y títulos de entrada) ya no está dentro de Source Chat: es el plugin aparte **SourceCosmetics**, que funciona con Source Chat **y con cualquier otro plugin de chat**.
 
-Los jugadores gastan **monedas** (ver sección 17) en cosméticos para su chat. Se abre con `/cosmetics` (alias `/shop`, `/tienda`) o desde el menú principal.
+### 16.1 Cómo se llevan los dos plugins
 
-| Tipo | Comando | Qué cambia |
-|---|---|---|
-| `prefix` | `/prefix` | Prefijo antes del nombre |
-| `tag` | `/tag` | Etiqueta |
-| `namecolor` | `/namecolor` | Color/degradado del nombre |
-| `chatcolor` | `/chatcolor` (alias `/color`) | Color/degradado de lo que escribe |
-| `joinmsg` | `/joinmsg` | Mensaje propio al entrar |
-| `quitmsg` | `/quitmsg` | Mensaje propio al salir |
-| `jointitle` | `/jointitle` | Título propio al entrar |
+- **No tienes que configurar nada.** Pon los dos `.jar` en `plugins/` y reinicia. Source Chat detecta SourceCosmetics y muestra solos los prefijos, tags, color de nombre, color de chat y mensajes de entrada/salida que cada jugador lleva puestos.
+- **Sin SourceCosmetics todo sigue igual**, solo que `<prefix>` y `<tag>` salen vacíos y nadie puede comprar cosméticos.
+- El botón **Tienda** del menú principal (`/sourcechat`) abre `/cosmetics` y solo aparece si SourceCosmetics está instalado.
+- Al equipar algo, SourceCosmetics avisa a Source Chat con `/sourcechat refresh <jugador>` para que el tab se actualice al instante.
 
-Uso de cada comando: `/prefix <id>` equipa uno que ya tienes · `/prefix buy <id>` lo compra · `/prefix off` lo quita.
+### 16.2 Traer tus compras de la versión 3.x
 
-Se apaga todo con `modules.cosmetics: false`. En `config.yml` → `cosmetics:`: `auto-equip` (equipar al comprar) y `jointitle-audience` (`self` = solo el que entra ve el título; `all` = todos).
+Si venías de Source Chat 3.x, tus compras y cosméticos **no se pierden**: siguen guardados en `plugins/SourceChat/`. Con los dos plugins instalados escribe una vez en el juego o en la consola:
 
-### 16.2 Dónde están los cosméticos
-
-En `cosmetics/<tipo>.yml` (uno por tipo). Cada cosmético:
-```yaml
-items:
-  rey:
-    name: "Rey"                       # nombre que se ve en la tienda
-    value: "<gold>[Rey]</gold>"       # lo que se pone (texto con MiniMessage; mira cómo quedan los generados con /sourcechat quick)
-    price: 250                        # precio en monedas
-    icon: GOLDEN_HELMET               # material del icono
-    rarity: rare                      # common | rare | epic | legendary
-    permission: ""                    # si lo pones, solo quien lo tenga puede comprarlo
-    enabled: true
 ```
-Al editar a mano, `/sourcechat reload`. Pero la forma fácil es la **configuración rápida**.
-
-### 16.3 Configuración rápida (crear muchos cosméticos de golpe)
-
-Escribe una lista de nombres y el plugin crea los cosméticos con colores, degradados, rareza y precios automáticamente.
-
-**Formas de usarla:**
-
-1. **En el chat:** `/sourcechat quick prefix` → el plugin te pide en el chat la lista; escribes `Rey, Reina, VIP` y se crean.
-2. **En una sola línea:** `/sourcechat quick prefix Rey, Reina, VIP`
-3. **Con un archivo:** crea `quick/prefix.txt` (el nombre del archivo indica el tipo) con **un nombre por línea**. Se procesa solo (cada `quick.auto-scan-seconds`, 30 s) o con `/sourcechat quick scan`. El archivo se **mueve a `quick/procesado/`** para no repetirse.
-4. **Desde el panel admin:** `/sourcechat admin` tiene botones para cada tipo.
-
-**Formato de cada línea:** `Nombre | precio | colores | rareza` (todo lo de después del nombre es opcional y va en cualquier orden):
+/scosmetics import
 ```
-Rey
-Reina | 500 | red > gold | epic
-Mago | #8B5CF6 > #22D3EE
-Fantasma | rainbow | legendary
-```
-Colores: `#ff0000`, `red`, **degradado** con `red > gold`, o `rainbow`. Para mensajes de entrada/salida, separa varios con `//` y usa `<player>` (ej. `¡Ha llegado <player>!`). Para títulos de entrada, separa título y subtítulo con `;` (ej. `Bienvenido;<player>`).
 
-**Precios:** `quick.base-price` en `config.yml` (250 de fábrica): común ×1, raro ×2, épico ×4, legendario ×8. `quick.small-caps: true` convierte los tags a ꜱᴍᴀʟʟ ᴄᴀᴘꜱ.
+Copia el catálogo (`cosmetics/*.yml`) y las compras/equipados de todos los jugadores a SourceCosmetics. Se puede repetir sin duplicar nada y no borra nada de Source Chat. Las monedas se quedan en Source Chat (las usan los minijuegos); la tienda las lee sola (moneda `auto`).
 
-### 16.4 Comandos de administración de cosméticos
+### 16.3 ¿Quieres usar otro plugin de chat?
 
-| Comando | Qué hace |
-|---|---|
-| `/sourcechat cosmetic list <tipo>` | Lista los cosméticos |
-| `/sourcechat cosmetic add <tipo> <id> <precio> <formato>` | Añade uno |
-| `/sourcechat cosmetic remove <tipo> <id>` | Elimina uno |
-| `/sourcechat cosmetic price <tipo> <id> <precio>` | Cambia el precio |
-| `/sourcechat cosmetic toggle <tipo> <id>` | Activa/desactiva |
-| `/sourcechat cosmetic give <jugador> <tipo> <id>` | Regala uno |
-| `/sourcechat cosmetic take <jugador> <tipo> <id>` | Se lo quita |
-| `/sourcechat cosmetic test <jugador> <tipo> <id>` | **Prueba sin comprar** (se quita al salir) |
-| `/sourcechat cosmetic reset <jugador>` | Restablece sus cosméticos |
+Source Chat sigue siendo compatible con cualquier plugin: sus placeholders (`%sourcechat_prefix%`, `%sourcechat_displayname%`…) funcionan igual. Y SourceCosmetics trae sus propios placeholders (`%sourcecosmetics_prefix%`…) para cualquier chat. Todo está explicado en la guía de SourceCosmetics.
+
+### 16.4 Para programadores
+
+Source Chat lee los cosméticos de metadatos del jugador (`sourcecosmetics:prefix`, `:tag`, `:namecolor`, `:chatcolor`, `:joinmsg`, `:quitmsg`) con texto MiniMessage restringido (solo colores y estilos). Cualquier plugin que publique esos metadatos funciona, sin depender de ningún `.jar`.
 
 ---
 
@@ -1373,8 +1324,7 @@ Y al revés: en los textos de Source Chat puedes usar variables de **otros** plu
 | `/players` | `/online` `/plist` | Jugadores en línea |
 | `/staff` | `/stafflist` | Staff en línea |
 | `/chatgame …` | `/cg` | Minijuegos (sección 14) |
-| `/cosmetics` | `/shop` `/tienda` | Tienda |
-| `/chatcolor` `/namecolor` `/prefix` `/tag` `/joinmsg` `/quitmsg` `/jointitle` | | Tus cosméticos |
+| `/cosmetics` y atajos (`/prefix`, `/tag`…) | | Ahora son de **SourceCosmetics** (sección 16) |
 | `/nick` | `/nickname` | Apodo |
 | `/realname <apodo>` | | Nombre real |
 | `/coins` · `/pay` | | Monedas |
@@ -1392,8 +1342,7 @@ Y al revés: en los textos de Source Chat puedes usar variables de **otros** plu
 | `/sourcechat reload` | Recarga todos los archivos |
 | `/sourcechat admin` | Panel de administración |
 | `/sourcechat module <nombre> on\|off\|toggle` | Módulos |
-| `/sourcechat quick …` | Configuración rápida |
-| `/sourcechat cosmetic …` | Cosméticos |
+| `/sourcechat refresh [jugador\|all]` | Vuelve a leer apodos y cosméticos (lo usa SourceCosmetics) |
 | `/sourcechat coins …` | Monedas |
 | `/sourcechat info` | Información del plugin |
 | `/sourcechat game …` | Control de minijuegos |
@@ -1482,7 +1431,7 @@ Los permisos que tú inventes para menús (`click-permission`), formatos, canale
 
 **Permitir un dominio en el chat** → en `filters/advertisement.yml`, añádelo a `whitelist:`.
 
-**Crear 20 prefijos de golpe** → `/sourcechat quick prefix` y pega los nombres separados por comas.
+**Crear 20 prefijos de golpe** → instala SourceCosmetics y usa `/scosmetics quick prefix` (pega los nombres separados por comas).
 
 **Hacer un anuncio nuevo** → copia un archivo de `announcements/` y cambia sus `messages:`.
 
@@ -1511,8 +1460,8 @@ Los permisos que tú inventes para menús (`click-permission`), formatos, canale
 | `[item]` no funciona | ¿Módulo `tokens` activo? ¿Tiene el permiso `sourcechat.token.item`? ¿Lleva algo en la mano? |
 | No veo el botón [✖] | Te falta `sourcechat.delete` |
 | Mi apodo no se ve en el tab | Revisa `namesync.tab: true` y que no haya otro plugin de tab que lo sobrescriba |
-| Un jugador no puede comprar | Le faltan monedas (`/coins`); revisa el `price` y que el cosmético no tenga un `permission` que no cumple |
-| Los colores no funcionan en el chat | Los jugadores necesitan `sourcechat.minimessage` (o comprar un color en la tienda) |
+| Un jugador no puede comprar | Es de SourceCosmetics: mira su guía (monedas, `/scosmetics check`) |
+| Los colores no funcionan en el chat | Los jugadores necesitan `sourcechat.minimessage` (o equipar un color de SourceCosmetics) |
 | Discord no recibe nada | `modules.discord: true`, URL del webhook bien pegada, `events` incluye `chat`, y el canal está en `discord.channels` |
 | Los filtros bloquean demasiado | Baja `points`, añade excepciones (`whitelist`) o da `sourcechat.bypass.filter` al staff. Prueba textos con `/sourcechat filter test <texto>` |
 | Algo raro con otro plugin de chat | Source Chat reemplaza a los plugins de chat/formato. No uses dos a la vez |
@@ -1586,7 +1535,7 @@ Para que sepas qué esperar:
 | **Slot** | Posición de un hueco en un menú (empieza en 0) |
 | **Módulo** | Parte del plugin que se puede encender o apagar |
 | **Cooldown** | Tiempo de espera obligatorio entre usos |
-| **Cosmético** | Objeto de la tienda que cambia cómo se ve el jugador en el chat |
+| **Cosmético** | Objeto de la tienda (plugin SourceCosmetics) que cambia cómo se ve el jugador en el chat |
 | **Token** | Palabra mágica del chat como `[item]` que se transforma |
 | **Webhook** | Dirección que permite a un programa escribir en un canal de Discord |
 | **Cracked / no premium** | Servidor que no verifica cuentas oficiales de Minecraft |

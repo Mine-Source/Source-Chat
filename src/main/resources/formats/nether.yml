@@ -1,0 +1,5 @@
+# Ejemplo por mundo: quien chatea en el Nether ve su mundo en el formato.
+permission: ""
+priority: 5
+worlds: ["world_nether"]
+format: "<channel><prefix><tag><dark_red>[<world>]</dark_red> <hover:show_text:'<gray><player>'><click:suggest_command:'/msg <player> '><red><displayname></red></click></hover> <dark_gray>›</dark_gray> <white><message>"

@@ -1,0 +1,421 @@
+package dev.minesource.sourcechat;
+
+import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
+import org.bukkit.Bukkit;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabExecutor;
+import org.bukkit.entity.Player;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+/** /sourcechat: menú, ayuda, recarga, módulos, configuración rápida, administración de cosméticos y monedas. */
+final class AdminCommand implements TabExecutor {
+
+    private final SourceChat plugin;
+
+    AdminCommand(SourceChat plugin) {
+        this.plugin = plugin;
+    }
+
+    private boolean admin(CommandSender s) {
+        if (s.hasPermission("sourcechat.admin")) return true;
+        s.sendMessage(plugin.settings().msg(s, "no-permission"));
+        return false;
+    }
+
+    @Override
+    public boolean onCommand(CommandSender s, Command cmd, String label, String[] a) {
+        Settings st = plugin.settings();
+        if (a.length == 0) {
+            if (s instanceof Player p) plugin.menus().openHub(p);
+            else s.sendMessage(st.fmt(s, "help"));
+            return true;
+        }
+        switch (a[0].toLowerCase(Locale.ROOT)) {
+            case "menu" -> {
+                if (s instanceof Player p) {
+                    if (a.length > 1) plugin.menuFile().open(p, a[1]);
+                    else plugin.menus().openHub(p);
+                }
+                else s.sendMessage(st.msg(s, "only-players"));
+            }
+            case "lang" -> {
+                if (s instanceof Player p) plugin.menus().openLang(p);
+                else s.sendMessage(st.msg(s, "only-players"));
+            }
+            case "admin" -> {
+                if (s instanceof Player p) plugin.menus().openAdmin(p);
+                else s.sendMessage(st.msg(s, "only-players"));
+            }
+            case "filter", "filters" -> {
+                if (plugin.filters() == null) s.sendMessage(st.msg(s, "module-disabled"));
+                else plugin.filters().command(s, Arrays.copyOfRange(a, 1, a.length));
+            }
+            case "notify" -> {
+                if (!(s instanceof Player p)) s.sendMessage(st.msg(s, "only-players"));
+                else if (plugin.announcer() == null) s.sendMessage(st.msg(s, "module-disabled"));
+                else plugin.announcer().notifyCommand(p, Arrays.copyOfRange(a, 1, a.length));
+            }
+            case "view" -> {
+                if (s instanceof Player p && a.length > 1) plugin.tokens().open(p, a[1]);
+            }
+            case "reload" -> {
+                if (!admin(s)) return true;
+                plugin.reloadAll();
+                s.sendMessage(plugin.settings().msg(s, "reloaded"));
+            }
+            case "module" -> {
+                if (admin(s)) module(s, a);
+            }
+            case "quick", "cosmetic" -> {
+                if (admin(s)) moved(s);
+            }
+            case "refresh" -> {
+                if (admin(s)) refresh(s, a);
+            }
+            case "coins" -> {
+                if (admin(s)) coins(s, a);
+            }
+            case "info" -> {
+                if (admin(s)) info(s);
+            }
+            case "game" -> {
+                if (!admin(s)) return true;
+                if (plugin.games() == null) s.sendMessage(st.msg(s, "module-disabled"));
+                else plugin.games().command(s, Arrays.copyOfRange(a, 1, a.length));
+            }
+            case "welcome" -> {
+                if (admin(s)) welcome(s, a);
+            }
+            case "menus" -> {
+                if (admin(s)) menusList(s);
+            }
+            case "check", "doctor" -> {
+                if (!admin(s)) return true;
+                List<String> l = plugin.doctor().run();
+                if (l.isEmpty()) {
+                    s.sendMessage(st.msg(s, "check-ok"));
+                } else {
+                    s.sendMessage(st.msg(s, "check-header", Placeholder.unparsed("count", String.valueOf(l.size()))));
+                    for (int i = 0; i < Math.min(30, l.size()); i++) {
+                        s.sendMessage(st.msg(s, "check-item", Placeholder.unparsed("text", l.get(i))));
+                    }
+                    if (l.size() > 30) s.sendMessage(st.msg(s, "check-more", Placeholder.unparsed("count", String.valueOf(l.size() - 30))));
+                }
+            }
+            case "book" -> {
+                if (!admin(s)) return true;
+                if (a.length < 2) {
+                    s.sendMessage(st.msg(s, "book-usage"));
+                    return true;
+                }
+                Player target = a.length > 2 ? Bukkit.getPlayerExact(a[2]) : (s instanceof Player pl ? pl : null);
+                if (target == null) {
+                    s.sendMessage(st.msg(s, a.length > 2 ? "player-not-found" : "only-players"));
+                } else if (plugin.customCommands() == null || !plugin.customCommands().openBook(target, a[1])) {
+                    s.sendMessage(st.msg(s, "book-not-found", Placeholder.unparsed("name", a[1])));
+                }
+            }
+            case "delmsg" -> delmsg(s, a);
+            case "chatlog" -> chatlog(s, a);
+            case "actions" -> actions(s, a);
+            default -> s.sendMessage(st.fmt(s, "help"));
+        }
+        return true;
+    }
+
+    // ---------------------------------------------------------------- bienvenida y menús
+
+    /** /sourcechat welcome list | preview [perfil]: lista los perfiles de bienvenida o muestra uno solo a quien lo ejecuta. */
+    private void welcome(CommandSender s, String[] a) {
+        Settings st = plugin.settings();
+        Welcome w = plugin.welcome();
+        if (w == null) {
+            s.sendMessage(st.msg(s, "module-disabled"));
+            return;
+        }
+        String sub = a.length > 1 ? a[1].toLowerCase(Locale.ROOT) : "";
+        if (sub.equals("list")) {
+            s.sendMessage(st.msg(s, "welcome-list", Placeholder.unparsed("list", String.join(", ", w.ids()))));
+        } else if (sub.equals("preview")) {
+            if (!(s instanceof Player p)) {
+                s.sendMessage(st.msg(s, "only-players"));
+                return;
+            }
+            String id = a.length > 2 ? a[2] : null;
+            if (!w.preview(p, id)) {
+                s.sendMessage(st.msg(s, "welcome-unknown", Placeholder.unparsed("id", id == null ? "-" : Styler.plain(id, 30))));
+            }
+        } else {
+            s.sendMessage(st.msg(s, "usage-welcome"));
+        }
+    }
+
+    /** /sourcechat menus: lista los menús cargados desde menus/ con su tipo y tamaño. */
+    private void menusList(CommandSender s) {
+        MenuFile mf = plugin.menuFile();
+        StringBuilder sb = new StringBuilder();
+        if (mf != null) {
+            for (String n : mf.names()) {
+                MenuFile.Def d = mf.def(n);
+                if (d == null) continue;
+                if (sb.length() > 0) sb.append(", ");
+                sb.append(n).append(" (").append(d.type().name().toLowerCase(Locale.ROOT));
+                if (d.type() == org.bukkit.event.inventory.InventoryType.CHEST) sb.append(' ').append(d.rows()).append('x').append(9);
+                sb.append(')');
+            }
+        }
+        s.sendMessage(plugin.settings().msg(s, "menus-list", Placeholder.unparsed("list", sb.length() == 0 ? "-" : sb.toString())));
+    }
+
+    // ---------------------------------------------------------------- herramientas de moderación
+
+    /** /sourcechat delmsg <id|jugador>: elimina un mensaje (el botón [✖] del chat usa el id). */
+    private void delmsg(CommandSender s, String[] a) {
+        Settings st = plugin.settings();
+        if (!s.hasPermission("sourcechat.delete")) {
+            s.sendMessage(st.msg(s, "no-permission"));
+            return;
+        }
+        if (a.length < 2) {
+            s.sendMessage(st.msg(s, "usage-delmsg"));
+            return;
+        }
+        ChatLog log = plugin.chatLog();
+        long id = -1;
+        try {
+            id = Long.parseLong(a[1]);
+        } catch (NumberFormatException ex) {
+            ChatLog.Entry last = log.lastOf(a[1]);
+            if (last != null) id = last.id();
+        }
+        if (id < 0 || !log.delete(id, s.getName())) {
+            s.sendMessage(st.msg(s, "delete-missing"));
+        }
+    }
+
+    /** /sourcechat chatlog [jugador] [n]: últimos mensajes del chat. */
+    private void chatlog(CommandSender s, String[] a) {
+        Settings st = plugin.settings();
+        if (!s.hasPermission("sourcechat.logs")) {
+            s.sendMessage(st.msg(s, "no-permission"));
+            return;
+        }
+        String who = null;
+        int n = 15;
+        for (int i = 1; i < a.length; i++) {
+            try {
+                n = Math.max(1, Math.min(50, Integer.parseInt(a[i])));
+            } catch (NumberFormatException ex) {
+                who = a[i];
+            }
+        }
+        List<ChatLog.Entry> l = plugin.chatLog().last(n, who);
+        if (l.isEmpty()) {
+            s.sendMessage(st.msg(s, "log-empty"));
+            return;
+        }
+        for (ChatLog.Entry e : l) {
+            s.sendMessage(st.msg(s, "chatlog-line", Placeholder.unparsed("id", String.valueOf(e.id())),
+                    Placeholder.unparsed("time", ModLog.time(e.time()).substring(11)),
+                    Placeholder.unparsed("channel", e.channel()), Placeholder.unparsed("player", e.name()),
+                    Placeholder.unparsed("message", e.text())));
+        }
+    }
+
+    /** /sourcechat actions [n] [jugador]: registro de acciones de moderación. */
+    private void actions(CommandSender s, String[] a) {
+        Settings st = plugin.settings();
+        if (!s.hasPermission("sourcechat.logs")) {
+            s.sendMessage(st.msg(s, "no-permission"));
+            return;
+        }
+        String who = null;
+        int n = 15;
+        for (int i = 1; i < a.length; i++) {
+            try {
+                n = Math.max(1, Math.min(50, Integer.parseInt(a[i])));
+            } catch (NumberFormatException ex) {
+                who = a[i];
+            }
+        }
+        List<ModLog.Entry> l = plugin.modlog().last(n, who);
+        if (l.isEmpty()) {
+            s.sendMessage(st.msg(s, "log-empty"));
+            return;
+        }
+        for (ModLog.Entry e : l) {
+            s.sendMessage(st.msg(s, "action-line", Placeholder.unparsed("time", ModLog.time(e.time())),
+                    Placeholder.unparsed("actor", e.actor()), Placeholder.unparsed("action", e.action()),
+                    Placeholder.unparsed("target", e.target()), Placeholder.unparsed("detail", e.detail())));
+        }
+    }
+
+    // ---------------------------------------------------------------- módulos
+
+    private void module(CommandSender s, String[] a) {
+        Settings st = plugin.settings();
+        if (a.length < 3) {
+            for (String m : SourceChat.MODULES) {
+                s.sendMessage(st.msg(s, "module-line", Placeholder.unparsed("module", m),
+                        Placeholder.parsed("state", st.raw(s, st.module(m) ? "state-on" : "state-off"))));
+            }
+            s.sendMessage(st.msg(s, "module-usage"));
+            return;
+        }
+        String m = a[1].toLowerCase(Locale.ROOT);
+        if (!SourceChat.MODULES.contains(m)) {
+            s.sendMessage(st.msg(s, "module-unknown", Placeholder.unparsed("list", String.join(", ", SourceChat.MODULES))));
+            return;
+        }
+        boolean on = switch (a[2].toLowerCase(Locale.ROOT)) {
+            case "on", "true", "enable", "activar" -> true;
+            case "off", "false", "disable", "desactivar" -> false;
+            default -> !st.module(m);
+        };
+        plugin.setModule(m, on);
+        s.sendMessage(plugin.settings().msg(s, "module-set", Placeholder.unparsed("module", m),
+                Placeholder.parsed("state", plugin.settings().raw(s, on ? "state-on" : "state-off"))));
+    }
+
+    // ---------------------------------------------------------------- tienda movida a SourceCosmetics
+
+    private void moved(CommandSender s) {
+        s.sendMessage(plugin.settings().msg(s, "moved-cosmetics"));
+    }
+
+    /** /sourcechat refresh [jugador|all]: vuelve a leer apodo y cosméticos (lo usa SourceCosmetics al equipar algo). */
+    private void refresh(CommandSender s, String[] a) {
+        if (a.length < 2 || a[1].equalsIgnoreCase("all")) {
+            plugin.names().applyAll();
+        } else {
+            Player t = Bukkit.getPlayerExact(a[1]);
+            if (t == null) {
+                s.sendMessage(plugin.settings().msg(s, "player-not-found"));
+                return;
+            }
+            plugin.names().apply(t);
+        }
+        if (s instanceof Player) s.sendMessage(plugin.settings().msg(s, "refresh-done"));
+    }
+
+    // ---------------------------------------------------------------- monedas
+
+    private void coins(CommandSender s, String[] a) {
+        Settings st = plugin.settings();
+        if (a.length < 3) {
+            s.sendMessage(st.fmt(s, "coins-usage"));
+            return;
+        }
+        String sub = a[1].toLowerCase(Locale.ROOT);
+        ProfileStore.Target t = plugin.profiles().target(a[2]);
+        if (t == null) {
+            s.sendMessage(st.msg(s, "player-not-found"));
+            return;
+        }
+        Profile pr = plugin.profiles().get(t.id());
+        if (sub.equals("balance")) {
+            long bal = t.online() != null ? plugin.eco().balance(t.online()) : pr.coins;
+            s.sendMessage(st.msg(s, "coins-balance-other", Placeholder.unparsed("player", t.name()),
+                    Placeholder.unparsed("coins", plugin.eco().fmt(bal))));
+            return;
+        }
+        if (a.length < 4 || !a[3].matches("\\d{1,12}")) {
+            s.sendMessage(st.fmt(s, "coins-usage"));
+            return;
+        }
+        long amount = Long.parseLong(a[3]);
+        switch (sub) {
+            case "give" -> {
+                if (t.online() != null) plugin.eco().deposit(t.online(), amount);
+                else synchronized (pr) {
+                    pr.coins += amount;
+                }
+            }
+            case "take" -> {
+                if (t.online() != null) plugin.eco().withdraw(t.online(), amount);
+                else synchronized (pr) {
+                    pr.coins = Math.max(0, pr.coins - amount);
+                }
+            }
+            case "set" -> {
+                synchronized (pr) {
+                    pr.coins = amount;
+                }
+            }
+            default -> {
+                s.sendMessage(st.fmt(s, "coins-usage"));
+                return;
+            }
+        }
+        plugin.profiles().touch();
+        s.sendMessage(st.msg(s, "coins-changed", Placeholder.unparsed("player", t.name()),
+                Placeholder.unparsed("coins", plugin.eco().fmt(amount))));
+    }
+
+    // ---------------------------------------------------------------- info
+
+    private void info(CommandSender s) {
+        Settings st = plugin.settings();
+        s.sendMessage(st.fmt(s, "info",
+                Placeholder.unparsed("version", plugin.getPluginMeta().getVersion()),
+                Placeholder.unparsed("identity", plugin.profiles().nameMode() ? "name (offline)" : "uuid (online)"),
+                Placeholder.unparsed("language", plugin.lang().def()),
+                Placeholder.unparsed("languages", String.join(", ", plugin.lang().codes())),
+                Placeholder.unparsed("economy", plugin.eco().providerName()),
+                Placeholder.unparsed("papi", String.valueOf(plugin.papi())),
+                Placeholder.unparsed("modules", String.join(", ", SourceChat.MODULES.stream().filter(st::module).toList()))));
+    }
+
+    // ---------------------------------------------------------------- tab
+
+    @Override
+    public List<String> onTabComplete(CommandSender s, Command cmd, String label, String[] a) {
+        List<String> out = new ArrayList<>();
+        boolean adm = s.hasPermission("sourcechat.admin");
+        if (a.length == 1) {
+            out.addAll(List.of("menu", "help", "lang", "notify"));
+            if (s.hasPermission("sourcechat.mod")) out.add("filter");
+            if (s.hasPermission("sourcechat.mod")) out.add("admin");
+            if (s.hasPermission("sourcechat.delete")) out.add("delmsg");
+            if (s.hasPermission("sourcechat.logs")) out.addAll(List.of("chatlog", "actions"));
+            if (adm) out.addAll(List.of("reload", "module", "refresh", "coins", "info", "game", "welcome", "menus", "check", "book"));
+        } else if (a.length == 2 && (a[0].equalsIgnoreCase("chatlog") || a[0].equalsIgnoreCase("actions")
+                || a[0].equalsIgnoreCase("delmsg")) && s.hasPermission("sourcechat.logs")) {
+            for (Player p : Bukkit.getOnlinePlayers()) out.add(p.getName());
+        } else if (adm) {
+            String sub = a[0].toLowerCase(Locale.ROOT);
+            if (sub.equals("book") && a.length == 2 && plugin.customCommands() != null) {
+                for (String n : plugin.customCommands().names()) if (plugin.customCommands().hasBook(n)) out.add(n);
+            } else if (sub.equals("book") && a.length == 3) {
+                for (Player pl : Bukkit.getOnlinePlayers()) out.add(pl.getName());
+            } else if ((sub.equals("filter") || sub.equals("filters")) && plugin.filters() != null) {
+                out.addAll(plugin.filters().tab(s, Arrays.copyOfRange(a, 1, a.length)));
+            } else if (sub.equals("module")) {
+                if (a.length == 2) out.addAll(SourceChat.MODULES);
+                else if (a.length == 3) out.addAll(List.of("on", "off", "toggle"));
+            } else if (sub.equals("refresh")) {
+                if (a.length == 2) {
+                    out.add("all");
+                    for (Player p : Bukkit.getOnlinePlayers()) out.add(p.getName());
+                }
+            } else if (sub.equals("coins")) {
+                if (a.length == 2) out.addAll(List.of("give", "take", "set", "balance"));
+                else if (a.length == 3) for (Player p : Bukkit.getOnlinePlayers()) out.add(p.getName());
+            } else if (sub.equals("welcome")) {
+                if (a.length == 2) out.addAll(List.of("list", "preview"));
+                else if (a.length == 3 && a[1].equalsIgnoreCase("preview") && plugin.welcome() != null) out.addAll(plugin.welcome().ids());
+            } else if (sub.equals("game") && plugin.games() != null) {
+                out.addAll(plugin.games().tab(s, Arrays.copyOfRange(a, 1, a.length)));
+            }
+        }
+        String last = a.length == 0 ? "" : a[a.length - 1].toLowerCase(Locale.ROOT);
+        out.removeIf(o -> !o.toLowerCase(Locale.ROOT).startsWith(last));
+        return out;
+    }
+}

@@ -1,0 +1,481 @@
+package dev.minesource.sourcechat;
+
+import io.papermc.paper.chat.ChatRenderer;
+import io.papermc.paper.event.player.AsyncChatEvent;
+import net.kyori.adventure.chat.SignedMessage;
+import net.kyori.adventure.audience.Audience;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.TextReplacementConfig;
+import net.kyori.adventure.text.format.TextDecoration;
+import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
+import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import org.bukkit.Bukkit;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerQuitEvent;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/** Corazón del plugin: canales, filtros, cosméticos, formato, tokens, menciones, ignorados, espía y Discord. */
+final class ChatListener implements Listener {
+
+    /** Acepta cualquier nombre (premium, no premium, Bedrock con "." delante, apodos). Se resuelve contra los destinatarios. */
+    private static final Pattern MENTION = Pattern.compile("@([\\p{L}\\p{N}_.*\\-]{2,32})");
+
+    private final SourceChat plugin;
+    private final Map<UUID, Long> lastTime = new ConcurrentHashMap<>();
+    private final Map<UUID, String> lastText = new ConcurrentHashMap<>();
+    private final Map<String, Long> channelLast = new ConcurrentHashMap<>();
+
+    ChatListener(SourceChat plugin) {
+        this.plugin = plugin;
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onChat(AsyncChatEvent e) {
+        Settings s = plugin.settings();
+        if (!s.chatEnabled()) return;
+
+        final Player p = e.getPlayer();
+        final UUID id = plugin.profiles().id(p);
+        final Profile me = plugin.profiles().get(id);
+        String plain = PlainTextComponentSerializer.plainText().serialize(e.message());
+
+        // 0) ¿Está respondiendo a un menú (apodo, lista rápida...)?
+        if (plugin.prompts().handle(p, plain)) {
+            e.setCancelled(true);
+            return;
+        }
+
+        // 1) Silencio, chat oculto y chat bloqueado.
+        if (me.muted()) {
+            e.setCancelled(true);
+            p.sendMessage(s.muted(p, me));
+            return;
+        }
+        if (!me.chat) {
+            e.setCancelled(true);
+            p.sendMessage(s.msg(p, "chat-hidden-self"));
+            return;
+        }
+        boolean bypassFilter = p.hasPermission("sourcechat.bypass.filter");
+        if (plugin.state().locked && !p.hasPermission("sourcechat.bypass.lock")) {
+            e.setCancelled(true);
+            p.sendMessage(s.msg(p, "chat-locked"));
+            return;
+        }
+
+        Extras xt = plugin.extras();
+        if (xt != null && !bypassFilter) {
+            if (xt.antibotBlocked(p)) {
+                e.setCancelled(true);
+                p.sendMessage(s.msg(p, "antibot-chat"));
+                return;
+            }
+            long left = xt.newbieChatLeft(p);
+            if (left > 0) {
+                e.setCancelled(true);
+                p.sendMessage(s.msg(p, "newbie-chat", Placeholder.unparsed("time", Durations.format(left * 1000L))));
+                return;
+            }
+        }
+
+        // 2) Canal (atajo tipo "!" o canal activo del jugador).
+        Channel picked = null;
+        for (Channel c : s.channels().values()) {
+            String sc = c.shortcut();
+            if (!sc.isEmpty() && plain.length() > sc.length() && plain.startsWith(sc)
+                    && !plain.startsWith(sc + sc) && c.canUse(p)) {
+                picked = c;
+                plain = plain.substring(sc.length()).stripLeading();
+                break;
+            }
+        }
+        // 2b) Conversación privada automática (/conv): lo que escribe va a esa persona. Un atajo de canal la omite.
+        if (picked == null && me.conv != null) {
+            e.setCancelled(true);
+            final UUID partnerId = me.conv;
+            final String pm = plain;
+            // La búsqueda del jugador y el envío van en el hilo principal (la API de Bukkit no es segura desde el chat asíncrono).
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                Player partner = Bukkit.getPlayer(partnerId);
+                if (partner == null || !partner.isOnline()) {
+                    me.conv = null;
+                    p.sendMessage(s.msg(p, "conv-off"));
+                } else {
+                    plugin.commands().whisper(p, partner, pm);
+                }
+            });
+            return;
+        }
+        if (picked == null) {
+            picked = s.channel(me.channel);
+            if (!picked.canUse(p)) picked = s.channel(null);
+        }
+        final Channel ch = picked;
+
+        // 2c) Silencio por canal y enfriamiento propio del canal.
+        long chMute = me.channelMutedUntil(ch.id());
+        if (chMute > 0) {
+            e.setCancelled(true);
+            String left = chMute == Long.MAX_VALUE ? s.raw(p, "time-permanent") : Durations.format(chMute - System.currentTimeMillis());
+            p.sendMessage(s.msg(p, "channel-muted", Placeholder.unparsed("channel", ch.id()), Placeholder.parsed("time", left)));
+            return;
+        }
+        if (ch.cooldown() > 0 && !p.hasPermission("sourcechat.bypass.filter")) {
+            long nowC = System.currentTimeMillis();
+            Long lc = channelLast.get(id + "|" + ch.id());
+            if (lc != null && nowC - lc < ch.cooldown() * 1000L) {
+                e.setCancelled(true);
+                p.sendMessage(s.msg(p, "cooldown", Placeholder.unparsed("seconds",
+                        String.valueOf((ch.cooldown() * 1000L - (nowC - lc)) / 1000 + 1))));
+                return;
+            }
+            channelLast.put(id + "|" + ch.id(), nowC);
+        }
+
+        // 3) Filtros.
+        if (!bypassFilter) {
+            Filters fl = plugin.filters();
+            if (fl != null) {
+                Filters.Verdict fv = null;
+                try {
+                    fv = fl.checkChat(p, plain);
+                } catch (RuntimeException ex) {
+                    plugin.failModule("filters", ex);
+                }
+                if (fv != null) {
+                    if (fv.blocked()) {
+                        e.setCancelled(true);
+                        p.sendMessage(fv.message());
+                        return;
+                    }
+                    plain = fv.text();
+                    if (plain.isBlank()) {
+                        e.setCancelled(true);
+                        return;
+                    }
+                }
+            }
+            long now = System.currentTimeMillis();
+            long wait = Math.max(s.cooldownMs(), plugin.state().slowSeconds * 1000L);
+            Long last = lastTime.get(id);
+            if (last != null && now - last < wait) {
+                e.setCancelled(true);
+                double left = (wait - (now - last)) / 1000.0;
+                p.sendMessage(s.msg(p, "cooldown", Placeholder.unparsed("seconds", String.format(Locale.ROOT, "%.1f", left))));
+                return;
+            }
+            String prev = lastText.get(id);
+            if (s.blockDupes() && prev != null && prev.equalsIgnoreCase(plain)) {
+                e.setCancelled(true);
+                p.sendMessage(s.msg(p, "duplicate"));
+                return;
+            }
+            for (Pattern pt : s.blocked()) {
+                if (pt.matcher(plain).find()) {
+                    e.setCancelled(true);
+                    p.sendMessage(s.msg(p, "blocked"));
+                    return;
+                }
+            }
+            if (!p.hasPermission("sourcechat.bypass.links") && hasBadLink(plain, s)) {
+                e.setCancelled(true);
+                p.sendMessage(s.msg(p, "link-blocked"));
+                return;
+            }
+            if (s.floodPattern() != null) {
+                plain = s.floodPattern().matcher(plain).replaceAll(s.floodReplacement());
+            }
+            plain = fixCaps(plain, s);
+            Pattern uni = s.unicodeAllowed();
+            if (uni != null) {
+                StringBuilder sb = new StringBuilder(plain.length());
+                boolean removed = false;
+                for (int i = 0; i < plain.length(); ) {
+                    int cp = plain.codePointAt(i);
+                    i += Character.charCount(cp);
+                    if (uni.matcher(new String(Character.toChars(cp))).matches()) sb.appendCodePoint(cp);
+                    else removed = true;
+                }
+                if (removed && s.unicodeBlock()) {
+                    e.setCancelled(true);
+                    p.sendMessage(s.msg(p, "unicode-blocked"));
+                    return;
+                }
+                plain = sb.toString();
+            }
+        }
+        if (plain.isBlank()) {
+            e.setCancelled(true);
+            return;
+        }
+        lastTime.put(id, System.currentTimeMillis());
+        lastText.put(id, plain);
+
+        // 4) Emojis (:smile: -> ☺).
+        if (p.hasPermission("sourcechat.emoji")) {
+            for (Map.Entry<String, String> en : s.emojis().entrySet()) {
+                if (plain.contains(en.getKey())) plain = plain.replace(en.getKey(), en.getValue());
+            }
+        }
+        final String text = plain;
+
+        // 5) Minijuego activo: validar la respuesta en el hilo principal.
+        final GameManager games = plugin.games();
+        if (games != null && games.interested(text)) {
+            Bukkit.getScheduler().runTask(plugin, () -> games.attempt(p, text));
+        }
+
+        // 6) Cosméticos publicados por SourceCosmetics (u otro plugin compatible); sin ellos, el chat es el mismo.
+        final String style = Cosmo.chatStyle(p);
+        final Component prefix = Cosmo.slot(p, Cosmo.PREFIX);
+        final Component tag = Cosmo.slot(p, Cosmo.TAG);
+
+        // 7) Mensaje: color de chat o estilos permitidos -> tokens -> placeholders propios -> menciones.
+        // La gramática (mayúscula inicial / punto final) solo cambia lo que se ve, no lo que valida el minijuego.
+        final String shown = bypassFilter ? text : grammar(text, s);
+        Component msg = style != null ? Text.SAFE.deserialize(style + Text.MM.escapeTags(shown)) : Text.user(p, shown);
+        if (s.module("tokens")) msg = plugin.tokens().process(p, msg, text);
+        for (Settings.Custom cu : s.customs()) {
+            if (!cu.permission().isEmpty() && !p.hasPermission(cu.permission())) continue;
+            msg = msg.replaceText(TextReplacementConfig.builder().matchLiteral(cu.trigger())
+                    .replacement(cu.component()).build());
+        }
+        Set<Player> mentioned = ConcurrentHashMap.newKeySet();
+        boolean everyone = false;
+        if (s.module("mentions")) {
+            Map<String, Player> candidates = new java.util.HashMap<>();
+            for (Audience a : e.viewers()) {
+                if (!(a instanceof Player v)) continue;
+                candidates.put(v.getName().toLowerCase(Locale.ROOT), v);
+                Profile vp = plugin.profiles().of(v);
+                if (vp.nick != null) candidates.putIfAbsent(plugin.names().plainName(v, vp).toLowerCase(Locale.ROOT).replace(' ', '_'), v);
+            }
+            everyone = p.hasPermission("sourcechat.mention.everyone");
+            final boolean allowAll = everyone;
+            final boolean[] hitAll = {false};
+            msg = highlightMentions(msg, mentioned, candidates, allowAll, hitAll, s);
+            everyone = hitAll[0];
+            if (everyone) {
+                for (Audience a : e.viewers()) if (a instanceof Player v && !v.equals(p)) mentioned.add(v);
+            }
+        }
+        final Component body = msg;
+
+        // 8) Formato (del canal o por permiso) + PlaceholderAPI.
+        Settings.Format f = s.formatFor(p);
+        String fmt = ch.format().isEmpty() ? f.format() : ch.format();
+        if (plugin.papi()) fmt = PapiHook.safe(p, fmt);
+        fmt = Text.legacyToMini(fmt);
+        final String hhmm = java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"));
+        final Component line = Text.MM.deserialize(fmt, TagResolver.resolver(
+                Placeholder.parsed("player", p.getName()),
+                Placeholder.component("displayname", plugin.names().name(p, me)),
+                Placeholder.component("channel", ch.display().isEmpty() ? Component.empty() : Text.MM.deserialize(ch.display())),
+                Placeholder.component("prefix", prefix),
+                Placeholder.component("tag", tag),
+                Placeholder.unparsed("world", p.getWorld().getName()),
+                Placeholder.unparsed("radius", ch.radius() >= 0 ? String.valueOf(ch.radius()) : ""),
+                Placeholder.unparsed("time", hhmm),
+                Placeholder.component("message", body)));
+        final long messageId = plugin.chatLog().nextId();
+        final ChatLog chatLog = plugin.chatLog();
+        e.message(body);
+        // Quien tiene sourcechat.delete ve un botón [✖] al final para eliminar el mensaje.
+        e.renderer((source, name, message, viewer) ->
+                viewer instanceof Player v && v.hasPermission("sourcechat.delete")
+                        ? line.append(chatLog.button(messageId, v)) : line);
+
+        // 9) Destinatarios: permiso del canal, radio/mundo, chat oculto e ignorados.
+        final boolean bypassIgnore = p.hasPermission("sourcechat.bypass.ignore");
+        final var origin = p.getLocation();
+        final boolean worldSplit = s.worldChatFor(ch.id()) && !p.hasPermission("sourcechat.worldchat.bypass");
+        final String senderGroup = worldSplit ? s.worldGroup(origin.getWorld().getName()) : null;
+        e.viewers().removeIf(a -> {
+            if (!(a instanceof Player v) || v.equals(p)) return false;
+            if (!ch.canUse(v)) return true;
+            if (worldSplit && !v.hasPermission("sourcechat.worldchat.bypass")
+                    && !senderGroup.equals(s.worldGroup(v.getWorld().getName()))) return true;
+            if (ch.worldOnly() || ch.radius() >= 0) {
+                if (!v.getWorld().equals(origin.getWorld())) return true;
+                if (ch.radius() >= 0 && v.getLocation().distanceSquared(origin) > (double) ch.radius() * ch.radius()) {
+                    return true;
+                }
+            }
+            Profile vp = plugin.profiles().of(v);
+            return !vp.chat || (!bypassIgnore && vp.ignored.contains(id));
+        });
+
+        final SignedMessage.Signature signature = e.signedMessage().signature();
+        final Set<UUID> viewerIds = new java.util.HashSet<>();
+        for (Audience a : e.viewers()) if (a instanceof Player vp) viewerIds.add(vp.getUniqueId());
+        plugin.chatLog().add(new ChatLog.Entry(messageId, System.currentTimeMillis(), p.getUniqueId(), p.getName(), ch.id(),
+                text, line, viewerIds, signature));
+
+        Logs lg = plugin.logs();
+        if (lg != null) lg.chat(p, ch.id(), text);
+
+        // 10) Espías (solo en canales restringidos), menciones y Discord.
+        final Set<Audience> viewers = e.viewers();
+        final boolean restricted = ch.radius() >= 0 || ch.worldOnly() || !ch.permission().isEmpty() || s.worldChatFor(ch.id());
+        final List<Player> spies = new ArrayList<>();
+        if (restricted) {
+            for (UUID u : plugin.state().spies) {
+                Player sp = Bukkit.getPlayer(u);
+                if (sp != null && !sp.equals(p) && !viewers.contains(sp)) spies.add(sp);
+            }
+        }
+        mentioned.removeIf(t -> !viewers.contains(t));
+
+        if (!mentioned.isEmpty() || !spies.isEmpty()) {
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                mentioned.forEach(t -> notifyMention(p, t));
+                for (Player sp : spies) {
+                    sp.sendMessage(s.fmt(sp, "spy-chat",
+                            Placeholder.unparsed("channel", ch.id()),
+                            Placeholder.unparsed("player", p.getName()),
+                            Placeholder.unparsed("message", text)));
+                }
+            });
+        }
+        Discord discord = plugin.discord();
+        if (discord != null && s.discordChannels().contains(ch.id())) {
+            discord.send(p.getName(), text);
+        }
+    }
+
+    private boolean hasBadLink(String text, Settings s) {
+        if (!s.antiLink()) return false;
+        Matcher m = s.linkPattern().matcher(text);
+        while (m.find()) {
+            String host = m.group().toLowerCase(Locale.ROOT);
+            int scheme = host.indexOf("://");
+            if (scheme >= 0) host = host.substring(scheme + 3);
+            int slash = host.indexOf('/');
+            if (slash >= 0) host = host.substring(0, slash);
+            if (host.startsWith("www.")) host = host.substring(4);
+            boolean allowed = false;
+            for (String w : s.linkWhitelist()) {
+                if (host.equals(w) || host.endsWith("." + w)) {
+                    allowed = true;
+                    break;
+                }
+            }
+            if (!allowed) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Resuelve @nombre SOLO entre los destinatarios del mensaje (sin llamar a la API de Bukkit desde el hilo asíncrono).
+     * Funciona con nombres no premium, Bedrock (.Nombre), apodos y prefijos únicos; admite @everyone si hay permiso.
+     */
+    private Component highlightMentions(Component msg, Set<Player> out, Map<String, Player> candidates,
+                                        boolean allowAll, boolean[] hitAll, Settings s) {
+        return msg.replaceText(TextReplacementConfig.builder().match(MENTION).replacement((mr, b) -> {
+            String word = mr.group(1);
+            // Los signos al final ("@Steve." / "@Steve-") no forman parte del nombre.
+            String rest = "";
+            Player t = null;
+            boolean all = false;
+            while (true) {
+                String key = word.toLowerCase(Locale.ROOT);
+                if (allowAll && s.mentionEveryone().contains(key)) {
+                    all = true;
+                    break;
+                }
+                t = candidates.get(key);
+                if (t == null && s.mentionPartial() && key.length() >= 3) {
+                    Player found = null;
+                    int n = 0;
+                    for (Map.Entry<String, Player> en : candidates.entrySet()) {
+                        if (en.getKey().startsWith(key)) {
+                            found = en.getValue();
+                            n++;
+                        }
+                    }
+                    if (n == 1) t = found;
+                }
+                if (t != null || word.length() <= 2) break;
+                char last = word.charAt(word.length() - 1);
+                if (last != '.' && last != '-' && last != '*' && last != '_') break;
+                rest = last + rest;
+                word = word.substring(0, word.length() - 1);
+            }
+            if (!all && t == null) return b;
+            Component shown = Component.text("@" + (all ? word : t.getName()))
+                    .color(s.mentionColor()).decorate(TextDecoration.BOLD);
+            if (all) hitAll[0] = true;
+            else out.add(t);
+            return rest.isEmpty() ? shown : shown.append(Component.text(rest).color(null).decoration(TextDecoration.BOLD, false));
+        }).build());
+    }
+
+    private static String grammar(String text, Settings s) {
+        if (text.isEmpty()) return text;
+        if (s.grammarCap() && !text.startsWith("/")) {
+            int i = 0;
+            while (i < text.length() && !Character.isLetter(text.charAt(i)) && !Character.isDigit(text.charAt(i))) i++;
+            if (i < text.length() && Character.isLowerCase(text.charAt(i))) {
+                text = text.substring(0, i) + Character.toUpperCase(text.charAt(i)) + text.substring(i + 1);
+            }
+        }
+        if (s.grammarDot() && text.length() >= s.grammarMin() && text.indexOf(' ') > 0) {
+            char last = text.charAt(text.length() - 1);
+            if (Character.isLetterOrDigit(last)) text += ".";
+        }
+        return text;
+    }
+
+    private void notifyMention(Player from, Player to) {
+        if (from.equals(to)) return;
+        Profile tp = plugin.profiles().of(to);
+        if (!tp.mentions) return;
+        if (tp.ignored.contains(plugin.profiles().id(from)) && !from.hasPermission("sourcechat.bypass.ignore")) return;
+        Settings s = plugin.settings();
+        to.sendActionBar(s.fmt(to, "mention-actionbar", Placeholder.unparsed("player", from.getName())));
+        plugin.sounds().play(to, "mention");
+    }
+
+    private static String fixCaps(String text, Settings s) {
+        int letters = 0, upper = 0;
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (Character.isLetter(c)) {
+                letters++;
+                if (Character.isUpperCase(c)) upper++;
+            }
+        }
+        if (letters >= s.capsMin() && upper * 100 / letters >= s.capsPercent()) {
+            return text.toLowerCase(Locale.ROOT);
+        }
+        return text;
+    }
+
+    @EventHandler
+    public void onQuit(PlayerQuitEvent e) {
+        UUID id = plugin.profiles().id(e.getPlayer());
+        lastTime.remove(id);
+        lastText.remove(id);
+        channelLast.keySet().removeIf(k -> k.startsWith(id + "|"));
+        plugin.profiles().of(e.getPlayer()).conv = null;
+        for (Profile other : plugin.profiles().all()) {
+            if (e.getPlayer().getUniqueId().equals(other.conv)) other.conv = null;
+        }
+        plugin.state().spies.remove(e.getPlayer().getUniqueId());
+        plugin.state().cmdSpies.remove(e.getPlayer().getUniqueId());
+        plugin.prompts().clear(e.getPlayer().getUniqueId());
+    }
+}
