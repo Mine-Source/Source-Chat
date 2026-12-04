@@ -1,7 +1,0 @@
-# Preguntas de trivia. "a" admite varias respuestas válidas separadas por |
-trivia:
-  - { q: "¿Qué bloque necesitas para hacer un portal al End?", a: "marco del end|end portal frame" }
-  - { q: "¿Cuántos ojos de ender hacen falta para activar un portal al End?", a: "12" }
-  - { q: "¿Qué animal se domestica con huesos?", a: "lobo|wolf" }
-  - { q: "¿Cuál es el mineral más raro de la superficie del Overworld?", a: "diamante|diamond" }
-  - { q: "¿Qué mob suelta pólvora además del creeper?", a: "ghast|bruja|witch" }

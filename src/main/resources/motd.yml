@@ -1,9 +1,0 @@
-# MOTD · /motd
-# Lo ve SOLO quien ejecuta el comando (nunca se envía al chat público ni a la consola).
-# Para mostrar algo automáticamente al entrar (solo a quien entra) usa "join.private" en joinquit/*.yml.
-# Texto: MiniMessage y PlaceholderAPI. Variables: <player> <online>
-lines:
-  - "<gradient:#8B5CF6:#22D3EE>━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━</gradient>"
-  - " <white>Bienvenido, <player><gray>. Hay <white><online></white> jugadores en línea."
-  - " <gray>Reglas: <aqua>/rules</aqua> <dark_gray>· <gray>Ayuda: <aqua>/helpop</aqua> <dark_gray>· <gray>Menú: <aqua>/sourcechat</aqua>"
-  - "<gradient:#8B5CF6:#22D3EE>━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━</gradient>"
