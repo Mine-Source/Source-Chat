@@ -1,0 +1,218 @@
+package dev.minesource.sourcechat;
+
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.block.SignChangeEvent;
+import org.bukkit.event.player.PlayerCommandPreprocessEvent;
+import org.bukkit.scheduler.BukkitTask;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.StandardOpenOption;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.HashSet;
+import java.util.Locale;
+import java.util.Set;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.logging.Level;
+
+/**
+ * Registros en archivo: chat, comandos y carteles (logs/chat-AAAA-MM-DD.log, commands-..., signs-...).
+ * Un solo hilo escribe en disco (el servidor nunca espera), la cola tiene tope y los archivos viejos se borran solos.
+ * Los registros de publicidad e insultos los escribe el módulo de filtros (logs/filters.log) y las acciones de staff
+ * están en logs/actions.log.
+ */
+final class Logs implements Listener {
+
+    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm:ss");
+    private static final PlainTextComponentSerializer PLAIN = PlainTextComponentSerializer.plainText();
+    private static final Set<String> KINDS = Set.of("chat", "commands", "signs");
+
+    private record Line(String kind, String date, String text) {
+    }
+
+    private final SourceChat plugin;
+    private final File dir;
+    private final BlockingQueue<Line> queue = new ArrayBlockingQueue<>(5000);
+    private final AtomicLong dropped = new AtomicLong();
+    private Thread writer;
+    private BukkitTask cleaner;
+    private volatile boolean running;
+
+    private volatile boolean chat;
+    private volatile boolean commands;
+    private volatile boolean signs;
+    private volatile Set<String> excluded = Set.of();
+    private volatile int keepDays;
+
+    Logs(SourceChat plugin) {
+        this.plugin = plugin;
+        this.dir = new File(plugin.getDataFolder(), "logs");
+    }
+
+    /** Lee la configuración (logs:) y arranca el hilo de escritura. Seguro de llamar tras /sourcechat reload. */
+    void load() {
+        var c = plugin.getConfig();
+        boolean on = c.getBoolean("logs.enabled", true);
+        chat = on && c.getBoolean("logs.chat", true);
+        commands = on && c.getBoolean("logs.commands", true);
+        signs = on && c.getBoolean("logs.signs", true);
+        keepDays = Math.max(0, c.getInt("logs.keep-days", 30));
+        Set<String> ex = new HashSet<>();
+        for (String s : c.getStringList("logs.excluded-commands")) {
+            String t = s.trim().toLowerCase(Locale.ROOT);
+            if (t.startsWith("/")) t = t.substring(1);
+            if (!t.isEmpty()) ex.add(t);
+        }
+        excluded = Set.copyOf(ex);
+        if (!on) {
+            stop();
+            return;
+        }
+        if (!dir.exists() && !dir.mkdirs()) plugin.getLogger().warning("No se pudo crear la carpeta logs/");
+        if (!running) {
+            running = true;
+            writer = new Thread(this::loop, "SourceChat-logs");
+            writer.setDaemon(true);
+            writer.start();
+        }
+        if (cleaner != null) cleaner.cancel();
+        // Limpieza al arrancar y cada 6 horas (asíncrona).
+        cleaner = plugin.getServer().getScheduler().runTaskTimerAsynchronously(plugin, this::cleanup, 100L, 20L * 60 * 60 * 6);
+    }
+
+    void stop() {
+        running = false;
+        if (cleaner != null) cleaner.cancel();
+        cleaner = null;
+        Thread w = writer;
+        writer = null;
+        if (w != null) {
+            w.interrupt();
+            try {
+                w.join(2000);
+            } catch (InterruptedException ex) {
+                Thread.currentThread().interrupt();
+            }
+        }
+        drain();
+    }
+
+    // ------------------------------------------------------------ API
+
+    void chat(Player p, String channel, String text) {
+        if (!chat) return;
+        add("chat", p.getWorld().getName() + " | " + channel + " | " + p.getName() + " | " + text);
+    }
+
+    // ------------------------------------------------------------ eventos
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onCommand(PlayerCommandPreprocessEvent e) {
+        if (!commands) return;
+        String msg = e.getMessage();
+        String base = msg.startsWith("/") ? msg.substring(1) : msg;
+        String first = base.split("\\s+", 2)[0].toLowerCase(Locale.ROOT);
+        int colon = first.indexOf(':');
+        String bare = colon >= 0 ? first.substring(colon + 1) : first;
+        if (excluded.contains(bare) || excluded.contains(first)) return;
+        Player p = e.getPlayer();
+        add("commands", p.getWorld().getName() + " | " + p.getName() + " | " + msg);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onSign(SignChangeEvent e) {
+        if (!signs) return;
+        StringBuilder sb = new StringBuilder();
+        for (Component l : e.lines()) {
+            if (sb.length() > 0) sb.append(" / ");
+            sb.append(PLAIN.serialize(l));
+        }
+        if (sb.toString().replace("/", "").isBlank()) return;
+        var b = e.getBlock();
+        add("signs", b.getWorld().getName() + " " + b.getX() + "," + b.getY() + "," + b.getZ() + " | " + e.getPlayer().getName()
+                + " | " + sb);
+    }
+
+    // ------------------------------------------------------------ escritura
+
+    private void add(String kind, String text) {
+        String clean = text.replace('\n', ' ').replace('\r', ' ');
+        if (clean.length() > 600) clean = clean.substring(0, 600);
+        Line l = new Line(kind, LocalDate.now().toString(), LocalDateTime.now().format(TIME) + " | " + clean);
+        if (!queue.offer(l)) dropped.incrementAndGet();
+    }
+
+    private void loop() {
+        while (running) {
+            try {
+                Line l = queue.take();
+                write(l);
+            } catch (InterruptedException ex) {
+                return;
+            }
+        }
+    }
+
+    private void drain() {
+        Line l;
+        while ((l = queue.poll()) != null) write(l);
+        long d = dropped.getAndSet(0);
+        if (d > 0) plugin.getLogger().warning("Logs: se descartaron " + d + " líneas por exceso de actividad.");
+    }
+
+    private void write(Line l) {
+        if (!KINDS.contains(l.kind())) return;
+        File f = new File(dir, l.kind() + "-" + l.date() + ".log");
+        try {
+            Files.writeString(f.toPath(), l.text() + System.lineSeparator(), StandardCharsets.UTF_8,
+                    StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+        } catch (IOException ex) {
+            plugin.getLogger().log(Level.WARNING, "No se pudo escribir " + f.getName() + ": " + ex.getMessage());
+        }
+    }
+
+    /** Borra los archivos chat-/commands-/signs- con más de keep-days días (0 = nunca borra). */
+    private void cleanup() {
+        // Archivos únicos (filtros y acciones de staff): si pasan del tope se guardan como .old.log (se pisa el anterior).
+        long max = Math.max(1, plugin.getConfig().getLong("logs.max-file-mb", 20)) * 1024L * 1024L;
+        for (String n : new String[]{"filters", "actions"}) {
+            File f = new File(dir, n + ".log");
+            if (f.isFile() && f.length() > max) {
+                try {
+                    Files.move(f.toPath(), new File(dir, n + ".old.log").toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                } catch (IOException ex) {
+                    plugin.getLogger().warning("No se pudo rotar " + f.getName() + ": " + ex.getMessage());
+                }
+            }
+        }
+        if (keepDays <= 0) return;
+        File[] files = dir.listFiles((d, n) -> n.endsWith(".log"));
+        if (files == null) return;
+        LocalDate limit = LocalDate.now().minusDays(keepDays);
+        for (File f : files) {
+            String n = f.getName();
+            for (String k : KINDS) {
+                if (!n.startsWith(k + "-")) continue;
+                String date = n.substring(k.length() + 1, Math.max(k.length() + 1, n.length() - 4));
+                try {
+                    if (LocalDate.parse(date).isBefore(limit) && !f.delete()) {
+                        plugin.getLogger().warning("No se pudo borrar el log antiguo " + n);
+                    }
+                } catch (java.time.format.DateTimeParseException ignored) {
+                    // no es un log nuestro: se deja
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,131 @@
+package dev.minesource.sourcechat;
+
+import com.destroystokyo.paper.event.server.AsyncTabCompleteEvent;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import org.bukkit.Bukkit;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.block.SignChangeEvent;
+import org.bukkit.event.inventory.PrepareAnvilEvent;
+import org.bukkit.event.player.PlayerCommandPreprocessEvent;
+import org.bukkit.event.player.PlayerEditBookEvent;
+import org.bukkit.inventory.meta.BookMeta;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * Eventos protegidos por el módulo de filtros: comandos (spam, restringidos, SocialSpy de comandos), carteles,
+ * libros, yunque y tab-complete. Solo existe registrado mientras el módulo "filters" está activo.
+ * No intercepta mensajes que otros plugins envíen directamente (Bukkit no lo permite de forma fiable).
+ */
+final class FilterListener implements Listener {
+
+    private final SourceChat plugin;
+    private final Filters filters;
+    private static final PlainTextComponentSerializer PLAIN = PlainTextComponentSerializer.plainText();
+
+    FilterListener(SourceChat plugin, Filters filters) {
+        this.plugin = plugin;
+        this.filters = filters;
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onCommand(PlayerCommandPreprocessEvent e) {
+        Player p = e.getPlayer();
+        String msg = e.getMessage();
+        if (!p.hasPermission("sourcechat.bypass.filter")) {
+            Component deny = filters.checkCommand(p, msg);
+            if (deny != null) {
+                e.setCancelled(true);
+                p.sendMessage(deny);
+                return;
+            }
+        }
+        if (filters.spyIgnored(msg)) return;
+        Settings st = plugin.settings();
+        for (UUID u : plugin.state().cmdSpies) {
+            Player s = Bukkit.getPlayer(u);
+            if (s == null || s.equals(p) || !s.hasPermission("sourcechat.spy.commands")) continue;
+            s.sendMessage(st.fmt(s, "spy-cmd", Placeholder.unparsed("player", p.getName()), Placeholder.unparsed("command", msg)));
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onSign(SignChangeEvent e) {
+        Player p = e.getPlayer();
+        if (p.hasPermission("sourcechat.bypass.filter")) return;
+        List<Component> lines = e.lines();
+        for (int i = 0; i < lines.size(); i++) {
+            String t = PLAIN.serialize(lines.get(i));
+            if (t.isBlank()) continue;
+            Filters.Verdict v = filters.checkContent(p, t);
+            if (v.blocked()) {
+                e.setCancelled(true);
+                p.sendMessage(v.message());
+                return;
+            }
+            if (!v.text().equals(t)) e.line(i, Component.text(v.text()));
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onBook(PlayerEditBookEvent e) {
+        Player p = e.getPlayer();
+        if (p.hasPermission("sourcechat.bypass.filter")) return;
+        BookMeta meta = e.getNewBookMeta();
+        List<Component> pages = meta.pages();
+        if (pages.size() > 100) {
+            e.setCancelled(true);
+            return;
+        }
+        List<Component> out = new ArrayList<>();
+        boolean changed = false;
+        for (Component page : pages) {
+            String t = PLAIN.serialize(page);
+            Filters.Verdict v = t.isBlank() ? null : filters.checkContent(p, t);
+            if (v != null && v.blocked()) {
+                e.setCancelled(true);
+                p.sendMessage(v.message());
+                return;
+            }
+            if (v != null && !v.text().equals(t)) {
+                out.add(Component.text(v.text()));
+                changed = true;
+            } else {
+                out.add(page);
+            }
+        }
+        if (changed) {
+            meta.pages(out);
+            e.setNewBookMeta(meta);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onAnvil(PrepareAnvilEvent e) {
+        if (!(e.getView().getPlayer() instanceof Player p) || p.hasPermission("sourcechat.bypass.filter")) return;
+        String name = e.getView().getRenameText();
+        if (name == null || name.isBlank()) return;
+        Filters.Verdict v = filters.checkContent(p, name);
+        if (v.blocked() || !v.text().equals(name)) e.setResult(null);
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onTab(AsyncTabCompleteEvent e) {
+        String buf = e.getBuffer();
+        if (filters.dangerousBuffer(buf)) {
+            e.setCancelled(true);
+            return;
+        }
+        if (e.getSender() instanceof Player p && buf.startsWith("/") && buf.indexOf(' ') < 0
+                && filters.blockedCommandName(buf) && !p.hasPermission("sourcechat.bypass.commands")) {
+            e.setCompletions(List.of());
+        }
+    }
+}
