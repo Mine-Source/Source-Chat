@@ -119,9 +119,9 @@ final class Cfg {
             config.set(joinBase + ".permission", joinPermission);
             config.set(joinBase + ".join.messages", old.getStringList("join.messages"));
             config.set(joinBase + ".join.first-messages", old.getStringList("join.first-messages"));
-            config.set(joinBase + ".join.players", old.get("join.players", java.util.Map.of()));
+            copy(old, config, "join.players", joinBase + ".join.players");
             config.set(joinBase + ".quit.messages", old.getStringList("quit.messages"));
-            config.set(joinBase + ".quit.players", old.get("quit.players", java.util.Map.of()));
+            copy(old, config, "quit.players", joinBase + ".quit.players");
 
             config.set(motdBase + ".priority", old.getInt("priority", 0));
             config.set(motdBase + ".permission", permission);
@@ -134,7 +134,7 @@ final class Cfg {
             copy(old, config, "join.toast", motdBase + ".toast");
             ConfigurationSection image = old.getConfigurationSection("join.image");
             if (image == null) image = old.getConfigurationSection("join.avatar");
-            if (image != null) config.set(motdBase + ".image", image.getValues(true));
+            if (image != null) copySection(image, config, motdBase + ".image");
 
             plugin.getLogger().info("Perfil migrado a config.yml: " + directory + "/" + file.getName());
         }
@@ -142,6 +142,14 @@ final class Cfg {
 
     private static void copy(YamlConfiguration source, FileConfiguration target, String from, String to) {
         ConfigurationSection section = source.getConfigurationSection(from);
-        if (section != null) target.set(to, section.getValues(true));
+        if (section != null) copySection(section, target, to);
+    }
+
+    private static void copySection(ConfigurationSection source, FileConfiguration target, String destination) {
+        for (String key : source.getKeys(false)) {
+            ConfigurationSection child = source.getConfigurationSection(key);
+            if (child != null) copySection(child, target, destination + "." + key);
+            else target.set(destination + "." + key, source.get(key));
+        }
     }
 }
