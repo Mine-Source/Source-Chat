@@ -51,8 +51,8 @@ final class JoinQuit {
     Prof pick(Player p){
         for(Prof profile:profiles){
             if(profile.permission().isEmpty()||p.hasPermission(profile.permission()))return profile;
-            if(profile.permission().equalsIgnoreCase("sourcechat.motd.vip")&&p.hasPermission("sourcechat.welcome.vip"))return profile;
-            if(profile.permission().equalsIgnoreCase("sourcechat.motd.staff")&&p.hasPermission("sourcechat.welcome.staff"))return profile;
+            if((profile.permission().equalsIgnoreCase("sourcechat.joinquit.vip")||profile.permission().equalsIgnoreCase("sourcechat.motd.vip"))&&p.hasPermission("sourcechat.welcome.vip"))return profile;
+            if((profile.permission().equalsIgnoreCase("sourcechat.joinquit.staff")||profile.permission().equalsIgnoreCase("sourcechat.motd.staff"))&&p.hasPermission("sourcechat.welcome.staff"))return profile;
         }
         return null;
     }
