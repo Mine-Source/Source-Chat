@@ -58,10 +58,14 @@ final class FilterListener implements Listener {
     public void onSign(SignChangeEvent e) {
         Player p = e.getPlayer();
         List<Component> lines = e.lines();
+        StringBuilder signText = new StringBuilder();
         for (Component line : lines) {
             String content = PLAIN.serialize(line);
-            if (!content.isBlank()) filters.spyContent("sign", p, content);
+            if (content.isBlank()) continue;
+            if (signText.length() > 0) signText.append(" | ");
+            signText.append(content);
         }
+        if (signText.length() > 0) filters.spyContent("sign", p, signText.toString());
         if (p.hasPermission("sourcechat.bypass.filter")) return;
         for (int i = 0; i < lines.size(); i++) {
             String t = PLAIN.serialize(lines.get(i));
@@ -85,10 +89,16 @@ final class FilterListener implements Listener {
             e.setCancelled(true);
             return;
         }
+        StringBuilder bookText = new StringBuilder();
         for (Component page : pages) {
             String content = PLAIN.serialize(page);
-            if (!content.isBlank()) filters.spyContent("book", p, content);
+            if (content.isBlank()) continue;
+            if (bookText.length() > 0) bookText.append(" | ");
+            int remaining = 512 - bookText.length();
+            if (remaining <= 0) break;
+            bookText.append(content, 0, Math.min(content.length(), remaining));
         }
+        if (bookText.length() > 0) filters.spyContent("book", p, bookText.toString());
         if (p.hasPermission("sourcechat.bypass.filter")) return;
         List<Component> out = new ArrayList<>();
         boolean changed = false;
