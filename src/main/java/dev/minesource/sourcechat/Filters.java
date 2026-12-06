@@ -862,7 +862,7 @@ final class Filters {
         int colon = first.indexOf(':');
         String bare = colon >= 0 ? first.substring(colon + 1) : first;
         CommandPolicy policy = commandPolicy(player);
-        return (policy.hideBlocked() && commandDenied(policy, bare)) || policy.hidden().contains(bare);
+        return shouldHideTab(policy.hideBlocked(), commandDenied(policy, bare), policy.hidden(), bare);
     }
 
     private CommandPolicy commandPolicy(Player player) {
@@ -934,9 +934,18 @@ final class Filters {
     }
 
     private static boolean commandDenied(CommandPolicy policy, String root) {
+        return isCommandDenied(policy.mode(), policy.blocked(), policy.allowed(), root);
+    }
+
+    static boolean isCommandDenied(String mode, Set<String> blocked, Set<String> allowed, String root) {
         if (root == null || root.isBlank()) return false;
         String name = root.toLowerCase(Locale.ROOT);
-        return policy.mode().equals("allowlist") ? !policy.allowed().contains(name) : policy.blocked().contains(name);
+        return "allowlist".equals(mode) ? !allowed.contains(name) : blocked.contains(name);
+    }
+
+    static boolean shouldHideTab(boolean hideBlocked, boolean blocked, Set<String> hidden, String root) {
+        return root != null && !root.isBlank()
+                && ((hideBlocked && blocked) || (hidden != null && hidden.contains(root.toLowerCase(Locale.ROOT))));
     }
 
     private static Rule synthetic(String module, String id, double pts, boolean alert) {
