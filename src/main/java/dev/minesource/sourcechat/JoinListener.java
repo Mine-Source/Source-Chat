@@ -34,9 +34,9 @@ final class JoinListener implements Listener {
 
         // Mensaje de entrada equipado en SourceCosmetics (metadato publicado antes que este evento).
         Component custom = Cosmo.message(p, Cosmo.JOINMSG, plugin.names().name(p, pr));
-        final Welcome w = plugin.welcome();
-        final Welcome.Prof wp = w == null ? null : w.pick(p);
-        if (s.module("joinquit")) {
+        final Motd w = plugin.motd();
+        final Motd.Prof wp = w == null ? null : w.pick(p);
+        if (s.module("motd")) {
             Component msg = custom;
             if (msg == null && w != null) msg = w.joinMessage(p, wp, !p.hasPlayedBefore());
             if (msg == null) {
@@ -47,7 +47,7 @@ final class JoinListener implements Listener {
             if (avatar) {
                 e.joinMessage(null);
                 w.announceJoin(p, wp, msg);
-            } else if (plugin.getConfig().getBoolean("joinquit.log-to-console", true)) {
+            } else if (plugin.getConfig().getBoolean("motd.log-to-console", true)) {
                 e.joinMessage(msg);
             } else {
                 // Sin eco en la consola: el mensaje solo llega a los jugadores.
@@ -66,10 +66,8 @@ final class JoinListener implements Listener {
                 try {
                     w.effects(p, wp);
                 } catch (RuntimeException ex) {
-                    plugin.failModule("joinquit", ex);
+                    plugin.failModule("motd", ex);
                 }
-            } else if (plugin.getConfig().getBoolean("welcome.enabled", true) && s.module("joinquit")) {
-                p.sendMessage(s.fmt(p, "welcome-message", Placeholder.unparsed("player", p.getName())));
             }
         }, 10L);
     }
@@ -82,14 +80,14 @@ final class JoinListener implements Listener {
         Discord dc = plugin.discord();
         if (dc != null) dc.event("joins", "**-** " + p.getName());
         Settings s = plugin.settings();
-        if (s.module("joinquit")) {
+        if (s.module("motd")) {
             Component custom = Cosmo.message(p, Cosmo.QUITMSG, plugin.names().name(p, pr));
-            Welcome w = plugin.welcome();
+            Motd w = plugin.motd();
             if (custom == null && w != null) custom = w.quitMessage(p, w.pick(p));
             Component qm = custom != null ? custom : s.fmt("quit",
                     Placeholder.unparsed("player", p.getName()),
                     Placeholder.component("displayname", plugin.names().name(p, pr)));
-            if (plugin.getConfig().getBoolean("joinquit.log-to-console", true)) {
+            if (plugin.getConfig().getBoolean("motd.log-to-console", true)) {
                 e.quitMessage(qm);
             } else {
                 e.quitMessage(null);
