@@ -62,6 +62,7 @@ final class FilterListener implements Listener {
         for (int i = 0; i < lines.size(); i++) {
             String t = PLAIN.serialize(lines.get(i));
             if (t.isBlank()) continue;
+            filters.spyContent("sign", p, t);
             Filters.Verdict v = filters.checkContent(p, t);
             if (v.blocked()) {
                 e.setCancelled(true);
@@ -86,6 +87,7 @@ final class FilterListener implements Listener {
         boolean changed = false;
         for (Component page : pages) {
             String t = PLAIN.serialize(page);
+            if (!t.isBlank()) filters.spyContent("book", p, t);
             Filters.Verdict v = t.isBlank() ? null : filters.checkContent(p, t);
             if (v != null && v.blocked()) {
                 e.setCancelled(true);
@@ -110,6 +112,7 @@ final class FilterListener implements Listener {
         if (!(e.getView().getPlayer() instanceof Player p) || p.hasPermission("sourcechat.bypass.filter")) return;
         String name = e.getView().getRenameText();
         if (name == null || name.isBlank()) return;
+        filters.spyContent("anvil", p, name);
         Filters.Verdict v = filters.checkContent(p, name);
         if (v.blocked() || !v.text().equals(name)) e.setResult(null);
     }
