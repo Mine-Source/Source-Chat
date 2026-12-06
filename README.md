@@ -743,7 +743,7 @@ Opciones de cada perfil MOTD:
 - `/sourcechat motd preview [perfil]` muestra la bienvenida solo a quien ejecuta el comando. No ejecuta los comandos configurados.
 - Guarda `config.yml` y ejecuta `/sourcechat reload`.
 
-**Migración:** al actualizar desde versiones que usaban `motd/*.yml`, SourceChat copia automáticamente los perfiles a `config.yml. Las carpetas antiguas se conservan como respaldo y ya no se leen. Haz una copia de seguridad antes de actualizar.
+**Migración:** al actualizar desde versiones que usaban `motd/*.yml`, SourceChat copia automáticamente los perfiles a `config.yml`. Las carpetas antiguas se conservan como respaldo y ya no se leen. Haz una copia de seguridad antes de actualizar.
 
 **Importante:** este MOTD es la bienvenida después de entrar. No modifica el nombre ni la descripción del servidor en el listado multijugador; eso se configura en `server.properties`.
 
