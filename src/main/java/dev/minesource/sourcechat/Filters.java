@@ -152,7 +152,8 @@ final class Filters {
             Rate r = e.getValue();
             synchronized (r) {
                 return (r.times.isEmpty() || now - r.times.peekLast() > 120_000)
-                        && (r.cmds.isEmpty() || now - r.cmds.peekLast() > 120_000);
+                        && (r.cmds.isEmpty() || now - r.cmds.peekLast() > 120_000)
+                        && (r.recent.isEmpty() || now - r.recent.peekLast().time() > Math.max(120_000L, simWindowMs));
             }
         });
         pruneHistory(System.currentTimeMillis());
@@ -508,7 +509,7 @@ final class Filters {
             }
         } catch (IllegalStateException | StackOverflowError ex) {
             if (warned.add(r.module() + "/" + r.id())) {
-                plugin.getLogger().warning("La regla " + r.module() + "/" + r.id() + " superó su presupuesto de CPU y se omitió en un mensaje.");
+                plugin.getLogger().warning("La regla " + r.module() + "/" + r.id() + " superó su presupuesto de CPU; el mensaje se bloqueó por seguridad.");
             }
             return null; // A rule that exceeds its CPU budget must fail closed, never silently allow the input.
         }
@@ -831,7 +832,9 @@ final class Filters {
     }
 
     private double current(PState s, long now) {
-        return Math.max(0, s.points - (now - s.last) / 60_000.0 * decay);
+        synchronized (s) {
+            return Math.max(0, s.points - (now - s.last) / 60_000.0 * decay);
+        }
     }
 
     /** Suma puntos y devuelve las acciones del umbral recién alcanzado (o null). */
