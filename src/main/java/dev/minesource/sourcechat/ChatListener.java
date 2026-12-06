@@ -52,10 +52,17 @@ final class ChatListener implements Listener {
         // AsyncChatEvent suele dispararse fuera del hilo principal. Este listener usa permisos,
         // perfiles, mundos, destinatarios y otros servicios Bukkit; procesarlo en main evita
         // accesos inseguros y mantiene la modificación del evento antes de que continúe el pipeline.
-        java.util.concurrent.Future<?> task = Bukkit.getScheduler().callSyncMethod(plugin, () -> {
-            if (!e.isCancelled()) handleChat(e);
-            return null;
-        });
+        java.util.concurrent.Future<?> task;
+        try {
+            task = Bukkit.getScheduler().callSyncMethod(plugin, () -> {
+                if (!e.isCancelled()) handleChat(e);
+                return null;
+            });
+        } catch (RuntimeException ex) {
+            e.setCancelled(true);
+            plugin.getLogger().warning("No se pudo programar el procesamiento del chat: " + ex.getMessage());
+            return;
+        }
         try {
             task.get(5, java.util.concurrent.TimeUnit.SECONDS);
         } catch (InterruptedException ex) {
@@ -67,9 +74,9 @@ final class ChatListener implements Listener {
             task.cancel(false);
             e.setCancelled(true);
             plugin.getLogger().warning("Se agotó el tiempo para procesar el chat de " + e.getPlayer().getName() + "; mensaje cancelado por seguridad.");
-        } catch (java.util.concurrent.ExecutionException ex) {
+        } catch (java.util.concurrent.ExecutionException | java.util.concurrent.CancellationException ex) {
             e.setCancelled(true);
-            plugin.getLogger().log(java.util.logging.Level.SEVERE, "Error procesando el chat de " + e.getPlayer().getName(), ex.getCause());
+            plugin.getLogger().log(java.util.logging.Level.SEVERE, "Error procesando el chat de " + e.getPlayer().getName(), ex);
         }
     }
 
