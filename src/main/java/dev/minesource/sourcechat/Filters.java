@@ -28,6 +28,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedDeque;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
@@ -166,7 +167,12 @@ final class Filters {
 
     private void cleanup() {
         long now = System.currentTimeMillis();
-        points.entrySet().removeIf(e -> current(e.getValue(), now) <= 0.01);
+        points.forEach((id, state) -> points.computeIfPresent(id, (key, currentState) -> {
+            if (currentState != state) return currentState;
+            synchronized (currentState) {
+                return current(currentState, now) <= 0.01 ? null : currentState;
+            }
+        }));
         rates.entrySet().removeIf(e -> {
             Rate r = e.getValue();
             synchronized (r) {
@@ -1043,18 +1049,23 @@ final class Filters {
 
     /** Suma puntos y devuelve las acciones del umbral recién alcanzado (o null). */
     private List<String> addPoints(UUID id, double add) {
-        PState st = points.computeIfAbsent(id, k -> new PState());
-        synchronized (st) {
-            long now = System.currentTimeMillis();
-            st.points = current(st, now) + add;
-            st.last = now;
-            int lvl = 0;
-            for (int i = 0; i < thresholds.size(); i++) if (st.points >= thresholds.get(i).points()) lvl = i + 1;
-            List<String> out = null;
-            if (lvl > st.level) out = thresholds.get(lvl - 1).actions();
-            st.level = lvl;
-            return out;
-        }
+        AtomicReference<List<String>> actions = new AtomicReference<>();
+        points.compute(id, (key, existing) -> {
+            PState state = existing == null ? new PState() : existing;
+            synchronized (state) {
+                long now = System.currentTimeMillis();
+                state.points = current(state, now) + add;
+                state.last = now;
+                int level = 0;
+                for (int i = 0; i < thresholds.size(); i++) {
+                    if (state.points >= thresholds.get(i).points()) level = i + 1;
+                }
+                if (level > state.level) actions.set(thresholds.get(level - 1).actions());
+                state.level = level;
+            }
+            return state;
+        });
+        return actions.get();
     }
 
     private void runActions(Player p, List<String> acts) {
