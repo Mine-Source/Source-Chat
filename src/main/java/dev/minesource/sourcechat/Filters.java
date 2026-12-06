@@ -929,8 +929,13 @@ final class Filters {
             if (group == null || !visited.add(id)) return null;
             chain.add(group);
             String parent = group.inherits();
-            if (parent == null || parent.equalsIgnoreCase("default")) return List.copyOf(chain);
-            id = parent.toLowerCase(Locale.ROOT);
+            if (parent == null) return List.copyOf(chain);
+            if (parent.equalsIgnoreCase("default")) {
+                if (group.id().equals("default") || !groups.containsKey("default")) return List.copyOf(chain);
+                id = "default";
+            } else {
+                id = parent.toLowerCase(Locale.ROOT);
+            }
         }
         return null;
     }
