@@ -78,7 +78,8 @@ final class Cfg {
         YamlConfiguration defaults = defaults(plugin, "config.yml");
         // Los mapas configurables se copian como una unidad; evita que solo se añada su primera entrada.
         for (String map : USER_MAPS) {
-            if (!config.contains(map) && defaults.contains(map)) config.set(map, defaults.get(map));
+            ConfigurationSection section = defaults.getConfigurationSection(map);
+            if (!config.contains(map) && section != null) copySection(section, config, map);
         }
         for (String key : defaults.getKeys(true)) {
             if (defaults.isConfigurationSection(key) || config.contains(key)) continue;
