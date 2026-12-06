@@ -25,6 +25,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import net.kyori.adventure.text.event.ClickEvent;
+import net.kyori.adventure.text.event.HoverEvent;
 
 /**
  * Juegos de arcade en menús (todo en el hilo principal): memoria, luces, rompecabezas, colores, topos, regalo,
@@ -44,6 +46,7 @@ final class Arcade {
     private final Map<UUID, Sess> sessions = new ConcurrentHashMap<>();
     private final Map<UUID, String> diffOf = new ConcurrentHashMap<>();
     private final Map<UUID, Integer> betIdx = new ConcurrentHashMap<>();
+    private BukkitTask spotlightTask;
 
     Arcade(SourceChat plugin, GameManager gm) {
         this.plugin = plugin;
@@ -52,8 +55,38 @@ final class Arcade {
     }
 
     void reload() {
+        if (spotlightTask != null) spotlightTask.cancel();
+        spotlightTask = null;
         cfg = Cfg.load(plugin, "chatgames/arcade.yml");
         loadPayouts();
+        scheduleSpotlight();
+    }
+
+    /** Invita a jugar al Arcade sin abrir menús ni interrumpir al jugador. */
+    private void scheduleSpotlight() {
+        if (!cfg.getBoolean("automation.enabled", true)) return;
+        long interval = Math.max(300, Math.min(86400, cfg.getLong("automation.interval-seconds", 900)));
+        long initial = Math.max(60, Math.min(interval, cfg.getLong("automation.initial-delay-seconds", interval / 2)));
+        spotlightTask = Bukkit.getScheduler().runTaskTimer(plugin, this::spotlight,
+                initial * 20L, interval * 20L);
+    }
+
+    private void spotlight() {
+        if (!cfg.getBoolean("enabled", true)) return;
+        int min = Math.max(1, cfg.getInt("automation.min-players", 2));
+        if (Bukkit.getOnlinePlayers().size() < min) return;
+        List<String> pool = IDS.stream().filter(id -> !BETTING.contains(id) && enabled(id)).toList();
+        if (pool.isEmpty()) return;
+        String featured = pool.get(ThreadLocalRandom.current().nextInt(pool.size()));
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            Component button = Component.text(st().raw(p, "arcade-spotlight-button"))
+                    .clickEvent(ClickEvent.runCommand("/chatgame arcade"))
+                    .hoverEvent(HoverEvent.showText(Component.text(st().raw(p, "arcade-spotlight-hover"))));
+            p.sendMessage(st().fmt(p, "arcade-spotlight",
+                    Placeholder.parsed("game", st().raw(p, "arcade-title-" + featured)),
+                    Placeholder.component("button", button)));
+            plugin.sounds().play(p, "game-start");
+        }
     }
 
     /** Ajuste por dificultad: games.<id>.<dificultad>.<clave>, luego games.<id>.<clave> y, si no hay, el valor de fábrica. */
@@ -77,6 +110,8 @@ final class Arcade {
 
     /** Al apagar: cierra los menús abiertos; las apuestas sin resolver se devuelven. */
     void stop() {
+        if (spotlightTask != null) spotlightTask.cancel();
+        spotlightTask = null;
         for (Sess s : new ArrayList<>(sessions.values())) {
             s.refundOnStop();
             s.p.closeInventory();
@@ -163,17 +198,15 @@ final class Arcade {
         Profile pr = plugin.profiles().of(p);
         long want = Math.round(reward(id) * Math.max(0, factor) * gm.boosterMult(pr));
         long coins = Math.min(want, capLeft(p));
-        if (coins > 0) {
-            plugin.eco().deposit(p, coins);
+        long paid = gm.reward(p, coins, points, "arcade:" + id);
+        if (paid > 0) {
             if (pr.arcadeDay != today()) {
                 pr.arcadeDay = today();
                 pr.arcadeCoins = 0;
             }
-            pr.arcadeCoins += coins;
+            pr.arcadeCoins += paid;
         }
-        pr.points += Math.max(0, points);
-        plugin.profiles().touch();
-        return coins;
+        return paid;
     }
 
     // ------------------------------------------------------------ menú principal
