@@ -89,29 +89,26 @@ final class Eco {
         return true;
     }
 
-    void deposit(OfflinePlayer p, long amount) {
-        if (amount <= 0) return;
+    boolean deposit(OfflinePlayer p, long amount) {
+        if (amount <= 0) return true;
         if (vault()) {
             try {
                 Object result = deposit.invoke(vault, p, (double) amount);
-                try {
-                    boolean success = (Boolean) result.getClass().getMethod("transactionSuccess").invoke(result);
-                    if (!success) plugin.getLogger().warning("Vault rechazó el depósito; no se acreditó moneda interna.");
-                } catch (ReflectiveOperationException ex) {
-                    plugin.getLogger().warning("No se pudo confirmar el depósito de Vault: " + ex.getMessage());
-                }
-                return;
+                boolean success = (Boolean) result.getClass().getMethod("transactionSuccess").invoke(result);
+                if (!success) plugin.getLogger().warning("Vault rechazó el depósito.");
+                return success;
             } catch (Throwable ex) {
-                plugin.getLogger().warning("Vault falló al ingresar; no se acreditará moneda interna: " + ex.getMessage());
-                return;
+                plugin.getLogger().warning("Vault falló al ingresar: " + ex.getMessage());
+                return false;
             }
         }
-        if (provider().equals("vault")) return;
+        if (provider().equals("vault")) return false;
         Profile pr = plugin.profiles().of(p);
         synchronized (pr) {
             pr.coins += amount;
         }
         plugin.profiles().touch();
+        return true;
     }
 
     /** Fija el saldo de la economía activa (admin), sin escribir en la moneda interna si Vault está activo. */
