@@ -482,9 +482,7 @@ final class GameManager {
         pr.bestStreak = Math.max(pr.bestStreak, pr.streak);
         pr.wins++;
         pr.points += 1 + DIFFS.indexOf(g.diff());
-        roll(pr);
-        pr.dailyWins++;
-        pr.weeklyWins++;
+
 
         double bonusPer = Math.max(0, gc.getDouble("streak.bonus-per-win", 0.10));
         double bonusMax = Math.max(0, gc.getDouble("streak.max-bonus", 1.0));
@@ -515,8 +513,7 @@ final class GameManager {
         runRewards(p, gc.getStringList("kinds." + g.kind() + ".commands"), coins, g.kind(), g.diff());
         runRewards(p, gc.getStringList("rewards.by-difficulty." + g.diff() + ".commands"), coins, g.kind(), g.diff());
         runRewards(p, gc.getStringList("rewards.milestones." + pr.wins), coins, g.kind(), g.diff());
-        claim(p, pr, false);
-        claim(p, pr, true);
+        recordChallengeWin(p);
         plugin.profiles().touch();
     }
 
@@ -558,10 +555,26 @@ final class GameManager {
     /** Pago de arcade/grupo: usa el mismo comando universal y conserva los puntos internos de SourceChat. */
     long reward(Player p, long amount, int points, String reason) {
         boolean paid = amount <= 0 || dispatchPayout(p, amount, reason);
-        Profile pr = plugin.profiles().of(p);
-        pr.points += Math.max(0, points);
-        plugin.profiles().touch();
+        if (paid && points > 0) {
+            Profile pr = plugin.profiles().of(p);
+            pr.points += points;
+            plugin.profiles().touch();
+        }
         return paid ? Math.max(0, amount) : 0;
+    }
+
+    /**
+     * Registra una victoria en cualquier minijuego gratuito (ChatGames, Arcade o PartyGames).
+     * Los juegos de apuesta no llaman a este método para evitar progreso explotable por apuestas repetidas.
+     */
+    void recordChallengeWin(Player p) {
+        Profile pr = plugin.profiles().of(p);
+        roll(pr);
+        pr.dailyWins++;
+        pr.weeklyWins++;
+        claim(p, pr, false);
+        claim(p, pr, true);
+        plugin.profiles().touch();
     }
 
     /** Pago genérico: recompensa × dificultad × booster. No toca la racha de victorias de chat. */
