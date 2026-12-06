@@ -180,7 +180,19 @@ final class DiscordGateway implements WebSocket.Listener {
         }
     }
 
+    private void heartbeatTick(WebSocket w) {
+        if (stopped || (ws != null && ws != w)) return;
+        if (heartbeatPending) {
+            retry();
+            w.abort();
+            return;
+        }
+        heartbeatPending = true;
+        beat(w);
+    }
+
     private void beat(WebSocket w) {
+        heartbeatPending = true;
         w.sendText("{\"op\":1,\"d\":" + (seq < 0 ? "null" : String.valueOf(seq)) + "}", true);
     }
 
