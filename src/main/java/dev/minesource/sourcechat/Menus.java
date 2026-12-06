@@ -173,8 +173,6 @@ final class Menus {
                 if (plugin.games() == null) disabled(p);
                 else openGames(p);
             });
-            put(g, p, "hub", "coins", 22, btn(p, Material.GOLD_INGOT, "menu-hub-coins",
-                    Placeholder.unparsed("coins", plugin.eco().fmt(plugin.eco().balance(p)))), null);
             put(g, p, "hub", "nick", 28, btn(p, Material.NAME_TAG, "menu-hub-nick"), c -> {
                 click(p);
                 if (!p.hasPermission("sourcechat.nick")) {
