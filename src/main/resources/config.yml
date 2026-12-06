@@ -225,9 +225,6 @@ joinquit:
 # La imagen concreta se configura DENTRO de cada perfil: motd.profiles.<perfil>.image.
 # Así tienes juntos el texto, la imagen, el título y los sonidos de cada bienvenida.
 # Estos ajustes globales solo controlan límites, descarga y caché de imágenes.
-# ── Imágenes del MOTD (cabeza/skin, imagen o GIF) ─────────────────────
-# Cada perfil motd.profiles.<id>.image decide qué imagen usar. Estos son los límites globales.
-# Las imágenes se descargan en segundo plano y se guardan en caché; si algo falla, el mensaje sale igualmente sin imagen.
 images:
   enabled: true
   allow-urls: true              # false = no se permite descargar imágenes de internet (solo la skin y archivos de images/)
