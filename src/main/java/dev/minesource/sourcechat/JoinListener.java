@@ -25,7 +25,7 @@ final class JoinListener implements Listener {
         final Profile pr = plugin.profiles().of(p);
         pr.name = p.getName();
         Settings s = plugin.settings();
-        // Recupera apuestas o premios pendientes incluso si el módulo Arcade está desactivado.
+        // Devuelve cualquier apuesta heredada pendiente del antiguo Arcade, sin volver a iniciar ese sistema.
         if (pr.arcadeStake > 0) {
             Bukkit.getScheduler().runTaskLater(plugin, () -> {
                 if (p.isOnline()) LegacyArcadeRecovery.recoverPending(plugin, p);
