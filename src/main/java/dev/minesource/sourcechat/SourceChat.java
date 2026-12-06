@@ -18,7 +18,7 @@ import java.util.logging.Level;
 public final class SourceChat extends JavaPlugin {
 
     static final List<String> MODULES = List.of("namesync", "games", "announcements", "discord",
-            "tokens", "mentions", "motd", "filters");
+            "tokens", "mentions", "joinquit", "motd", "filters");
 
     private Lang lang;
     private Settings settings;
