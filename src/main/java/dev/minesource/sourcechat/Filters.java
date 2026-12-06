@@ -670,7 +670,6 @@ final class Filters {
             List<String> sample = new ArrayList<>(required);
             for (int i = start; i < previous.size(); i++) sample.add(previous.get(i));
             sample.add(current);
-            boolean distinct = false;
             boolean matches = true;
             for (int i = period; i < sample.size(); i++) {
                 if (!sample.get(i).equals(sample.get(i % period))) {
