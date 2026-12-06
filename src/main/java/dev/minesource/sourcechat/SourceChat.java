@@ -87,6 +87,8 @@ public final class SourceChat extends JavaPlugin {
             }
         }
 
+        // Copia metadatos de cosméticos al cache principal antes de que AsyncChatEvent los consulte.
+        Cosmo.refreshAll();
         startModules();
         getServer().getScheduler().runTask(this, () -> {
             if (doctor != null) doctor.logSummary();
