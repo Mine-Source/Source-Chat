@@ -95,11 +95,10 @@ final class GameManager {
     private volatile List<String> voteOptions = List.of();
     private BukkitTask voteTask;
     private Listener actionListener;
-    private Arcade arcade;
     private PartyGames party;
     private final Map<String, List<String>> lists = new HashMap<>();
     private final Map<String, List<Map<?, ?>>> maps = new HashMap<>();
-    private static final String[] DATA_FILES = {"games", "words", "trivia", "riddles", "shopping", "phrases", "arcade"};
+    private static final String[] DATA_FILES = {"games", "words", "trivia", "riddles", "shopping", "phrases"};
 
     /** Progreso de un desafío (diario o semanal). */
     record Chal(int progress, int target, long coins, boolean claimed) {
@@ -173,7 +172,6 @@ final class GameManager {
     void start() {
         loadData();   // primero: crea la carpeta chatgames/ con todos sus archivos si todavía no existe
         gc = new GameCfg(plugin);
-        arcade = new Arcade(plugin, this);
         party = new PartyGames(plugin, this);
         if (actionListener == null) {
             actionListener = new ActionListener();
@@ -183,13 +181,7 @@ final class GameManager {
         timer = Bukkit.getScheduler().runTaskTimer(plugin, this::auto, ticks, ticks);
     }
 
-    Arcade arcade() {
-        return arcade;
-    }
-
     void stop() {
-        if (arcade != null) arcade.stop();
-        arcade = null;
         if (party != null) party.stop();
         party = null;
         if (actionListener != null) HandlerList.unregisterAll(actionListener);
@@ -210,7 +202,6 @@ final class GameManager {
 
     void forget(UUID id) {
         if (party != null) party.quit(id);
-        if (arcade != null) arcade.forget(id);
         hubKind.remove(id);
         hubDiff.remove(id);
         hubCooldown.remove(id);
@@ -1094,10 +1085,6 @@ final class GameManager {
             case "sit" -> {
                 if (s instanceof Player p && party != null) party.sit(p);
             }
-            case "arcade" -> {
-                if (s instanceof Player p) plugin.menus().openArcade(p);
-                else s.sendMessage(st.msg(s, "only-players"));
-            }
             case "hub", "menu" -> {
                 if (s instanceof Player p) plugin.menus().openGames(p);
                 else s.sendMessage(st.msg(s, "only-players"));
@@ -1161,7 +1148,7 @@ final class GameManager {
     List<String> tab(CommandSender s, String[] a) {
         List<String> out = new ArrayList<>();
         if (a.length == 1) {
-            out.addAll(List.of("top", "stats", "types", "hub", "vote", "arcade"));
+            out.addAll(List.of("top", "stats", "types", "hub", "vote"));
             if (s.hasPermission("sourcechat.admin")) out.addAll(List.of("start", "stop", "booster", "startvote", "party"));
         } else if (a.length == 2 && a[0].equalsIgnoreCase("start") && s.hasPermission("sourcechat.admin")) {
             out.add("random");
