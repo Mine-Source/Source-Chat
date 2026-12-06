@@ -222,8 +222,13 @@ final class Filters {
 
     private static Set<String> lower(List<String> l) {
         Set<String> s = new HashSet<>();
-        for (String x : l) s.add(x.toLowerCase(Locale.ROOT).replaceFirst("^/", ""));
+        for (String x : l) if (x != null && !x.isBlank()) s.add(x.toLowerCase(Locale.ROOT).replaceFirst("^/", ""));
         return Set.copyOf(s);
+    }
+
+    private static List<String> safeStrings(List<String> values) {
+        if (values == null || values.isEmpty()) return List.of();
+        return values.stream().filter(v -> v != null && !v.isBlank()).toList();
     }
 
     private List<Rule> buildRules(String mod, String file, YamlConfiguration y) {
@@ -282,13 +287,13 @@ final class Filters {
                 ConfigurationSection x = sec.getConfigurationSection(id);
                 if (x == null || !x.getBoolean("enabled", true)) continue;
                 String rx = x.getString("regex", "");
-                if (rx.isBlank()) continue;
+                if (rx == null || rx.isBlank()) continue;
                 Pattern pt = Rx.compile(rx, x.getBoolean("ignore-case", true), why ->
                         plugin.getLogger().warning(file + " · regla '" + id + "' descartada: " + why));
                 if (pt == null) continue;
-                Set<String> worlds = new HashSet<>(x.getStringList("worlds"));
+                Set<String> worlds = new HashSet<>(safeStrings(x.getStringList("worlds")));
                 List<String> allow = new ArrayList<>();
-                for (String w : x.getStringList("whitelist")) allow.add(w.toLowerCase(Locale.ROOT));
+                for (String w : safeStrings(x.getStringList("whitelist"))) allow.add(w.toLowerCase(Locale.ROOT));
                 out.add(new Rule(mod, file, id.toLowerCase(Locale.ROOT), pt, parseView(x.getString("view", mod.equals("offense") ? "leet" : "raw")),
                         parseAct(x.getString("action", "block")), x.getString("replace", ""), x.getDouble("points", 1),
                         x.getString("message", ""), x.getBoolean("alert", true), x.getStringList("commands"),
