@@ -53,6 +53,14 @@ class FiltersRegexTest {
     }
 
     @Test
+    void decaysPersistedInfractionPointsAcrossServerRestarts() {
+        assertEquals(8.0, Filters.decayedPoints(10.0, 1_000L, 121_000L, 1.0), 0.0001);
+        assertEquals(10.0, Filters.decayedPoints(10.0, 121_000L, 1_000L, 1.0), 0.0001);
+        assertEquals(0.0, Filters.decayedPoints(1.0, 1_000L, 121_000L, 1.0), 0.0001);
+        assertEquals(0.0, Filters.decayedPoints(Double.NaN, 1_000L, 1_000L, 1.0), 0.0001);
+    }
+
+    @Test
     void rejectsNullAndBlankRegexWithoutCrashingConfigurationLoad() {
         AtomicReference<String> warning = new AtomicReference<>();
 
