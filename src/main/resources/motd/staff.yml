@@ -1,6 +1,6 @@
-# Perfil de staff: sourcechat.welcome.staff
+# Perfil de staff: sourcechat.motd.staff
 priority: 100
-permission: "sourcechat.welcome.staff"
+permission: "sourcechat.motd.staff"
 
 join:
   messages:

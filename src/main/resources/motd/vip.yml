@@ -1,6 +1,6 @@
-# Perfil VIP: gana al "default" si el jugador tiene el permiso sourcechat.welcome.vip
+# Perfil VIP: gana al "default" si el jugador tiene el permiso sourcechat.motd.vip
 priority: 50
-permission: "sourcechat.welcome.vip"
+permission: "sourcechat.motd.vip"
 
 join:
   messages:

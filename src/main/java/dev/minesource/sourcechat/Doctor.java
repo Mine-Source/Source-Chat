@@ -79,18 +79,18 @@ final class Doctor {
             out.add("newbie.minutes es muy alto (" + c.getInt("newbie.minutes", 10) + "): los jugadores nuevos pasarán mucho tiempo sin poder hablar.");
         }
 
-        // Bienvenidas
-        File[] jq = new File(base, "joinquit").listFiles((d, n) -> n.endsWith(".yml"));
+        // MOTD
+        File[] jq = new File(base, "motd").listFiles((d, n) -> n.endsWith(".yml"));
         if (jq != null) {
             for (File f : jq) {
                 YamlConfiguration y = new YamlConfiguration();
                 try {
                     y.load(f);
                 } catch (Exception ex) {
-                    out.add("joinquit/" + f.getName() + ": YAML inválido (" + firstLine(ex.getMessage()) + ").");
+                    out.add("motd/" + f.getName() + ": YAML inválido (" + firstLine(ex.getMessage()) + ").");
                     continue;
                 }
-                String where = "joinquit/" + f.getName();
+                String where = "motd/" + f.getName();
                 ConfigurationSection img = y.getConfigurationSection("join.image");
                 if (img != null && img.getBoolean("enabled", true)) {
                     String src = img.getString("source", "player");

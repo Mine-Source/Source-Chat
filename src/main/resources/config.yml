@@ -5,7 +5,7 @@
 # ║  Formato de texto: MiniMessage · PlaceholderAPI opcional.         ║
 # ╚═══════════════════════════════════════════════════════════════════╝
 
-config-version: 9        # no lo cambies: lo usa la migración automática
+config-version: 10        # no lo cambies: lo usa la migración automática
 
 prefix: "<gradient:#8B5CF6:#22D3EE><bold>Source Chat</bold></gradient> <dark_gray>›</dark_gray> "
 
@@ -18,7 +18,7 @@ modules:
   discord: false        # chat -> Discord por webhook
   tokens: true          # [item] [inv] [ender] [pos]
   mentions: true        # @jugador
-  joinquit: true        # mensajes de entrada y salida (perfiles en joinquit/)
+  motd: true            # mensajes de entrada/salida y bienvenida (perfiles en motd/)
   filters: true         # antispam, publicidad, ofensas, clientes y reglas propias (filters/)
 
 # ── Idioma ────────────────────────────────────────────────────────────
@@ -110,6 +110,7 @@ staffchat:
 
 helpop:
   cooldown-seconds: 30
+  max-length: 256       # longitud máxima del mensaje (1-1000)
 
 # Texto del chat que se convierte en algo interactivo. Ej: escribir "[discord]".
 custom-placeholders:
@@ -156,9 +157,6 @@ mentions:
 tokens:
   snapshot-minutes: 10
 
-welcome:
-  enabled: true         # mensaje de bienvenida privado (texto en lang/*.yml: welcome-message)
-
 # ── Chat por mundo ────────────────────────────────────────────────────
 # Con enabled: true, el chat de los canales de "apply-to" solo lo ven los jugadores de mundos del MISMO grupo.
 # Quien tenga el permiso sourcechat.worldchat.bypass escribe a todos los mundos y lee todos (útil para el staff).
@@ -176,7 +174,7 @@ spy:
   auto-enable-commands: false     # lo mismo para el espía de comandos (sourcechat.spy.commands)
 
 # ── Entrada ───────────────────────────────────────────────────────────
-joinquit:
+motd:
   log-to-console: true            # false = los mensajes de entrada/salida NO se escriben en la consola (solo a jugadores)
 
 # ── Anti-bot ──────────────────────────────────────────────────────────
@@ -254,7 +252,7 @@ nick:
 # (Si venías de una versión anterior y aún tienes un bloque "games:" aquí, solo se usa para lo que falte en games.yml.)
 
 # ── Imágenes en el chat (bienvenida con cabeza/skin, imagen o GIF) ────
-# Cada perfil de joinquit/*.yml decide qué imagen usar (ver joinquit/default.yml). Aquí van los ajustes generales.
+# Cada perfil de motd/*.yml decide qué imagen usar (ver motd/default.yml). Aquí van los ajustes generales.
 # Las imágenes se descargan en segundo plano y se guardan en caché; si algo falla, el mensaje sale igualmente sin imagen.
 images:
   enabled: true
