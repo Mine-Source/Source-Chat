@@ -10,6 +10,28 @@ import static org.junit.jupiter.api.Assertions.*;
 class FiltersRegexTest {
 
     @Test
+    void detectsTwoMessageAlternatingSpamCycle() {
+        assertTrue(Filters.alternatingSpam(java.util.List.of("alpha", "beta", "alpha"), "beta", 3, 2));
+    }
+
+    @Test
+    void detectsThreeMessageAlternatingSpamCycle() {
+        assertTrue(Filters.alternatingSpam(java.util.List.of("alpha", "beta", "gamma", "alpha", "beta"), "gamma", 3, 2));
+    }
+
+    @Test
+    void doesNotFlagNaturalConversationOrSingleRepeatedMessageAsAlternation() {
+        assertFalse(Filters.alternatingSpam(java.util.List.of("alpha", "beta", "alpha"), "gamma", 3, 2));
+        assertFalse(Filters.alternatingSpam(java.util.List.of("alpha", "alpha", "alpha"), "alpha", 3, 2));
+    }
+
+    @Test
+    void clampsAlternatingPatternLimitsAndRequiresFullCycles() {
+        assertFalse(Filters.alternatingSpam(java.util.List.of("alpha", "beta"), "alpha", 99, 2));
+        assertTrue(Filters.alternatingSpam(java.util.List.of("alpha", "beta", "alpha"), "beta", 99, 99));
+    }
+
+    @Test
     void rejectsNullAndBlankRegexWithoutCrashingConfigurationLoad() {
         AtomicReference<String> warning = new AtomicReference<>();
 
