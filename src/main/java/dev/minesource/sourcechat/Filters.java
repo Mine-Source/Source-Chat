@@ -783,10 +783,12 @@ final class Filters {
         int colon = first.indexOf(':');
         String bare = colon >= 0 ? first.substring(colon + 1) : first;
         if (enabled("security")) {
-            if (commandDenied(bare) && !p.hasPermission("sourcechat.bypass.commands")) {
-                Rule r = synthetic("security", "blocked-command", 5, true);
+            CommandPolicy policy = commandPolicy(p);
+            if (commandDenied(policy, bare) && !p.hasPermission("sourcechat.bypass.commands")) {
+                Rule r = synthetic("security", "blocked-command", policy.points(), true);
                 hit(p, r, "/" + bare, "block", false, null);
-                return plugin.settings().msg(p, "filter-cmd-blocked");
+                return policy.message().isBlank() ? plugin.settings().msg(p, "filter-cmd-blocked")
+                        : Text.MM.deserialize(policy.message());
             }
             if (!p.hasPermission("sourcechat.bypass.filter")) {
                 Verdict v = evaluate(p, message, List.of("security"), false, null);
@@ -851,29 +853,82 @@ final class Filters {
         return b.contains("${") || b.contains("%24%7b") || b.contains("jndi:");
     }
 
-    boolean hideTabCommandName(String buffer) {
+    boolean hideTabCommandName(Player player, String buffer) {
         String first = buffer.startsWith("/") ? buffer.substring(1) : buffer;
         first = first.split("\\s+", 2)[0].toLowerCase(Locale.ROOT);
         int colon = first.indexOf(':');
         String bare = colon >= 0 ? first.substring(colon + 1) : first;
-        return (hideBlockedTab && commandDenied(bare)) || hiddenTabCommands.contains(bare);
+        CommandPolicy policy = commandPolicy(player);
+        return (policy.hideBlocked() && commandDenied(policy, bare)) || policy.hidden().contains(bare);
     }
 
-    boolean blockedCommandName(String buffer) {
-        String first = buffer.startsWith("/") ? buffer.substring(1) : buffer;
-        first = first.split("\\s+", 2)[0].toLowerCase(Locale.ROOT);
-        int colon = first.indexOf(':');
-        return commandDenied(colon >= 0 ? first.substring(colon + 1) : first);
+    private CommandPolicy commandPolicy(Player player) {
+        Set<String> blocked = new HashSet<>(blockedCommands);
+        Set<String> allowed = new HashSet<>(allowedCommands);
+        Set<String> hidden = new HashSet<>(hiddenTabCommands);
+        String mode = commandMode;
+        boolean hide = hideBlockedTab;
+        String message = "";
+        double pointsValue = 5.0;
+
+        CommandGroup selected = commandGroups.get("default");
+        for (CommandGroup candidate : commandGroups.values()) {
+            if (candidate.id().equals("default") || candidate.permission().isBlank()
+                    || !player.hasPermission(candidate.permission())) continue;
+            if (selected == null || candidate.priority() > selected.priority()
+                    || (candidate.priority() == selected.priority() && candidate.id().compareTo(selected.id()) < 0)) {
+                selected = candidate;
+            }
+        }
+
+        List<CommandGroup> chain = new ArrayList<>();
+        Set<String> visited = new HashSet<>();
+        CommandGroup current = selected;
+        for (int depth = 0; current != null && depth < 16; depth++) {
+            if (!visited.add(current.id())) {
+                if (warned.add("command-group-cycle:" + current.id())) {
+                    plugin.getLogger().warning("filters/security.yml · ciclo de herencia en command-groups cerca de '" + current.id() + "'; se usa la política global.");
+                }
+                return new CommandPolicy(commandMode, Set.copyOf(blockedCommands), Set.copyOf(allowedCommands),
+                        Set.copyOf(hiddenTabCommands), hideBlockedTab, "", 5.0);
+            }
+            chain.add(current);
+            if (current.inherits().equals("default")) break;
+            current = commandGroups.get(current.inherits());
+            if (current == null) {
+                if (warned.add("command-group-parent:" + chain.get(chain.size() - 1).id())) {
+                    plugin.getLogger().warning("filters/security.yml · grupo con padre inexistente; se usa la política global.");
+                }
+                return new CommandPolicy(commandMode, Set.copyOf(blockedCommands), Set.copyOf(allowedCommands),
+                        Set.copyOf(hiddenTabCommands), hideBlockedTab, "", 5.0);
+            }
+        }
+        if (current != null && chain.size() == 16 && !current.inherits().equals("default")) {
+            plugin.getLogger().warning("filters/security.yml · herencia de command-groups supera 16 niveles; se usa la política global.");
+            return new CommandPolicy(commandMode, Set.copyOf(blockedCommands), Set.copyOf(allowedCommands),
+                    Set.copyOf(hiddenTabCommands), hideBlockedTab, "", 5.0);
+        }
+
+        for (int i = chain.size() - 1; i >= 0; i--) {
+            CommandGroup group = chain.get(i);
+            if (!group.mode().isBlank()) mode = group.mode();
+            blocked.addAll(group.blocked());
+            blocked.removeAll(group.unblocked());
+            allowed.addAll(group.allowed());
+            allowed.removeAll(group.denied());
+            hidden.addAll(group.hidden());
+            if (group.hideBlocked() != null) hide = group.hideBlocked();
+            if (!group.message().isBlank()) message = group.message();
+            pointsValue = group.points();
+        }
+        return new CommandPolicy(mode, Set.copyOf(blocked), Set.copyOf(allowed), Set.copyOf(hidden),
+                hide, message, pointsValue);
     }
 
-    boolean hideBlockedTabCompletions() {
-        return hideBlockedTab;
-    }
-
-    private boolean commandDenied(String root) {
+    private static boolean commandDenied(CommandPolicy policy, String root) {
         if (root == null || root.isBlank()) return false;
         String name = root.toLowerCase(Locale.ROOT);
-        return commandMode.equals("allowlist") ? !allowedCommands.contains(name) : blockedCommands.contains(name);
+        return policy.mode().equals("allowlist") ? !policy.allowed().contains(name) : policy.blocked().contains(name);
     }
 
     private static Rule synthetic(String module, String id, double pts, boolean alert) {
