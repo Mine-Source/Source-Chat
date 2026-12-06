@@ -43,7 +43,7 @@ final class JoinListener implements Listener {
                         Placeholder.component("displayname", plugin.names().name(p, pr)));
             }
             e.joinMessage(message);
-            if (!joinQuit.logToConsole()) {
+            if (joinQuit != null && !joinQuit.logToConsole()) {
                 e.joinMessage(null);
                 Component outgoing = message;
                 for (Player online : Bukkit.getOnlinePlayers()) online.sendMessage(outgoing);
