@@ -39,13 +39,11 @@ final class FilterListener implements Listener {
     public void onCommand(PlayerCommandPreprocessEvent e) {
         Player p = e.getPlayer();
         String msg = e.getMessage();
-        if (!p.hasPermission("sourcechat.bypass.filter")) {
-            Component deny = filters.checkCommand(p, msg);
-            if (deny != null) {
-                e.setCancelled(true);
-                p.sendMessage(deny);
-                return;
-            }
+        Component deny = filters.checkCommand(p, msg);
+        if (deny != null) {
+            e.setCancelled(true);
+            p.sendMessage(deny);
+            return;
         }
         if (filters.spyIgnored(msg)) return;
         Settings st = plugin.settings();
@@ -124,7 +122,8 @@ final class FilterListener implements Listener {
             return;
         }
         if (e.getSender() instanceof Player p && buf.startsWith("/") && buf.indexOf(' ') < 0
-                && filters.blockedCommandName(buf) && !p.hasPermission("sourcechat.bypass.commands")) {
+                && filters.hideBlockedTabCompletions() && filters.blockedCommandName(buf)
+                && !p.hasPermission("sourcechat.bypass.commands")) {
             e.setCompletions(List.of());
         }
     }
