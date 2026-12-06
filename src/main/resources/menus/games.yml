@@ -67,8 +67,6 @@ items:
     slot: 16
   booster:
     slot: 20
-  arcade:                 # abre el Arcade
-    slot: 22
   top:
     slot: 24
   back:

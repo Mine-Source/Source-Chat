@@ -369,7 +369,6 @@ final class MenuFile {
             case "games" -> m.openGames(p);
             case "challenges" -> m.openChallenges(p);
             case "admin" -> m.openAdmin(p);
-            case "arcade" -> m.openArcade(p);
             default -> {
                 if (!openCustom(p, n)) p.sendMessage(plugin.settings().msg(p, "menu-unknown"));
             }

@@ -85,6 +85,9 @@ final class Filters {
     private volatile Map<String, List<Rule>> rules = Map.of();
     private volatile List<Threshold> thresholds = List.of();
     private volatile Set<String> blockedCommands = Set.of();
+    private volatile Set<String> allowedCommands = Set.of();
+    private volatile String commandMode = "blocklist";
+    private volatile boolean hideBlockedTab = true;
     private volatile Set<String> spyIgnore = Set.of();
     private volatile double decay = 1.0;
     private volatile boolean notifyReplace = true;
@@ -164,6 +167,9 @@ final class Filters {
         }
         YamlConfiguration sec = ymls.get("security");
         blockedCommands = lower(sec.getStringList("blocked-commands"));
+        allowedCommands = lower(sec.getStringList("allowed-commands"));
+        commandMode = sec.getString("command-mode", "blocklist").equalsIgnoreCase("allowlist") ? "allowlist" : "blocklist";
+        hideBlockedTab = sec.getBoolean("hide-blocked-tab-completions", true);
         spyIgnore = lower(sec.getStringList("command-spy.ignore"));
         YamlConfiguration u = ymls.get("user");
         maxLen = Math.max(16, u.getInt("max-length", 256));
@@ -644,15 +650,17 @@ final class Filters {
         int colon = first.indexOf(':');
         String bare = colon >= 0 ? first.substring(colon + 1) : first;
         if (enabled("security")) {
-            if (blockedCommands.contains(bare) && !p.hasPermission("sourcechat.bypass.commands")) {
+            if (commandDenied(bare) && !p.hasPermission("sourcechat.bypass.commands")) {
                 Rule r = synthetic("security", "blocked-command", 5, true);
                 hit(p, r, "/" + bare, "block", false, null);
                 return plugin.settings().msg(p, "filter-cmd-blocked");
             }
-            Verdict v = evaluate(p, message, List.of("security"), false, null);
-            if (v.blocked()) return v.message();
+            if (!p.hasPermission("sourcechat.bypass.filter")) {
+                Verdict v = evaluate(p, message, List.of("security"), false, null);
+                if (v.blocked()) return v.message();
+            }
         }
-        if (enabled("user") && !p.hasPermission("sourcechat.bypass.filter.user")) {
+        if (enabled("user") && !p.hasPermission("sourcechat.bypass.filter.user") && !p.hasPermission("sourcechat.bypass.filter")) {
             long now = System.currentTimeMillis();
             Rate rt = rates.computeIfAbsent(p.getUniqueId(), k -> new Rate());
             boolean spam;
@@ -685,7 +693,17 @@ final class Filters {
         String first = buffer.startsWith("/") ? buffer.substring(1) : buffer;
         first = first.split("\\s+", 2)[0].toLowerCase(Locale.ROOT);
         int colon = first.indexOf(':');
-        return blockedCommands.contains(colon >= 0 ? first.substring(colon + 1) : first);
+        return commandDenied(colon >= 0 ? first.substring(colon + 1) : first);
+    }
+
+    boolean hideBlockedTabCompletions() {
+        return hideBlockedTab;
+    }
+
+    private boolean commandDenied(String root) {
+        if (root == null || root.isBlank()) return false;
+        String name = root.toLowerCase(Locale.ROOT);
+        return commandMode.equals("allowlist") ? !allowedCommands.contains(name) : blockedCommands.contains(name);
     }
 
     private static Rule synthetic(String module, String id, double pts, boolean alert) {

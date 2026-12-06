@@ -37,6 +37,8 @@ final class Logs implements Listener {
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm:ss");
     private static final PlainTextComponentSerializer PLAIN = PlainTextComponentSerializer.plainText();
     private static final Set<String> KINDS = Set.of("chat", "commands", "signs");
+    private static final Set<String> SENSITIVE_COMMANDS = Set.of("login", "l", "register", "reg",
+            "changepassword", "passwd", "unregister", "2fa");
 
     private record Line(String kind, String date, String text) {
     }
@@ -74,6 +76,7 @@ final class Logs implements Listener {
             if (t.startsWith("/")) t = t.substring(1);
             if (!t.isEmpty()) ex.add(t);
         }
+        ex.addAll(SENSITIVE_COMMANDS); // nunca enviar credenciales a archivos ni a Discord, aunque se edite la lista YAML
         excluded = Set.copyOf(ex);
         if (!on) {
             stop();
@@ -119,15 +122,18 @@ final class Logs implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onCommand(PlayerCommandPreprocessEvent e) {
-        if (!commands) return;
         String msg = e.getMessage();
         String base = msg.startsWith("/") ? msg.substring(1) : msg;
         String first = base.split("\\s+", 2)[0].toLowerCase(Locale.ROOT);
         int colon = first.indexOf(':');
         String bare = colon >= 0 ? first.substring(colon + 1) : first;
+        // La misma lista excluye contraseñas tanto del archivo como de las alertas de Discord.
         if (excluded.contains(bare) || excluded.contains(first)) return;
         Player p = e.getPlayer();
-        add("commands", p.getWorld().getName() + " | " + p.getName() + " | " + msg);
+        Discord dc = plugin.discord();
+        if (dc != null) dc.event("commands", p.getName() + " ejecutó: "
+                + (msg.length() > 180 ? msg.substring(0, 180) : msg));
+        if (commands) add("commands", p.getWorld().getName() + " | " + p.getName() + " | " + msg);
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)

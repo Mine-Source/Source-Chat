@@ -48,6 +48,7 @@ public final class SourceChat extends JavaPlugin {
     private Deaths deaths;
     private Extras extras;
     private CustomCommands customCommands;
+    private ChatBots chatBots;
     private Doctor doctor;
 
     @Override
@@ -102,6 +103,8 @@ public final class SourceChat extends JavaPlugin {
         extras.load();
         customCommands = new CustomCommands(this);
         customCommands.load();
+        chatBots = new ChatBots(this);
+        chatBots.load();
         doctor = new Doctor(this);
         getServer().getPluginManager().registerEvents(customCommands, this);
         getServer().getPluginManager().registerEvents(logs, this);
@@ -159,6 +162,7 @@ public final class SourceChat extends JavaPlugin {
         stopModules();
         if (logs != null) logs.stop();
         if (customCommands != null) customCommands.stop();
+        if (chatBots != null) chatBots.stop();
         if (pics != null) pics.shutdown();
         if (tokens != null) tokens.stop();
         if (profiles != null) profiles.saveNow();
@@ -293,12 +297,14 @@ public final class SourceChat extends JavaPlugin {
         if (deaths != null) deaths.load();
         if (extras != null) extras.load();
         if (customCommands != null) customCommands.load();
+        if (chatBots != null) chatBots.load();
         if (doctor != null) doctor.logSummary();
         startModules();
     }
 
     Logs logs() { return logs; }
     CustomCommands customCommands() { return customCommands; }
+    ChatBots chatBots() { return chatBots; }
     Doctor doctor() { return doctor; }
     Extras extras() { return extras; }
     Lang lang() { return lang; }

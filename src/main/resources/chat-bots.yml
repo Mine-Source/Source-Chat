@@ -1,0 +1,29 @@
+# Respuestas automáticas a preguntas frecuentes.
+# Usa coincidencias literales para mantener el análisis rápido y evitar regex peligrosas.
+# Modos: exact, contains, starts-with. Los mensajes se envían en privado al jugador.
+enabled: false
+
+triggers:
+  discord:
+    enabled: false
+    mode: contains
+    match:
+      - "cual es el discord"
+      - "¿cuál es el discord?"
+      - "discord"
+    permission: ""
+    cooldown-seconds: 10
+    response:
+      - "<dark_gray>[<aqua>Ayuda</aqua>] <gray>Configura aquí el enlace de Discord del servidor."
+
+  help:
+    enabled: false
+    mode: exact
+    match:
+      - "ayuda"
+      - "help"
+    permission: ""
+    cooldown-seconds: 15
+    response:
+      - "<gradient:#8B5CF6:#22D3EE><bold>AYUDA</bold></gradient>"
+      - "<gray>Usa <aqua>/sourcechat</a> para abrir el menú y consultar los comandos disponibles."

@@ -16,8 +16,13 @@ builtin:
   placeholders:         # %player_name%, %server_ip%... escritos por jugadores (se eliminan)
     enabled: true
 
-# Comandos que un jugador SIN el permiso sourcechat.bypass.commands no puede ejecutar (aunque usen minecraft:op).
+# Control de comandos. blocklist = bloquea solo la lista; allowlist = permite SOLO la lista.
+# Los nombres se comparan sin namespace: /minecraft:op también se reconoce como op.
+# El modo allowlist es opcional y debe configurarse con cuidado para no bloquear comandos necesarios.
+command-mode: blocklist
 blocked-commands: [op, deop, stop, reload, rl, execute, data, pardon]
+allowed-commands: [help, sourcechat, schat, msg, reply, ignore, togglemsg, channel, staffchat, rules, ping, players, staff, lang]
+hide-blocked-tab-completions: true
 
 # SocialSpy de comandos: /chatspy commands (permiso sourcechat.spy.commands).
 # Estos comandos NUNCA se muestran (contraseñas en servidores no premium).
