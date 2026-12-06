@@ -295,9 +295,11 @@ final class Filters {
                 List<String> allow = new ArrayList<>();
                 for (String w : safeStrings(x.getStringList("whitelist"))) allow.add(w.toLowerCase(Locale.ROOT));
                 out.add(new Rule(mod, file, id.toLowerCase(Locale.ROOT), pt, parseView(x.getString("view", mod.equals("offense") ? "leet" : "raw")),
-                        parseAct(x.getString("action", "block")), x.getString("replace", ""), x.getDouble("points", 1),
-                        x.getString("message", ""), x.getBoolean("alert", true), x.getStringList("commands"),
-                        Set.copyOf(worlds), x.getString("except-permission", ""), List.copyOf(allow), false));
+                        parseAct(x.getString("action", "block")), java.util.Objects.requireNonNullElse(x.getString("replace", ""), ""),
+                        boundedDouble(x.getDouble("points", 1), 1.0, 0.0, 1000.0),
+                        java.util.Objects.requireNonNullElse(x.getString("message", ""), ""), x.getBoolean("alert", true),
+                        safeStrings(x.getStringList("commands")), Set.copyOf(worlds),
+                        java.util.Objects.requireNonNullElse(x.getString("except-permission", ""), ""), List.copyOf(allow), false));
             }
         }
         return List.copyOf(out);
@@ -314,9 +316,11 @@ final class Filters {
         Pattern p = Pattern.compile(regex, Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
         List<String> allow = new ArrayList<>();
         for (String w : y.getStringList("whitelist")) allow.add(w.toLowerCase(Locale.ROOT));
-        return new Rule(mod, file, id, p, view, parseAct(y.getString(b + "action", act.name())), y.getString(b + "replace", ""),
-                y.getDouble(b + "points", pts), y.getString(b + "message", ""), y.getBoolean(b + "alert", true),
-                y.getStringList(b + "commands"), Set.of(), "", host ? List.copyOf(allow) : List.of(), host);
+        return new Rule(mod, file, id, p, view, parseAct(y.getString(b + "action", act.name())),
+                java.util.Objects.requireNonNullElse(y.getString(b + "replace", ""), ""),
+                boundedDouble(y.getDouble(b + "points", pts), pts, 0.0, 1000.0),
+                java.util.Objects.requireNonNullElse(y.getString(b + "message", ""), ""), y.getBoolean(b + "alert", true),
+                safeStrings(y.getStringList(b + "commands")), Set.of(), "", host ? List.copyOf(allow) : List.of(), host);
     }
 
     private static Act parseAct(String s) {
