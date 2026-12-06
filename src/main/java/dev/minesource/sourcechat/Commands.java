@@ -213,33 +213,61 @@ final class Commands implements TabExecutor {
 
     private boolean helpop(CommandSender s, String[] a) {
         Settings st = plugin.settings();
-        if (a.length == 0) {
+        if (!s.hasPermission("sourcechat.helpop")) {
+            s.sendMessage(st.msg(s, "no-permission"));
+            return true;
+        }
+        String message = String.join(" ", a).trim();
+        if (message.isEmpty()) {
             s.sendMessage(st.msg(s, "usage-helpop"));
             return true;
         }
-        if (s instanceof Player p) {
-            long wait = Math.max(0, plugin.getConfig().getLong("helpop.cooldown-seconds", 30)) * 1000L;
-            long now = System.currentTimeMillis();
+        int maxLength = Math.max(1, Math.min(1000, plugin.getConfig().getInt("helpop.max-length", 256)));
+        if (message.length() > maxLength) {
+            s.sendMessage(st.msg(s, "helpop-too-long", Placeholder.unparsed("max", String.valueOf(maxLength))));
+            return true;
+        }
+
+        List<Player> receivers = new ArrayList<>();
+        for (Player online : Bukkit.getOnlinePlayers()) {
+            if (online.hasPermission("sourcechat.helpop.receive")
+                    && !(s instanceof Player sender && online.getUniqueId().equals(sender.getUniqueId()))) {
+                receivers.add(online);
+            }
+        }
+        if (receivers.isEmpty()) {
+            s.sendMessage(st.msg(s, "helpop-nostaff"));
+            return true;
+        }
+
+        if (s instanceof Player p && !p.hasPermission("sourcechat.helpop.bypass")) {
+            long waitNanos = Math.max(0L, Math.min(3600L,
+                    plugin.getConfig().getLong("helpop.cooldown-seconds", 30))) * 1_000_000_000L;
+            long now = System.nanoTime();
             Long last = helpopLast.get(p.getUniqueId());
-            if (last != null && now - last < wait && !p.hasPermission("sourcechat.bypass.filter")) {
-                s.sendMessage(st.msg(s, "helpop-cooldown",
-                        Placeholder.unparsed("seconds", String.valueOf((wait - (now - last)) / 1000 + 1))));
+            if (last != null && now - last < waitNanos) {
+                long remaining = (waitNanos - (now - last) + 999_999_999L) / 1_000_000_000L;
+                s.sendMessage(st.msg(s, "helpop-cooldown", Placeholder.unparsed("seconds", String.valueOf(remaining))));
                 return true;
             }
-            helpopLast.put(p.getUniqueId(), now);
         }
-        Component body = Text.user(s, String.join(" ", a));
-        int sent = 0;
-        for (Player o : Bukkit.getOnlinePlayers()) {
-            if (o.hasPermission("sourcechat.helpop.receive") && !o.equals(s)) {
-                o.sendMessage(st.fmt(o, "helpop-format", Placeholder.unparsed("player", s.getName()),
-                        Placeholder.component("message", body)));
-                o.playSound(o.getLocation(), "block.note_block.pling", 1f, 1.5f);
-                sent++;
-            }
+
+        Component body = Text.user(s, message);
+        for (Player receiver : receivers) {
+            receiver.sendMessage(st.fmt(receiver, "helpop-format",
+                    Placeholder.unparsed("player", s.getName()),
+                    Placeholder.component("message", body)));
+            receiver.playSound(receiver.getLocation(), "block.note_block.pling", 1f, 1.5f);
         }
-        s.sendMessage(st.msg(s, sent > 0 ? "helpop-sent" : "helpop-nostaff"));
+        if (s instanceof Player p && !p.hasPermission("sourcechat.helpop.bypass")) {
+            helpopLast.put(p.getUniqueId(), System.nanoTime());
+        }
+        s.sendMessage(st.msg(s, "helpop-sent"));
         return true;
+    }
+
+    void forgetHelpop(UUID playerId) {
+        helpopLast.remove(playerId);
     }
 
     // ---------------------------------------------------------------- tab
