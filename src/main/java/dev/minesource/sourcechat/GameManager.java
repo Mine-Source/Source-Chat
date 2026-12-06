@@ -547,7 +547,7 @@ final class GameManager {
         }
     }
 
-    /** Pago de arcade/grupo: usa el mismo comando universal y conserva los puntos internos de SourceChat. */
+    /** Pago de juegos sociales de grupo: usa el comando universal y conserva los puntos internos de SourceChat. */
     long reward(Player p, long amount, int points, String reason) {
         boolean paid = amount <= 0 || dispatchPayout(p, amount, reason);
         if (paid && points > 0) {
@@ -559,7 +559,7 @@ final class GameManager {
     }
 
     /**
-     * Registra una victoria en cualquier minijuego gratuito (ChatGames, Arcade o PartyGames).
+     * Registra una victoria en los minijuegos del chat y los juegos sociales de grupo.
      * Los juegos de apuesta no llaman a este método para evitar progreso explotable por apuestas repetidas.
      */
     void recordChallengeWin(Player p) {
