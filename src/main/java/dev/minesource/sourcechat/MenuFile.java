@@ -367,6 +367,7 @@ final class MenuFile {
             case "prefs" -> m.openPrefs(p);
             case "lang" -> m.openLang(p);
             case "games" -> m.openGames(p);
+            case "challenges" -> m.openChallenges(p);
             case "admin" -> m.openAdmin(p);
             case "arcade" -> m.openArcade(p);
             default -> {
