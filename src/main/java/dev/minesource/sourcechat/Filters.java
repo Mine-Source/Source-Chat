@@ -18,6 +18,7 @@ import java.text.Normalizer;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -619,6 +620,7 @@ final class Filters {
 
     private Verdict evaluate(Player p, String text, List<String> mods, boolean dry, List<String> trace) {
         String cur = text;
+        EnumMap<View, String> normalizedViews = new EnumMap<>(View.class);
         int[] regexBudget = {100_000 + Math.min(text.length(), 512) * 1_000};
         for (String mod : mods) {
             if (!enabled(mod)) continue;
@@ -631,7 +633,8 @@ final class Filters {
             for (Rule r : rules.getOrDefault(mod, List.of())) {
                 if (!r.worlds().isEmpty() && !r.worlds().contains(p.getWorld().getName())) continue;
                 if (!r.exceptPerm().isEmpty() && !dry && p.hasPermission(r.exceptPerm())) continue;
-                String v = view(cur, r.view());
+                String currentText = cur;
+                String v = normalizedViews.computeIfAbsent(r.view(), key -> view(currentText, key));
                 List<int[]> spans = find(r, v, regexBudget);
                 if (spans == null) {
                     Rule budgetRule = synthetic(mod, "regex-budget-" + r.id(), 10, true);
@@ -657,6 +660,7 @@ final class Filters {
                             sb.replace(sp[0], sp[1], rep);
                         }
                         cur = sb.toString();
+                        normalizedViews.clear();
                         hit(p, r, content, "replace", dry, trace);
                         if (notifyReplace && !dry && r.module().equals("offense")) {
                             p.sendActionBar(plugin.settings().fmt(p, "filter-censored"));
