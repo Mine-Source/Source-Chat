@@ -28,7 +28,7 @@ final class JoinListener implements Listener {
         // Recupera apuestas o premios pendientes incluso si el módulo Arcade está desactivado.
         if (pr.arcadeStake > 0) {
             Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                if (p.isOnline()) Arcade.recoverPending(plugin, p);
+                if (p.isOnline()) LegacyArcadeRecovery.recoverPending(plugin, p);
             }, 40L);
         }
 
