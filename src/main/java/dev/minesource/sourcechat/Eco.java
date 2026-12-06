@@ -105,6 +105,8 @@ final class Eco {
         if (provider().equals("vault")) return false;
         Profile pr = plugin.profiles().of(p);
         synchronized (pr) {
+            // Evita que un depósito válido desborde el saldo interno y lo convierta en negativo.
+            if (pr.coins > Long.MAX_VALUE - amount) return false;
             pr.coins += amount;
         }
         plugin.profiles().touch();
