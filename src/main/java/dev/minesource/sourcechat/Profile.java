@@ -47,7 +47,7 @@ final class Profile {
     final Set<String> testing = ConcurrentHashMap.newKeySet();
     /** Silencios por canal: id del canal -> momento en que terminan (Long.MAX_VALUE = permanente). */
     final Map<String, Long> channelMutes = new ConcurrentHashMap<>();
-    /** Arcade: apuesta retenida de una partida en curso (se devuelve si el servidor cae), tope diario y enfriamientos. */
+    /** Datos heredados del Arcade retirado; se conservan para migrar perfiles y devolver apuestas pendientes. */
     volatile long arcadeStake;
     volatile long arcadeDay;
     volatile long arcadeCoins;
