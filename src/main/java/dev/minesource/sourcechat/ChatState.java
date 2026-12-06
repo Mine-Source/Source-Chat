@@ -10,4 +10,5 @@ final class ChatState {
     volatile int slowSeconds;
     final Set<UUID> spies = ConcurrentHashMap.newKeySet();
     final Set<UUID> cmdSpies = ConcurrentHashMap.newKeySet();
+    final Set<UUID> contentSpies = ConcurrentHashMap.newKeySet();
 }
