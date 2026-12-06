@@ -2,19 +2,24 @@ package dev.minesource.sourcechat;
 
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
+import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.metadata.MetadataValue;
 
-import java.util.List;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Lector de cosméticos de otros plugins. SourceChat no tiene tienda: si instalas SourceCosmetics (o cualquier plugin que
- * publique los mismos metadatos), esos cosméticos se ven en el chat, el tab y los mensajes de entrada/salida.
- * <p>
- * Contrato (sin depender de ningún .jar): metadatos del jugador <code>sourcecosmetics:prefix</code>, <code>:tag</code>,
- * <code>:namecolor</code>, <code>:chatcolor</code>, <code>:joinmsg</code> y <code>:quitmsg</code> con texto MiniMessage.
- * Todo se interpreta con MiniMessage restringido (solo colores y estilos): un metadato nunca puede ejecutar comandos.
- * Si no hay ninguno, todo funciona igual sin cosméticos.
+ * Lector desacoplado de cosméticos publicados por otros plugins.
+ *
+ * Contrato: metadatos sourcecosmetics:prefix, :tag, :namecolor, :chatcolor,
+ * :joinmsg y :quitmsg con texto MiniMessage restringido.
+ *
+ * Bukkit Metadata se lee en el hilo principal y se copia a una caché inmutable:
+ * AsyncChatEvent puede consultar esta caché sin acceder a la API de metadata desde
+ * su hilo asíncrono. Los cambios se sincronizan con /sourcechat refresh.
  */
 final class Cosmo {
 
@@ -27,23 +32,48 @@ final class Cosmo {
 
     private static final String KEY = "sourcecosmetics:";
     private static final int MAX = 600;
+    private static final String[] TYPES = {PREFIX, TAG, NAMECOLOR, CHATCOLOR, JOINMSG, QUITMSG};
+    private static final Map<UUID, Map<String, String>> CACHE = new ConcurrentHashMap<>();
 
     private Cosmo() {
     }
 
-    /** Valor MiniMessage del cosmético o null. Seguro desde cualquier hilo. */
-    static String value(Player p, String type) {
-        if (p == null) return null;
-        try {
-            List<MetadataValue> list = p.getMetadata(KEY + type);
-            for (MetadataValue v : list) {
-                String s = v.asString();
-                if (s != null && !s.isBlank()) return s.length() > MAX ? s.substring(0, MAX) : s;
+    /** Actualiza los metadatos en el hilo principal y publica una instantánea segura para lectura concurrente. */
+    static void refresh(Player p) {
+        if (p == null || !Bukkit.isPrimaryThread()) return;
+        Map<String, String> values = new HashMap<>();
+        for (String type : TYPES) {
+            try {
+                for (MetadataValue value : p.getMetadata(KEY + type)) {
+                    String text = value.asString();
+                    if (text != null && !text.isBlank()) {
+                        values.put(type, text.length() > MAX ? text.substring(0, MAX) : text);
+                        break;
+                    }
+                }
+            } catch (RuntimeException ignored) {
+                // Un metadato inválido no debe romper el chat.
             }
-        } catch (RuntimeException ignored) {
-            // metadato raro de otro plugin: se ignora
         }
-        return null;
+        UUID id = p.getUniqueId();
+        if (values.isEmpty()) CACHE.remove(id);
+        else CACHE.put(id, Map.copyOf(values));
+    }
+
+    static void refreshAll() {
+        if (!Bukkit.isPrimaryThread()) return;
+        for (Player p : Bukkit.getOnlinePlayers()) refresh(p);
+    }
+
+    static void clear(Player p) {
+        if (p != null) CACHE.remove(p.getUniqueId());
+    }
+
+    /** Solo lee una instantánea inmutable; no consulta Bukkit Metadata desde hilos asíncronos. */
+    static String value(Player p, String type) {
+        if (p == null || type == null) return null;
+        Map<String, String> values = CACHE.get(p.getUniqueId());
+        return values == null ? null : values.get(type);
     }
 
     static Component component(Player p, String type) {
@@ -62,17 +92,15 @@ final class Cosmo {
         return c == null ? Component.empty() : c.append(Component.space());
     }
 
-    /** Estilo MiniMessage de color de chat (null = ninguno). */
     static String chatStyle(Player p) {
         return value(p, CHATCOLOR);
     }
 
-    /** Estilo MiniMessage de color de nombre (null = ninguno). */
     static String nameStyle(Player p) {
         return value(p, NAMECOLOR);
     }
 
-    /** Mensaje de entrada/salida personalizado, con &lt;player&gt; ya resuelto (null = ninguno). */
+    /** Mensaje de entrada/salida personalizado, con el placeholder <player> resuelto de forma segura. */
     static Component message(Player p, String type, Component name) {
         String v = value(p, type);
         if (v == null) return null;

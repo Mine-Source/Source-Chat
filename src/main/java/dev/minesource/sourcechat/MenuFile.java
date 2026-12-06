@@ -464,6 +464,9 @@ final class MenuFile {
     /** Pinta los ítems propios de un menú (los que no son botones integrados). */
     private void custom(Player p, Gui g, Def d, Set<String> known) {
         for (Item it : d.items().values()) {
+            // "coins" era el botón de saldo del menú principal. Se omite también en configs antiguas
+            // para que actualizar el JAR quite el botón sin exigir editar manualmente menus/hub.yml.
+            if (d.name().equalsIgnoreCase("hub") && it.id().equalsIgnoreCase("coins")) continue;
             if (known.contains(it.id()) || it.slots().length == 0 || !visible(p, it)) continue;
             Look base = it.flag() ? Look.ready(plugin.menus().flag(p, plugin.lang().of(p), true, "menu-hub-lang"))
                     : Look.of(it.material() != null ? it.material() : Material.STONE, Component.empty(), List.of());

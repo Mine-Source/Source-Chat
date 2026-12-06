@@ -80,11 +80,6 @@ items:
     lore: "lang:menu-hub-games-lore"
     conditions: ["module:games"]
     actions: ["[menu] games"]
-  coins:
-    slot: 22
-    material: GOLD_INGOT
-    name: "lang:menu-hub-coins-name"
-    lore: "lang:menu-hub-coins-lore"
   nick:
     slot: 28
     material: NAME_TAG

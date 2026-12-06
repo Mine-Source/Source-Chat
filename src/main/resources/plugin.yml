@@ -4,7 +4,7 @@ main: dev.minesource.sourcechat.SourceChat
 api-version: '1.21'
 description: El chat definitivo - canales, items interactivos, moderacion, minijuegos, menus, idiomas y PlaceholderAPI.
 authors: [Mine Source]
-softdepend: [PlaceholderAPI, Vault, SourceCosmetics]
+softdepend: [PlaceholderAPI, Vault]
 
 commands:
   sourcechat:

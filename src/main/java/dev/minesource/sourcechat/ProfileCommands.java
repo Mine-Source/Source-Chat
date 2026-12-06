@@ -153,7 +153,15 @@ final class ProfileCommands implements TabExecutor {
             p.sendMessage(st.msg(p, "pay-notenough"));
             return;
         }
-        plugin.eco().deposit(t, amount);
+        if (!plugin.eco().deposit(t, amount)) {
+            if (!plugin.eco().deposit(p, amount)) {
+                plugin.getLogger().severe("No se pudo completar ni reembolsar /pay de " + p.getName() + " a " + t.getName() + " por " + amount + ".");
+                p.sendMessage(st.msg(p, "pay-refund-failed"));
+            } else {
+                p.sendMessage(st.msg(p, "pay-failed"));
+            }
+            return;
+        }
         p.sendMessage(st.msg(p, "pay-done", Placeholder.unparsed("player", t.getName()),
                 Placeholder.unparsed("coins", plugin.eco().fmt(amount))));
         t.sendMessage(st.msg(t, "pay-received", Placeholder.unparsed("player", p.getName()),

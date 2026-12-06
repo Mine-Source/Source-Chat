@@ -21,6 +21,7 @@ final class JoinListener implements Listener {
     @EventHandler
     public void onJoin(PlayerJoinEvent e) {
         final Player p = e.getPlayer();
+        Cosmo.refresh(p);
         final Profile pr = plugin.profiles().of(p);
         pr.name = p.getName();
         Settings s = plugin.settings();
@@ -97,5 +98,6 @@ final class JoinListener implements Listener {
         }
         plugin.names().removeTeam(p);
         if (plugin.games() != null) plugin.games().forget(p.getUniqueId());
+        Cosmo.clear(p);
     }
 }

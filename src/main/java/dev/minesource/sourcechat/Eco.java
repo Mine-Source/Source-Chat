@@ -49,17 +49,20 @@ final class Eco {
     }
 
     String providerName() {
-        return vault() ? "Vault" : "internal";
+        if (vault()) return "Vault";
+        return provider().equals("vault") ? "Vault (no disponible)" : "internal";
     }
 
     long balance(OfflinePlayer p) {
         if (vault()) {
             try {
-                return (long) ((Double) balance.invoke(vault, p) + 0.0);
-            } catch (Throwable ignored) {
-                // cae a la moneda interna
+                return Math.max(0L, ((Number) balance.invoke(vault, p)).longValue());
+            } catch (Throwable ex) {
+                plugin.getLogger().warning("Vault falló al consultar el saldo; no se mezclará con la moneda interna: " + ex.getMessage());
+                return 0L;
             }
         }
+        if (provider().equals("vault")) return 0L;
         return plugin.profiles().of(p).coins;
     }
 
@@ -71,10 +74,12 @@ final class Eco {
                 if (!(Boolean) has.invoke(vault, p, (double) amount)) return false;
                 Object res = withdraw.invoke(vault, p, (double) amount);
                 return (Boolean) res.getClass().getMethod("transactionSuccess").invoke(res);
-            } catch (Throwable ignored) {
-                // cae a la moneda interna
+            } catch (Throwable ex) {
+                plugin.getLogger().warning("Vault falló al cobrar; operación cancelada sin usar la moneda interna: " + ex.getMessage());
+                return false;
             }
         }
+        if (provider().equals("vault")) return false;
         Profile pr = plugin.profiles().of(p);
         synchronized (pr) {
             if (pr.coins < amount) return false;
@@ -84,30 +89,58 @@ final class Eco {
         return true;
     }
 
-    void deposit(OfflinePlayer p, long amount) {
-        if (amount <= 0) return;
+    boolean deposit(OfflinePlayer p, long amount) {
+        if (amount <= 0) return true;
         if (vault()) {
             try {
-                deposit.invoke(vault, p, (double) amount);
-                return;
-            } catch (Throwable ignored) {
-                // cae a la moneda interna
+                Object result = deposit.invoke(vault, p, (double) amount);
+                boolean success = (Boolean) result.getClass().getMethod("transactionSuccess").invoke(result);
+                if (!success) plugin.getLogger().warning("Vault rechazó el depósito.");
+                return success;
+            } catch (Throwable ex) {
+                plugin.getLogger().warning("Vault falló al ingresar: " + ex.getMessage());
+                return false;
             }
         }
+        if (provider().equals("vault")) return false;
         Profile pr = plugin.profiles().of(p);
         synchronized (pr) {
             pr.coins += amount;
         }
         plugin.profiles().touch();
+        return true;
     }
 
-    /** Fija el saldo interno (admin). */
-    void set(OfflinePlayer p, long amount) {
+    /** Fija el saldo de la economía activa (admin), sin escribir en la moneda interna si Vault está activo. */
+    boolean set(OfflinePlayer p, long amount) {
+        long target = Math.max(0L, amount);
+        if (vault()) {
+            try {
+                double current = ((Number) balance.invoke(vault, p)).doubleValue();
+                double delta = target - current;
+                if (delta > 0) {
+                    Object result = deposit.invoke(vault, p, delta);
+                    return (Boolean) result.getClass().getMethod("transactionSuccess").invoke(result);
+                }
+                if (delta < 0) {
+                    double remove = -delta;
+                    if (!(Boolean) has.invoke(vault, p, remove)) return false;
+                    Object result = withdraw.invoke(vault, p, remove);
+                    return (Boolean) result.getClass().getMethod("transactionSuccess").invoke(result);
+                }
+                return true;
+            } catch (Throwable ex) {
+                plugin.getLogger().warning("Vault falló al fijar el saldo; no se modificó la moneda interna: " + ex.getMessage());
+                return false;
+            }
+        }
+        if (provider().equals("vault")) return false;
         Profile pr = plugin.profiles().of(p);
         synchronized (pr) {
-            pr.coins = Math.max(0, amount);
+            pr.coins = target;
         }
         plugin.profiles().touch();
+        return true;
     }
 
     String fmt(long amount) {
