@@ -988,7 +988,7 @@ items:
 
 - De fábrica, aparece un minijuego de chat cada **5 minutos** (`chatgames/games.yml` → `interval-seconds: 300`), si hay al menos 2 jugadores.
 - La votación dura 15 segundos. Puedes apagarla en `vote.enabled`.
-- Las recompensas monetarias se entregan mediante `rewards.payout-command`, ejecutado desde consola. Por defecto usa Source-Economy: `eco give %player% %amount%`.
+- Las recompensas monetarias se entregan mediante `rewards.payout-command`, ejecutado desde consola. Por defecto usa Source-Economy: `eco give %player% %amount% coins` (usa el id de moneda `coins` de fábrica).
 - Para otra economía, cambia ese comando. Placeholders disponibles: `%player%`, `%amount%` y `%reason%`. SourceChat no necesita Vault para pagar los premios.
 - Los comandos extra de victoria (`rewards.commands`, por juego, dificultad y hitos) admiten también `%amount%`, `%game%`, `%difficulty%`, `%wins%` y `%points%`.
 
