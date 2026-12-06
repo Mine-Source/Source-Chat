@@ -79,15 +79,29 @@ final class ChatBots {
             long wait = Math.max(0, Math.min(3600, bot.getLong("cooldown-seconds", 5))) * 1000L;
             String key = player.getUniqueId() + ":" + id.toLowerCase(Locale.ROOT);
             Long previous = cooldowns.get(key);
-            if (previous != null && now - previous < wait) return false;
+            if (previous != null && now - previous < wait) return true;
             cooldowns.put(key, now);
-            for (String line : bot.getStringList("response")) {
-                Component component = Text.MM.deserialize(line, Placeholder.unparsed("player", player.getName()));
-                player.sendMessage(component);
+            List<String> response = bot.getStringList("response");
+            int sent = 0;
+            for (String line : response) {
+                if (sent++ >= 10) break;
+                String safeLine = line.length() > 1000 ? line.substring(0, 1000) : line;
+                try {
+                    Component component = Text.MM.deserialize(safeLine, Placeholder.unparsed("player", player.getName()));
+                    player.sendMessage(component);
+                } catch (RuntimeException ex) {
+                    player.sendMessage(Component.text(safeLine.replaceAll("<[^>]*>", "")));
+                    plugin.getLogger().warning("chat-bots.yml: no se pudo interpretar una respuesta del bot '" + id + "'.");
+                }
             }
             return true;
         }
         return false;
+    }
+
+    void forget(UUID playerId) {
+        String prefix = playerId + ":";
+        cooldowns.keySet().removeIf(key -> key.startsWith(prefix));
     }
 
     void stop() {
