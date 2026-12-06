@@ -483,7 +483,11 @@ final class Filters {
         private final int to;
 
         Guard(CharSequence s) {
-            this(s, new int[]{50_000 + s.length() * 200}, 0, s.length());
+            this(s, new int[]{50_000 + s.length() * 200});
+        }
+
+        Guard(CharSequence s, int[] budget) {
+            this(s, budget, 0, s.length());
         }
 
         private Guard(CharSequence s, int[] budget, int from, int to) {
@@ -550,10 +554,10 @@ final class Filters {
         }
     }
 
-    private List<int[]> find(Rule r, String text) {
+    private List<int[]> find(Rule r, String text, int[] budget) {
         List<int[]> out = new ArrayList<>();
         try {
-            Matcher m = r.pattern().matcher(new Guard(text));
+            Matcher m = r.pattern().matcher(new Guard(text, budget));
             while (m.find() && out.size() < 16) {
                 if (m.end() > m.start()) out.add(new int[]{m.start(), m.end()});
             }
@@ -615,6 +619,7 @@ final class Filters {
 
     private Verdict evaluate(Player p, String text, List<String> mods, boolean dry, List<String> trace) {
         String cur = text;
+        int[] regexBudget = {100_000 + Math.min(text.length(), 512) * 1_000};
         for (String mod : mods) {
             if (!enabled(mod)) continue;
             if (!dry && p.hasPermission("sourcechat.bypass.filter." + mod)) continue;
@@ -627,7 +632,7 @@ final class Filters {
                 if (!r.worlds().isEmpty() && !r.worlds().contains(p.getWorld().getName())) continue;
                 if (!r.exceptPerm().isEmpty() && !dry && p.hasPermission(r.exceptPerm())) continue;
                 String v = view(cur, r.view());
-                List<int[]> spans = find(r, v);
+                List<int[]> spans = find(r, v, regexBudget);
                 if (spans == null) {
                     Rule budgetRule = synthetic(mod, "regex-budget-" + r.id(), 10, true);
                     hit(p, budgetRule, cur, "block", dry, trace);
