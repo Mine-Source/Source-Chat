@@ -968,7 +968,7 @@ final class Arcade {
             return true;
         }
 
-        private void showPending(long amount) {
+        void showPending(long amount) {
             if (p.isOnline()) p.sendMessage(st().msg(p, "arcade-payout-pending",
                     Placeholder.unparsed("coins", plugin.eco().fmt(amount))));
         }
