@@ -224,7 +224,7 @@ plugins/SourceChat/
 - ¿**Qué dice** un mensaje del plugin (errores, avisos, nombres de juegos)? → `lang/`
 - ¿**Cuándo y cómo salen** los minijuegos? → `chatgames/games.yml`
 - ¿**Cómo se ve el chat**? → `config.yml` (formatos) y `formats/`
-- ¿**Qué pasa cuando alguien entra**? → `motd/`
+- ¿**Qué pasa cuando alguien entra**? → `config.yml` → `joinquit:` y `motd:`
 
 ---
 
@@ -633,8 +633,8 @@ joinquit:
 ```
 
 - Gana el perfil con mayor `priority` cuyo `permission` tenga el jugador.
-- `join.messages` y `quit.messages` admiten varias alternativas; se elige una al azar.
-- `join.first-messages` se usa solo la primera vez que entra. Déjalo en una línea corta porque es público.
+- `joinquit.profiles.<perfil>.join.messages` y `joinquit.profiles.<perfil>.quit.messages` admiten varias alternativas; se elige una al azar.
+- `joinquit.profiles.<perfil>.join.first-messages` se usa solo la primera vez que entra. Déjalo en una línea corta porque es público.
 - `join.players` y `quit.players` permiten definir un mensaje para un nombre exacto.
 - Variables: `<player>`, `<displayname>`, `<online>`.
 - `log-to-console: false` evita repetir estos anuncios en la consola.
@@ -743,7 +743,7 @@ Opciones de cada perfil MOTD:
 - `/sourcechat motd preview [perfil]` muestra la bienvenida solo a quien ejecuta el comando. No ejecuta los comandos configurados.
 - Guarda `config.yml` y ejecuta `/sourcechat reload`.
 
-**Migración:** al actualizar desde versiones que usaban `motd/*.yml`, SourceChat copia automáticamente los perfiles a `config.yml). Las carpetas antiguas se conservan como respaldo y ya no se leen. Haz una copia de seguridad antes de actualizar.
+**Migración:** al actualizar desde versiones que usaban `motd/*.yml`, SourceChat copia automáticamente los perfiles a `config.yml. Las carpetas antiguas se conservan como respaldo y ya no se leen. Haz una copia de seguridad antes de actualizar.
 
 **Importante:** este MOTD es la bienvenida después de entrar. No modifica el nombre ni la descripción del servidor en el listado multijugador; eso se configura en `server.properties`.
 
