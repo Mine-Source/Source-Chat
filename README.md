@@ -441,6 +441,28 @@ Cada archivo es un **módulo de filtro**. Se activa con `enabled: true`.
 | `user.yml` | Comportamiento: largo máximo, exceso de símbolos, mensajes muy parecidos, demasiados mensajes seguidos, spam de comandos |
 | `punishments.yml` | Puntos de infracción y castigos escalonados |
 
+#### Cobertura lingüística de insultos
+
+`offense.yml` permite seleccionar paquetes con `languages: [es, en]`. Hay diccionarios independientes para español, inglés, francés, alemán, portugués y ruso en `filters/languages/`. Para activar otros idiomas, añádelos a esa lista; las palabras personalizadas siguen en `words:`. Los patrones respetan límites de palabra Unicode para evitar censurar términos legítimos que solo contienen una secuencia parecida.
+
+#### AntiSpam configurable
+
+El módulo `user.yml` combina límite por ventana temporal, similitud, longitud, exceso de símbolos y detección de ciclos alternados como `A-B-A-B` y `A-B-C-A-B-C`. Cada categoría admite un peso distinto en `points-by-rule:`; los límites se validan al cargar. Los mensajes bloqueados tienen textos ES/EN propios.
+
+#### Protección de Regex
+
+Todas las reglas Regex personalizadas se validan al cargar y comparten un presupuesto de CPU por mensaje. Si una regla supera el presupuesto, SourceChat bloquea ese mensaje de forma segura en vez de dejarlo pasar sin verificarlo. El presupuesto tiene límites seguros configurables en `security.yml` → `regex-budget`.
+
+#### Bloqueo avanzado de comandos
+
+Además de `blocklist` y `allowlist`, `security.yml` admite `command-groups` por permiso y prioridad. Los grupos heredan políticas, pueden añadir excepciones, ocultar o volver a mostrar sugerencias TAB, personalizar el mensaje, puntos, alertas y comandos de consola. La herencia está limitada y los ciclos o padres inexistentes hacen que se use la política global segura. `hide-tab-commands` oculta sugerencias sin impedir ejecutar el comando.
+
+#### SocialSpy con controles de privacidad
+
+- `/chatspy`: canales y mensajes privados.
+- `/chatspy commands`: comandos, respetando la lista de exclusión de autenticación.
+- `/chatspy content`: texto de carteles, libros y yunques. Requiere `content-spy.enabled: true` en `security.yml` y el permiso `sourcechat.spy.content`; está desactivado por defecto. `sourcechat.spy.content.bypass` excluye a un jugador del registro.
+
 **Cómo funcionan los puntos:** cada vez que un filtro bloquea algo, el jugador suma puntos (`points:`). Los puntos **bajan solos** con el tiempo (`decay-per-minute`). Al llegar a ciertos totales se aplican castigos, en `punishments.yml`:
 
 ```yaml
