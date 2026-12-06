@@ -123,6 +123,7 @@ final class Filters {
     private final Map<UUID, Deque<Inf>> history = new ConcurrentHashMap<>();
     private final Deque<Inf> recent = new ConcurrentLinkedDeque<>();
     private final Set<String> warned = ConcurrentHashMap.newKeySet();
+    private final Map<UUID, String> lastAnvilSpy = new ConcurrentHashMap<>();
     private final Object historyWriteLock = new Object();
     private BukkitTask cleaner;
     private FilterListener listener;
@@ -149,6 +150,7 @@ final class Filters {
         saveHistory();
         points.clear();
         rates.clear();
+        lastAnvilSpy.clear();
     }
 
     private void cleanup() {
@@ -770,6 +772,10 @@ final class Filters {
         return null;
     }
 
+    void clearContentSpyCache(UUID playerId) {
+        lastAnvilSpy.remove(playerId);
+    }
+
     boolean contentSpyEnabled() {
         return contentSpyEnabled;
     }
@@ -779,6 +785,10 @@ final class Filters {
         if (!contentSpyIgnorePermission.isBlank() && source.hasPermission(contentSpyIgnorePermission)) return;
         String safe = content == null ? "" : content.replaceAll("[\\r\\n]+", " ");
         if (safe.length() > 120) safe = safe.substring(0, 120) + "…";
+        if ("anvil".equals(type)) {
+            String previous = lastAnvilSpy.put(source.getUniqueId(), safe);
+            if (safe.equals(previous)) return; // PrepareAnvilEvent fires repeatedly while the rename preview is refreshed.
+        }
         Settings settings = plugin.settings();
         for (UUID id : plugin.state().contentSpies) {
             Player staff = Bukkit.getPlayer(id);
