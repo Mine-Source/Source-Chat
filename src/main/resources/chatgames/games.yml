@@ -44,10 +44,15 @@ difficulties:
   hard:   { reward-multiplier: 2.5, answer-seconds: 20 }
 
 # ── Recompensas ───────────────────────────────────────────────────────────────
-# Lo que gana quien responde primero. Las monedas se pagan con tu economía (Vault si existe; si no, las monedas internas).
+# Las recompensas monetarias se entregan mediante un comando de consola configurable.
+# No necesitan Vault ni el monedero interno de SourceChat.
+# Source-Economy: "eco give %player% %amount%" (moneda predeterminada).
+# Para otra economía, cambia el comando por el equivalente de tu plugin.
+# Placeholders: %player%, %amount%, %reason%.
 # monedas finales = coins × dificultad × racha × booster × (reward-multiplier del juego)
 rewards:
-  coins: 25                  # Monedas base por victoria. 0 = no dar monedas.
+  coins: 25                  # Cantidad base por victoria. 0 = no dar recompensa monetaria.
+  payout-command: "eco give %player% %amount%"
   # Comandos que se ejecutan desde la consola al ganar. %player% = quien ganó. Sin barra "/".
   commands: []               # Ejemplo:  - "give %player% diamond 1"
   by-difficulty:             # Comandos extra según la dificultad del juego.
