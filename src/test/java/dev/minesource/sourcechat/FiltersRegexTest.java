@@ -64,6 +64,24 @@ class FiltersRegexTest {
     }
 
     @Test
+    void offenseWordPatternsSupportUnicodeLanguagesWithoutMatchingInsideOtherWords() {
+        String russian = Filters.wordRegex("блядь");
+        assertNotNull(russian);
+        var russianPattern = java.util.regex.Pattern.compile(
+                "(?<![\\\\p{L}\\\\p{N}])(?:" + russian + ")(?![\\\\p{L}\\\\p{N}])",
+                java.util.regex.Pattern.CASE_INSENSITIVE | java.util.regex.Pattern.UNICODE_CASE);
+        assertTrue(russianPattern.matcher("БЛЯДЬ").find());
+        assertTrue(russianPattern.matcher("б л я д ь").find());
+
+        String spanish = Filters.wordRegex("puta");
+        var spanishPattern = java.util.regex.Pattern.compile(
+                "(?<![\\\\p{L}\\\\p{N}])(?:" + spanish + ")(?:e?s)?(?![\\\\p{L}\\\\p{N}])",
+                java.util.regex.Pattern.CASE_INSENSITIVE | java.util.regex.Pattern.UNICODE_CASE);
+        assertTrue(spanishPattern.matcher("PUTAAA").find());
+        assertFalse(spanishPattern.matcher("disputa").find());
+    }
+
+    @Test
     void rejectsNullAndBlankRegexWithoutCrashingConfigurationLoad() {
         AtomicReference<String> warning = new AtomicReference<>();
 
