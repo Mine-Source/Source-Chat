@@ -254,6 +254,9 @@ filter-usage: "<gray>/sourcechat filter <white>toggle <módulo> <dark_gray>· <w
 spy-cmd: "<dark_gray>[<gold>CMD</gold>] <gray><player>: <white><command>"
 spyc-on: "<green>Espía de comandos activado."
 spyc-off: "<red>Espía de comandos desactivado."
+spyc-content-on: "<green>SocialSpy de carteles, libros y yunques activado."
+spyc-content-off: "<red>SocialSpy de contenido desactivado."
+spy-content: "<dark_gray>[<gold>CONTENIDO</gold>] <gray><type> · <white><player>: <gray><content>"
 module-filters: "<red><bold>Filtros y antispam"
 module-filters-desc: "Publicidad, spam, ofensas,\nclientes y reglas propias."
 
