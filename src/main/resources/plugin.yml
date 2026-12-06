@@ -148,6 +148,9 @@ permissions:
   sourcechat.bypass.commands:
     default: op
     description: Ignorar bloqueo y spam de comandos
+  sourcechat.bypass.tab:
+    default: op
+    description: Ver sugerencias de comandos ocultos en TAB
   sourcechat.spy.commands:
     default: op
     description: Espiar comandos de jugadores
