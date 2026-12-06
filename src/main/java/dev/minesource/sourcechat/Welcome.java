@@ -17,10 +17,10 @@ import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * Perfiles de bienvenida y despedida (joinquit/*.yml). Gana el perfil de mayor prioridad cuyo permiso tenga el jugador.
+ * Perfiles de bienvenida y despedida (motd/*.yml). Gana el perfil de mayor prioridad cuyo permiso tenga el jugador.
  * Cada perfil puede tener mensajes aleatorios, primera conexión, título, actionbar, bossbar, sonido, comandos y avatar.
  */
-final class Welcome {
+final class Motd {
 
     record Prof(String id, int priority, String permission, List<String> join, List<String> first, List<String> quit,
                 List<String> priv, Pics.Spec image, String title, String subtitle, int in, int stay,
@@ -34,7 +34,7 @@ final class Welcome {
     private final SourceChat plugin;
     private volatile List<Prof> profiles = List.of();
 
-    Welcome(SourceChat plugin) {
+    Motd(SourceChat plugin) {
         this.plugin = plugin;
     }
 
@@ -56,11 +56,17 @@ final class Welcome {
     }
 
     void load() {
-        File dir = new File(plugin.getDataFolder(), "joinquit");
-        if (!dir.exists()) {
-            dir.mkdirs();
-            for (String d : DEFAULTS) {
-                if (plugin.getResource("joinquit/" + d + ".yml") != null) plugin.saveResource("joinquit/" + d + ".yml", false);
+        File dir = new File(plugin.getDataFolder(), "motd");
+        if (!dir.exists() && !dir.mkdirs()) {
+            plugin.getLogger().warning("No se pudo crear motd/: los mensajes de entrada quedan desactivados.");
+            profiles = List.of();
+            return;
+        }
+        migrateLegacyProfiles(dir);
+        for (String d : DEFAULTS) {
+            File target = new File(dir, d + ".yml");
+            if (!target.exists() && plugin.getResource("motd/" + d + ".yml") != null) {
+                plugin.saveResource("motd/" + d + ".yml", false);
             }
         }
         List<Prof> list = new ArrayList<>();
@@ -68,13 +74,31 @@ final class Welcome {
         if (files != null) {
             for (File f : files) {
                 String id = f.getName().substring(0, f.getName().length() - 4);
-                YamlConfiguration y = Cfg.load(plugin, "joinquit/" + f.getName());
+                YamlConfiguration y = Cfg.load(plugin, "motd/" + f.getName());
                 list.add(parse(id, y));
             }
         }
         list.sort((a, b) -> Integer.compare(b.priority(), a.priority()));
         profiles = List.copyOf(list);
         plugin.pics().clear();
+    }
+
+    /** Migra perfiles antiguos sin sobrescribir los nuevos ni borrar los originales. */
+    private void migrateLegacyProfiles(File targetDir) {
+        File legacy = new File(plugin.getDataFolder(), "joinquit");
+        File[] oldFiles = legacy.listFiles((d, n) -> n.toLowerCase(Locale.ROOT).endsWith(".yml"));
+        if (oldFiles == null) return;
+        for (File old : oldFiles) {
+            File target = new File(targetDir, old.getName());
+            if (target.exists()) continue;
+            try {
+                java.nio.file.Files.copy(old.toPath(), target.toPath());
+                plugin.getLogger().info("Perfil migrado: joinquit/" + old.getName() + " -> motd/" + old.getName());
+            } catch (java.io.IOException ex) {
+                plugin.getLogger().log(java.util.logging.Level.WARNING,
+                        "No se pudo migrar joinquit/" + old.getName() + "; el original se conservó.", ex);
+            }
+        }
     }
 
     private static Prof parse(String id, YamlConfiguration y) {
@@ -193,7 +217,7 @@ final class Welcome {
                 if (!p.isOnline()) return;
                 if (rows != null) p.sendMessage(composed(p, s, rows));
                 else {
-                    p.sendMessage(plugin.settings().msg(p, "welcome-preview-noimage"));
+                    p.sendMessage(plugin.settings().msg(p, "motd-preview-noimage"));
                     if (msg != null) p.sendMessage(msg);
                 }
                 effects(p, pr, false);
