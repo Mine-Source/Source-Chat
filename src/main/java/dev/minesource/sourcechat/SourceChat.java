@@ -12,13 +12,13 @@ import java.util.logging.Level;
 
 /**
  * SourceChat: chat moderno, interactivo y configurable para Paper.
- * Los módulos opcionales (nombres/tab, juegos, anuncios, Discord) se activan y desactivan
+ * Los módulos opcionales (nombres/tab, juegos, anuncios, Join/Quit, MOTD y Discord) se activan y desactivan
  * desde config.yml o el panel de administración; si uno falla se apaga solo y el chat sigue funcionando.
  */
 public final class SourceChat extends JavaPlugin {
 
     static final List<String> MODULES = List.of("namesync", "games", "announcements", "discord",
-            "tokens", "mentions", "motd", "filters");
+            "tokens", "mentions", "joinquit", "motd", "filters");
 
     private Lang lang;
     private Settings settings;
@@ -40,6 +40,7 @@ public final class SourceChat extends JavaPlugin {
     private Discord discord;
     private Filters filters;
     private Motd motd;
+    private JoinQuit joinQuit;
     private ChatLog chatLog;
     private ModLog modLog;
     private Commands commands;
@@ -197,6 +198,14 @@ public final class SourceChat extends JavaPlugin {
                 failModule("filters", t);
             }
         }
+        if (settings.module("joinquit")) {
+            try {
+                joinQuit = new JoinQuit(this);
+                joinQuit.load();
+            } catch (Throwable t) {
+                failModule("joinquit", t);
+            }
+        }
         if (settings.module("motd")) {
             try {
                 motd = new Motd(this);
@@ -225,6 +234,7 @@ public final class SourceChat extends JavaPlugin {
         filters = null;
         if (pics != null) pics.clear();
         motd = null;
+        joinQuit = null;
         if (names != null) names.resetAll();
     }
 
@@ -256,6 +266,7 @@ public final class SourceChat extends JavaPlugin {
                 filters = null;
             }
             case "motd" -> motd = null;
+            case "joinquit" -> joinQuit = null;
             default -> {
             }
         }
@@ -301,6 +312,7 @@ public final class SourceChat extends JavaPlugin {
     Sounds sounds() { return sounds; }
     Filters filters() { return filters; }
     Motd motd() { return motd; }
+    JoinQuit joinQuit() { return joinQuit; }
     ChatState state() { return state; }
     GameManager games() { return games; }
     Announcer announcer() { return announcer; }

@@ -9,7 +9,7 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 
-/** Entrada y salida: mensajes de bienvenida (cosméticos), títulos, mensaje de bienvenida y sincronización de nombres. */
+/** Coordina anuncios públicos Join/Quit, MOTD privado, cosméticos y sincronización de nombres. */
 final class JoinListener implements Listener {
 
     private final SourceChat plugin;
@@ -32,44 +32,38 @@ final class JoinListener implements Listener {
             }, 40L);
         }
 
-        // Mensaje de entrada equipado en SourceCosmetics (metadato publicado antes que este evento).
-        Component custom = Cosmo.message(p, Cosmo.JOINMSG, plugin.names().name(p, pr));
-        final Motd w = plugin.motd();
-        final Motd.Prof wp = w == null ? null : w.pick(p);
-        if (s.module("motd")) {
-            Component msg = custom;
-            if (msg == null && w != null) msg = w.joinMessage(p, wp, !p.hasPlayedBefore());
-            if (msg == null) {
-                msg = s.fmt("join", Placeholder.unparsed("player", p.getName()),
+        // Anuncio público de entrada: independiente del MOTD privado.
+        JoinQuit joinQuit = plugin.joinQuit();
+        JoinQuit.Prof joinProfile = joinQuit == null ? null : joinQuit.pick(p);
+        if (s.module("joinquit")) {
+            Component message = Cosmo.message(p, Cosmo.JOINMSG, plugin.names().name(p, pr));
+            if (message == null && joinQuit != null) message = joinQuit.joinMessage(p, joinProfile, !p.hasPlayedBefore());
+            if (message == null) {
+                message = s.fmt("join", Placeholder.unparsed("player", p.getName()),
                         Placeholder.component("displayname", plugin.names().name(p, pr)));
             }
-            boolean avatar = custom == null && w != null && wp != null && w.hasImage(wp) && wp.image().everyone();
-            if (avatar) {
+            e.joinMessage(message);
+            if (joinQuit != null && !joinQuit.logToConsole()) {
                 e.joinMessage(null);
-                w.announceJoin(p, wp, msg);
-            } else if (plugin.getConfig().getBoolean("motd.log-to-console", true)) {
-                e.joinMessage(msg);
-            } else {
-                // Sin eco en la consola: el mensaje solo llega a los jugadores.
-                e.joinMessage(null);
-                final Component m = msg;
-                for (Player o : Bukkit.getOnlinePlayers()) o.sendMessage(m);
+                Component outgoing = message;
+                for (Player online : Bukkit.getOnlinePlayers()) online.sendMessage(outgoing);
             }
         }
 
         Discord dc = plugin.discord();
         if (dc != null) dc.event("joins", "**+** " + p.getName());
+        int delay = Math.max(0, Math.min(200, plugin.getConfig().getInt("motd.delay-ticks", 10)));
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (!p.isOnline()) return;
             plugin.names().apply(p);
-            if (w != null) {
+            if (s.module("motd") && plugin.motd() != null) {
                 try {
-                    w.effects(p, wp);
+                    plugin.motd().effects(p, plugin.motd().pick(p));
                 } catch (RuntimeException ex) {
                     plugin.failModule("motd", ex);
                 }
             }
-        }, 10L);
+        }, delay);
     }
 
     @EventHandler
@@ -81,18 +75,19 @@ final class JoinListener implements Listener {
         Discord dc = plugin.discord();
         if (dc != null) dc.event("joins", "**-** " + p.getName());
         Settings s = plugin.settings();
-        if (s.module("motd")) {
+        if (s.module("joinquit")) {
             Component custom = Cosmo.message(p, Cosmo.QUITMSG, plugin.names().name(p, pr));
-            Motd w = plugin.motd();
-            if (custom == null && w != null) custom = w.quitMessage(p, w.pick(p));
-            Component qm = custom != null ? custom : s.fmt("quit",
-                    Placeholder.unparsed("player", p.getName()),
-                    Placeholder.component("displayname", plugin.names().name(p, pr)));
-            if (plugin.getConfig().getBoolean("motd.log-to-console", true)) {
-                e.quitMessage(qm);
+            JoinQuit jq = plugin.joinQuit();
+            Component message = custom != null ? custom : jq == null ? null : jq.quitMessage(p, jq.pick(p));
+            if (message == null) {
+                message = s.fmt("quit", Placeholder.unparsed("player", p.getName()),
+                        Placeholder.component("displayname", plugin.names().name(p, pr)));
+            }
+            if (jq == null || jq.logToConsole()) {
+                e.quitMessage(message);
             } else {
                 e.quitMessage(null);
-                for (Player o : Bukkit.getOnlinePlayers()) if (!o.equals(p)) o.sendMessage(qm);
+                for (Player online : Bukkit.getOnlinePlayers()) if (!online.equals(p)) online.sendMessage(message);
             }
         }
         plugin.names().removeTeam(p);

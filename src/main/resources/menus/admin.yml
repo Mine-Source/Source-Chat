@@ -63,6 +63,7 @@ items:
   module-mentions:      { slot: 16 }
   module-joinquit:      { slot: 19 }
   module-filters:       { slot: 20 }
+  module-motd:          { slot: 21 }
   lock:        { slot: 28 }
   slow:        { slot: 29 }
   clear:       { slot: 30 }

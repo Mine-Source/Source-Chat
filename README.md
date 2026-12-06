@@ -104,7 +104,7 @@ Una lista corta para dejar el servidor listo:
 1. **Hazte operador** (o dale el permiso `sourcechat.admin` a tu cuenta). Sin eso no verás los comandos de administración.
 2. Escribe `/sourcechat` y mira el menú. Escribe `/sourcechat admin` para el **panel de administración** (encender módulos, recargar…).
 3. **Cambia el idioma por defecto** si hace falta: `config.yml` → `language: default: es` (o `en`).
-4. **Pon el nombre y los enlaces de tu servidor**: en `config.yml` → `custom-placeholders` cambia el enlace de Discord y la IP. Y en `motd/default.yml` cambia el texto de bienvenida.
+4. **Pon el nombre y los enlaces de tu servidor**: en `config.yml` → `custom-placeholders` cambia el enlace de Discord y la IP. Y en `config.yml` → `motd.profiles.default` cambia el texto de bienvenida.
 5. **Revisa los anuncios** de la carpeta `announcements/` (traen ejemplos con intervalo corto de 120 s para que veas que funcionan; súbelo en producción).
 6. **Decide qué módulos quieres** (sección 7). Apaga los que no uses.
 7. **Prueba las bienvenidas** sin entrar y salir: `/sourcechat motd preview`.
@@ -209,8 +209,7 @@ plugins/SourceChat/
 ├─ channels/             UN ARCHIVO = UN CANAL (trade, help, admin de ejemplo)
 ├─ formats/              Formatos de chat por permiso o mundo (vip, nether de ejemplo)
 ├─ announcements/        UN ARCHIVO = UN GRUPO DE ANUNCIOS (server, features, events)
-├─ motd/             PERFILES de bienvenida/despedida (default, vip, staff)
-├─ images/               Imágenes y GIF para las bienvenidas (logo.png, ejemplo.gif de muestra)
+├─ images/               Imágenes y GIF del MOTD (logo.png, ejemplo.gif de muestra)
 ├─ chatgames/
 │   ├─ games.yml         TODOS los ajustes de los minijuegos del chat
 │   ├─ arcade.yml        Ajustes del Arcade
@@ -225,7 +224,7 @@ plugins/SourceChat/
 - ¿**Qué dice** un mensaje del plugin (errores, avisos, nombres de juegos)? → `lang/`
 - ¿**Cuándo y cómo salen** los minijuegos? → `chatgames/games.yml`
 - ¿**Cómo se ve el chat**? → `config.yml` (formatos) y `formats/`
-- ¿**Qué pasa cuando alguien entra**? → `motd/`
+- ¿**Qué pasa cuando alguien entra**? → `config.yml` → `joinquit:` y `motd:`
 
 ---
 
@@ -241,7 +240,8 @@ En `config.yml`, sección `modules:`. Cada módulo se puede apagar por completo;
 | `discord` | Conexión con Discord (apagado de fábrica) |
 | `tokens` | `[item]`, `[inv]`, `[ender]`, `[pos]` |
 | `mentions` | `@jugador` |
-| `motd` | Mensajes de entrada y salida |
+| `joinquit` | Anuncios públicos de entrada, primera entrada y salida |
+| `motd` | Bienvenida privada (MOTD), independiente de Join/Quit |
 | `filters` | Antispam, publicidad, ofensas, clientes, reglas propias |
 
 **Desde el juego:** `/sourcechat module <nombre> on|off|toggle` o el panel `/sourcechat admin` (cada módulo es un botón).
@@ -573,95 +573,180 @@ Cada jugador puede silenciar una categoría con `/sourcechat notify <categoría>
 
 ---
 
-## 12. MOTD: mensajes de entrada y despedida
+## 12. Entrada/salida pública y MOTD privado
 
-Cada archivo de `motd/` es un **perfil**. Se usa el de **mayor `priority`** cuyo `permission` tenga el jugador. Vienen tres:
+SourceChat separa estas funciones para que no se mezclen:
 
-| Perfil | Para quién |
-|---|---|
-| `default.yml` | Todos (permiso vacío, prioridad 0) |
-| `vip.yml` | Quien tenga `sourcechat.motd.vip` |
-| `staff.yml` | Quien tenga `sourcechat.motd.staff` (prioridad 100) |
+- **Join/Quit:** anuncios públicos que ven los jugadores cuando alguien entra, entra por primera vez o sale.
+- **MOTD:** bienvenida privada que recibe únicamente el jugador que acaba de entrar. Incluye mensajes, título, actionbar, bossbar, sonido, toast, comandos e imagen.
 
-**Crear otro perfil:** copia `default.yml` como `donador.yml`, cambia `permission:` por tu permiso y sube `priority:`.
+**Todo se configura en un solo lugar:** `plugins/SourceChat/config.yml`. Ya no necesitas editar archivos `motd/*.yml`.
 
-### 12.1 Qué se puede mostrar al entrar (`join:`)
+### 12.1 Anuncios públicos Join/Quit
 
-| Opción | Qué es |
-|---|---|
-| `messages` | Mensajes para todos (se elige uno al azar). Si el jugador equipó un mensaje de entrada en SourceCosmetics, ese tiene prioridad |
-| `first-messages` | Mensaje especial la **primera vez** que entra en el servidor |
-| `private` | Líneas solo para quien entra |
-| `title` | Título grande en pantalla (`title`, `subtitle`, `fade-in`, `stay`, `fade-out` en ticks) |
-| `actionbar` | Texto sobre la barra de objetos |
-| `bossbar` | Barra de jefe temporal (`color`, `overlay`, `seconds`) |
-| `sound` | Sonido |
-| `commands` | Comandos de consola al entrar (ej. `"give %player% bread 5"`) |
-| `image` | **Imagen junto al mensaje** (ver abajo) |
-
-Y en `quit:` los mensajes al salir (`messages`, `sound`).
-
-Variables: `<player>`, `<displayname>`, `<online>`.
-
-### 12.2 Imagen junto al mensaje: cabeza, logo o GIF
-
-Dibuja una imagen con **bloques de color en el chat** (no hace falta ningún mod ni resource pack) y pone tu texto **al lado**. De fábrica sale la **cara del jugador** a la izquierda y un mensaje con tu degradado a la derecha.
+Se controlan con `modules.joinquit` y el bloque `joinquit:`.
 
 ```yaml
-join:
-  image:
-    enabled: true
-    source: player        # player | file | url
-    hat: true             # incluir el pelo/sombrero de la skin
-    width: 8              # ancho en bloques (2-48)
-    height: 8             # alto en líneas (0 = automático)
-    position: left        # left (imagen a la izquierda) | right
-    gap: 2                # espacios entre imagen y texto (0-8)
-    show-to: everyone     # everyone = todo el servidor · self = solo quien entra
-    text:                 # una línea de texto por cada fila de la imagen
-      - ""
-      - "<gradient:#8B5CF6:#22D3EE><bold>¡BIENVENIDO!</bold></gradient>"
-      - "<gray>Hola, <white><player></white>"
-      - "<dark_gray>Hay <white><online></white><dark_gray> jugadores en línea"
+modules:
+  joinquit: true
+
+joinquit:
+  log-to-console: true
+  profiles:
+    default:
+      priority: 0
+      permission: ""
+      join:
+        messages:
+          - "<green><displayname> entró al servidor"
+        first-messages:
+          - "<gold><displayname> se une por primera vez. ¡Bienvenido!"
+        players: {}
+      quit:
+        messages:
+          - "<red><displayname> salió del servidor"
+        players: {}
+    vip:
+      priority: 50
+      permission: "sourcechat.joinquit.vip"
+      join:
+        messages:
+          - "<gold>★ <displayname> ha llegado"
+        first-messages: []
+        players: {}
+      quit:
+        messages:
+          - "<gold>★ <displayname> se despide"
+        players: {}
+    staff:
+      priority: 100
+      permission: "sourcechat.joinquit.staff"
+      join:
+        messages:
+          - "<red>[STAFF] <displayname> está en línea"
+        first-messages: []
+        players: {}
+      quit:
+        messages:
+          - "<red>[STAFF] <displayname> salió"
+        players: {}
 ```
 
-| Opción | Explicación |
+- Gana el perfil con mayor `priority` cuyo `permission` tenga el jugador.
+- `joinquit.profiles.<perfil>.join.messages` y `joinquit.profiles.<perfil>.quit.messages` admiten varias alternativas; se elige una al azar.
+- `joinquit.profiles.<perfil>.join.first-messages` se usa solo la primera vez que entra. Déjalo en una línea corta porque es público.
+- `join.players` y `quit.players` permiten definir un mensaje para un nombre exacto.
+- Variables: `<player>`, `<displayname>`, `<online>`.
+- `log-to-console: false` evita repetir estos anuncios en la consola.
+
+### 12.2 MOTD: bienvenida privada
+
+Se controla por separado con `modules.motd`. El bloque `motd.profiles` usa los mismos IDs y prioridades, pero sus opciones son exclusivamente para la bienvenida privada.
+
+```yaml
+modules:
+  motd: true
+
+motd:
+  delay-ticks: 10
+  profiles:
+    default:
+      priority: 0
+      permission: ""
+      messages:
+        - "<gradient:#8B5CF6:#22D3EE>━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━</gradient>"
+        - "<white>¡Bienvenido, <player>!"
+        - "<gray>Abre el menú con <aqua>/sourcechat</aqua>"
+      title:
+        title: "<gradient:#8B5CF6:#22D3EE><bold>¡BIENVENIDO!</bold></gradient>"
+        subtitle: "<gray>Hola, <white><player>"
+        fade-in: 10
+        stay: 50
+        fade-out: 20
+      actionbar: "<aqua>Hay <online> jugadores en línea"
+      bossbar:
+        text: "<gold>¡Disfruta tu estancia!"
+        color: PURPLE
+        overlay: PROGRESS
+        seconds: 6
+      sound: "entity.player.levelup 0.5 1.8"
+      commands: []
+      image:
+        enabled: true
+        source: player
+        hat: true
+        width: 8
+        height: 8
+        position: left
+        gap: 2
+        text:
+          - ""
+          - "<gradient:#8B5CF6:#22D3EE><bold>¡BIENVENIDO!</bold></gradient>"
+          - "<gray>Hola, <player>"
+          - ""
+    vip:
+      priority: 50
+      permission: "sourcechat.motd.vip"
+      messages:
+        - "<gold>Gracias por apoyar el servidor, <player>."
+      title:
+        title: "<gold><bold>★ VIP ★</bold>"
+        subtitle: "<yellow>¡Qué bueno verte!"
+      actionbar: "<gold>Tu rango VIP está activo"
+      sound: "ui.toast.challenge_complete 0.7 1.0"
+      toast:
+        icon: GOLDEN_APPLE
+        frame: challenge
+        title: "<gold>★ Bienvenido VIP"
+        description: "<yellow><player>"
+      image:
+        enabled: false
+    staff:
+      priority: 100
+      permission: "sourcechat.motd.staff"
+      messages:
+        - "<red>Panel de staff: <white>/sourcechat admin"
+      actionbar: "<red>Modo staff"
+      sound: "block.note_block.chime 0.8 1.3"
+      image:
+        enabled: false
+```
+
+Opciones de cada perfil MOTD:
+
+| Opción | Función |
 |---|---|
-| `source: player` | La **skin** de quien entra (cara 8×8). Funciona con premium y, vía `images.player-provider`, con no premium |
-| `source: file` + `value: "logo.png"` | Un archivo de la carpeta `images/` (PNG, JPG o GIF). Ya vienen `logo.png` y `ejemplo.gif` |
-| `source: url` + `value: "https://…/imagen.png"` | Una imagen de internet (solo si `images.allow-urls: true`) |
-| `frame` | Solo para GIF: `first` (primer fotograma), `random` (uno al azar cada vez), o un número (el fotograma nº N) |
-| `character` | Carácter para dibujar cada bloque (de fábrica `█`) |
-| `transparent-color` | Color de las zonas transparentes (ej. `"#1E1E1E"`) |
-| `text-offset` | Líneas vacías al principio del texto para bajarlo y centrarlo con la imagen (0-30) |
+| `messages` | Mensajes privados de bienvenida |
+| `title` | Título, subtítulo y tiempos en ticks |
+| `actionbar` | Texto sobre la barra de objetos; admite animaciones `{phase}` |
+| `bossbar` | Barra temporal con color, overlay y duración |
+| `sound` | Sonido privado para quien entra |
+| `toast` | Notificación tipo logro |
+| `commands` | Comandos de consola; `%player%` se sustituye por el jugador. `[book] ayuda` abre un libro de `commands/` |
+| `image` | Cabeza/skin, logo local o imagen URL dibujada en el chat |
 
-**Imágenes rectangulares (logo):** pon `height: 0` y `width: 16` (o más), y `text-offset` para centrar el texto.
+**Imágenes:**
+- `source: player`: cara de la skin.
+- `source: file` + `value: "logo.png"`: archivo dentro de `plugins/SourceChat/images/`.
+- `source: url` + `value: "https://…"`: imagen de internet si `images.allow-urls: true`.
+- `width` (2-48), `height` (0-40; 0 = automático), `position`, `gap`, `character`, `transparent-color`, `frame` y `text-offset` controlan el dibujo.
+- La imagen MOTD siempre es privada. No hay opción para anunciarla a todo el servidor.
+- Los límites globales de descarga y caché están en `config.yml` → `images:`. La descarga se realiza en segundo plano y tiene límite de tiempo y tamaño.
 
-**Cómo añadir tu propio logo:**
-1. Copia tu `.png` a `plugins/SourceChat/images/` (por ejemplo `miserver.png`).
-2. En el perfil: `source: file` y `value: "miserver.png"`.
-3. `/sourcechat reload` y prueba con `/sourcechat motd preview`.
+### 12.3 Perfiles, permisos y prueba
 
-**Ajustes globales** (`config.yml` → `images:`): `enabled`, `allow-urls`, `player-provider`, `cache-minutes`, `timeout-ms`, `max-kb`, `pad-ratio` (si el texto sin imagen se desalinea), `char-aspect`.
+- Join/Quit VIP: `sourcechat.joinquit.vip`; Join/Quit staff: `sourcechat.joinquit.staff`.
+- MOTD VIP: `sourcechat.motd.vip`; MOTD staff: `sourcechat.motd.staff`.
+- Los permisos antiguos `sourcechat.welcome.vip/staff` y los permisos `sourcechat.motd.vip/staff` asignados antes de esta separación siguen reconocidos para los anuncios Join/Quit.
+- Para crear un perfil personalizado, copia un bloque dentro de `joinquit.profiles` o `motd.profiles`, cambia el ID, el permiso y la prioridad.
+- Los dos módulos se pueden activar/desactivar de forma independiente.
+- `/sourcechat motd list` lista los perfiles MOTD.
+- `/sourcechat motd preview [perfil]` muestra la bienvenida solo a quien ejecuta el comando. No ejecuta los comandos configurados.
+- Guarda `config.yml` y ejecuta `/sourcechat reload`.
 
-**Importante:**
-- El chat de Minecraft **no puede animar**: un GIF sale como imagen **fija**.
-- Es un dibujo hecho de bloques de color: una foto real pierde detalle; los logos simples y las caras se ven mejor.
-- La imagen se descarga **en segundo plano**, no congela el servidor. Si falla o tarda más de `timeout-ms`, se envía el mensaje normal sin imagen.
-- La alineación texto/imagen puede variar un poco según el resource pack o el cliente.
+**Migración:** al actualizar desde versiones que usaban `motd/*.yml`, SourceChat copia automáticamente los perfiles a `config.yml`. Las carpetas antiguas se conservan como respaldo y ya no se leen. Haz una copia de seguridad antes de actualizar.
 
-### 12.3 Probar sin entrar y salir
-
-- `/sourcechat motd list` — lista los perfiles cargados.
-- `/sourcechat motd preview [perfil]` — te muestra a ti cómo se vería.
-
-### 12.4 Privacidad: quién ve cada mensaje
-
-- La **bienvenida** (líneas `join.private`, título, actionbar, bossbar, sonido y la imagen con `show-to: self`) la ve **solo quien entra**. Los demás jamás la ven.
-- Los demás solo ven la **línea corta pública**: `join.messages` (entró), `join.first-messages` (primera vez) y `quit.messages` (salió). Mantén `first-messages` en **una** línea.
-- `image.show-to: everyone` hace que **todo el servidor** vea el bloque de imagen cada vez que alguien entra: ruidoso, no recomendado. De fábrica ahora es `self`. *Si ya tenías `motd/default.yml` de una versión anterior, cámbialo a mano a `show-to: self`: el plugin no pisa tus archivos.*
-- `motd.log-to-console: false` en `config.yml` evita que las líneas de entrada/salida se escriban en la consola.
-- **El MOTD de SourceChat es el mensaje que ves al entrar**. No modifica el nombre ni la descripción del servidor en el listado multijugador; eso se configura en `server.properties`.
+**Importante:** este MOTD es la bienvenida después de entrar. No modifica el nombre ni la descripción del servidor en el listado multijugador; eso se configura en `server.properties`.
 
 ### 12.5 Mensajes de muerte editables (`deaths.yml`)
 
@@ -721,7 +806,7 @@ commands:
 | Dónde | Cómo |
 |---|---|
 | Al escribir el comando | `/ayuda` (el comando tiene `book:`) |
-| Al entrar al servidor | en `motd/default.yml` → `join.commands: ["[book] ayuda"]` |
+| Al entrar al servidor | en `config.yml` → `motd.profiles.default.commands: ["[book] ayuda"]` |
 | Desde un botón de un menú | acción `[book] ayuda` en `menus/*.yml` |
 | El staff a otro jugador | `/sourcechat book ayuda NombreJugador` |
 
@@ -1373,7 +1458,8 @@ Asígnalos con tu plugin de permisos (LuckPerms, por ejemplo). Los que dicen "to
 | `sourcechat.nick.others` · `.nick.bypass` | OP | Apodo de otros · saltarse límites |
 | `sourcechat.format.admin` | OP | Formato de chat de admin |
 | `sourcechat.format.vip` | nadie | Formato VIP (`formats/vip.yml`) |
-| `sourcechat.motd.vip` · `sourcechat.motd.staff` | nadie | Perfiles MOTD |
+| `sourcechat.joinquit.vip` · `sourcechat.joinquit.staff` | nadie | Perfiles públicos Join/Quit |
+| `sourcechat.motd.vip` · `sourcechat.motd.staff` | nadie | Perfiles de bienvenida privada MOTD |
 | `sourcechat.arcade` | todos | Arcade |
 | `sourcechat.games.start` | OP | Lanzar juegos desde el Games Hub |
 | `sourcechat.games.vote` | todos | Votar juegos |
@@ -1388,11 +1474,11 @@ Los permisos que tú inventes para menús (`click-permission`), formatos, canale
 
 ## 24. Recetas: "quiero hacer X"
 
-**Cambiar el mensaje de bienvenida** → `motd/default.yml`, sección `join:` → `messages`. Guarda y `/sourcechat reload`; pruébalo con `/sourcechat motd preview`.
+**Cambiar la bienvenida privada** → `config.yml` → `motd.profiles.default.messages`. Guarda y `/sourcechat reload`; pruébalo con `/sourcechat motd preview`.
 
-**Mostrar la cara del jugador al entrar** → ya viene activado: `join.image.source: player`. Para quitarlo: `join.image.enabled: false`.
+**Mostrar la cara del jugador al entrar** → `config.yml` → `motd.profiles.default.image.source: player`. Para quitarla: `image.enabled: false`.
 
-**Poner el logo de mi servidor en la bienvenida** → copia `logo.png` a `images/`, y en el perfil `source: file`, `value: "logo.png"`, `height: 0`, `width: 16`.
+**Poner el logo de mi servidor en la bienvenida** → copia `logo.png` a `images/`, y en `config.yml` → `motd.profiles.default.image` usa `source: file`, `value: "logo.png"`, `height: 0`, `width: 16`.
 
 **Cambiar el título del menú principal** → `menus/hub.yml`, línea `title:`.
 
@@ -1462,7 +1548,7 @@ Los permisos que tú inventes para menús (`click-permission`), formatos, canale
 Source Chat está pensado para que sea difícil equivocarse y fácil darse cuenta cuando pasa:
 
 - **`/sourcechat check`** (permiso `sourcechat.admin`) revisa toda tu configuración y te dice en lenguaje claro qué está mal y cómo arreglarlo. También se ejecuta solo al arrancar y al hacer `/sourcechat reload` (los avisos salen en la consola).
-- Qué detecta: mundos mal escritos en el chat por mundo o en canales, canal inicial que no existe, imágenes de bienvenida que no están en `images/`, sonidos inválidos, `show-to: everyone` (ruidoso), varias líneas en `first-messages`, `[book]` que apunta a un libro que no existe, causas de muerte mal escritas (con sugerencia), reglas vacías, `%variables%` de PlaceholderAPI sin PlaceholderAPI, YAML roto, opciones peligrosas activadas (`allow-console-actions`), anti-bot con plugin de login, logs que nunca se borran y libros con páginas demasiado largas.
+- Qué detecta: mundos mal escritos en el chat por mundo o en canales, canal inicial que no existe, imágenes de bienvenida que no están en `images/`, sonidos inválidos, `joinquit.profiles.*.join.first-messages` con varias líneas, `[book]` que apunta a un libro que no existe, causas de muerte mal escritas (con sugerencia), reglas vacías, `%variables%` de PlaceholderAPI sin PlaceholderAPI, YAML roto, opciones peligrosas activadas (`allow-console-actions`), anti-bot con plugin de login, logs que nunca se borran y libros con páginas demasiado largas.
 - **Los valores se limitan solos** (tiempos, tamaños, páginas, acciones) para que un número absurdo no cause problemas.
 - **Un archivo roto no tumba nada:** si un YAML tiene un error, se usan los valores de fábrica (o la última versión buena en `commands/`) y se escribe el error en la consola con el nombre del archivo.
 - **Lo peligroso viene apagado:** `[console]` en menús y en comandos propios, anti-bot, chat por mundo y restricciones de nuevos requieren activarse a propósito.
@@ -1496,7 +1582,7 @@ Para que sepas qué esperar:
 - La descarga de imágenes por URL resuelve el nombre de dominio dos veces; la protección contra direcciones internas es buena pero no perfecta frente a ataques avanzados de DNS (la URL solo la define el administrador).
 - Los filtros no pueden interceptar mensajes que **otros plugins** envíen directamente.
 - No hay editor web ni base de datos externa: todo son archivos YAML.
-- **Consola:** el plugin no filtra el registro de la consola de Paper (requeriría tocar log4j, que es frágil). Lo que sí controlas: `motd.log-to-console`, y los logs propios van a archivos, no a consola.
+- **Consola:** el plugin no filtra el registro de la consola de Paper (requeriría tocar log4j, que es frágil). Lo que sí controlas: `joinquit.log-to-console`, y los logs propios van a archivos, no a consola.
 - **Centrar mensajes:** no existe un centrado fiable porque el ancho del texto depende de la fuente del cliente y del resource pack.
 - **Anti-bot:** frena bots simples que no se mueven; no sustituye a un plugin anti-bot de conexiones (proxy/firewall).
 - El chat por mundo y los logs usan el nombre del mundo tal cual está en el servidor: respeta mayúsculas/minúsculas.
