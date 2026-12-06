@@ -82,6 +82,21 @@ class FiltersRegexTest {
     }
 
     @Test
+    void offenseNormalizationCatchesCommonLeetspeakHomoglyphsAndInvisibleSeparators() {
+        assertEquals("idiota", Filters.fold("1d10t4", true));
+        assertEquals("bitch", Filters.fold("bιtch", false));
+        assertEquals("bad", Filters.fold("bаd", false));
+
+        String word = Filters.wordRegex("fuck");
+        var pattern = java.util.regex.Pattern.compile(
+                "(?<![\\p{L}\\p{N}])(?:" + word + ")(?![\\p{L}\\p{N}])",
+                java.util.regex.Pattern.CASE_INSENSITIVE | java.util.regex.Pattern.UNICODE_CASE);
+        assertTrue(pattern.matcher("f.u.c.k").find());
+        assertTrue(pattern.matcher("fuuuck").find());
+        assertTrue(pattern.matcher("f\\u200Buck").find());
+    }
+
+    @Test
     void rejectsNullAndBlankRegexWithoutCrashingConfigurationLoad() {
         AtomicReference<String> warning = new AtomicReference<>();
 
