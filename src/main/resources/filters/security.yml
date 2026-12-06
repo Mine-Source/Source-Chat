@@ -23,6 +23,8 @@ command-mode: blocklist
 blocked-commands: [op, deop, stop, reload, rl, execute, data, pardon]
 allowed-commands: [help, sourcechat, schat, msg, reply, ignore, togglemsg, channel, staffchat, rules, ping, players, staff, lang]
 hide-blocked-tab-completions: true
+# Oculta sugerencias sin bloquear la ejecución (independiente de blocked-commands).
+hide-tab-commands: [plugins, pl, version, ver]
 
 # SocialSpy de comandos: /chatspy commands (permiso sourcechat.spy.commands).
 # Estos comandos NUNCA se muestran (contraseñas en servidores no premium).
