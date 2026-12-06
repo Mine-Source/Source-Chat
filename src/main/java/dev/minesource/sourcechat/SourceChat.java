@@ -123,16 +123,18 @@ public final class SourceChat extends JavaPlugin {
                 + (profiles.nameMode() ? "nombre (servidor no premium)" : "UUID") + " · idiomas: " + lang.codes());
     }
 
-    /** Crea la carpeta images/ con dos imágenes de ejemplo solo si todavía no existe (nunca pisa las del usuario). */
+    /** Añade imágenes de ejemplo que falten sin sobrescribir archivos personalizados. */
     private void defaultImages() {
         File dir = new File(getDataFolder(), "images");
-        if (dir.exists()) return;
-        if (!dir.mkdirs()) {
+        if (!dir.exists() && !dir.mkdirs()) {
             getLogger().warning("No se pudo crear la carpeta images/");
             return;
         }
         for (String n : new String[]{"logo.png", "ejemplo.gif"}) {
-            if (getResource("images/" + n) != null) saveResource("images/" + n, false);
+            File target = new File(dir, n);
+            if (!target.exists() && getResource("images/" + n) != null) {
+                saveResource("images/" + n, false);
+            }
         }
     }
 
