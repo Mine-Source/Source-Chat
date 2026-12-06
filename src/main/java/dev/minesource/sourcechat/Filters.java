@@ -351,12 +351,13 @@ final class Filters {
                         continue;
                     }
                     String packPath = "filters/languages/" + code + ".yml";
-                    if (plugin.getResource(packPath) == null) {
-                        plugin.getLogger().warning(file + " · no existe el paquete de idioma '" + code + "'; se ignora.");
+                    YamlConfiguration pack = Cfg.load(plugin, packPath);
+                    List<String> packWords = safeStrings(pack.getStringList("words"));
+                    if (packWords.isEmpty()) {
+                        plugin.getLogger().warning(file + " · paquete de idioma vacío o inexistente '" + code + "'; se ignora.");
                         continue;
                     }
-                    YamlConfiguration pack = Cfg.load(plugin, packPath);
-                    offensiveWords.addAll(safeStrings(pack.getStringList("words")));
+                    offensiveWords.addAll(packWords);
                 }
                 offensiveWords.addAll(safeStrings(y.getStringList("words")));
                 StringBuilder alt = new StringBuilder();
