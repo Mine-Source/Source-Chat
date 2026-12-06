@@ -18,7 +18,7 @@ import java.util.logging.Level;
 public final class SourceChat extends JavaPlugin {
 
     static final List<String> MODULES = List.of("namesync", "games", "announcements", "discord",
-            "tokens", "mentions", "joinquit", "filters");
+            "tokens", "mentions", "motd", "filters");
 
     private Lang lang;
     private Settings settings;
@@ -39,7 +39,7 @@ public final class SourceChat extends JavaPlugin {
     private Announcer announcer;
     private Discord discord;
     private Filters filters;
-    private Welcome welcome;
+    private Motd motd;
     private ChatLog chatLog;
     private ModLog modLog;
     private Commands commands;
@@ -48,7 +48,6 @@ public final class SourceChat extends JavaPlugin {
     private Extras extras;
     private CustomCommands customCommands;
     private Doctor doctor;
-    private ServerMotd serverMotd;
 
     @Override
     public void onEnable() {
@@ -102,11 +101,8 @@ public final class SourceChat extends JavaPlugin {
         extras.load();
         customCommands = new CustomCommands(this);
         customCommands.load();
-        serverMotd = new ServerMotd(this);
-        serverMotd.load();
         doctor = new Doctor(this);
         getServer().getPluginManager().registerEvents(customCommands, this);
-        getServer().getPluginManager().registerEvents(serverMotd, this);
         getServer().getPluginManager().registerEvents(logs, this);
         getServer().getPluginManager().registerEvents(deaths, this);
         getServer().getPluginManager().registerEvents(extras, this);
@@ -201,12 +197,12 @@ public final class SourceChat extends JavaPlugin {
                 failModule("filters", t);
             }
         }
-        if (settings.module("joinquit")) {
+        if (settings.module("motd")) {
             try {
-                welcome = new Welcome(this);
-                welcome.load();
+                motd = new Motd(this);
+                motd.load();
             } catch (Throwable t) {
-                failModule("joinquit", t);
+                failModule("motd", t);
             }
         }
         if (settings.module("namesync")) {
@@ -228,7 +224,7 @@ public final class SourceChat extends JavaPlugin {
         if (filters != null) filters.stop();
         filters = null;
         if (pics != null) pics.clear();
-        welcome = null;
+        motd = null;
         if (names != null) names.resetAll();
     }
 
@@ -259,7 +255,7 @@ public final class SourceChat extends JavaPlugin {
                 if (filters != null) filters.stop();
                 filters = null;
             }
-            case "joinquit" -> welcome = null;
+            case "motd" -> motd = null;
             default -> {
             }
         }
@@ -284,7 +280,6 @@ public final class SourceChat extends JavaPlugin {
         if (deaths != null) deaths.load();
         if (extras != null) extras.load();
         if (customCommands != null) customCommands.load();
-        if (serverMotd != null) serverMotd.load();
         if (doctor != null) doctor.logSummary();
         startModules();
     }
@@ -305,7 +300,7 @@ public final class SourceChat extends JavaPlugin {
     Names names() { return names; }
     Sounds sounds() { return sounds; }
     Filters filters() { return filters; }
-    Welcome welcome() { return welcome; }
+    Motd motd() { return motd; }
     ChatState state() { return state; }
     GameManager games() { return games; }
     Announcer announcer() { return announcer; }
