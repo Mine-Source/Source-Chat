@@ -1,0 +1,50 @@
+package dev.minesource.sourcechat;
+
+import org.junit.jupiter.api.Test;
+
+import java.net.URI;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class ProductionSafeguardsTest {
+
+    @Test
+    void challengeOnlyProfileIsNotDiscardedAsDefault() {
+        Profile profile = new Profile();
+        profile.dailyKey = "2026-12-06";
+        profile.dailyWins = 1;
+        profile.weeklyKey = "2026-W49";
+        profile.weeklyWins = 1;
+
+        assertFalse(profile.isDefault());
+    }
+
+    @Test
+    void emptyProfileCanStillBeOmittedFromStorage() {
+        assertTrue(new Profile().isDefault());
+    }
+
+    @Test
+    void acceptsOnlyHttpsDiscordWebhookEndpoints() {
+        assertTrue(Discord.isDiscordWebhook(URI.create("https://discord.com/api/webhooks/123/token")));
+        assertTrue(Discord.isDiscordWebhook(URI.create("https://canary.discord.com/api/webhooks/123/token")));
+        assertFalse(Discord.isDiscordWebhook(URI.create("http://discord.com/api/webhooks/123/token")));
+        assertFalse(Discord.isDiscordWebhook(URI.create("https://evil-discord.com/api/webhooks/123/token")));
+        assertFalse(Discord.isDiscordWebhook(URI.create("https://discord.com.attacker.invalid/api/webhooks/123/token")));
+        assertFalse(Discord.isDiscordWebhook(URI.create("https://discord.com.example.invalid/api/webhooks/123/token")));
+        assertFalse(Discord.isDiscordWebhook(URI.create("https://discord.com/other/path")));
+        assertFalse(Discord.isDiscordWebhook(URI.create("https://user@discord.com/api/webhooks/123/token")));
+    }
+
+    @Test
+    void inboundDiscordLimiterAllowsFiveMessagesPerSlidingTenSecondWindow() {
+        DiscordGateway.SlidingWindowLimiter limiter = new DiscordGateway.SlidingWindowLimiter(5, 10_000L);
+
+        for (int i = 0; i < 5; i++) {
+            assertTrue(limiter.allow(1_000L + i * 100L));
+        }
+        assertFalse(limiter.allow(1_500L));
+        assertTrue(limiter.allow(11_000L));
+        assertFalse(limiter.allow(11_100L));
+    }
+}
