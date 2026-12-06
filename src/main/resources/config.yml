@@ -257,7 +257,6 @@ motd:
         height: 8
         position: left
         gap: 2
-        show-to: self
         text:
           - ""
           - "<gradient:#8B5CF6:#22D3EE><bold>¡BIENVENIDO!</bold></gradient>"
