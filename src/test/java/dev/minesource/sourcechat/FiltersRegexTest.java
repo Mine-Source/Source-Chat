@@ -45,11 +45,10 @@ class FiltersRegexTest {
     }
 
     @Test
-    void runtimeBudgetAbortsPathologicalExpressions() {
-        Pattern pathological = Pattern.compile("(a|aa)+$");
-        String hostileInput = "a".repeat(10_000) + "!";
+    void rejectsOverlappingAlternationUnderRepetition() {
+        AtomicReference<String> warning = new AtomicReference<>();
 
-        assertThrows(IllegalStateException.class,
-                () -> pathological.matcher(new Filters.Guard(hostileInput)).find());
+        assertNull(Filters.Rx.compile("(a|aa)+$", true, warning::set));
+        assertNotNull(warning.get());
     }
 }
