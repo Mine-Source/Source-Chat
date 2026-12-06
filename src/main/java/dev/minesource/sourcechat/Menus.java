@@ -326,7 +326,7 @@ final class Menus {
                 put(g, p, "challenges", period, weekly ? 15 : 11,
                         look(icon, t(p, "menu-challenges-" + period + "-name"), lore)
                                 .glow(c.claimed() || progress >= c.target()),
-                        click -> {
+                        clickType -> {
                             if (progress >= c.target() && !c.claimed()) {
                                 if (gm.claimChallenge(p, weekly)) click(p);
                                 g.render();
