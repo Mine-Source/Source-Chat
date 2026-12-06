@@ -322,7 +322,7 @@ final class Menus {
                         Placeholder.parsed("state", st().raw(p, c.claimed() ? "challenge-claimed"
                                 : progress >= c.target() ? "challenge-ready" : "challenge-open"))));
                 lore.addAll(st().lines(p, "menu-challenges-click-hint"));
-                Material icon = weekly ? Material.CALENDAR : Material.CLOCK;
+                Material icon = weekly ? Material.KNOWLEDGE_BOOK : Material.CLOCK;
                 put(g, p, "challenges", period, weekly ? 15 : 11,
                         look(icon, t(p, "menu-challenges-" + period + "-name"), lore)
                                 .glow(c.claimed() || progress >= c.target()),
