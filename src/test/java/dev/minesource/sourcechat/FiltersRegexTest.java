@@ -10,6 +10,17 @@ import static org.junit.jupiter.api.Assertions.*;
 class FiltersRegexTest {
 
     @Test
+    void rejectsNullAndBlankRegexWithoutCrashingConfigurationLoad() {
+        AtomicReference<String> warning = new AtomicReference<>();
+
+        assertNull(Filters.Rx.compile(null, true, warning::set));
+        assertNotNull(warning.get());
+        warning.set(null);
+        assertNull(Filters.Rx.compile("   ", true, warning::set));
+        assertNotNull(warning.get());
+    }
+
+    @Test
     void acceptsValidRegexAndMatchesExpectedText() {
         AtomicReference<String> warning = new AtomicReference<>();
         Pattern pattern = Filters.Rx.compile("(?i)\\bdiscord\\b", true, warning::set);
