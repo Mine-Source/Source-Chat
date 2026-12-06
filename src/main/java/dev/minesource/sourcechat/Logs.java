@@ -128,8 +128,8 @@ final class Logs implements Listener {
         if (excluded.contains(bare) || excluded.contains(first)) return;
         Player p = e.getPlayer();
         Discord dc = plugin.discord();
-        if (dc != null) dc.event("commands", "**" + p.getName() + "** ejecutó \`"
-                + (msg.length() > 180 ? msg.substring(0, 180) : msg).replace("`", "'") + "\`");
+        if (dc != null) dc.event("commands", p.getName() + " ejecutó: "
+                + (msg.length() > 180 ? msg.substring(0, 180) : msg));
         if (commands) add("commands", p.getWorld().getName() + " | " + p.getName() + " | " + msg);
     }
 
