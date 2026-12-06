@@ -1268,7 +1268,7 @@ Apagado de fábrica (`modules.discord: false`).
    ```
 3. `/sourcechat reload`.
 
-Opciones: `username`, `avatar-url`, `chat-format` (`**{player}** › {message}`), `events` (`chat`, `alerts` = moderación/seguridad, `joins`, `commands`), `channels` (canales del juego que se envían), y `embed:` para las alertas (color, título, pie, miniatura, campos con `{online}` `{max}` `{server}`). El evento `commands` envía los comandos de jugadores al webhook; respeta `logs.excluded-commands` para no filtrar contraseñas de `/login`, `/register`, etc. Las alertas de filtros ya se envían como avisos al personal y quedan registradas en `logs/filters.log`.
+Opciones: `username`, `avatar-url`, `chat-format` (`**{player}** › {message}`), `events` (`chat`, `alerts` = moderación/seguridad, `joins`), `channels` (canales del juego que se envían), y `embed:` para las alertas (color, título, pie, miniatura, campos con `{online}` `{max}` `{server}`). `discord.command-logs.enabled: true` envía los comandos de jugadores al webhook (puedes apagarlo con `false`); respeta `logs.excluded-commands` para no filtrar contraseñas de `/login`, `/register`, etc. Las alertas de filtros ya se envían como avisos al personal y quedan registradas en `logs/filters.log`.
 
 ### 20.2 De Discord al juego (bot, opcional)
 
