@@ -679,13 +679,9 @@ final class Filters {
                 }
             }
             if (matches) {
-                for (int i = 1; i < period; i++) {
-                    if (!sample.get(i).equals(sample.get(0))) {
-                        distinct = true;
-                        break;
-                    }
-                }
-                if (distinct) return true;
+                Set<String> cycle = new HashSet<>();
+                for (int i = 0; i < period; i++) cycle.add(sample.get(i));
+                if (cycle.size() == period) return true;
             }
         }
         return false;
