@@ -9,6 +9,15 @@ import static org.junit.jupiter.api.Assertions.*;
 class ProductionSafeguardsTest {
 
     @Test
+    void invalidEconomyProviderFailsClosedInsteadOfFallingBackToInternalWallet() {
+        assertEquals("auto", Eco.normalizeProvider(null));
+        assertEquals("internal", Eco.normalizeProvider(" INTERNAL "));
+        assertEquals("vault", Eco.normalizeProvider("Vault"));
+        assertEquals("invalid", Eco.normalizeProvider("internl"));
+        assertEquals("invalid", Eco.normalizeProvider(""));
+    }
+
+    @Test
     void challengeOnlyProfileIsNotDiscardedAsDefault() {
         Profile profile = new Profile();
         profile.dailyKey = "2026-12-06";
