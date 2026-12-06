@@ -149,7 +149,7 @@ final class Eco {
                 return false;
             }
         }
-        if (provider().equals("vault")) return false;
+        if (provider().equals("vault") || provider().equals("invalid")) return false;
         Profile pr = plugin.profiles().of(p);
         synchronized (pr) {
             pr.coins = target;
