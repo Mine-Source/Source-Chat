@@ -69,10 +69,13 @@ final class Filters {
     private record Sent(long time, String norm) {
     }
 
+    private record Sequence(long time, String norm) {
+    }
+
     private static final class Rate {
         final ArrayDeque<Long> times = new ArrayDeque<>();
         final ArrayDeque<Sent> recent = new ArrayDeque<>();
-        final ArrayDeque<String> sequence = new ArrayDeque<>();
+        final ArrayDeque<Sequence> sequence = new ArrayDeque<>();
         final ArrayDeque<Long> cmds = new ArrayDeque<>();
     }
 
@@ -633,6 +636,7 @@ final class Filters {
             synchronized (rt) {
                 while (!rt.times.isEmpty() && now - rt.times.peekFirst() > rateWindowMs) rt.times.pollFirst();
                 while (!rt.recent.isEmpty() && now - rt.recent.peekFirst().time() > simWindowMs) rt.recent.pollFirst();
+                while (!rt.sequence.isEmpty() && now - rt.sequence.peekFirst().time() > simWindowMs) rt.sequence.pollFirst();
                 if (rt.times.size() >= rateMax) {
                     rule = "rate";
                 } else if (text.length() >= symMin && symbolPercent(text) >= symPercent) {
@@ -645,15 +649,18 @@ final class Filters {
                         }
                     }
                 }
-                if (rule == null && alternatingEnabled && norm.length() >= simMinLen
-                        && alternatingSpam(new ArrayList<>(rt.sequence), norm, alternatingMaxPatternLength, alternatingMinCycles)) {
-                    rule = "alternating";
+                if (rule == null && alternatingEnabled && norm.length() >= simMinLen) {
+                    List<String> sequence = new ArrayList<>(rt.sequence.size());
+                    for (Sequence sent : rt.sequence) sequence.add(sent.norm());
+                    if (alternatingSpam(sequence, norm, alternatingMaxPatternLength, alternatingMinCycles)) {
+                        rule = "alternating";
+                    }
                 }
                 if (rule == null && !dry) {
                     rt.times.addLast(now);
                     rt.recent.addLast(new Sent(now, norm));
                     while (rt.recent.size() > simKeep) rt.recent.pollFirst();
-                    rt.sequence.addLast(norm);
+                    rt.sequence.addLast(new Sequence(now, norm));
                     while (rt.sequence.size() > 8) rt.sequence.pollFirst();
                 }
             }
