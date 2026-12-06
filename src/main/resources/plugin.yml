@@ -151,6 +151,12 @@ permissions:
   sourcechat.bypass.tab:
     default: op
     description: Ver sugerencias de comandos ocultos en TAB
+  sourcechat.commands.vip:
+    default: false
+    description: Grupo de comandos VIP configurable en filters/security.yml
+  sourcechat.commands.staff:
+    default: false
+    description: Grupo de comandos Staff configurable en filters/security.yml
   sourcechat.spy.commands:
     default: op
     description: Espiar comandos de jugadores
