@@ -152,6 +152,7 @@ final class PartyGames {
         if (w != null) {
             long base = Math.max(0, gm.gc().getLong("party.reward", 150));
             long coins = gm.payout(w, "normal", base, 3);
+            gm.recordChallengeWin(w);
             if (coins > 0) w.sendMessage(st().msg(w, "game-reward", Placeholder.unparsed("coins", plugin.eco().fmt(coins))));
             plugin.sounds().playAsync(w, "game-win");
         }
