@@ -1,7 +1,7 @@
 # Source Chat — La guía completa (wiki)
 
 **Plugin de chat para servidores de Minecraft, por Mine Source.**
-Versión 4.0 · Para **Paper 1.21+** · Java 21 · Funciona en servidores premium y no premium (cracked).
+Versión 4.0 · Para **Paper 1.21.11** · Java 21 · Funciona en servidores premium y no premium (cracked).
 
 Esta guía está escrita para personas que **nunca han configurado un plugin**. No necesitas saber programar: todo se cambia
 escribiendo en archivos de texto o con menús dentro del juego. Si es tu primera vez, lee las secciones 1 a 5 en orden y después
@@ -73,7 +73,7 @@ Un **plugin** es un programa que se añade a tu servidor de Minecraft para darle
 ## 2. Instalación paso a paso
 
 **Requisitos**
-- Servidor **Paper 1.21 o superior** (no funciona en Spigot "puro" ni en Bukkit).
+- Servidor **Paper 1.21.11** (no funciona en Spigot "puro" ni en Bukkit).
 - **Java 21**.
 - Permisos para subir archivos a tu servidor (por FTP, el panel de tu hosting, etc.).
 
@@ -1062,7 +1062,7 @@ rewards:
 ```
 **Fórmula:** monedas finales = `coins` × multiplicador de dificultad × bonus de racha × booster × `reward-multiplier` del juego.
 
-- Las monedas se pagan por **Vault** si lo tienes; si no, con las **monedas internas** del plugin (`/coins`).
+- Las recompensas de ChatGames, Arcade gratuito, PartyGames y desafíos se entregan mediante `rewards.payout-command` (no dependen de Vault). Las apuestas de Slots, Ruleta y Blackjack, además de `/pay` y el saldo de `/coins`, usan `economy.provider`: Vault si está disponible o la economía interna de SourceChat.
 - **Racha:** ganar varios juegos seguidos aumenta la recompensa (`streak.bonus-per-win`: +10 % por victoria seguida; tope `max-bonus`; si pasan `window-minutes` sin ganar, vuelve a 1).
 - **Desafíos diarios y semanales:** se consultan desde Games Hub → Desafíos. La GUI muestra progreso, barra visual, monedas, puntos, estado y cuenta atrás del reinicio. Al completar el objetivo se cobra automáticamente; si el comando de economía no se acepta, el jugador puede reintentar desde el menú. El diario se reinicia cada día y el semanal cada lunes (zona horaria del servidor). Valores de fábrica: 3 victorias → 100 monedas + 5 puntos al día; 15 victorias → 600 monedas + 25 puntos por semana. Se configuran en `chatgames/games.yml` → `challenges`.
 - **Booster:** `/chatgame booster <jugador|all> <multiplicador 1-10> <duración>` (ej. `2 1h`).
@@ -1536,7 +1536,7 @@ Los permisos que tú inventes para menús (`click-permission`), formatos, canale
 
 | Problema | Qué hacer |
 |---|---|
-| El plugin no carga | Mira la consola al iniciar. Comprueba **Paper 1.21+** y **Java 21**. No uses Spigot |
+| El plugin no carga | Mira la consola al iniciar. Comprueba **Paper 1.21.11** y **Java 21**. No uses Spigot |
 | `/sourcechat reload` dice que un archivo tiene errores | Abre el archivo que indica la consola. Casi siempre es una **sangría con tabulador**, unas comillas sin cerrar o un `:` sin espacio. Corrige y recarga. Si no lo encuentras, borra el archivo y reinicia para recuperar el de fábrica |
 | Un menú sale con el diseño de fábrica | Su `menus/*.yml` tiene un error; la consola dice cuál y por qué |
 | Un botón del menú no aparece | ¿`enabled: false`? ¿Un `view-permission` o `conditions` que no cumples? ¿Un `slot` fuera del tamaño del menú? |
@@ -1589,7 +1589,7 @@ Source Chat está pensado para que sea difícil equivocarse y fácil darse cuent
 
 Para que sepas qué esperar:
 
-- **Solo Paper 1.21+.** Spigot puro no está soportado.
+- **Solo Paper 1.21.11.** Spigot puro no está soportado.
 - Los **menús de tipo mesa de crafteo, yunque, horno**, etc. son solo pantallas de botones: no calculan recetas ni permiten guardar ítems.
 - Los **libros** de `/ayuda` los abre el servidor al jugador; el cliente decide el tamaño de página (unas 14 líneas), así que prueba cómo se ve.
 - Los **GIF no se animan** en el chat (se muestra un fotograma). Las imágenes son dibujos de bloques de color y pierden detalle.
