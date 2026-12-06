@@ -206,9 +206,6 @@ permissions:
   sourcechat.welcome.staff:
     default: false
     description: Alias antiguo del permiso MOTD staff
-  sourcechat.arcade:
-    default: true
-    description: Juegos de arcade del menu
   sourcechat.games.vote:
     default: true
     description: Votar el siguiente minijuego
