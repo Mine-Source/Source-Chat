@@ -2,4 +2,4 @@
 permission: ""
 priority: 5
 worlds: ["world_nether"]
-format: "<channel><prefix><dark_red>[<world>]</dark_red>  <hover:show_text:'<gray><player>'><click:suggest_command:'/msg <player> '><red><displayname></red></click></hover> <tag><dark_gray>›</dark_gray> <white><message>"
+format: "<channel><prefix><dark_red>[<world>]</dark_red> <hover:show_text:'<gray><player>'><click:suggest_command:'/msg <player> '><red><displayname></red></click></hover> <tag><dark_gray>›</dark_gray> <white><message>"
