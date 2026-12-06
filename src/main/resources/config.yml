@@ -18,7 +18,8 @@ modules:
   discord: false        # chat -> Discord por webhook
   tokens: true          # [item] [inv] [ender] [pos]
   mentions: true        # @jugador
-  motd: true            # mensajes de entrada/salida y bienvenida (perfiles en motd/)
+  joinquit: true        # anuncios públicos de entrada, primera entrada y salida
+  motd: true            # bienvenida privada al jugador
   filters: true         # antispam, publicidad, ofensas, clientes y reglas propias (filters/)
 
 # ── Idioma ────────────────────────────────────────────────────────────
@@ -173,9 +174,162 @@ spy:
   auto-enable: false              # al entrar, el staff con sourcechat.spy ya tiene el espía de chat activado
   auto-enable-commands: false     # lo mismo para el espía de comandos (sourcechat.spy.commands)
 
-# ── Entrada ───────────────────────────────────────────────────────────
+# ── Entrada y salida públicas ─────────────────────────────────────────
+# Solo controla los anuncios que ven TODOS los jugadores. No es el MOTD privado.
+# El perfil con mayor prioridad cuyo permiso tenga el jugador es el que se usa.
+joinquit:
+  log-to-console: true            # false = no repetir estos anuncios en la consola
+  profiles:
+    default:
+      priority: 0
+      permission: ""
+      join:
+        messages:
+          - "<dark_gray>[<green>+</green>] <gradient:#8B5CF6:#22D3EE><displayname></gradient> <gray>entró al servidor"
+          - "<dark_gray>[<green>+</green>] <white><displayname> <gray>apareció por aquí <dark_gray>(<online> en línea)"
+          - "<dark_gray>[<green>+</green>] <gradient:#F59E0B:#F43F5E><displayname></gradient> <gray>se unió a la aventura"
+        first-messages:
+          - "<dark_gray>[<gold>★</gold>] <gradient:#F59E0B:#F43F5E><bold><displayname></bold></gradient> <gray>entró por primera vez. ¡Dale la bienvenida!"
+        players: {}                # mensaje especial por nombre exacto (opcional)
+      quit:
+        messages:
+          - "<dark_gray>[<red>-</red>] <gray><displayname> salió del servidor"
+          - "<dark_gray>[<red>-</red>] <gray><displayname> se despidió <dark_gray>(<online> en línea)"
+        players: {}
+    vip:
+      priority: 50
+      permission: "sourcechat.motd.vip"
+      join:
+        messages:
+          - "<dark_gray>[<gold>★</gold>] <gradient:#F59E0B:#F43F5E><bold><displayname></bold></gradient> <yellow>ha llegado, ¡démosle la bienvenida!"
+        first-messages: []
+        players: {}
+      quit:
+        messages:
+          - "<dark_gray>[<gold>★</gold>] <gray><displayname> <yellow>se despide, ¡vuelve pronto!"
+        players: {}
+    staff:
+      priority: 100
+      permission: "sourcechat.motd.staff"
+      join:
+        messages:
+          - "<dark_gray>[<red>✦</red>] <red><bold>STAFF</bold></red> <white><displayname> <gray>está en línea"
+        first-messages: []
+        players: {}
+      quit:
+        messages:
+          - "<dark_gray>[<red>✦</red>] <red>STAFF</red> <gray><displayname> salió"
+        players: {}
+
+# ── MOTD privado (bienvenida al jugador) ───────────────────────────────
+# Solo lo recibe quien entra. No cambia el anuncio público Join/Quit.
+# Puedes crear perfiles adicionales copiando "default" y cambiando permission/priority.
 motd:
-  log-to-console: true            # false = los mensajes de entrada/salida NO se escriben en la consola (solo a jugadores)
+  delay-ticks: 10                # espera antes de mostrar la bienvenida (0-200 ticks)
+  profiles:
+    default:
+      priority: 0
+      permission: ""
+      messages:
+        - "<gradient:#8B5CF6:#22D3EE>━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━</gradient>"
+        - " <white>Hola, <player><gray>. Abre el menú con <click:run_command:'/sourcechat'><hover:show_text:'<gray>Click para abrir'><aqua><u>/sourcechat</u></aqua></hover></click>"
+        - " <gray>Tienda de cosméticos: <click:run_command:'/cosmetics'><hover:show_text:'<gray>Click para abrir'><gold><u>/cosmetics</u></gold></hover></click> <dark_gray>· <gray>Idioma: <click:run_command:'/lang'><green><u>/lang</u></green></click>"
+        - "<gradient:#8B5CF6:#22D3EE>━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━</gradient>"
+      title:
+        title: "<gradient:#8B5CF6:#22D3EE><bold>Source Chat</bold></gradient>"
+        subtitle: "<gray>Bienvenido, <white><player>"
+        fade-in: 10
+        stay: 50
+        fade-out: 20
+      actionbar: "<gradient:#8B5CF6:#22D3EE>✦ Hay <online> jugadores en línea ✦</gradient>"
+      bossbar:
+        text: "<gradient:#F59E0B:#F43F5E>¡Bienvenido a <bold>Source Chat</bold>!"
+        color: PURPLE
+        overlay: PROGRESS
+        seconds: 6
+      sound: "entity.player.levelup 0.5 1.8"
+      commands: []
+      image:
+        enabled: true
+        source: player
+        hat: true
+        width: 8
+        height: 8
+        position: left
+        gap: 2
+        show-to: self
+        text:
+          - ""
+          - "<gradient:#8B5CF6:#22D3EE><bold>¡BIENVENIDO!</bold></gradient>"
+          - "<gray>Hola, <gradient:#8B5CF6:#22D3EE><player></gradient><gray>, entraste a <white>Source Chat</white>"
+          - "<dark_gray>Hay <white><online></white><dark_gray> jugadores en línea"
+          - ""
+          - "<aqua>Menú:</aqua> <white>/sourcechat</white>  <dark_gray>·</dark_gray>  <green>Tienda:</green> <white>/cosmetics</white>"
+          - "<dark_gray>Edita este mensaje en config.yml → motd.profiles.default.image.text"
+          - ""
+    vip:
+      priority: 50
+      permission: "sourcechat.motd.vip"
+      messages:
+        - "<gradient:#F59E0B:#F43F5E>✦ Gracias por apoyar el servidor, <player> ✦"
+      title:
+        title: "<gradient:#F59E0B:#F43F5E><bold>★ VIP ★</bold></gradient>"
+        subtitle: "<yellow>Bienvenido de vuelta, <white><player>"
+        fade-in: 10
+        stay: 60
+        fade-out: 20
+      actionbar: "<gradient:#F59E0B:#F43F5E:{phase}>★ Tu rango VIP está activo ★</gradient>"
+      bossbar:
+        text: "<gradient:#F59E0B:#F43F5E><bold>★ ¡Bienvenido VIP! ★"
+        color: YELLOW
+        overlay: NOTCHED_10
+        seconds: 6
+      sound: "ui.toast.challenge_complete 0.7 1.0"
+      toast:
+        icon: GOLDEN_APPLE
+        frame: challenge
+        title: "<gold>★ Bienvenido VIP"
+        description: "<yellow><player>"
+      commands: []
+      image:
+        enabled: false
+        source: player
+        hat: true
+        width: 8
+        height: 8
+        text:
+          - ""
+          - "<gradient:#F59E0B:#F43F5E><bold>★ <player> ★</bold></gradient>"
+          - "<yellow>entró al servidor"
+          - ""
+          - "<dark_gray>Jugador VIP"
+          - ""
+          - ""
+          - ""
+    staff:
+      priority: 100
+      permission: "sourcechat.motd.staff"
+      messages:
+        - "<red>✦ Panel de staff: <click:run_command:'/sourcechat admin'><hover:show_text:'<gray>Abrir panel'><white><u>/sourcechat admin</u></white></hover></click>"
+      title:
+        title: ""
+        subtitle: ""
+        fade-in: 10
+        stay: 40
+        fade-out: 20
+      actionbar: "<red>✦ Modo staff · <white>/chatspy</white> y <white>/sourcechat filter</white> disponibles"
+      bossbar:
+        text: ""
+        color: RED
+        overlay: PROGRESS
+        seconds: 5
+      sound: "block.note_block.chime 0.8 1.3"
+      commands: []
+      image:
+        enabled: false
+        source: player
+        text: []
+
 
 # ── Anti-bot ──────────────────────────────────────────────────────────
 # Quien entra no puede escribir ni usar comandos hasta que se mueva un poco. Frena muchos bots simples.
@@ -251,8 +405,8 @@ nick:
 #   chatgames/*.yml        palabras, trivia, acertijos, frases y lista de compras
 # (Si venías de una versión anterior y aún tienes un bloque "games:" aquí, solo se usa para lo que falte en games.yml.)
 
-# ── Imágenes en el chat (bienvenida con cabeza/skin, imagen o GIF) ────
-# Cada perfil de motd/*.yml decide qué imagen usar (ver motd/default.yml). Aquí van los ajustes generales.
+# ── Imágenes del MOTD (cabeza/skin, imagen o GIF) ─────────────────────
+# Cada perfil motd.profiles.<id>.image decide qué imagen usar. Estos son los límites globales.
 # Las imágenes se descargan en segundo plano y se guardan en caché; si algo falla, el mensaje sale igualmente sin imagen.
 images:
   enabled: true
