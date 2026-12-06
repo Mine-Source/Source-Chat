@@ -2,6 +2,13 @@
 # El cooldown, mensajes duplicados, mayúsculas y letras repetidas siguen en config.yml → chat.*
 enabled: true
 points: 1               # puntos por cada bloqueo de este módulo
+points-by-rule:
+  length: 1
+  symbols: 1
+  rate: 1
+  similar: 1
+  alternating: 2
+  command-spam: 2
 alerts: false           # avisar al staff por cada bloqueo (puede ser ruidoso)
 
 max-length: 256         # caracteres máximos por mensaje
