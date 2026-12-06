@@ -114,13 +114,36 @@ final class Eco {
         plugin.profiles().touch();
     }
 
-    /** Fija el saldo interno (admin). */
-    void set(OfflinePlayer p, long amount) {
+    /** Fija el saldo de la economía activa (admin), sin escribir en la moneda interna si Vault está activo. */
+    boolean set(OfflinePlayer p, long amount) {
+        long target = Math.max(0L, amount);
+        if (vault()) {
+            try {
+                double current = ((Number) balance.invoke(vault, p)).doubleValue();
+                double delta = target - current;
+                if (delta > 0) {
+                    Object result = deposit.invoke(vault, p, delta);
+                    return (Boolean) result.getClass().getMethod("transactionSuccess").invoke(result);
+                }
+                if (delta < 0) {
+                    double remove = -delta;
+                    if (!(Boolean) has.invoke(vault, p, remove)) return false;
+                    Object result = withdraw.invoke(vault, p, remove);
+                    return (Boolean) result.getClass().getMethod("transactionSuccess").invoke(result);
+                }
+                return true;
+            } catch (Throwable ex) {
+                plugin.getLogger().warning("Vault falló al fijar el saldo; no se modificó la moneda interna: " + ex.getMessage());
+                return false;
+            }
+        }
+        if (provider().equals("vault")) return false;
         Profile pr = plugin.profiles().of(p);
         synchronized (pr) {
-            pr.coins = Math.max(0, amount);
+            pr.coins = target;
         }
         plugin.profiles().touch();
+        return true;
     }
 
     String fmt(long amount) {
