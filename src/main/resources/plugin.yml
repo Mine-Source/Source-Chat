@@ -194,6 +194,12 @@ permissions:
   sourcechat.motd.staff:
     default: false
     description: Usa el perfil de bienvenida del staff (motd/staff.yml)
+  sourcechat.welcome.vip:
+    default: false
+    description: Alias antiguo del permiso MOTD VIP
+  sourcechat.welcome.staff:
+    default: false
+    description: Alias antiguo del permiso MOTD staff
   sourcechat.arcade:
     default: true
     description: Juegos de arcade del menu
