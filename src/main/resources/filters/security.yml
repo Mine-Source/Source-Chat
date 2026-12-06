@@ -58,6 +58,11 @@ content-spy:
   enabled: false
   ignore-permission: sourcechat.spy.content.bypass
 
+# Presupuesto total compartido por todas las Regex de un mensaje (si se agota, el mensaje se bloquea).
+regex-budget:
+  base-operations: 100000
+  per-character: 1000
+
 # SocialSpy de comandos: /chatspy commands (permiso sourcechat.spy.commands).
 # Estos comandos NUNCA se muestran (contraseñas en servidores no premium).
 command-spy:
