@@ -49,17 +49,20 @@ final class Eco {
     }
 
     String providerName() {
-        return vault() ? "Vault" : "internal";
+        if (vault()) return "Vault";
+        return provider().equals("vault") ? "Vault (no disponible)" : "internal";
     }
 
     long balance(OfflinePlayer p) {
         if (vault()) {
             try {
-                return (long) ((Double) balance.invoke(vault, p) + 0.0);
-            } catch (Throwable ignored) {
-                // cae a la moneda interna
+                return Math.max(0L, ((Number) balance.invoke(vault, p)).longValue());
+            } catch (Throwable ex) {
+                plugin.getLogger().warning("Vault falló al consultar el saldo; no se mezclará con la moneda interna: " + ex.getMessage());
+                return 0L;
             }
         }
+        if (provider().equals("vault")) return 0L;
         return plugin.profiles().of(p).coins;
     }
 
@@ -71,10 +74,12 @@ final class Eco {
                 if (!(Boolean) has.invoke(vault, p, (double) amount)) return false;
                 Object res = withdraw.invoke(vault, p, (double) amount);
                 return (Boolean) res.getClass().getMethod("transactionSuccess").invoke(res);
-            } catch (Throwable ignored) {
-                // cae a la moneda interna
+            } catch (Throwable ex) {
+                plugin.getLogger().warning("Vault falló al cobrar; operación cancelada sin usar la moneda interna: " + ex.getMessage());
+                return false;
             }
         }
+        if (provider().equals("vault")) return false;
         Profile pr = plugin.profiles().of(p);
         synchronized (pr) {
             if (pr.coins < amount) return false;
@@ -88,12 +93,20 @@ final class Eco {
         if (amount <= 0) return;
         if (vault()) {
             try {
-                deposit.invoke(vault, p, (double) amount);
+                Object result = deposit.invoke(vault, p, (double) amount);
+                try {
+                    boolean success = (Boolean) result.getClass().getMethod("transactionSuccess").invoke(result);
+                    if (!success) plugin.getLogger().warning("Vault rechazó el depósito; no se acreditó moneda interna.");
+                } catch (ReflectiveOperationException ex) {
+                    plugin.getLogger().warning("No se pudo confirmar el depósito de Vault: " + ex.getMessage());
+                }
                 return;
-            } catch (Throwable ignored) {
-                // cae a la moneda interna
+            } catch (Throwable ex) {
+                plugin.getLogger().warning("Vault falló al ingresar; no se acreditará moneda interna: " + ex.getMessage());
+                return;
             }
         }
+        if (provider().equals("vault")) return;
         Profile pr = plugin.profiles().of(p);
         synchronized (pr) {
             pr.coins += amount;
