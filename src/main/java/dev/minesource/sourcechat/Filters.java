@@ -72,6 +72,7 @@ final class Filters {
     private static final class Rate {
         final ArrayDeque<Long> times = new ArrayDeque<>();
         final ArrayDeque<Sent> recent = new ArrayDeque<>();
+        final ArrayDeque<String> sequence = new ArrayDeque<>();
         final ArrayDeque<Long> cmds = new ArrayDeque<>();
     }
 
@@ -99,6 +100,9 @@ final class Filters {
     private volatile long simWindowMs = 30_000;
     private volatile int simKeep = 4;
     private volatile int simMinLen = 5;
+    private volatile boolean alternatingEnabled = true;
+    private volatile int alternatingMinCycles = 2;
+    private volatile int alternatingMaxPatternLength = 3;
     private volatile int rateMax = 6;
     private volatile long rateWindowMs = 8_000;
     private volatile int cmdMax = 8;
@@ -182,6 +186,9 @@ final class Filters {
         simWindowMs = boundedInt(u.getInt("similarity.window-seconds", 30), 1, 3600) * 1000L;
         simKeep = boundedInt(u.getInt("similarity.keep", 4), 1, 20);
         simMinLen = boundedInt(u.getInt("similarity.min-length", 5), 1, 512);
+        alternatingEnabled = u.getBoolean("alternating.enabled", true);
+        alternatingMinCycles = boundedInt(u.getInt("alternating.min-cycles", 2), 2, 4);
+        alternatingMaxPatternLength = boundedInt(u.getInt("alternating.max-pattern-length", 3), 2, 3);
         rateMax = boundedInt(u.getInt("rate.max-messages", 6), 1, 30);
         rateWindowMs = boundedInt(u.getInt("rate.interval-seconds", 8), 1, 300) * 1000L;
         cmdMax = boundedInt(u.getInt("commands.max", 8), 1, 30);
@@ -628,10 +635,16 @@ final class Filters {
                         }
                     }
                 }
+                if (rule == null && alternatingEnabled && norm.length() >= simMinLen
+                        && alternatingSpam(new ArrayList<>(rt.sequence), norm, alternatingMaxPatternLength, alternatingMinCycles)) {
+                    rule = "alternating";
+                }
                 if (rule == null && !dry) {
                     rt.times.addLast(now);
                     rt.recent.addLast(new Sent(now, norm));
                     while (rt.recent.size() > simKeep) rt.recent.pollFirst();
+                    rt.sequence.addLast(norm);
+                    while (rt.sequence.size() > 8) rt.sequence.pollFirst();
                 }
             }
         }
@@ -640,6 +653,42 @@ final class Filters {
                 List.of(), Set.of(), "", List.of(), false);
         hit(p, r, text, "block", dry, trace);
         return new Verdict(true, text, plugin.settings().msg(p, "filter-user-" + rule));
+    }
+
+    /**
+     * Detects repeated short cycles such as A-B-A-B or A-B-C-A-B-C.
+     * The current candidate is evaluated without mutating the caller's history.
+     */
+    static boolean alternatingSpam(List<String> previous, String current, int maxPatternLength, int minCycles) {
+        if (previous == null || current == null || current.isEmpty()) return false;
+        int maxPeriod = Math.max(2, Math.min(3, maxPatternLength));
+        int cycles = Math.max(2, Math.min(4, minCycles));
+        for (int period = 2; period <= maxPeriod; period++) {
+            int required = period * cycles;
+            if (previous.size() + 1 < required) continue;
+            int start = previous.size() + 1 - required;
+            List<String> sample = new ArrayList<>(required);
+            for (int i = start; i < previous.size(); i++) sample.add(previous.get(i));
+            sample.add(current);
+            boolean distinct = false;
+            boolean matches = true;
+            for (int i = period; i < sample.size(); i++) {
+                if (!sample.get(i).equals(sample.get(i % period))) {
+                    matches = false;
+                    break;
+                }
+            }
+            if (matches) {
+                for (int i = 1; i < period; i++) {
+                    if (!sample.get(i).equals(sample.get(0))) {
+                        distinct = true;
+                        break;
+                    }
+                }
+                if (distinct) return true;
+            }
+        }
+        return false;
     }
 
     private static int symbolPercent(String s) {
