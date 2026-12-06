@@ -730,7 +730,11 @@ final class Filters {
 
     // ------------------------------------------------------------ módulo user (comportamiento)
 
-    private double userPoints(String rule) {\n        return userRulePoints.getOrDefault(rule, userPts);\n    }\n\n    private Verdict user(Player p, String text, boolean dry, List<String> trace) {
+    private double userPoints(String rule) {
+        return userRulePoints.getOrDefault(rule, userPts);
+    }
+
+    private Verdict user(Player p, String text, boolean dry, List<String> trace) {
         long now = System.currentTimeMillis();
         Rate rt = rates.computeIfAbsent(p.getUniqueId(), k -> new Rate());
         String rule = null;
