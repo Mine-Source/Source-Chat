@@ -118,15 +118,22 @@ final class Cfg {
     static String tagAfterName(String format) {
         if (format == null || !format.contains("<prefix><tag>")) return format == null ? "" : format;
         String migrated = format.replace("<prefix><tag>", "<prefix>");
-        if (migrated.contains("</click></hover> <dark_gray>›")) {
-            migrated = migrated.replace("</click></hover> <dark_gray>›", "</click></hover> <tag><dark_gray>›");
-        } else if (migrated.contains("</hover> <dark_gray>›")) {
-            migrated = migrated.replace("</hover> <dark_gray>›", "</hover> <tag><dark_gray>›");
-        } else if (migrated.contains("</hover> <gray>›")) {
-            migrated = migrated.replace("</hover> <gray>›", "</hover> <tag><gray>›");
+        String[] separators = {
+                "</click></hover> <dark_gray>›",
+                "</hover> <dark_gray>›",
+                "</hover> <gray>›",
+                " <dark_gray>›",
+                " <gray>›"
+        };
+        for (String separator : separators) {
+            if (migrated.contains(separator)) {
+                return migrated.replace(separator, separator.replace("›", "<tag>›"));
+            }
         }
-        return migrated;
+        // No se reconoce un separador seguro: conserva el formato original en lugar de perder el tag.
+        return format;
     }
+
 
     private static void importLegacyProfiles(SourceChat plugin, FileConfiguration config, String directory) {
         File folder = new File(plugin.getDataFolder(), directory);
