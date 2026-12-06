@@ -128,6 +128,7 @@ final class Filters {
     private volatile int cmdMax = 8;
     private volatile long cmdWindowMs = 5_000;
     private volatile double userPts = 1;
+    private volatile Map<String, Double> userRulePoints = Map.of();
     private volatile boolean userAlerts = false;
     private volatile int historyMax = 100;
     private volatile int historyRetentionDays = 90;
@@ -256,6 +257,15 @@ final class Filters {
         cmdMax = boundedInt(u.getInt("commands.max", 8), 1, 30);
         cmdWindowMs = boundedInt(u.getInt("commands.interval-seconds", 5), 1, 300) * 1000L;
         userPts = boundedDouble(u.getDouble("points", 1), 1.0, 0.0, 100.0);
+        Map<String, Double> pointWeights = new HashMap<>();
+        ConfigurationSection pointSection = u.getConfigurationSection("points-by-rule");
+        if (pointSection != null) {
+            for (String id : pointSection.getKeys(false)) {
+                pointWeights.put(id.toLowerCase(Locale.ROOT),
+                        boundedDouble(pointSection.getDouble(id, userPts), userPts, 0.0, 100.0));
+            }
+        }
+        userRulePoints = Map.copyOf(pointWeights);
         userAlerts = u.getBoolean("alerts", false);
         notifyReplace = ymls.get("offense").getBoolean("notify-replace", true);
 
@@ -720,7 +730,7 @@ final class Filters {
 
     // ------------------------------------------------------------ módulo user (comportamiento)
 
-    private Verdict user(Player p, String text, boolean dry, List<String> trace) {
+    private double userPoints(String rule) {\n        return userRulePoints.getOrDefault(rule, userPts);\n    }\n\n    private Verdict user(Player p, String text, boolean dry, List<String> trace) {
         long now = System.currentTimeMillis();
         Rate rt = rates.computeIfAbsent(p.getUniqueId(), k -> new Rate());
         String rule = null;
@@ -761,7 +771,7 @@ final class Filters {
             }
         }
         if (rule == null) return null;
-        Rule r = new Rule("user", "filters/user.yml", rule, null, View.RAW, Act.BLOCK, "", userPts, "", userAlerts,
+        Rule r = new Rule("user", "filters/user.yml", rule, null, View.RAW, Act.BLOCK, "", userPoints(rule), "", userAlerts,
                 List.of(), Set.of(), "", List.of(), false);
         hit(p, r, text, "block", dry, trace);
         return new Verdict(true, text, plugin.settings().msg(p, "filter-user-" + rule));
@@ -855,7 +865,7 @@ final class Filters {
                 if (!spam) rt.cmds.addLast(now);
             }
             if (spam) {
-                hit(p, synthetic("user", "command-spam", userPts, userAlerts), "/" + bare, "block", false, null);
+                hit(p, synthetic("user", "command-spam", userPoints("command-spam"), userAlerts), "/" + bare, "block", false, null);
                 return plugin.settings().msg(p, "filter-user-command");
             }
         }
