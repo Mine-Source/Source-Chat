@@ -72,7 +72,7 @@ final class MenuFile {
             Map.entry("COFRE", "CHEST"), Map.entry("TOLVA", "HOPPER"), Map.entry("DISPENSADOR", "DISPENSER"),
             Map.entry("LANZADOR", "DROPPER"), Map.entry("HORNO", "FURNACE"), Map.entry("YUNQUE", "ANVIL"));
 
-    private static final String[] DEFAULT_MENUS = {"hub", "prefs", "lang", "games", "arcade", "admin", "info"};
+    private static final String[] DEFAULT_MENUS = {"hub", "prefs", "lang", "games", "challenges", "arcade", "admin", "info"};
 
     private final SourceChat plugin;
     private volatile Map<String, Def> menus = Map.of();
@@ -149,10 +149,12 @@ final class MenuFile {
         Map<String, Def> out = new LinkedHashMap<>();
         // 1) carpeta menus/ (un archivo = un menú). Se crea con los archivos de ejemplo solo si la carpeta no existe.
         File dir = new File(plugin.getDataFolder(), "menus");
-        if (!dir.exists()) {
-            if (!dir.mkdirs()) plugin.getLogger().warning("No se pudo crear la carpeta menus/");
-            for (String d : DEFAULT_MENUS) {
-                if (plugin.getResource("menus/" + d + ".yml") != null) plugin.saveResource("menus/" + d + ".yml", false);
+        if (!dir.exists() && !dir.mkdirs()) plugin.getLogger().warning("No se pudo crear la carpeta menus/");
+        // Copia los menús nuevos al actualizar, incluso si el servidor ya tenía la carpeta menus/.
+        for (String d : DEFAULT_MENUS) {
+            File target = new File(dir, d + ".yml");
+            if (!target.exists() && plugin.getResource("menus/" + d + ".yml") != null) {
+                plugin.saveResource("menus/" + d + ".yml", false);
             }
         }
         File[] files = dir.listFiles((d, n) -> n.toLowerCase(Locale.ROOT).endsWith(".yml"));
