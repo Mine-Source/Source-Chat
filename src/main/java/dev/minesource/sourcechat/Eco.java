@@ -115,7 +115,7 @@ final class Eco {
                 return false;
             }
         }
-        if (provider().equals("vault")) return false;
+        if (provider().equals("vault") || provider().equals("invalid")) return false;
         Profile pr = plugin.profiles().of(p);
         synchronized (pr) {
             // Evita que un depósito válido desborde el saldo interno y lo convierta en negativo.
