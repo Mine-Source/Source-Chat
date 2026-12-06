@@ -132,7 +132,7 @@ final class FilterListener implements Listener {
             return;
         }
         if (e.getSender() instanceof Player p && buf.startsWith("/") && buf.indexOf(' ') < 0
-                && filters.hideTabCommandName(buf)
+                && filters.hideTabCommandName(p, buf)
                 && !p.hasPermission("sourcechat.bypass.tab")) {
             e.setCompletions(List.of());
         }
