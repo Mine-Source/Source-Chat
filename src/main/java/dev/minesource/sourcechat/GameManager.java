@@ -585,16 +585,20 @@ final class GameManager {
     /** Reinicia los desafíos si cambió el día o la semana. */
     private void roll(Profile pr) {
         String d = dayKey(), w = weekKey();
+        boolean changed = false;
         if (!d.equals(pr.dailyKey)) {
             pr.dailyKey = d;
             pr.dailyWins = 0;
             pr.dailyClaimed = false;
+            changed = true;
         }
         if (!w.equals(pr.weeklyKey)) {
             pr.weeklyKey = w;
             pr.weeklyWins = 0;
             pr.weeklyClaimed = false;
+            changed = true;
         }
+        if (changed) plugin.profiles().touch();
     }
 
     Chal chal(Profile pr, boolean weekly) {
