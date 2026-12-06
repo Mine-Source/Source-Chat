@@ -17,6 +17,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Guarda perfiles en data.yml (escritura asíncrona, agrupada y solo si hubo cambios).
@@ -35,6 +36,9 @@ final class ProfileStore {
     private final Path file;
     private final Map<UUID, Profile> map = new ConcurrentHashMap<>();
     private final AtomicBoolean dirty = new AtomicBoolean();
+    /** Invalida escrituras antiguas cuando se modifica o se fuerza el guardado final. */
+    private final AtomicLong revision = new AtomicLong();
+    private final Object writeLock = new Object();
     private final boolean nameMode;
 
     ProfileStore(SourceChat plugin) {
@@ -164,20 +168,27 @@ final class ProfileStore {
     }
 
     void touch() {
+        revision.incrementAndGet();
         dirty.set(true);
     }
 
     /** Serializa en el hilo principal y escribe en un hilo asíncrono. */
     void flush() {
         if (dirty.compareAndSet(true, false)) {
+            long version = revision.get();
             String data = serialize();
-            plugin.getServer().getScheduler().runTaskAsynchronously(plugin, () -> write(data));
+            plugin.getServer().getScheduler().runTaskAsynchronously(plugin, () -> write(data, version));
         }
     }
 
-    /** Guardado síncrono (apagado del servidor). */
+    /**
+     * Guardado síncrono (apagado del servidor). Invalida cualquier snapshot asíncrono
+     * anterior y siempre escribe el estado actual, aunque el último flush ya limpiara dirty.
+     */
     void saveNow() {
-        if (dirty.getAndSet(false)) write(serialize());
+        dirty.set(false);
+        long version = revision.incrementAndGet();
+        write(serialize(), version);
     }
 
     private String serialize() {
@@ -236,14 +247,22 @@ final class ProfileStore {
         return y.saveToString();
     }
 
-    private void write(String data) {
-        try {
-            Files.createDirectories(file.getParent());
-            Path tmp = file.resolveSibling("data.yml.tmp");
-            Files.writeString(tmp, data);
-            Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING);
-        } catch (IOException ex) {
-            plugin.getLogger().warning("No se pudo guardar data.yml: " + ex.getMessage());
+    private void write(String data, long version) {
+        synchronized (writeLock) {
+            // Si hubo cambios después de serializar este snapshot, no debe reemplazar datos nuevos.
+            if (version != revision.get()) return;
+            try {
+                Files.createDirectories(file.getParent());
+                Path tmp = file.resolveSibling("data.yml.tmp");
+                Files.writeString(tmp, data, StandardCharsets.UTF_8);
+                try {
+                    Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+                } catch (java.nio.file.AtomicMoveNotSupportedException ignored) {
+                    Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING);
+                }
+            } catch (IOException ex) {
+                plugin.getLogger().warning("No se pudo guardar data.yml: " + ex.getMessage());
+            }
         }
     }
 }
