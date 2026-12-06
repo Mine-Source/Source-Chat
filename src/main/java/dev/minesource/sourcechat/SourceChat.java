@@ -12,7 +12,7 @@ import java.util.logging.Level;
 
 /**
  * SourceChat: chat moderno, interactivo y configurable para Paper.
- * Los módulos opcionales (nombres/tab, juegos, anuncios, Discord) se activan y desactivan
+ * Los módulos opcionales (nombres/tab, juegos, anuncios, Join/Quit, MOTD y Discord) se activan y desactivan
  * desde config.yml o el panel de administración; si uno falla se apaga solo y el chat sigue funcionando.
  */
 public final class SourceChat extends JavaPlugin {
