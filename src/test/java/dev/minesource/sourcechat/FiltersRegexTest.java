@@ -32,6 +32,16 @@ class FiltersRegexTest {
     }
 
     @Test
+    void regexGuardSharesOneCpuBudgetAcrossSubsequences() {
+        int[] budget = {2};
+        Filters.Guard guard = new Filters.Guard("abcdef", budget);
+        assertEquals('a', guard.charAt(0));
+        CharSequence slice = guard.subSequence(1, 4);
+        assertEquals('b', slice.charAt(0));
+        assertThrows(IllegalStateException.class, () -> slice.charAt(1));
+    }
+
+    @Test
     void rejectsNullAndBlankRegexWithoutCrashingConfigurationLoad() {
         AtomicReference<String> warning = new AtomicReference<>();
 
