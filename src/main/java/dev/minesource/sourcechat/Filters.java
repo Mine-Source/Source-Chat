@@ -655,10 +655,12 @@ final class Filters {
                 hit(p, r, "/" + bare, "block", false, null);
                 return plugin.settings().msg(p, "filter-cmd-blocked");
             }
-            Verdict v = evaluate(p, message, List.of("security"), false, null);
-            if (v.blocked()) return v.message();
+            if (!p.hasPermission("sourcechat.bypass.filter")) {
+                Verdict v = evaluate(p, message, List.of("security"), false, null);
+                if (v.blocked()) return v.message();
+            }
         }
-        if (enabled("user") && !p.hasPermission("sourcechat.bypass.filter.user")) {
+        if (enabled("user") && !p.hasPermission("sourcechat.bypass.filter.user") && !p.hasPermission("sourcechat.bypass.filter")) {
             long now = System.currentTimeMillis();
             Rate rt = rates.computeIfAbsent(p.getUniqueId(), k -> new Rate());
             boolean spam;
