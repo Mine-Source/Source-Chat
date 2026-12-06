@@ -94,6 +94,8 @@ final class Filters {
     private volatile String commandMode = "blocklist";
     private volatile boolean hideBlockedTab = true;
     private volatile Set<String> spyIgnore = Set.of();
+    private volatile boolean contentSpyEnabled;
+    private volatile String contentSpyIgnorePermission = "sourcechat.spy.content.bypass";
     private volatile double decay = 1.0;
     private volatile boolean notifyReplace = true;
     private volatile boolean logToFile = true;
@@ -184,6 +186,8 @@ final class Filters {
         commandMode = sec.getString("command-mode", "blocklist").equalsIgnoreCase("allowlist") ? "allowlist" : "blocklist";
         hideBlockedTab = sec.getBoolean("hide-blocked-tab-completions", true);
         spyIgnore = lower(sec.getStringList("command-spy.ignore"));
+        contentSpyEnabled = sec.getBoolean("content-spy.enabled", false);
+        contentSpyIgnorePermission = java.util.Objects.requireNonNullElse(sec.getString("content-spy.ignore-permission", "sourcechat.spy.content.bypass"), "sourcechat.spy.content.bypass");
         YamlConfiguration u = ymls.get("user");
         maxLen = boundedInt(u.getInt("max-length", 256), 16, 512);
         symMin = boundedInt(u.getInt("symbols.min-length", 8), 1, 512);
@@ -764,6 +768,27 @@ final class Filters {
             }
         }
         return null;
+    }
+
+    boolean contentSpyEnabled() {
+        return contentSpyEnabled;
+    }
+
+    void spyContent(String type, Player source, String content) {
+        if (!contentSpyEnabled || source == null || !plugin.isEnabled()) return;
+        if (!contentSpyIgnorePermission.isBlank() && source.hasPermission(contentSpyIgnorePermission)) return;
+        String safe = content == null ? "" : content.replaceAll("[\\r\\n]+", " ");
+        if (safe.length() > 120) safe = safe.substring(0, 120) + "…";
+        Settings settings = plugin.settings();
+        for (UUID id : plugin.state().contentSpies) {
+            Player staff = Bukkit.getPlayer(id);
+            if (staff == null || !staff.isOnline() || staff.equals(source)
+                    || !staff.hasPermission("sourcechat.spy.content")) continue;
+            staff.sendMessage(settings.fmt(staff, "spy-content",
+                    Placeholder.unparsed("type", type),
+                    Placeholder.unparsed("player", source.getName()),
+                    Placeholder.unparsed("content", safe)));
+        }
     }
 
     boolean spyIgnored(String message) {
