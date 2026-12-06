@@ -113,6 +113,7 @@ final class Filters {
     private final Map<UUID, Deque<Inf>> history = new ConcurrentHashMap<>();
     private final Deque<Inf> recent = new ConcurrentLinkedDeque<>();
     private final Set<String> warned = ConcurrentHashMap.newKeySet();
+    private final Object historyWriteLock = new Object();
     private BukkitTask cleaner;
     private FilterListener listener;
 
@@ -860,6 +861,7 @@ final class Filters {
     }
 
     private void saveHistory() {
+        synchronized (historyWriteLock) {
         YamlConfiguration y = new YamlConfiguration();
         for (Map.Entry<UUID, Deque<Inf>> e : history.entrySet()) {
             List<Map<String, Object>> l = new ArrayList<>();
@@ -892,6 +894,7 @@ final class Filters {
             }
         };
         w.run();
+        }
     }
 
     // ------------------------------------------------------------ comandos de staff
