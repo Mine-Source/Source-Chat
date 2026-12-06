@@ -317,7 +317,7 @@ final class Filters {
                     tlds.append(t.toLowerCase(Locale.ROOT));
                 }
                 if (tlds.length() > 0) {
-                    add(out, builtin(y, mod, file, "domain", "(?<![a-z0-9-])(?:[a-z0-9][a-z0-9-]{0,62}\\.)+(?:" + tlds + ")(?![a-z0-9])(?:/\\S*)?", View.ADS, Act.BLOCK, 4, true));
+                    add(out, builtin(y, mod, file, "domain", "(?<![a-z0-9-])(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+(?:" + tlds + ")(?![a-z0-9])(?:/\\S*)?", View.ADS, Act.BLOCK, 4, true));
                 }
             }
             case "offense" -> {
@@ -449,7 +449,7 @@ final class Filters {
 
     private static final Pattern DOT_BRACKET = Pattern.compile("[(\\[{]\\s*(?:dot|punto)\\s*[)\\]}]");
     private static final Pattern DOT_WORD = Pattern.compile(
-            "(?<=[a-z0-9])\\s+(?:dot|punto)\\s+(?=(?:com|net|org|gg|io|xyz|info|club|online|site|top|tv|cc)\\b)");
+            "(?<=[a-z0-9])\\s+(?:dot|punto)\\s+(?=[a-z]{2,12}\\b)");
     /** Espacios a ambos lados del punto, o solo antes ("a . com", "a .com"); nunca solo después (frases normales). */
     private static final Pattern DOT_SPACES = Pattern.compile("\\s+\\.\\s+|\\s+\\.(?=\\S)");
 
@@ -571,6 +571,33 @@ final class Filters {
         return out;
     }
 
+    static boolean validIpv4Endpoint(String value) {
+        if (value == null || value.isBlank()) return false;
+        String[] endpoint = value.split(":", -1);
+        if (endpoint.length > 2) return false;
+        String[] octets = endpoint[0].split("\\.", -1);
+        if (octets.length != 4) return false;
+        for (String octet : octets) {
+            if (octet.isEmpty() || octet.length() > 3 || !octet.chars().allMatch(Character::isDigit)) return false;
+            try {
+                int number = Integer.parseInt(octet);
+                if (number < 0 || number > 255) return false;
+            } catch (NumberFormatException ex) {
+                return false;
+            }
+        }
+        if (endpoint.length == 2) {
+            if (endpoint[1].isEmpty() || endpoint[1].length() > 5 || !endpoint[1].chars().allMatch(Character::isDigit)) return false;
+            try {
+                int port = Integer.parseInt(endpoint[1]);
+                if (port < 1 || port > 65535) return false;
+            } catch (NumberFormatException ex) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     private static boolean allowed(Rule r, String matched) {
         if (r.allow().isEmpty()) return false;
         String m = matched.toLowerCase(Locale.ROOT).replaceAll("\\s+", "");
@@ -642,7 +669,11 @@ final class Filters {
                     if (dry && trace != null) trace.add("Regla omitida por presupuesto de CPU: " + r.id());
                     return new Verdict(true, cur, plugin.settings().msg(p, "filter-regex-budget"));
                 }
-                spans.removeIf(sp -> allowed(r, v.substring(sp[0], sp[1])));
+                spans.removeIf(sp -> {
+                    String matched = v.substring(sp[0], sp[1]);
+                    return allowed(r, matched)
+                            || (r.module().equals("advertisement") && r.id().equals("ip") && !validIpv4Endpoint(matched));
+                });
                 if (spans.isEmpty()) continue;
                 String content = v.substring(spans.get(0)[0], spans.get(0)[1]);
                 Act act = r.act() == Act.REPLACE && r.view() == View.ADS ? Act.BLOCK : r.act();
