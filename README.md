@@ -22,7 +22,7 @@ usa el resto como consulta.
 9. [Cosas interactivas del chat: [item], @menciones, emojis y placeholders propios](#9-cosas-interactivas-del-chat)
 10. [Moderación y filtros](#10-moderación-y-filtros)
 11. [Anuncios automáticos](#11-anuncios-automáticos)
-12. [MOTD: mensajes de entrada y despedida (con cabeza, imagen o GIF)](#12-bienvenidas-y-despedidas)
+12. [MOTD: mensajes de entrada y despedida (con cabeza, imagen o GIF)](#12-motd-mensajes-de-entrada-y-despedida)
 13. [Menús: cómo editarlos y crear los tuyos](#13-menús)
 14. [Minijuegos del chat](#14-minijuegos-del-chat)
 15. [El Arcade (juegos dentro de un menú)](#15-el-arcade)
@@ -573,7 +573,7 @@ Cada jugador puede silenciar una categoría con `/sourcechat notify <categoría>
 
 ---
 
-## 12. Bienvenidas y despedidas
+## 12. MOTD: mensajes de entrada y despedida
 
 Cada archivo de `motd/` es un **perfil**. Se usa el de **mayor `priority`** cuyo `permission` tenga el jugador. Vienen tres:
 
@@ -661,7 +661,7 @@ join:
 - Los demás solo ven la **línea corta pública**: `join.messages` (entró), `join.first-messages` (primera vez) y `quit.messages` (salió). Mantén `first-messages` en **una** línea.
 - `image.show-to: everyone` hace que **todo el servidor** vea el bloque de imagen cada vez que alguien entra: ruidoso, no recomendado. De fábrica ahora es `self`. *Si ya tenías `motd/default.yml` de una versión anterior, cámbialo a mano a `show-to: self`: el plugin no pisa tus archivos.*
 - `motd.log-to-console: false` en `config.yml` evita que las líneas de entrada/salida se escriban en la consola.
-- **MOTD ≠ bienvenida.** El *MOTD* es el texto de dos líneas que sale bajo el nombre del servidor en la **lista de multijugador**, antes de entrar (`motd.yml`). La *bienvenida* es lo que ves **al entrar** (con tu cabeza, comandos, web...; archivos de `motd/`). Son cosas distintas: ver 12.6.
+- **El MOTD de SourceChat es el mensaje que ves al entrar**. No modifica el nombre ni la descripción del servidor en el listado multijugador; eso se configura en `server.properties`.
 
 ### 12.5 Mensajes de muerte editables (`deaths.yml`)
 
@@ -670,22 +670,9 @@ Cada causa de muerte tiene uno o varios textos (se elige uno al azar): `player` 
 - `enabled: false` deja los mensajes de Minecraft; `hide-messages: true` oculta todos; `disabled-worlds: [mundo]` excluye mundos.
 - Si una causa no está en la lista se usa `default`.
 
-### 12.6 El MOTD (lista de servidores)
+### 12.6 MOTD de la lista multijugador
 
-Es el mensaje de **2 líneas** que aparece bajo el nombre de tu servidor en el menú de multijugador de Minecraft, *antes* de entrar. No se escribe en el chat ni en la consola. Se configura en `motd.yml`:
-
-```yaml
-enabled: true            # false = se usa el MOTD de server.properties
-mode: random             # random = uno al azar · rotate = cambia con el tiempo (rotate-seconds)
-max-players: 0           # 0 = no tocar el máximo mostrado
-motds:
-  - - "<gradient:#8B5CF6:#22D3EE><bold>Mi Servidor</bold></gradient> <dark_gray>» <gray>Survival"
-    - "<gray>Hay <white><online></white> jugadores · <green>¡Entra ya!"
-```
-
-Variables: `<online>` y `<max>`. Cada elemento de `motds` es un MOTD de 1 o 2 líneas.
-
-**¿Dónde pongo la información que se ve al entrar (comandos, web, reglas)?** En la **bienvenida**: `motd/default.yml` → `join.private` (texto) y `join.image.text` (texto junto a tu cabeza/imagen). Si quieres que el jugador pueda volver a verla cuando quiera, el comando `/info` (`commands/info.yml`) muestra un bloque igual bajo demanda.
+SourceChat ya no modifica el mensaje que aparece antes de entrar al servidor. El texto del listado multijugador se configura fuera de este plugin, en `server.properties` mediante la propiedad `motd`. SourceChat se ocupa únicamente del MOTD de entrada descrito en esta sección.
 
 ### 12.7 Comandos propios: `/discord`, `/ayuda` con libro, `/web`... sin programar
 
@@ -1386,7 +1373,7 @@ Asígnalos con tu plugin de permisos (LuckPerms, por ejemplo). Los que dicen "to
 | `sourcechat.nick.others` · `.nick.bypass` | OP | Apodo de otros · saltarse límites |
 | `sourcechat.format.admin` | OP | Formato de chat de admin |
 | `sourcechat.format.vip` | nadie | Formato VIP (`formats/vip.yml`) |
-| `sourcechat.welcome.vip` · `.welcome.staff` | nadie | Perfiles MOTD |
+| `sourcechat.motd.vip` · `sourcechat.motd.staff` | nadie | Perfiles MOTD |
 | `sourcechat.arcade` | todos | Arcade |
 | `sourcechat.games.start` | OP | Lanzar juegos desde el Games Hub |
 | `sourcechat.games.vote` | todos | Votar juegos |
