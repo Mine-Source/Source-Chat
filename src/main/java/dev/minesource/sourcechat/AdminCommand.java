@@ -292,6 +292,7 @@ final class AdminCommand implements TabExecutor {
     /** /sourcechat refresh [jugador|all]: vuelve a leer apodo y cosméticos (lo usa SourceCosmetics al equipar algo). */
     private void refresh(CommandSender s, String[] a) {
         if (a.length < 2 || a[1].equalsIgnoreCase("all")) {
+            Cosmo.refreshAll();
             plugin.names().applyAll();
         } else {
             Player t = Bukkit.getPlayerExact(a[1]);
@@ -299,6 +300,7 @@ final class AdminCommand implements TabExecutor {
                 s.sendMessage(plugin.settings().msg(s, "player-not-found"));
                 return;
             }
+            Cosmo.refresh(t);
             plugin.names().apply(t);
         }
         if (s instanceof Player) s.sendMessage(plugin.settings().msg(s, "refresh-done"));
