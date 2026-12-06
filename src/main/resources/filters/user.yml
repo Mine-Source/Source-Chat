@@ -13,6 +13,10 @@ similarity:
   window-seconds: 30
   keep: 4               # cuántos mensajes recientes se comparan
   min-length: 5
+alternating:
+  enabled: true
+  min-cycles: 2             # A-B-A-B / A-B-C-A-B-C
+  max-pattern-length: 3     # periodos de 2 o 3 mensajes
 rate:
   max-messages: 6       # límite de mensajes por intervalo
   interval-seconds: 8
