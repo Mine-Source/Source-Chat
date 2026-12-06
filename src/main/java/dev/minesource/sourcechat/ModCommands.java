@@ -251,6 +251,11 @@ final class ModCommands implements TabExecutor {
                 s.sendMessage(st.msg(s, s instanceof Player ? "no-permission" : "only-players"));
                 return;
             }
+            Filters filters = plugin.filters();
+            if (filters == null || !filters.contentSpyEnabled()) {
+                cp.sendMessage(st.msg(cp, "spy-content-disabled"));
+                return;
+            }
             boolean off = plugin.state().contentSpies.remove(cp.getUniqueId());
             if (!off) plugin.state().contentSpies.add(cp.getUniqueId());
             cp.sendMessage(st.msg(cp, off ? "spyc-content-off" : "spyc-content-on"));
