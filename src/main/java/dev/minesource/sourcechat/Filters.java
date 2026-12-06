@@ -343,7 +343,8 @@ final class Filters {
             }
             case "offense" -> {
                 Set<String> offensiveWords = new LinkedHashSet<>();
-                for (String language : safeStrings(y.getStringList("languages"))) {
+                List<String> selectedLanguages = y.contains("languages") ? y.getStringList("languages") : List.of("es", "en");
+                for (String language : safeStrings(selectedLanguages)) {
                     String code = language.toLowerCase(Locale.ROOT);
                     if (!code.matches("[a-z]{2}")) {
                         plugin.getLogger().warning(file + " · código de idioma inválido: " + language);
