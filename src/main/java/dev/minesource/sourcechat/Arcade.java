@@ -199,6 +199,7 @@ final class Arcade {
         long want = Math.round(reward(id) * Math.max(0, factor) * gm.boosterMult(pr));
         long coins = Math.min(want, capLeft(p));
         long paid = gm.reward(p, coins, points, "arcade:" + id);
+        gm.recordChallengeWin(p);
         if (paid > 0) {
             if (pr.arcadeDay != today()) {
                 pr.arcadeDay = today();
