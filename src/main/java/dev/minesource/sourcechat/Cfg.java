@@ -109,7 +109,14 @@ final class Cfg {
                 plugin.getLogger().warning("Se omite el perfil antiguo con nombre inválido: " + file.getName());
                 continue;
             }
-            YamlConfiguration old = YamlConfiguration.loadConfiguration(file);
+            YamlConfiguration old = new YamlConfiguration();
+            try {
+                old.load(file);
+            } catch (IOException | InvalidConfigurationException ex) {
+                plugin.getLogger().warning("No se pudo migrar " + directory + "/" + file.getName()
+                        + " porque su YAML está dañado. El archivo original se conserva: " + ex.getMessage());
+                continue;
+            }
             String joinBase = "joinquit.profiles." + id;
             String motdBase = "motd.profiles." + id;
 
