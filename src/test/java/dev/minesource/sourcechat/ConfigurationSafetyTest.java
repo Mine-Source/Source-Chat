@@ -1,0 +1,43 @@
+package dev.minesource.sourcechat;
+
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.junit.jupiter.api.Test;
+
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class ConfigurationSafetyTest {
+
+    @Test
+    void securityConfigContainsValidInheritedCommandGroupsAndPrivacyDefaults() throws Exception {
+        try (InputStream stream = getClass().getResourceAsStream("/filters/security.yml")) {
+            assertNotNull(stream, "security.yml must be packaged");
+            YamlConfiguration config = YamlConfiguration.loadConfiguration(
+                    new InputStreamReader(stream, StandardCharsets.UTF_8));
+
+            assertTrue(config.getBoolean("content-spy.enabled") == false,
+                    "content SocialSpy must remain opt-in by default");
+            assertTrue(config.getInt("regex-budget.base-operations") >= 10_000);
+
+            assertEquals("default", config.getString("command-groups.default.inherits"));
+            assertEquals("vip", config.getString("command-groups.staff.inherits"));
+            assertEquals("sourcechat.commands.vip", config.getString("command-groups.vip.permission"));
+            assertTrue(config.getStringList("command-groups.staff.unblocked-commands").contains("plugins"));
+        }
+    }
+
+    @Test
+    void userConfigDefinesBoundedAntiSpamSeverityWeights() throws Exception {
+        try (InputStream stream = getClass().getResourceAsStream("/filters/user.yml")) {
+            assertNotNull(stream, "user.yml must be packaged");
+            YamlConfiguration config = YamlConfiguration.loadConfiguration(
+                    new InputStreamReader(stream, StandardCharsets.UTF_8));
+
+            assertEquals(2.0, config.getDouble("points-by-rule.alternating"), 0.0001);
+            assertEquals(2.0, config.getDouble("points-by-rule.command-spam"), 0.0001);
+        }
+    }
+}
