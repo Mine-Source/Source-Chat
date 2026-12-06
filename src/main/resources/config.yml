@@ -414,7 +414,6 @@ nick:
 # ── Minijuegos ────────────────────────────────────────────────────────
 # Todos los ajustes de los minijuegos están en sus propios archivos, explicados paso a paso:
 #   chatgames/games.yml    juegos del chat: frecuencia, tiempos, recompensas, dificultades, retos y cada juego
-#   chatgames/arcade.yml   Arcade (juegos en menú): premios, apuestas, iconos y dificultad
 #   chatgames/*.yml        palabras, trivia, acertijos, frases y lista de compras
 # (Si venías de una versión anterior y aún tienes un bloque "games:" aquí, solo se usa para lo que falte en games.yml.)
 
