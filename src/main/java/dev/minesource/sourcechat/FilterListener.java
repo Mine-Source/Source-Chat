@@ -122,8 +122,8 @@ final class FilterListener implements Listener {
             return;
         }
         if (e.getSender() instanceof Player p && buf.startsWith("/") && buf.indexOf(' ') < 0
-                && filters.hideBlockedTabCompletions() && filters.blockedCommandName(buf)
-                && !p.hasPermission("sourcechat.bypass.commands")) {
+                && filters.hideTabCommandName(buf)
+                && !p.hasPermission("sourcechat.bypass.tab")) {
             e.setCompletions(List.of());
         }
     }
