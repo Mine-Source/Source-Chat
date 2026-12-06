@@ -125,17 +125,17 @@ final class ProfileStore {
                 }
                 p.lang = c.getString("lang");
                 p.nick = c.getString("nick");
-                p.coins = c.getLong("coins", 0L);
-                p.wins = c.getInt("wins", 0);
-                p.points = c.getLong("points", 0L);
-                p.streak = c.getInt("streak", 0);
-                p.bestStreak = c.getInt("best-streak", 0);
+                p.coins = Math.max(0L, c.getLong("coins", 0L));
+                p.wins = Math.max(0, c.getInt("wins", 0));
+                p.points = Math.max(0L, c.getLong("points", 0L));
+                p.streak = Math.max(0, c.getInt("streak", 0));
+                p.bestStreak = Math.max(0, c.getInt("best-streak", 0));
                 p.lastWin = c.getLong("last-win", 0L);
                 p.dailyKey = c.getString("daily.key", "");
-                p.dailyWins = c.getInt("daily.wins", 0);
+                p.dailyWins = Math.max(0, c.getInt("daily.wins", 0));
                 p.dailyClaimed = c.getBoolean("daily.claimed", false);
                 p.weeklyKey = c.getString("weekly.key", "");
-                p.weeklyWins = c.getInt("weekly.wins", 0);
+                p.weeklyWins = Math.max(0, c.getInt("weekly.wins", 0));
                 p.weeklyClaimed = c.getBoolean("weekly.claimed", false);
                 p.boosterMult = Math.max(1.0, Math.min(10.0, c.getDouble("booster.mult", 1.0)));
                 p.boosterUntil = c.getLong("booster.until", 0L);
