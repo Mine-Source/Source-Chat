@@ -72,9 +72,9 @@ chat:
   # Placeholders: <channel> <prefix> <tag> <player> <displayname> <message>
   formats:
     - permission: "sourcechat.format.admin"
-      format: "<channel><prefix><tag><dark_red><bold>ADMIN</bold></dark_red> <hover:show_text:'<gradient:#F43F5E:#F59E0B><bold><player></bold></gradient><newline><gray>Click para escribirle por privado'><click:suggest_command:'/msg <player> '><displayname></click></hover> <dark_gray>›</dark_gray> <white><message>"
+      format: "<channel><prefix><dark_red><bold>ADMIN</bold></dark_red> <hover:show_text:'<gradient:#F43F5E:#F59E0B><bold><player></bold></gradient><newline><gray>Click para escribirle por privado'><click:suggest_command:'/msg <player> '><displayname></click></hover> <tag><dark_gray>›</dark_gray> <white><message>"
     - permission: ""
-      format: "<channel><prefix><tag><hover:show_text:'<gradient:#8B5CF6:#22D3EE><bold><player></bold></gradient><newline><gray>Click para escribirle por privado'><click:suggest_command:'/msg <player> '><gray><displayname></gray></click></hover> <dark_gray>›</dark_gray> <white><message>"
+      format: "<channel><prefix><hover:show_text:'<gradient:#8B5CF6:#22D3EE><bold><player></bold></gradient><newline><gray>Click para escribirle por privado'><click:suggest_command:'/msg <player> '><gray><displayname></gray></click></hover> <tag><dark_gray>›</dark_gray> <white><message>"
 
 channels:
   default: global
@@ -400,7 +400,7 @@ announcements:
 # ── Nombres, apodos y tab ─────────────────────────────────────────────
 namesync:
   tab: true                     # el apodo/color también se ve en el tab (playerListName)
-  tab-format: "<prefix><name>"  # placeholders: <prefix> <tag> <name> <player> (+ PlaceholderAPI); prefix/tag vienen de SourceCosmetics
+  tab-format: "<prefix><name> <tag>"  # placeholders: <prefix> <tag> <name> <player> (+ PlaceholderAPI); prefix/tag vienen de SourceCosmetics
   nametag: false                # prefijo/tag sobre la cabeza con equipos del scoreboard (puede chocar con otros plugins)
 
 nick:
