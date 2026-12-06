@@ -60,6 +60,15 @@ final class Filters {
     private record Threshold(double points, List<String> actions) {
     }
 
+    private record CommandGroup(String id, String permission, int priority, String inherits, String mode,
+                                Set<String> blocked, Set<String> unblocked, Set<String> allowed, Set<String> denied,
+                                Set<String> hidden, Boolean hideBlocked, String message, double points) {
+    }
+
+    private record CommandPolicy(String mode, Set<String> blocked, Set<String> allowed, Set<String> hidden,
+                                 boolean hideBlocked, String message, double points) {
+    }
+
     private static final class PState {
         double points;
         long last;
@@ -91,6 +100,7 @@ final class Filters {
     private volatile Set<String> blockedCommands = Set.of();
     private volatile Set<String> allowedCommands = Set.of();
     private volatile Set<String> hiddenTabCommands = Set.of();
+    private volatile Map<String, CommandGroup> commandGroups = Map.of();
     private volatile String commandMode = "blocklist";
     private volatile boolean hideBlockedTab = true;
     private volatile Set<String> spyIgnore = Set.of();
