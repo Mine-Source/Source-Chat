@@ -333,17 +333,22 @@ final class AdminCommand implements TabExecutor {
         }
         long amount = Long.parseLong(a[3]);
         switch (sub) {
-            case "give" -> plugin.eco().deposit(target, amount);
+            case "give" -> {
+                if (!plugin.eco().deposit(target, amount)) {
+                    s.sendMessage(st.msg(s, "economy-error"));
+                    return;
+                }
+            }
             case "take" -> {
                 long remove = Math.min(amount, plugin.eco().balance(target));
                 if (remove > 0 && !plugin.eco().withdraw(target, remove)) {
-                    s.sendMessage(st.msg(s, "coins-usage"));
+                    s.sendMessage(st.msg(s, "economy-error"));
                     return;
                 }
             }
             case "set" -> {
                 if (!plugin.eco().set(target, amount)) {
-                    s.sendMessage(st.msg(s, "coins-usage"));
+                    s.sendMessage(st.msg(s, "economy-error"));
                     return;
                 }
             }
