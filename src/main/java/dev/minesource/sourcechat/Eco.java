@@ -17,18 +17,28 @@ final class Eco {
     private Object vault;
     private Method has, balance, withdraw, deposit;
     private boolean tried;
+    private boolean invalidProviderLogged;
 
     Eco(SourceChat plugin) {
         this.plugin = plugin;
     }
 
     private String provider() {
-        return plugin.getConfig().getString("economy.provider", "auto").toLowerCase(Locale.ROOT);
+        String value = plugin.getConfig().getString("economy.provider", "auto");
+        value = value == null ? "auto" : value.trim().toLowerCase(Locale.ROOT);
+        if (value.equals("auto") || value.equals("vault") || value.equals("internal")) return value;
+        if (!invalidProviderLogged) {
+            invalidProviderLogged = true;
+            plugin.getLogger().severe("economy.provider inválido ('" + value
+                    + "'). La economía queda bloqueada para evitar mezclar saldos; usa auto, vault o internal.");
+        }
+        return "invalid";
     }
 
     /** Intenta enlazar Vault de forma perezosa (los proveedores se registran después de cargar los plugins). */
     private boolean vault() {
-        if (provider().equals("internal")) return false;
+        String configured = provider();
+        if (configured.equals("internal") || configured.equals("invalid")) return false;
         if (vault != null) return true;
         if (tried && !Bukkit.getPluginManager().isPluginEnabled("Vault")) return false;
         tried = true;
@@ -50,7 +60,10 @@ final class Eco {
 
     String providerName() {
         if (vault()) return "Vault";
-        return provider().equals("vault") ? "Vault (no disponible)" : "internal";
+        String configured = provider();
+        if (configured.equals("vault")) return "Vault (no disponible)";
+        if (configured.equals("invalid")) return "desactivada (configuración inválida)";
+        return "internal";
     }
 
     long balance(OfflinePlayer p) {
@@ -62,7 +75,7 @@ final class Eco {
                 return 0L;
             }
         }
-        if (provider().equals("vault")) return 0L;
+        if (provider().equals("vault") || provider().equals("invalid")) return 0L;
         return plugin.profiles().of(p).coins;
     }
 
@@ -79,7 +92,7 @@ final class Eco {
                 return false;
             }
         }
-        if (provider().equals("vault")) return false;
+        if (provider().equals("vault") || provider().equals("invalid")) return false;
         Profile pr = plugin.profiles().of(p);
         synchronized (pr) {
             if (pr.coins < amount) return false;
