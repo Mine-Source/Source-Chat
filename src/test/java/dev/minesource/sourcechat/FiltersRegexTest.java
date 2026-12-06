@@ -42,6 +42,17 @@ class FiltersRegexTest {
     }
 
     @Test
+    void validatesIpv4AdvertisementEndpointsWithoutFalsePositives() {
+        assertTrue(Filters.validIpv4Endpoint("192.168.1.10"));
+        assertTrue(Filters.validIpv4Endpoint("255.255.255.255:65535"));
+        assertFalse(Filters.validIpv4Endpoint("999.168.1.10"));
+        assertFalse(Filters.validIpv4Endpoint("192.168.1.10:65536"));
+        assertFalse(Filters.validIpv4Endpoint("192.168.1.10:0"));
+        assertFalse(Filters.validIpv4Endpoint("192.168.1"));
+        assertFalse(Filters.validIpv4Endpoint("192.168.1.10:abc"));
+    }
+
+    @Test
     void rejectsNullAndBlankRegexWithoutCrashingConfigurationLoad() {
         AtomicReference<String> warning = new AtomicReference<>();
 
