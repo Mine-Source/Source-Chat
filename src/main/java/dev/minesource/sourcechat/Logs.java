@@ -119,15 +119,18 @@ final class Logs implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onCommand(PlayerCommandPreprocessEvent e) {
-        if (!commands) return;
         String msg = e.getMessage();
         String base = msg.startsWith("/") ? msg.substring(1) : msg;
         String first = base.split("\\s+", 2)[0].toLowerCase(Locale.ROOT);
         int colon = first.indexOf(':');
         String bare = colon >= 0 ? first.substring(colon + 1) : first;
+        // La misma lista excluye contraseñas tanto del archivo como de las alertas de Discord.
         if (excluded.contains(bare) || excluded.contains(first)) return;
         Player p = e.getPlayer();
-        add("commands", p.getWorld().getName() + " | " + p.getName() + " | " + msg);
+        Discord dc = plugin.discord();
+        if (dc != null) dc.event("commands", "**" + p.getName() + "** ejecutó \`"
+                + (msg.length() > 180 ? msg.substring(0, 180) : msg).replace("`", "'") + "\`");
+        if (commands) add("commands", p.getWorld().getName() + " | " + p.getName() + " | " + msg);
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
