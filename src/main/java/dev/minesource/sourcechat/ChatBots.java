@@ -61,7 +61,8 @@ final class ChatBots {
         long now = System.currentTimeMillis();
         for (String id : triggers.getKeys(false)) {
             ConfigurationSection bot = triggers.getConfigurationSection(id);
-            if (bot == null || !bot.getBoolean("enabled", true)) continue;
+            if (bot == null || !bot.getBoolean("enabled", true)
+                    || bot.getStringList("match").isEmpty() || bot.getStringList("response").isEmpty()) continue;
             String permission = bot.getString("permission", "");
             if (!permission.isBlank() && !player.hasPermission(permission)) continue;
             boolean match = false;
