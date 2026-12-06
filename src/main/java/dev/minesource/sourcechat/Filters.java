@@ -113,6 +113,7 @@ final class Filters {
     private final Map<UUID, Deque<Inf>> history = new ConcurrentHashMap<>();
     private final Deque<Inf> recent = new ConcurrentLinkedDeque<>();
     private final Set<String> warned = ConcurrentHashMap.newKeySet();
+    private final Object historyWriteLock = new Object();
     private BukkitTask cleaner;
     private FilterListener listener;
 
@@ -174,24 +175,24 @@ final class Filters {
         hideBlockedTab = sec.getBoolean("hide-blocked-tab-completions", true);
         spyIgnore = lower(sec.getStringList("command-spy.ignore"));
         YamlConfiguration u = ymls.get("user");
-        maxLen = Math.max(16, u.getInt("max-length", 256));
-        symMin = u.getInt("symbols.min-length", 8);
-        symPercent = u.getInt("symbols.percent", 60);
-        simThreshold = u.getDouble("similarity.threshold", 0.85);
-        simWindowMs = u.getInt("similarity.window-seconds", 30) * 1000L;
-        simKeep = Math.max(1, u.getInt("similarity.keep", 4));
-        simMinLen = u.getInt("similarity.min-length", 5);
-        rateMax = Math.max(1, u.getInt("rate.max-messages", 6));
-        rateWindowMs = Math.max(1, u.getInt("rate.interval-seconds", 8)) * 1000L;
-        cmdMax = Math.max(1, u.getInt("commands.max", 8));
-        cmdWindowMs = Math.max(1, u.getInt("commands.interval-seconds", 5)) * 1000L;
-        userPts = u.getDouble("points", 1);
+        maxLen = boundedInt(u.getInt("max-length", 256), 16, 512);
+        symMin = boundedInt(u.getInt("symbols.min-length", 8), 1, 512);
+        symPercent = boundedInt(u.getInt("symbols.percent", 60), 0, 100);
+        simThreshold = boundedDouble(u.getDouble("similarity.threshold", 0.85), 0.85, 0.0, 1.0);
+        simWindowMs = boundedInt(u.getInt("similarity.window-seconds", 30), 1, 3600) * 1000L;
+        simKeep = boundedInt(u.getInt("similarity.keep", 4), 1, 20);
+        simMinLen = boundedInt(u.getInt("similarity.min-length", 5), 1, 512);
+        rateMax = boundedInt(u.getInt("rate.max-messages", 6), 1, 30);
+        rateWindowMs = boundedInt(u.getInt("rate.interval-seconds", 8), 1, 300) * 1000L;
+        cmdMax = boundedInt(u.getInt("commands.max", 8), 1, 30);
+        cmdWindowMs = boundedInt(u.getInt("commands.interval-seconds", 5), 1, 300) * 1000L;
+        userPts = boundedDouble(u.getDouble("points", 1), 1.0, 0.0, 100.0);
         userAlerts = u.getBoolean("alerts", false);
         notifyReplace = ymls.get("offense").getBoolean("notify-replace", true);
 
         YamlConfiguration p = Cfg.load(plugin, "filters/punishments.yml");
         ymls.put("punishments", p);
-        decay = Math.max(0, p.getDouble("decay-per-minute", 1.0));
+        decay = boundedDouble(p.getDouble("decay-per-minute", 1.0), 1.0, 0.0, 1000.0);
         logToFile = p.getBoolean("log-to-file", true);
         historyMax = Math.max(10, Math.min(500, p.getInt("history-size", 100)));
         historyRetentionDays = Math.max(0, Math.min(3650, p.getInt("history-retention-days", 90)));
@@ -200,9 +201,11 @@ final class Filters {
             Object pts = mp.get("points");
             Object acts = mp.get("actions");
             if (!(pts instanceof Number n) || !(acts instanceof List<?> l)) continue;
+            double threshold = n.doubleValue();
+            if (!Double.isFinite(threshold) || threshold <= 0.0) continue;
             List<String> as = new ArrayList<>();
-            for (Object o : l) as.add(String.valueOf(o));
-            th.add(new Threshold(n.doubleValue(), List.copyOf(as)));
+            for (Object o : l) if (o != null && !String.valueOf(o).isBlank()) as.add(String.valueOf(o));
+            if (!as.isEmpty()) th.add(new Threshold(threshold, List.copyOf(as)));
         }
         th.sort((a, b) -> Double.compare(a.points(), b.points()));
         thresholds = List.copyOf(th);
@@ -211,10 +214,23 @@ final class Filters {
         warned.clear();
     }
 
+    private static int boundedInt(int value, int min, int max) {
+        return Math.max(min, Math.min(max, value));
+    }
+
+    private static double boundedDouble(double value, double fallback, double min, double max) {
+        return Double.isFinite(value) ? Math.max(min, Math.min(max, value)) : fallback;
+    }
+
     private static Set<String> lower(List<String> l) {
         Set<String> s = new HashSet<>();
-        for (String x : l) s.add(x.toLowerCase(Locale.ROOT).replaceFirst("^/", ""));
+        for (String x : l) if (x != null && !x.isBlank()) s.add(x.toLowerCase(Locale.ROOT).replaceFirst("^/", ""));
         return Set.copyOf(s);
+    }
+
+    private static List<String> safeStrings(List<String> values) {
+        if (values == null || values.isEmpty()) return List.of();
+        return values.stream().filter(v -> v != null && !v.isBlank()).toList();
     }
 
     private List<Rule> buildRules(String mod, String file, YamlConfiguration y) {
@@ -273,17 +289,19 @@ final class Filters {
                 ConfigurationSection x = sec.getConfigurationSection(id);
                 if (x == null || !x.getBoolean("enabled", true)) continue;
                 String rx = x.getString("regex", "");
-                if (rx.isBlank()) continue;
+                if (rx == null || rx.isBlank()) continue;
                 Pattern pt = Rx.compile(rx, x.getBoolean("ignore-case", true), why ->
                         plugin.getLogger().warning(file + " · regla '" + id + "' descartada: " + why));
                 if (pt == null) continue;
-                Set<String> worlds = new HashSet<>(x.getStringList("worlds"));
+                Set<String> worlds = new HashSet<>(safeStrings(x.getStringList("worlds")));
                 List<String> allow = new ArrayList<>();
-                for (String w : x.getStringList("whitelist")) allow.add(w.toLowerCase(Locale.ROOT));
+                for (String w : safeStrings(x.getStringList("whitelist"))) allow.add(w.toLowerCase(Locale.ROOT));
                 out.add(new Rule(mod, file, id.toLowerCase(Locale.ROOT), pt, parseView(x.getString("view", mod.equals("offense") ? "leet" : "raw")),
-                        parseAct(x.getString("action", "block")), x.getString("replace", ""), x.getDouble("points", 1),
-                        x.getString("message", ""), x.getBoolean("alert", true), x.getStringList("commands"),
-                        Set.copyOf(worlds), x.getString("except-permission", ""), List.copyOf(allow), false));
+                        parseAct(x.getString("action", "block")), java.util.Objects.requireNonNullElse(x.getString("replace", ""), ""),
+                        boundedDouble(x.getDouble("points", 1), 1.0, 0.0, 1000.0),
+                        java.util.Objects.requireNonNullElse(x.getString("message", ""), ""), x.getBoolean("alert", true),
+                        safeStrings(x.getStringList("commands")), Set.copyOf(worlds),
+                        java.util.Objects.requireNonNullElse(x.getString("except-permission", ""), ""), List.copyOf(allow), false));
             }
         }
         return List.copyOf(out);
@@ -299,15 +317,17 @@ final class Filters {
         if (!y.getBoolean(b + "enabled", true)) return null;
         Pattern p = Pattern.compile(regex, Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
         List<String> allow = new ArrayList<>();
-        for (String w : y.getStringList("whitelist")) allow.add(w.toLowerCase(Locale.ROOT));
-        return new Rule(mod, file, id, p, view, parseAct(y.getString(b + "action", act.name())), y.getString(b + "replace", ""),
-                y.getDouble(b + "points", pts), y.getString(b + "message", ""), y.getBoolean(b + "alert", true),
-                y.getStringList(b + "commands"), Set.of(), "", host ? List.copyOf(allow) : List.of(), host);
+        for (String w : safeStrings(y.getStringList("whitelist"))) allow.add(w.toLowerCase(Locale.ROOT));
+        return new Rule(mod, file, id, p, view, parseAct(y.getString(b + "action", act.name())),
+                java.util.Objects.requireNonNullElse(y.getString(b + "replace", ""), ""),
+                boundedDouble(y.getDouble(b + "points", pts), pts, 0.0, 1000.0),
+                java.util.Objects.requireNonNullElse(y.getString(b + "message", ""), ""), y.getBoolean(b + "alert", true),
+                safeStrings(y.getStringList(b + "commands")), Set.of(), "", host ? List.copyOf(allow) : List.of(), host);
     }
 
     private static Act parseAct(String s) {
         try {
-            return Act.valueOf(s.toUpperCase(Locale.ROOT));
+            return Act.valueOf(s == null ? "BLOCK" : s.toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException ex) {
             return Act.BLOCK;
         }
@@ -315,7 +335,7 @@ final class Filters {
 
     private static View parseView(String s) {
         try {
-            return View.valueOf(s.toUpperCase(Locale.ROOT));
+            return View.valueOf(s == null ? "RAW" : s.toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException ex) {
             return View.RAW;
         }
@@ -323,6 +343,7 @@ final class Filters {
 
     /** "idiota" -> i+[\W_]*d+[\W_]*i+... (tolera símbolos entre letras y letras repetidas). */
     private static String wordRegex(String w) {
+        if (w == null) return null;
         String f = fold(w.toLowerCase(Locale.ROOT), false).replaceAll("[^a-z0-9]", "");
         if (f.length() < 3 || f.length() > 30) return null;
         StringBuilder sb = new StringBuilder();
@@ -443,6 +464,10 @@ final class Filters {
         }
 
         static Pattern compile(String rx, boolean ci, java.util.function.Consumer<String> warn) {
+            if (rx == null || rx.isBlank()) {
+                warn.accept("expresión vacía");
+                return null;
+            }
             if (rx.length() > 300) {
                 warn.accept("expresión demasiado larga (máx. 300)");
                 return null;
@@ -860,6 +885,7 @@ final class Filters {
     }
 
     private void saveHistory() {
+        synchronized (historyWriteLock) {
         YamlConfiguration y = new YamlConfiguration();
         for (Map.Entry<UUID, Deque<Inf>> e : history.entrySet()) {
             List<Map<String, Object>> l = new ArrayList<>();
@@ -892,6 +918,7 @@ final class Filters {
             }
         };
         w.run();
+        }
     }
 
     // ------------------------------------------------------------ comandos de staff

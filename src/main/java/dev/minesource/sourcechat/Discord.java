@@ -55,7 +55,7 @@ final class Discord {
         if (!url.isEmpty()) {
             try {
                 URI u = URI.create(url);
-                if (u.getHost() != null && (u.getHost().endsWith("discord.com") || u.getHost().endsWith("discordapp.com")) && "https".equals(u.getScheme())) {
+                if (isDiscordWebhook(u)) {
                     uri = u;
                 } else {
                     plugin.getLogger().warning("discord.webhook-url debe ser una URL https de discord.com; webhook desactivado.");
@@ -148,6 +148,16 @@ final class Discord {
         if (!footer.isEmpty()) sb.append(",\"footer\":{\"text\":").append(quote(cut(footer, 200))).append('}');
         if (thumbnail.startsWith("https://")) sb.append(",\"thumbnail\":{\"url\":").append(quote(thumbnail)).append('}');
         embeds.offer(sb.append('}').toString());
+    }
+
+    static boolean isDiscordWebhook(URI uri) {
+        if (uri == null || !"https".equalsIgnoreCase(uri.getScheme())
+                || uri.getHost() == null || uri.getUserInfo() != null
+                || (uri.getPort() != -1 && uri.getPort() != 443)) return false;
+        String host = uri.getHost().toLowerCase(Locale.ROOT);
+        boolean discordHost = host.equals("discord.com") || host.endsWith(".discord.com")
+                || host.equals("discordapp.com") || host.endsWith(".discordapp.com");
+        return discordHost && uri.getPath() != null && uri.getPath().startsWith("/api/webhooks/");
     }
 
     private static String cut(String s, int max) {

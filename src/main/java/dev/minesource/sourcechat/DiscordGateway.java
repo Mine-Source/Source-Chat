@@ -12,6 +12,8 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.WebSocket;
 import java.time.Duration;
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.CompletionStage;
@@ -48,8 +50,26 @@ final class DiscordGateway implements WebSocket.Listener {
     private volatile long seq = -1;
     private volatile int backoff = 5;
     private ScheduledFuture<?> heartbeat;
-    private final long[] window = new long[5];
-    private int windowIdx;
+    private volatile boolean heartbeatPending;
+    private final SlidingWindowLimiter inboundLimiter = new SlidingWindowLimiter(5, 10_000L);
+
+    static final class SlidingWindowLimiter {
+        private final int maxEvents;
+        private final long windowMillis;
+        private final Deque<Long> events = new ArrayDeque<>();
+
+        SlidingWindowLimiter(int maxEvents, long windowMillis) {
+            this.maxEvents = Math.max(1, maxEvents);
+            this.windowMillis = Math.max(1L, windowMillis);
+        }
+
+        synchronized boolean allow(long now) {
+            while (!events.isEmpty() && now - events.peekFirst() >= windowMillis) events.removeFirst();
+            if (events.size() >= maxEvents) return false;
+            events.addLast(now);
+            return true;
+        }
+    }
 
     DiscordGateway(SourceChat plugin, String token, ConfigurationSection ch) {
         this.plugin = plugin;
@@ -63,6 +83,7 @@ final class DiscordGateway implements WebSocket.Listener {
 
     void stop() {
         stopped = true;
+        if (heartbeat != null) heartbeat.cancel(false);
         WebSocket w = ws;
         if (w != null) w.abort();
         sched.shutdownNow();
@@ -80,6 +101,9 @@ final class DiscordGateway implements WebSocket.Listener {
     private void retry() {
         if (stopped || !reconnecting.compareAndSet(false, true)) return;
         if (heartbeat != null) heartbeat.cancel(false);
+        heartbeat = null;
+        heartbeatPending = false;
+        ws = null;
         int wait = backoff;
         backoff = Math.min(backoff * 2, 120);
         try {
@@ -133,12 +157,15 @@ final class DiscordGateway implements WebSocket.Listener {
             case 10 -> {
                 long interval = o.getAsJsonObject("d").get("heartbeat_interval").getAsLong();
                 if (heartbeat != null) heartbeat.cancel(false);
-                heartbeat = sched.scheduleAtFixedRate(() -> beat(w), interval, interval, TimeUnit.MILLISECONDS);
+                heartbeatPending = false;
+                long initialDelay = java.util.concurrent.ThreadLocalRandom.current().nextLong(Math.max(1L, interval));
+                heartbeat = sched.scheduleAtFixedRate(() -> heartbeatTick(w), initialDelay, interval, TimeUnit.MILLISECONDS);
                 w.sendText("{\"op\":2,\"d\":{\"token\":" + Discord.quote(token) + ",\"intents\":" + INTENTS
                         + ",\"properties\":{\"os\":\"linux\",\"browser\":\"sourcechat\",\"device\":\"sourcechat\"}}}", true);
             }
             case 1 -> beat(w);
             case 7, 9 -> w.sendClose(4000, "reconnect");
+            case 11 -> heartbeatPending = false;
             case 0 -> {
                 String t = o.get("t").getAsString();
                 if (t.equals("READY")) {
@@ -153,7 +180,19 @@ final class DiscordGateway implements WebSocket.Listener {
         }
     }
 
+    private void heartbeatTick(WebSocket w) {
+        if (stopped || (ws != null && ws != w)) return;
+        if (heartbeatPending) {
+            retry();
+            w.abort();
+            return;
+        }
+        heartbeatPending = true;
+        beat(w);
+    }
+
     private void beat(WebSocket w) {
+        heartbeatPending = true;
         w.sendText("{\"op\":1,\"d\":" + (seq < 0 ? "null" : String.valueOf(seq)) + "}", true);
     }
 
@@ -172,11 +211,8 @@ final class DiscordGateway implements WebSocket.Listener {
             JsonObject ra = ref.getAsJsonObject("author");
             if (ra != null) reply = clean(!str(ra, "global_name").isEmpty() ? str(ra, "global_name") : str(ra, "username"), 32);
         }
-        // límite global: 5 mensajes cada 10 s
-        long now = System.currentTimeMillis();
-        if (now - window[windowIdx] < 10_000) return;
-        window[windowIdx] = now;
-        windowIdx = (windowIdx + 1) % window.length;
+        // Límite global real de ventana deslizante: hasta 5 mensajes en cualquier periodo de 10 s.
+        if (!inboundLimiter.allow(System.currentTimeMillis())) return;
 
         final String fReply = reply;
         Bukkit.getScheduler().runTask(plugin, () -> {

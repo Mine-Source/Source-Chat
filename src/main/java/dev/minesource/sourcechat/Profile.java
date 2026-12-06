@@ -74,7 +74,13 @@ final class Profile {
 
     boolean isDefault() {
         return mentions && sounds && messages && chat && ignored.isEmpty() && channel == null && !muted()
-                && lang == null && nick == null && coins == 0 && wins == 0 && points == 0 && bestStreak == 0 && boosterUntil <= System.currentTimeMillis() && owned.isEmpty() && equipped.isEmpty() && annOff.isEmpty() && !hasChannelMutes() && !hasArcade();
+                && lang == null && nick == null && coins == 0 && wins == 0 && points == 0
+                && streak == 0 && bestStreak == 0 && lastWin == 0
+                && dailyKey.isEmpty() && dailyWins == 0 && !dailyClaimed
+                && weeklyKey.isEmpty() && weeklyWins == 0 && !weeklyClaimed
+                && boosterUntil <= System.currentTimeMillis()
+                && owned.isEmpty() && equipped.isEmpty() && annOff.isEmpty()
+                && !hasChannelMutes() && !hasArcade();
     }
 
     private boolean hasArcade() {

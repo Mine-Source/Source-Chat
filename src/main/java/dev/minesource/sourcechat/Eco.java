@@ -17,18 +17,33 @@ final class Eco {
     private Object vault;
     private Method has, balance, withdraw, deposit;
     private boolean tried;
+    private boolean invalidProviderLogged;
 
     Eco(SourceChat plugin) {
         this.plugin = plugin;
     }
 
+    static String normalizeProvider(String raw) {
+        String value = raw == null ? "auto" : raw.trim().toLowerCase(Locale.ROOT);
+        return value.equals("auto") || value.equals("vault") || value.equals("internal") ? value : "invalid";
+    }
+
     private String provider() {
-        return plugin.getConfig().getString("economy.provider", "auto").toLowerCase(Locale.ROOT);
+        String raw = plugin.getConfig().getString("economy.provider", "auto");
+        String value = normalizeProvider(raw);
+        if (!value.equals("invalid")) return value;
+        if (!invalidProviderLogged) {
+            invalidProviderLogged = true;
+            plugin.getLogger().severe("economy.provider inválido ('" + raw
+                    + "'). La economía queda bloqueada para evitar mezclar saldos; usa auto, vault o internal.");
+        }
+        return value;
     }
 
     /** Intenta enlazar Vault de forma perezosa (los proveedores se registran después de cargar los plugins). */
     private boolean vault() {
-        if (provider().equals("internal")) return false;
+        String configured = provider();
+        if (configured.equals("internal") || configured.equals("invalid")) return false;
         if (vault != null) return true;
         if (tried && !Bukkit.getPluginManager().isPluginEnabled("Vault")) return false;
         tried = true;
@@ -50,7 +65,10 @@ final class Eco {
 
     String providerName() {
         if (vault()) return "Vault";
-        return provider().equals("vault") ? "Vault (no disponible)" : "internal";
+        String configured = provider();
+        if (configured.equals("vault")) return "Vault (no disponible)";
+        if (configured.equals("invalid")) return "desactivada (configuración inválida)";
+        return "internal";
     }
 
     long balance(OfflinePlayer p) {
@@ -62,7 +80,7 @@ final class Eco {
                 return 0L;
             }
         }
-        if (provider().equals("vault")) return 0L;
+        if (provider().equals("vault") || provider().equals("invalid")) return 0L;
         return plugin.profiles().of(p).coins;
     }
 
@@ -79,7 +97,7 @@ final class Eco {
                 return false;
             }
         }
-        if (provider().equals("vault")) return false;
+        if (provider().equals("vault") || provider().equals("invalid")) return false;
         Profile pr = plugin.profiles().of(p);
         synchronized (pr) {
             if (pr.coins < amount) return false;
@@ -102,7 +120,7 @@ final class Eco {
                 return false;
             }
         }
-        if (provider().equals("vault")) return false;
+        if (provider().equals("vault") || provider().equals("invalid")) return false;
         Profile pr = plugin.profiles().of(p);
         synchronized (pr) {
             // Evita que un depósito válido desborde el saldo interno y lo convierta en negativo.
@@ -136,7 +154,7 @@ final class Eco {
                 return false;
             }
         }
-        if (provider().equals("vault")) return false;
+        if (provider().equals("vault") || provider().equals("invalid")) return false;
         Profile pr = plugin.profiles().of(p);
         synchronized (pr) {
             pr.coins = target;
