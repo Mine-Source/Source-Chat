@@ -23,16 +23,21 @@ final class Eco {
         this.plugin = plugin;
     }
 
+    static String normalizeProvider(String raw) {
+        String value = raw == null ? "auto" : raw.trim().toLowerCase(Locale.ROOT);
+        return value.equals("auto") || value.equals("vault") || value.equals("internal") ? value : "invalid";
+    }
+
     private String provider() {
-        String value = plugin.getConfig().getString("economy.provider", "auto");
-        value = value == null ? "auto" : value.trim().toLowerCase(Locale.ROOT);
-        if (value.equals("auto") || value.equals("vault") || value.equals("internal")) return value;
+        String raw = plugin.getConfig().getString("economy.provider", "auto");
+        String value = normalizeProvider(raw);
+        if (!value.equals("invalid")) return value;
         if (!invalidProviderLogged) {
             invalidProviderLogged = true;
-            plugin.getLogger().severe("economy.provider inválido ('" + value
+            plugin.getLogger().severe("economy.provider inválido ('" + raw
                     + "'). La economía queda bloqueada para evitar mezclar saldos; usa auto, vault o internal.");
         }
-        return "invalid";
+        return value;
     }
 
     /** Intenta enlazar Vault de forma perezosa (los proveedores se registran después de cargar los plugins). */
