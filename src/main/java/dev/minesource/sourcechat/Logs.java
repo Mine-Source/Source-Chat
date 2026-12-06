@@ -37,6 +37,8 @@ final class Logs implements Listener {
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm:ss");
     private static final PlainTextComponentSerializer PLAIN = PlainTextComponentSerializer.plainText();
     private static final Set<String> KINDS = Set.of("chat", "commands", "signs");
+    private static final Set<String> SENSITIVE_COMMANDS = Set.of("login", "l", "register", "reg",
+            "changepassword", "passwd", "unregister", "2fa");
 
     private record Line(String kind, String date, String text) {
     }
@@ -74,6 +76,7 @@ final class Logs implements Listener {
             if (t.startsWith("/")) t = t.substring(1);
             if (!t.isEmpty()) ex.add(t);
         }
+        ex.addAll(SENSITIVE_COMMANDS); // nunca enviar credenciales a archivos ni a Discord, aunque se edite la lista YAML
         excluded = Set.copyOf(ex);
         if (!on) {
             stop();
