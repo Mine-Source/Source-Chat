@@ -76,7 +76,11 @@ final class Discord {
         } catch (NumberFormatException ex) {
             color = 0x8B5CF6;
         }
-        events = c.getStringList("discord.events").stream().map(s -> s.toLowerCase(Locale.ROOT)).collect(Collectors.toSet());
+        Set<String> configuredEvents = new java.util.HashSet<>(c.getStringList("discord.events").stream()
+                .map(s -> s.toLowerCase(Locale.ROOT)).collect(Collectors.toSet()));
+        if (c.getBoolean("discord.command-logs.enabled", true)) configuredEvents.add("commands");
+        else configuredEvents.remove("commands");
+        events = Set.copyOf(configuredEvents);
         if (uri != null) task = plugin.getServer().getScheduler().runTaskTimerAsynchronously(plugin, this::drain, 40L, 30L);
 
         if (c.getBoolean("discord.inbound.enabled", false)) {
