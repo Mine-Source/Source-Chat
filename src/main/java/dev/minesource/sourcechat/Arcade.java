@@ -149,6 +149,7 @@ final class Arcade {
         }
         pr.arcadeStake = 0;
         plugin.profiles().touch();
+        plugin.profiles().flush();
         p.sendMessage(plugin.settings().msg(p, "arcade-refund",
                 Placeholder.unparsed("coins", plugin.eco().fmt(pending))));
     }
@@ -932,6 +933,7 @@ final class Arcade {
             Profile pr = plugin.profiles().of(p);
             pr.arcadeStake = bet; // si el servidor cae ahora, se devuelve al volver a entrar
             plugin.profiles().touch();
+            plugin.profiles().flush();
             return true;
         }
 
@@ -941,6 +943,7 @@ final class Arcade {
             if (pr.arcadeStake != 0) {
                 pr.arcadeStake = 0;
                 plugin.profiles().touch();
+                plugin.profiles().flush();
             }
         }
 
@@ -949,6 +952,7 @@ final class Arcade {
             Profile pr = plugin.profiles().of(p);
             pr.arcadeStake = Math.max(0L, amount);
             plugin.profiles().touch();
+            plugin.profiles().flush();
             payoutPending = true;
             plugin.getLogger().severe("Premio Arcade pendiente para " + p.getName() + " (" + amount
                     + "). Se conservará en data.yml para reintentar al volver a entrar.");
