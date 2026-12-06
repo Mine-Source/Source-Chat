@@ -269,6 +269,13 @@ final class ChatListener implements Listener {
         }
         final String text = plain;
 
+        // 4b) Respuestas FAQ: el mensaje se consume y la respuesta se envía en privado.
+        ChatBots bots = plugin.chatBots();
+        if (bots != null && bots.respond(p, text)) {
+            e.setCancelled(true);
+            return;
+        }
+
         // 5) Minijuego activo: validar la respuesta en el hilo principal.
         final GameManager games = plugin.games();
         if (games != null && games.interested(text)) {
