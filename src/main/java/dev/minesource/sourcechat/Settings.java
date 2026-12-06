@@ -277,6 +277,13 @@ final class Settings {
         for (File f : files) {
             var y = Cfg.load(plugin, "formats/" + f.getName());
             String fmt = y.getString("format", "");
+            String migratedFormat = Cfg.tagAfterName(fmt);
+            if (!migratedFormat.equals(fmt)) {
+                y.set("format", migratedFormat);
+                try { y.save(f); }
+                catch (java.io.IOException ex) { plugin.getLogger().warning("No se pudo migrar el formato " + f.getName() + ": " + ex.getMessage()); }
+            }
+            fmt = migratedFormat;
             if (fmt.isBlank()) {
                 plugin.getLogger().warning("formats/" + f.getName() + ": falta la clave 'format'.");
                 continue;

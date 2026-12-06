@@ -10,12 +10,14 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.logging.Level;
 
 /** Carga y migración segura de YAML. Los mapas configurables se migran completos, nunca clave por clave. */
 final class Cfg {
-    static final int VERSION = 11;
+    static final int VERSION = 12;
     private static final Set<String> USER_MAPS = Set.of(
             "channels.list", "custom-placeholders", "emojis", "games.trivia", "chat.formats",
             "world-chat.groups", "joinquit.profiles", "motd.profiles");
@@ -90,6 +92,19 @@ final class Cfg {
             if (!mapKey) config.set(key, defaults.get(key));
         }
 
+        // SourceCosmetics ahora renderiza el tag después del nombre. Migra los formatos
+        // predeterminados/anteriores que tenían el tag delante y añade el tag al formato TAB.
+        String tabFormat = config.getString("namesync.tab-format", "");
+        if ("<prefix><name>".equals(tabFormat)) config.set("namesync.tab-format", "<prefix><name> <tag>");
+        List<Map<?, ?>> chatFormats = config.getMapList("chat.formats");
+        for (int i = 0; i < chatFormats.size(); i++) {
+            Object raw = chatFormats.get(i).get("format");
+            if (raw instanceof String format) {
+                String migrated = tagAfterName(format);
+                if (!migrated.equals(format)) config.set("chat.formats." + i + ".format", migrated);
+            }
+        }
+
         importLegacyProfiles(plugin, config, "joinquit");
         importLegacyProfiles(plugin, config, "motd");
 
@@ -97,6 +112,20 @@ final class Cfg {
         plugin.saveConfig();
         plugin.getLogger().info("config.yml actualizado a la versión " + VERSION
                 + "; los perfiles Join/Quit y MOTD antiguos se copiaron al archivo principal. Las carpetas anteriores se conservaron como respaldo.");
+    }
+
+    /** Reordena solo formatos que usan el contrato antiguo prefix + tag + nombre. */
+    static String tagAfterName(String format) {
+        if (format == null || !format.contains("<prefix><tag>")) return format == null ? "" : format;
+        String migrated = format.replace("<prefix><tag>", "<prefix>");
+        if (migrated.contains("</click></hover> <dark_gray>›")) {
+            migrated = migrated.replace("</click></hover> <dark_gray>›", "</click></hover> <tag><dark_gray>›");
+        } else if (migrated.contains("</hover> <dark_gray>›")) {
+            migrated = migrated.replace("</hover> <dark_gray>›", "</hover> <tag><dark_gray>›");
+        } else if (migrated.contains("</hover> <gray>›")) {
+            migrated = migrated.replace("</hover> <gray>›", "</hover> <tag><gray>›");
+        }
+        return migrated;
     }
 
     private static void importLegacyProfiles(SourceChat plugin, FileConfiguration config, String directory) {

@@ -2,7 +2,7 @@ name: Build & Release
 
 on:
   push:
-    branches: [main, master]
+    branches: [main, master, "feature/**"]
     tags: ['v*']
   pull_request:
     branches: [main, master]
@@ -34,7 +34,7 @@ jobs:
           if-no-files-found: error
 
       - name: Publish release
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/'))
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('build-{0}', github.run_number) }}
