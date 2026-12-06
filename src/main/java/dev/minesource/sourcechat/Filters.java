@@ -434,11 +434,11 @@ final class Filters {
     /** "idiota" -> i+[\W_]*d+[\W_]*i+... (tolera símbolos entre letras y letras repetidas). */
     static String wordRegex(String w) {
         if (w == null) return null;
-        String f = fold(w.toLowerCase(Locale.ROOT), false).replaceAll("[^\\\\p{L}\\\\p{N}]", "");
+        String f = fold(w.toLowerCase(Locale.ROOT), false).replaceAll("[^\\p{L}\\p{N}]", "");
         if (f.length() < 3 || f.length() > 30) return null;
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < f.length(); i++) {
-            if (i > 0) sb.append("[\\W_]{0,3}");
+            if (i > 0) sb.append("[^\\p{L}\\p{N}]{0,3}");
             sb.append(f.charAt(i)).append('+');
         }
         return sb.toString();
