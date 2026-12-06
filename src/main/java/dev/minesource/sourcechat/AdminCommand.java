@@ -89,8 +89,8 @@ final class AdminCommand implements TabExecutor {
                 if (plugin.games() == null) s.sendMessage(st.msg(s, "module-disabled"));
                 else plugin.games().command(s, Arrays.copyOfRange(a, 1, a.length));
             }
-            case "welcome" -> {
-                if (admin(s)) welcome(s, a);
+            case "motd", "welcome" -> {
+                if (admin(s)) motd(s, a);
             }
             case "menus" -> {
                 if (admin(s)) menusList(s);
@@ -131,17 +131,17 @@ final class AdminCommand implements TabExecutor {
 
     // ---------------------------------------------------------------- bienvenida y menús
 
-    /** /sourcechat welcome list | preview [perfil]: lista los perfiles de bienvenida o muestra uno solo a quien lo ejecuta. */
-    private void welcome(CommandSender s, String[] a) {
+    /** /sourcechat motd list | preview [perfil]: lista los perfiles de bienvenida o muestra uno solo a quien lo ejecuta. */
+    private void motd(CommandSender s, String[] a) {
         Settings st = plugin.settings();
-        Welcome w = plugin.welcome();
+        Motd w = plugin.motd();
         if (w == null) {
             s.sendMessage(st.msg(s, "module-disabled"));
             return;
         }
         String sub = a.length > 1 ? a[1].toLowerCase(Locale.ROOT) : "";
         if (sub.equals("list")) {
-            s.sendMessage(st.msg(s, "welcome-list", Placeholder.unparsed("list", String.join(", ", w.ids()))));
+            s.sendMessage(st.msg(s, "motd-list", Placeholder.unparsed("list", String.join(", ", w.ids()))));
         } else if (sub.equals("preview")) {
             if (!(s instanceof Player p)) {
                 s.sendMessage(st.msg(s, "only-players"));
@@ -149,10 +149,10 @@ final class AdminCommand implements TabExecutor {
             }
             String id = a.length > 2 ? a[2] : null;
             if (!w.preview(p, id)) {
-                s.sendMessage(st.msg(s, "welcome-unknown", Placeholder.unparsed("id", id == null ? "-" : Styler.plain(id, 30))));
+                s.sendMessage(st.msg(s, "motd-unknown", Placeholder.unparsed("id", id == null ? "-" : Styler.plain(id, 30))));
             }
         } else {
-            s.sendMessage(st.msg(s, "usage-welcome"));
+            s.sendMessage(st.msg(s, "usage-motd"));
         }
     }
 
@@ -387,7 +387,7 @@ final class AdminCommand implements TabExecutor {
             if (s.hasPermission("sourcechat.mod")) out.add("admin");
             if (s.hasPermission("sourcechat.delete")) out.add("delmsg");
             if (s.hasPermission("sourcechat.logs")) out.addAll(List.of("chatlog", "actions"));
-            if (adm) out.addAll(List.of("reload", "module", "refresh", "coins", "info", "game", "welcome", "menus", "check", "book"));
+            if (adm) out.addAll(List.of("reload", "module", "refresh", "coins", "info", "game", "motd", "menus", "check", "book"));
         } else if (a.length == 2 && (a[0].equalsIgnoreCase("chatlog") || a[0].equalsIgnoreCase("actions")
                 || a[0].equalsIgnoreCase("delmsg")) && s.hasPermission("sourcechat.logs")) {
             for (Player p : Bukkit.getOnlinePlayers()) out.add(p.getName());
@@ -410,9 +410,9 @@ final class AdminCommand implements TabExecutor {
             } else if (sub.equals("coins")) {
                 if (a.length == 2) out.addAll(List.of("give", "take", "set", "balance"));
                 else if (a.length == 3) for (Player p : Bukkit.getOnlinePlayers()) out.add(p.getName());
-            } else if (sub.equals("welcome")) {
+            } else if (sub.equals("motd")) {
                 if (a.length == 2) out.addAll(List.of("list", "preview"));
-                else if (a.length == 3 && a[1].equalsIgnoreCase("preview") && plugin.welcome() != null) out.addAll(plugin.welcome().ids());
+                else if (a.length == 3 && a[1].equalsIgnoreCase("preview") && plugin.motd() != null) out.addAll(plugin.motd().ids());
             } else if (sub.equals("game") && plugin.games() != null) {
                 out.addAll(plugin.games().tab(s, Arrays.copyOfRange(a, 1, a.length)));
             }
