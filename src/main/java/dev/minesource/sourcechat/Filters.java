@@ -62,11 +62,11 @@ final class Filters {
 
     private record CommandGroup(String id, String permission, int priority, String inherits, String mode,
                                 Set<String> blocked, Set<String> unblocked, Set<String> allowed, Set<String> denied,
-                                Set<String> hidden, Boolean hideBlocked, String message, double points) {
+                                Set<String> hidden, Set<String> unhidden, Boolean hideBlocked, String message, double points, List<String> commands, Boolean alert) {
     }
 
     private record CommandPolicy(String mode, Set<String> blocked, Set<String> allowed, Set<String> hidden,
-                                 boolean hideBlocked, String message, double points) {
+                                 boolean hideBlocked, String message, double points, List<String> commands, boolean alert) {
     }
 
     private static final class PState {
@@ -217,9 +217,10 @@ final class Filters {
                         lower(group.getStringList("unblocked-commands")),
                         lower(group.getStringList("allowed-commands")),
                         lower(group.getStringList("denied-commands")),
-                        lower(group.getStringList("hide-tab-commands")), hide,
+                        lower(group.getStringList("hide-tab-commands")), lower(group.getStringList("show-tab-commands")), hide,
                         java.util.Objects.requireNonNullElse(group.getString("message", ""), ""),
-                        boundedDouble(group.getDouble("points", 5.0), 5.0, 0.0, 100.0)));
+                        group.contains("points") ? boundedDouble(group.getDouble("points", 5.0), 5.0, 0.0, 100.0) : -1.0,
+                        safeStrings(group.getStringList("commands")), group.contains("alert") ? group.getBoolean("alert") : null));
             }
         }
         commandGroups = Map.copyOf(groups);
@@ -785,7 +786,9 @@ final class Filters {
         if (enabled("security")) {
             CommandPolicy policy = commandPolicy(p);
             if (commandDenied(policy, bare) && !p.hasPermission("sourcechat.bypass.commands")) {
-                Rule r = synthetic("security", "blocked-command", policy.points(), true);
+                Rule r = new Rule("security", "filters/security.yml", "blocked-command", null, View.RAW,
+                        Act.BLOCK, "", policy.points(), policy.message(), policy.alert(), policy.commands(),
+                        Set.of(), "", List.of(), false);
                 hit(p, r, "/" + bare, "block", false, null);
                 return policy.message().isBlank() ? plugin.settings().msg(p, "filter-cmd-blocked")
                         : Text.MM.deserialize(policy.message());
@@ -870,6 +873,8 @@ final class Filters {
         boolean hide = hideBlockedTab;
         String message = "";
         double pointsValue = 5.0;
+        List<String> commands = List.of();
+        boolean alert = true;
 
         CommandGroup selected = commandGroups.get("default");
         for (CommandGroup candidate : commandGroups.values()) {
@@ -890,7 +895,7 @@ final class Filters {
                     plugin.getLogger().warning("filters/security.yml · ciclo de herencia en command-groups cerca de '" + current.id() + "'; se usa la política global.");
                 }
                 return new CommandPolicy(commandMode, Set.copyOf(blockedCommands), Set.copyOf(allowedCommands),
-                        Set.copyOf(hiddenTabCommands), hideBlockedTab, "", 5.0);
+                        Set.copyOf(hiddenTabCommands), hideBlockedTab, "", 5.0, List.of(), true);
             }
             chain.add(current);
             if (current.inherits().equals("default")) break;
@@ -900,7 +905,7 @@ final class Filters {
                     plugin.getLogger().warning("filters/security.yml · grupo con padre inexistente; se usa la política global.");
                 }
                 return new CommandPolicy(commandMode, Set.copyOf(blockedCommands), Set.copyOf(allowedCommands),
-                        Set.copyOf(hiddenTabCommands), hideBlockedTab, "", 5.0);
+                        Set.copyOf(hiddenTabCommands), hideBlockedTab, "", 5.0, List.of(), true);
             }
         }
         if (current != null && chain.size() == 16 && !current.inherits().equals("default")) {
@@ -917,12 +922,15 @@ final class Filters {
             allowed.addAll(group.allowed());
             allowed.removeAll(group.denied());
             hidden.addAll(group.hidden());
+            hidden.removeAll(group.unhidden());
             if (group.hideBlocked() != null) hide = group.hideBlocked();
             if (!group.message().isBlank()) message = group.message();
-            pointsValue = group.points();
+            if (group.points() >= 0.0) pointsValue = group.points();
+            if (!group.commands().isEmpty()) commands = group.commands();
+            if (group.alert() != null) alert = group.alert();
         }
         return new CommandPolicy(mode, Set.copyOf(blocked), Set.copyOf(allowed), Set.copyOf(hidden),
-                hide, message, pointsValue);
+                hide, message, pointsValue, commands, alert);
     }
 
     private static boolean commandDenied(CommandPolicy policy, String root) {
