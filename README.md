@@ -1064,7 +1064,7 @@ rewards:
 
 - Las monedas se pagan por **Vault** si lo tienes; si no, con las **monedas internas** del plugin (`/coins`).
 - **Racha:** ganar varios juegos seguidos aumenta la recompensa (`streak.bonus-per-win`: +10 % por victoria seguida; tope `max-bonus`; si pasan `window-minutes` sin ganar, vuelve a 1).
-- **Desafíos:** `challenges.daily` y `challenges.weekly` (ej. "gana 3 juegos hoy → 100 monedas"), se cobran solos.
+- **Desafíos diarios y semanales:** se consultan desde Games Hub → Desafíos. La GUI muestra progreso, barra visual, monedas, puntos, estado y cuenta atrás del reinicio. Al completar el objetivo se cobra automáticamente; si el comando de economía no se acepta, el jugador puede reintentar desde el menú. El diario se reinicia cada día y el semanal cada lunes (zona horaria del servidor). Valores de fábrica: 3 victorias → 100 monedas + 5 puntos al día; 15 victorias → 600 monedas + 25 puntos por semana. Se configuran en `chatgames/games.yml` → `challenges`.
 - **Booster:** `/chatgame booster <jugador|all> <multiplicador 1-10> <duración>` (ej. `2 1h`).
 
 ### 14.5 Configurar cada juego (`kinds:`)

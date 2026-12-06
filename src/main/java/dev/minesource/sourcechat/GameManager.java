@@ -25,6 +25,10 @@ import java.util.Set;
 import org.bukkit.scheduler.BukkitTask;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.Duration;
+import java.time.DayOfWeek;
+import java.time.temporal.TemporalAdjusters;
 import java.time.temporal.IsoFields;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -581,16 +585,20 @@ final class GameManager {
     /** Reinicia los desafíos si cambió el día o la semana. */
     private void roll(Profile pr) {
         String d = dayKey(), w = weekKey();
+        boolean changed = false;
         if (!d.equals(pr.dailyKey)) {
             pr.dailyKey = d;
             pr.dailyWins = 0;
             pr.dailyClaimed = false;
+            changed = true;
         }
         if (!w.equals(pr.weeklyKey)) {
             pr.weeklyKey = w;
             pr.weeklyWins = 0;
             pr.weeklyClaimed = false;
+            changed = true;
         }
+        if (changed) plugin.profiles().touch();
     }
 
     Chal chal(Profile pr, boolean weekly) {
@@ -601,10 +609,15 @@ final class GameManager {
                 Math.max(0, cfg.getLong(base + ".coins", weekly ? 600 : 100)), weekly ? pr.weeklyClaimed : pr.dailyClaimed);
     }
 
-    private void claim(Player p, Profile pr, boolean weekly) {
+    /** Intenta cobrar un desafío. También permite reintentar desde la GUI si el comando de economía falló. */
+    boolean claimChallenge(Player p, boolean weekly) {
+        Profile pr = plugin.profiles().of(p);
         Chal c = chal(pr, weekly);
-        if (c.claimed() || c.progress() < c.target()) return;
-        if (c.coins() > 0 && !dispatchPayout(p, c.coins(), weekly ? "challenge:weekly" : "challenge:daily")) return;
+        if (c.claimed() || c.progress() < c.target()) return false;
+        if (c.coins() > 0 && !dispatchPayout(p, c.coins(), weekly ? "challenge:weekly" : "challenge:daily")) {
+            p.sendMessage(plugin.settings().msg(p, "challenge-payout-failed"));
+            return false;
+        }
         if (weekly) pr.weeklyClaimed = true;
         else pr.dailyClaimed = true;
         long pts = Math.max(0, gc.getLong("challenges." + (weekly ? "weekly" : "daily") + ".points", 0));
@@ -613,6 +626,21 @@ final class GameManager {
                 Placeholder.parsed("challenge", plugin.settings().raw(p, weekly ? "challenge-weekly" : "challenge-daily")),
                 Placeholder.unparsed("coins", plugin.eco().fmt(c.coins()))));
         plugin.sounds().play(p, "reward");
+        plugin.profiles().touch();
+        return true;
+    }
+
+    /** Tiempo hasta el próximo reinicio usando la zona horaria del servidor. */
+    long challengeResetMillis(boolean weekly) {
+        LocalDateTime now = LocalDateTime.now();
+        LocalDate reset = weekly
+                ? now.toLocalDate().with(TemporalAdjusters.next(DayOfWeek.MONDAY))
+                : now.toLocalDate().plusDays(1);
+        return Math.max(0, Duration.between(now, reset.atStartOfDay()).toMillis());
+    }
+
+    private void claim(Player p, Profile pr, boolean weekly) {
+        claimChallenge(p, weekly);
     }
 
     double boosterMult(Profile pr) {
