@@ -192,7 +192,7 @@ final class Filters {
 
         YamlConfiguration p = Cfg.load(plugin, "filters/punishments.yml");
         ymls.put("punishments", p);
-        decay = Math.max(0, p.getDouble("decay-per-minute", 1.0));
+        decay = boundedDouble(p.getDouble("decay-per-minute", 1.0), 1.0, 0.0, 1000.0);
         logToFile = p.getBoolean("log-to-file", true);
         historyMax = Math.max(10, Math.min(500, p.getInt("history-size", 100)));
         historyRetentionDays = Math.max(0, Math.min(3650, p.getInt("history-retention-days", 90)));
@@ -201,9 +201,11 @@ final class Filters {
             Object pts = mp.get("points");
             Object acts = mp.get("actions");
             if (!(pts instanceof Number n) || !(acts instanceof List<?> l)) continue;
+            double threshold = n.doubleValue();
+            if (!Double.isFinite(threshold) || threshold <= 0.0) continue;
             List<String> as = new ArrayList<>();
-            for (Object o : l) as.add(String.valueOf(o));
-            th.add(new Threshold(n.doubleValue(), List.copyOf(as)));
+            for (Object o : l) if (o != null && !String.valueOf(o).isBlank()) as.add(String.valueOf(o));
+            if (!as.isEmpty()) th.add(new Threshold(threshold, List.copyOf(as)));
         }
         th.sort((a, b) -> Double.compare(a.points(), b.points()));
         thresholds = List.copyOf(th);
@@ -315,7 +317,7 @@ final class Filters {
         if (!y.getBoolean(b + "enabled", true)) return null;
         Pattern p = Pattern.compile(regex, Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
         List<String> allow = new ArrayList<>();
-        for (String w : y.getStringList("whitelist")) allow.add(w.toLowerCase(Locale.ROOT));
+        for (String w : safeStrings(y.getStringList("whitelist"))) allow.add(w.toLowerCase(Locale.ROOT));
         return new Rule(mod, file, id, p, view, parseAct(y.getString(b + "action", act.name())),
                 java.util.Objects.requireNonNullElse(y.getString(b + "replace", ""), ""),
                 boundedDouble(y.getDouble(b + "points", pts), pts, 0.0, 1000.0),
