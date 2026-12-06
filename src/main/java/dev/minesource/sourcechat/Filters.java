@@ -825,10 +825,7 @@ final class Filters {
 
     /** @return null si el comando puede ejecutarse; si no, el mensaje a mostrar. */
     Component checkCommand(Player p, String message) {
-        String base = message.startsWith("/") ? message.substring(1) : message;
-        String first = base.split("\\s+", 2)[0].toLowerCase(Locale.ROOT);
-        int colon = first.indexOf(':');
-        String bare = colon >= 0 ? first.substring(colon + 1) : first;
+        String bare = commandRoot(message);
         if (enabled("security")) {
             CommandPolicy policy = commandPolicy(p);
             if (commandDenied(policy, bare) && !p.hasPermission("sourcechat.bypass.commands")) {
@@ -891,10 +888,18 @@ final class Filters {
     }
 
     boolean spyIgnored(String message) {
-        String base = message.startsWith("/") ? message.substring(1) : message;
-        String first = base.split("\\s+", 2)[0].toLowerCase(Locale.ROOT);
-        int colon = first.indexOf(':');
-        return spyIgnore.contains(colon >= 0 ? first.substring(colon + 1) : first);
+        return spyIgnore.contains(commandRoot(message));
+    }
+
+    static String commandRoot(String message) {
+        if (message == null || message.isBlank()) return "";
+        String command = message.stripLeading();
+        while (command.startsWith("/")) command = command.substring(1);
+        int end = 0;
+        while (end < command.length() && !Character.isWhitespace(command.charAt(end))) end++;
+        String root = command.substring(0, end).toLowerCase(Locale.ROOT);
+        int namespace = root.lastIndexOf(':');
+        return namespace >= 0 ? root.substring(namespace + 1) : root;
     }
 
     boolean dangerousBuffer(String buffer) {
@@ -903,10 +908,7 @@ final class Filters {
     }
 
     boolean hideTabCommandName(Player player, String buffer) {
-        String first = buffer.startsWith("/") ? buffer.substring(1) : buffer;
-        first = first.split("\\s+", 2)[0].toLowerCase(Locale.ROOT);
-        int colon = first.indexOf(':');
-        String bare = colon >= 0 ? first.substring(colon + 1) : first;
+        String bare = commandRoot(buffer);
         CommandPolicy policy = commandPolicy(player);
         return shouldHideTab(policy.hideBlocked(), commandDenied(policy, bare), policy.hidden(), bare);
     }
