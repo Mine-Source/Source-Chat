@@ -66,18 +66,19 @@ final class Motd {
         return null;
     }
 
-    private Component line(Player p,String raw) {
-        String value = plugin.papi() ? PapiHook.safe(p,raw) : raw;
+    private String resolve(Player p,String raw) { return plugin.papi() ? PapiHook.safe(p,raw) : raw; }
+
+    private Component build(Player p,String raw) {
         TagResolver tags = TagResolver.builder()
                 .resolver(Placeholder.unparsed("player",p.getName()))
                 .resolver(Placeholder.unparsed("online",String.valueOf(Bukkit.getOnlinePlayers().size())))
                 .resolver(Placeholder.component("displayname",plugin.names().name(p,plugin.profiles().of(p)))).build();
-        return Text.MM.deserialize(Text.legacyToMini(value),tags);
+        return Text.MM.deserialize(Text.legacyToMini(resolve(p,raw)),tags);
     }
 
     private Component imageText(Player p,Pics.Spec spec,List<Component> rows) {
         List<Component> lines=new ArrayList<>();
-        for(String raw:spec.text())lines.add(line(p,raw));
+        for(String raw:spec.text())lines.add(build(p,raw));
         return Pics.compose(rows,lines,spec,plugin.getConfig().getDouble("images.pad-ratio",1.5));
     }
 
@@ -100,14 +101,19 @@ final class Motd {
             Pics.Spec spec=profile.image();
             plugin.pics().get(p,spec,rows->{ if(rows!=null&&p.isOnline())p.sendMessage(imageText(p,spec,rows)); });
         }
-        for(String raw:profile.messages())if(raw!=null&&!raw.isBlank())p.sendMessage(line(p,raw));
+        for(String raw:profile.messages())if(raw!=null&&!raw.isBlank())p.sendMessage(build(p,raw));
         if(!profile.title().isEmpty()||!profile.subtitle().isEmpty())
-            Fx.title(p,line(p,profile.title()),line(p,profile.subtitle()),profile.fadeIn(),profile.stay(),profile.fadeOut());
-        if(!profile.actionbar().isEmpty())p.sendActionBar(line(p,profile.actionbar()));
+            if(Fx.animated(profile.title())||Fx.animated(profile.subtitle()))
+                Fx.title(plugin,p,resolve(p,profile.title()),resolve(p,profile.subtitle()),profile.fadeIn(),profile.stay(),profile.fadeOut(),t->build(p,t));
+            else Fx.title(p,build(p,profile.title()),build(p,profile.subtitle()),profile.fadeIn(),profile.stay(),profile.fadeOut());
+        if(!profile.actionbar().isEmpty()) {
+            if(Fx.animated(profile.actionbar())) Fx.actionbar(plugin,p,resolve(p,profile.actionbar()),t->build(p,t));
+            else p.sendActionBar(build(p,profile.actionbar()));
+        }
         if(!profile.toastTitle().isEmpty()&&Toast.enabled(plugin))
-            Toast.send(plugin,p,profile.toastIcon(),profile.toastFrame(),line(p,profile.toastTitle()),line(p,profile.toastDesc()));
+            Toast.send(plugin,p,profile.toastIcon(),profile.toastFrame(),build(p,profile.toastTitle()),build(p,profile.toastDesc()));
         if(!profile.bossText().isEmpty())
-            Fx.bossbar(plugin,p,line(p,profile.bossText()),Fx.color(profile.bossColor(),BossBar.Color.PURPLE),
+            Fx.bossbar(plugin,p,build(p,profile.bossText()),Fx.color(profile.bossColor(),BossBar.Color.PURPLE),
                     Fx.overlay(profile.bossOverlay()),profile.bossSeconds());
         if(!profile.sound().isEmpty())Sounds.raw(p,profile.sound());
         if(!runCommands)return;
