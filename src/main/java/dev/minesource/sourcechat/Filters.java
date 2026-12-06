@@ -1119,9 +1119,11 @@ final class Filters {
             Deque<Inf> d = new ConcurrentLinkedDeque<>();
             for (Map<?, ?> m : s.getMapList(k)) {
                 try {
-                    d.addLast(new Inf(((Number) m.get("t")).longValue(), id, String.valueOf(m.get("p")), String.valueOf(m.get("m")),
-                            String.valueOf(m.get("r")), String.valueOf(m.get("f")), String.valueOf(m.get("c")),
-                            String.valueOf(m.get("a")), ((Number) m.get("x")).doubleValue()));
+                    long time = ((Number) m.get("t")).longValue();
+                    double infractionPoints = ((Number) m.get("x")).doubleValue();
+                    if (time <= 0 || !Double.isFinite(infractionPoints) || infractionPoints < 0.0) continue;
+                    d.addLast(new Inf(time, id, String.valueOf(m.get("p")), String.valueOf(m.get("m")), String.valueOf(m.get("r")),
+                            String.valueOf(m.get("f")), String.valueOf(m.get("c")), String.valueOf(m.get("a")), infractionPoints));
                 } catch (RuntimeException ignored) {
                     // entrada corrupta: se omite
                 }
@@ -1129,6 +1131,28 @@ final class Filters {
             while (d.size() > historyMax) d.pollFirst();
             if (!d.isEmpty()) history.put(id, d);
         }
+        long now = System.currentTimeMillis();
+        pruneHistory(now);
+        for (Map.Entry<UUID, Deque<Inf>> entry : history.entrySet()) {
+            double total = 0.0;
+            for (Inf infraction : entry.getValue()) {
+                total += decayedPoints(infraction.points(), infraction.time(), now, decay);
+            }
+            if (total <= 0.01) continue;
+            PState state = new PState();
+            state.points = total;
+            state.last = now;
+            for (int i = 0; i < thresholds.size(); i++) {
+                if (total >= thresholds.get(i).points()) state.level = i + 1;
+            }
+            points.put(entry.getKey(), state);
+        }
+    }
+
+    static double decayedPoints(double points, long eventTime, long now, double decayPerMinute) {
+        if (!Double.isFinite(points) || points <= 0.0 || !Double.isFinite(decayPerMinute) || decayPerMinute < 0.0) return 0.0;
+        long elapsed = Math.max(0L, now - eventTime);
+        return Math.max(0.0, points - elapsed / 60_000.0 * decayPerMinute);
     }
 
     /** El historial conserva un máximo por jugador y descarta entradas antiguas para no crecer indefinidamente. */
