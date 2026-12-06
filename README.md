@@ -1635,3 +1635,16 @@ Para que sepas qué esperar:
 ---
 
 *Source Chat — por Mine Source.*
+
+
+## Alcance de los minijuegos
+
+SourceChat conserva los juegos que se desarrollan directamente en el chat: retos de respuesta, trivia, acertijos y juegos sociales de grupo como Patata Caliente y Sillas Musicales. El Arcade de inventarios (puzles, memoria, ruleta, tragaperras y blackjack) se ha retirado de los menús y comandos de SourceChat porque funciona como un paquete de minijuegos independiente, no como una función de chat. La recuperación de apuestas/saldos pendientes antiguos se mantiene temporalmente para que una actualización no deje monedas retenidas sin devolver. No se inician nuevas partidas de Arcade desde SourceChat.
+
+## Bots de preguntas frecuentes
+
+El archivo `chat-bots.yml` permite definir respuestas automáticas privadas. Activa `enabled: true` y configura cada entrada de `triggers:` con `match`, `mode` (`exact`, `contains` o `starts-with`), `response`, `permission` opcional y `cooldown-seconds`. Las coincidencias son literales, no expresiones regulares, para mantener un coste predecible. Las respuestas admiten MiniMessage y el placeholder `<player>`. Los bots están apagados de fábrica.
+
+## Protección de comandos
+
+En `filters/security.yml`, `command-mode: blocklist` conserva el comportamiento habitual. Con `command-mode: allowlist`, solo se ejecutan los comandos incluidos en `allowed-commands`; el permiso `sourcechat.bypass.commands` permite al personal autorizado saltarse esta restricción. `hide-blocked-tab-completions: true` oculta también las sugerencias de comandos bloqueados. La lista se compara por nombre base, por lo que también cubre variantes con namespace como `/minecraft:op`.
