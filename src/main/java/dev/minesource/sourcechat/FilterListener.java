@@ -57,12 +57,15 @@ final class FilterListener implements Listener {
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onSign(SignChangeEvent e) {
         Player p = e.getPlayer();
-        if (p.hasPermission("sourcechat.bypass.filter")) return;
         List<Component> lines = e.lines();
+        for (Component line : lines) {
+            String content = PLAIN.serialize(line);
+            if (!content.isBlank()) filters.spyContent("sign", p, content);
+        }
+        if (p.hasPermission("sourcechat.bypass.filter")) return;
         for (int i = 0; i < lines.size(); i++) {
             String t = PLAIN.serialize(lines.get(i));
             if (t.isBlank()) continue;
-            filters.spyContent("sign", p, t);
             Filters.Verdict v = filters.checkContent(p, t);
             if (v.blocked()) {
                 e.setCancelled(true);
@@ -76,18 +79,21 @@ final class FilterListener implements Listener {
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onBook(PlayerEditBookEvent e) {
         Player p = e.getPlayer();
-        if (p.hasPermission("sourcechat.bypass.filter")) return;
         BookMeta meta = e.getNewBookMeta();
         List<Component> pages = meta.pages();
         if (pages.size() > 100) {
             e.setCancelled(true);
             return;
         }
+        for (Component page : pages) {
+            String content = PLAIN.serialize(page);
+            if (!content.isBlank()) filters.spyContent("book", p, content);
+        }
+        if (p.hasPermission("sourcechat.bypass.filter")) return;
         List<Component> out = new ArrayList<>();
         boolean changed = false;
         for (Component page : pages) {
             String t = PLAIN.serialize(page);
-            if (!t.isBlank()) filters.spyContent("book", p, t);
             Filters.Verdict v = t.isBlank() ? null : filters.checkContent(p, t);
             if (v != null && v.blocked()) {
                 e.setCancelled(true);
@@ -109,10 +115,11 @@ final class FilterListener implements Listener {
 
     @EventHandler(priority = EventPriority.LOWEST)
     public void onAnvil(PrepareAnvilEvent e) {
-        if (!(e.getView().getPlayer() instanceof Player p) || p.hasPermission("sourcechat.bypass.filter")) return;
+        if (!(e.getView().getPlayer() instanceof Player p)) return;
         String name = e.getView().getRenameText();
         if (name == null || name.isBlank()) return;
         filters.spyContent("anvil", p, name);
+        if (p.hasPermission("sourcechat.bypass.filter")) return;
         Filters.Verdict v = filters.checkContent(p, name);
         if (v.blocked() || !v.text().equals(name)) e.setResult(null);
     }
