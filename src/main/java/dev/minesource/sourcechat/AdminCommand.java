@@ -318,11 +318,11 @@ final class AdminCommand implements TabExecutor {
             s.sendMessage(st.msg(s, "player-not-found"));
             return;
         }
-        Profile pr = plugin.profiles().get(t.id());
+        org.bukkit.OfflinePlayer target = t.online() != null ? t.online()
+                : plugin.profiles().nameMode() ? Bukkit.getOfflinePlayer(t.name()) : Bukkit.getOfflinePlayer(t.id());
         if (sub.equals("balance")) {
-            long bal = t.online() != null ? plugin.eco().balance(t.online()) : pr.coins;
             s.sendMessage(st.msg(s, "coins-balance-other", Placeholder.unparsed("player", t.name()),
-                    Placeholder.unparsed("coins", plugin.eco().fmt(bal))));
+                    Placeholder.unparsed("coins", plugin.eco().fmt(plugin.eco().balance(target)))));
             return;
         }
         if (a.length < 4 || !a[3].matches("\\d{1,12}")) {
@@ -331,21 +331,18 @@ final class AdminCommand implements TabExecutor {
         }
         long amount = Long.parseLong(a[3]);
         switch (sub) {
-            case "give" -> {
-                if (t.online() != null) plugin.eco().deposit(t.online(), amount);
-                else synchronized (pr) {
-                    pr.coins += amount;
-                }
-            }
+            case "give" -> plugin.eco().deposit(target, amount);
             case "take" -> {
-                if (t.online() != null) plugin.eco().withdraw(t.online(), amount);
-                else synchronized (pr) {
-                    pr.coins = Math.max(0, pr.coins - amount);
+                long remove = Math.min(amount, plugin.eco().balance(target));
+                if (remove > 0 && !plugin.eco().withdraw(target, remove)) {
+                    s.sendMessage(st.msg(s, "coins-usage"));
+                    return;
                 }
             }
             case "set" -> {
-                synchronized (pr) {
-                    pr.coins = amount;
+                if (!plugin.eco().set(target, amount)) {
+                    s.sendMessage(st.msg(s, "coins-usage"));
+                    return;
                 }
             }
             default -> {
@@ -353,7 +350,6 @@ final class AdminCommand implements TabExecutor {
                 return;
             }
         }
-        plugin.profiles().touch();
         s.sendMessage(st.msg(s, "coins-changed", Placeholder.unparsed("player", t.name()),
                 Placeholder.unparsed("coins", plugin.eco().fmt(amount))));
     }
