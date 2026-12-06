@@ -79,47 +79,49 @@ final class Doctor {
             out.add("newbie.minutes es muy alto (" + c.getInt("newbie.minutes", 10) + "): los jugadores nuevos pasarán mucho tiempo sin poder hablar.");
         }
 
-        // MOTD
-        File[] jq = new File(base, "motd").listFiles((d, n) -> n.endsWith(".yml"));
-        if (jq != null) {
-            for (File f : jq) {
-                YamlConfiguration y = new YamlConfiguration();
-                try {
-                    y.load(f);
-                } catch (Exception ex) {
-                    out.add("motd/" + f.getName() + ": YAML inválido (" + firstLine(ex.getMessage()) + ").");
-                    continue;
-                }
-                String where = "motd/" + f.getName();
-                ConfigurationSection img = y.getConfigurationSection("join.image");
-                if (img != null && img.getBoolean("enabled", true)) {
+        // Join/Quit: anuncios públicos y primera entrada.
+        ConfigurationSection joinProfiles = c.getConfigurationSection("joinquit.profiles");
+        if (joinProfiles != null) {
+            for (String id : joinProfiles.getKeys(false)) {
+                ConfigurationSection profile = joinProfiles.getConfigurationSection(id);
+                if (profile == null) continue;
+                String where = "config.yml → joinquit.profiles." + id;
+                if (profile.getStringList("join.first-messages").size() > 1)
+                    out.add(where + ".join.first-messages tiene varias líneas; es un anuncio público, mejor deja una sola.");
+            }
+        }
+
+        // MOTD: bienvenida privada. Ya no se leen perfiles externos en carpetas.
+        ConfigurationSection motdProfiles = c.getConfigurationSection("motd.profiles");
+        if (motdProfiles == null || motdProfiles.getKeys(false).isEmpty()) {
+            if (c.getBoolean("modules.motd", true)) out.add("motd.profiles está vacío: no se mostrará la bienvenida privada.");
+        } else {
+            for (String id : motdProfiles.getKeys(false)) {
+                ConfigurationSection profile = motdProfiles.getConfigurationSection(id);
+                if (profile == null) continue;
+                String where = "config.yml → motd.profiles." + id;
+                ConfigurationSection img = profile.getConfigurationSection("image");
+                if (img != null && img.getBoolean("enabled", false)) {
                     String src = img.getString("source", "player");
                     String val = img.getString("value", "");
-                    if (src.equalsIgnoreCase("file") && (val.isBlank() || !new File(base, "images/" + val).isFile())) {
-                        out.add(where + ": la imagen 'images/" + val + "' no existe: se verá el mensaje sin imagen.");
-                    }
-                    if (src.equalsIgnoreCase("url") && !c.getBoolean("images.allow-urls", false)) {
-                        out.add(where + ": usa source: url pero images.allow-urls está en false.");
-                    }
-                    if (img.getString("show-to", "self").equalsIgnoreCase("everyone")) {
-                        out.add(where + ": image.show-to: everyone hace que TODO el servidor vea el bloque de imagen cada vez que alguien entra.");
+                    if (src.equalsIgnoreCase("file") && (val.isBlank() || !new File(base, "images/" + val).isFile()))
+                        out.add(where + ".image: no existe images/" + val + "; se mostrará el texto sin imagen.");
+                    if (src.equalsIgnoreCase("url") && !c.getBoolean("images.allow-urls", false))
+                        out.add(where + ".image usa source: url pero images.allow-urls está en false.");
+                    if (img.getString("show-to", "self").equalsIgnoreCase("everyone"))
+                        out.add(where + ".image.show-to: everyone se ignora: el MOTD es privado y solo lo recibe quien entra.");
+                }
+                String sound = profile.getString("sound", "");
+                if (!Suggest.soundOk(sound)) out.add(where + ".sound '" + sound + "' no es un sonido válido.");
+                for (String command : profile.getStringList("commands")) {
+                    String value = command.trim().toLowerCase(Locale.ROOT);
+                    if (value.startsWith("[book]")) {
+                        String book = value.substring(6).trim();
+                        if (plugin.customCommands() == null || !plugin.customCommands().hasBook(book))
+                            out.add(where + ".commands '[book] " + book + "': no existe un comando con libro llamado así en commands/.");
                     }
                 }
-                if (!Suggest.soundOk(y.getString("join.sound", ""))) out.add(where + ": join.sound '" + y.getString("join.sound") + "' no es un sonido válido.");
-                if (!Suggest.soundOk(y.getString("quit.sound", ""))) out.add(where + ": quit.sound '" + y.getString("quit.sound") + "' no es un sonido válido.");
-                if (y.getStringList("join.first-messages").size() > 1) {
-                    out.add(where + ": join.first-messages tiene varias líneas y las ve todo el servidor; mejor una sola.");
-                }
-                for (String cmd : y.getStringList("join.commands")) {
-                    String t = cmd.trim().toLowerCase(Locale.ROOT);
-                    if (t.startsWith("[book]")) {
-                        String bn = t.substring(6).trim();
-                        if (plugin.customCommands() == null || !plugin.customCommands().hasBook(bn)) {
-                            out.add(where + ": join.commands '[book] " + bn + "': no hay ningún comando con libro llamado así en commands/.");
-                        }
-                    }
-                }
-                papi(out, where, y);
+                papi(out, where, profile);
             }
         }
 
@@ -157,7 +159,7 @@ final class Doctor {
     }
 
     /** Avisa si un archivo usa %variables% de PlaceholderAPI y PlaceholderAPI no está instalado. */
-    private void papi(List<String> out, String where, YamlConfiguration y) {
+    private void papi(List<String> out, String where, ConfigurationSection y) {
         if (plugin.papi()) return;
         for (String k : y.getKeys(true)) {
             Object v = y.get(k);
