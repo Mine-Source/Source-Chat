@@ -18,7 +18,7 @@ import java.util.logging.Level;
  */
 final class Cfg {
 
-    static final int VERSION = 9;
+    static final int VERSION = 10;
 
     /** Secciones donde las claves las define el usuario: no se rellenan con valores por defecto. */
     private static final Set<String> USER_MAPS = Set.of("channels.list", "custom-placeholders", "emojis", "games.trivia", "chat.formats", "world-chat.groups");
@@ -69,6 +69,16 @@ final class Cfg {
         FileConfiguration c = plugin.getConfig();
         int current = c.getInt("config-version", 0);
         if (current >= VERSION) return;
+        // Rename the old join/quit module and settings to the player MOTD module.
+        if (c.contains("modules.joinquit") && !c.contains("modules.motd")) {
+            c.set("modules.motd", c.getBoolean("modules.joinquit"));
+        }
+        c.set("modules.joinquit", null);
+        if (c.contains("joinquit.log-to-console") && !c.contains("motd.log-to-console")) {
+            c.set("motd.log-to-console", c.get("joinquit.log-to-console"));
+        }
+        c.set("joinquit", null);
+        c.set("welcome", null);
         YamlConfiguration d = defaults(plugin, "config.yml");
         int added = 0;
         for (String key : d.getKeys(true)) {
