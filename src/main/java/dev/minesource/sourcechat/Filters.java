@@ -175,18 +175,18 @@ final class Filters {
         hideBlockedTab = sec.getBoolean("hide-blocked-tab-completions", true);
         spyIgnore = lower(sec.getStringList("command-spy.ignore"));
         YamlConfiguration u = ymls.get("user");
-        maxLen = Math.max(16, u.getInt("max-length", 256));
-        symMin = u.getInt("symbols.min-length", 8);
-        symPercent = u.getInt("symbols.percent", 60);
-        simThreshold = u.getDouble("similarity.threshold", 0.85);
-        simWindowMs = u.getInt("similarity.window-seconds", 30) * 1000L;
-        simKeep = Math.max(1, u.getInt("similarity.keep", 4));
-        simMinLen = u.getInt("similarity.min-length", 5);
-        rateMax = Math.max(1, u.getInt("rate.max-messages", 6));
-        rateWindowMs = Math.max(1, u.getInt("rate.interval-seconds", 8)) * 1000L;
-        cmdMax = Math.max(1, u.getInt("commands.max", 8));
-        cmdWindowMs = Math.max(1, u.getInt("commands.interval-seconds", 5)) * 1000L;
-        userPts = u.getDouble("points", 1);
+        maxLen = boundedInt(u.getInt("max-length", 256), 16, 512);
+        symMin = boundedInt(u.getInt("symbols.min-length", 8), 1, 512);
+        symPercent = boundedInt(u.getInt("symbols.percent", 60), 0, 100);
+        simThreshold = boundedDouble(u.getDouble("similarity.threshold", 0.85), 0.85, 0.0, 1.0);
+        simWindowMs = boundedInt(u.getInt("similarity.window-seconds", 30), 1, 3600) * 1000L;
+        simKeep = boundedInt(u.getInt("similarity.keep", 4), 1, 20);
+        simMinLen = boundedInt(u.getInt("similarity.min-length", 5), 1, 512);
+        rateMax = boundedInt(u.getInt("rate.max-messages", 6), 1, 30);
+        rateWindowMs = boundedInt(u.getInt("rate.interval-seconds", 8), 1, 300) * 1000L;
+        cmdMax = boundedInt(u.getInt("commands.max", 8), 1, 30);
+        cmdWindowMs = boundedInt(u.getInt("commands.interval-seconds", 5), 1, 300) * 1000L;
+        userPts = boundedDouble(u.getDouble("points", 1), 1.0, 0.0, 100.0);
         userAlerts = u.getBoolean("alerts", false);
         notifyReplace = ymls.get("offense").getBoolean("notify-replace", true);
 
@@ -210,6 +210,14 @@ final class Filters {
         on = Map.copyOf(en);
         rules = Map.copyOf(rl);
         warned.clear();
+    }
+
+    private static int boundedInt(int value, int min, int max) {
+        return Math.max(min, Math.min(max, value));
+    }
+
+    private static double boundedDouble(double value, double fallback, double min, double max) {
+        return Double.isFinite(value) ? Math.max(min, Math.min(max, value)) : fallback;
     }
 
     private static Set<String> lower(List<String> l) {
