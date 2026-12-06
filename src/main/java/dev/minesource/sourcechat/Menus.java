@@ -25,6 +25,7 @@ final class Menus {
     static final Set<String> LANG_IDS = Set.of("flags", "back");
     static final Set<String> GAMES_IDS = Set.of("start", "kind", "difficulty", "stats", "rewards", "challenges", "booster",
             "arcade", "top", "back");
+    static final Set<String> CHALLENGES_IDS = Set.of("daily", "weekly", "info", "back");
     static final Set<String> ARCADE_IDS = Set.of("memory", "lights", "slide", "colors", "mole", "gift", "pattern", "reaction",
             "slots", "roulette", "blackjack", "difficulty", "bet", "cap", "back");
     private static final Set<String> ADMIN_IDS = Set.of("module-namesync", "module-games",
@@ -255,7 +256,10 @@ final class Menus {
                         Placeholder.unparsed("coins", plugin.eco().fmt(c.coins())),
                         Placeholder.parsed("state", st().raw(p, c.claimed() ? "challenge-claimed" : "challenge-open"))));
             }
-            put(g, p, "games", "challenges", 16, look(Material.TARGET, t(p, "menu-games-challenges-name"), ch).glow(allDone), null);
+            put(g, p, "games", "challenges", 16, look(Material.TARGET, t(p, "menu-games-challenges-name"), ch).glow(allDone), c -> {
+                click(p);
+                openChallenges(p);
+            });
 
             double bm = gm.boosterMult(pr);
             List<Component> bl = new ArrayList<>();
@@ -283,6 +287,59 @@ final class Menus {
                 openArcade(p);
             });
             back(g, p, "games", 40, () -> openHub(p));
+        }).open();
+    }
+
+    /** Libro de desafíos diarios y semanales con progreso, recompensa y cuenta atrás. */
+    void openChallenges(Player p) {
+        GameManager gm = plugin.games();
+        if (gm == null) {
+            disabled(p);
+            return;
+        }
+        gui(p, "challenges", t(p, "menu-challenges-title"), 3, CHALLENGES_IDS, g -> {
+            Profile pr = plugin.profiles().of(p);
+            for (boolean weekly : new boolean[]{false, true}) {
+                GameManager.Chal c = gm.chal(pr, weekly);
+                int progress = Math.min(c.progress(), c.target());
+                int percent = (int) Math.round(progress * 100.0 / Math.max(1, c.target()));
+                int filled = (int) Math.round(percent / 10.0);
+                String bar = "<green>" + "▰".repeat(Math.max(0, Math.min(10, filled)))
+                        + "<dark_gray>" + "▱".repeat(10 - Math.max(0, Math.min(10, filled)));
+                String period = weekly ? "weekly" : "daily";
+                List<Component> lore = new ArrayList<>(st().lines(p, "menu-challenges-" + period + "-lore"));
+                lore.add(t(p, "menu-challenges-progress",
+                        Placeholder.parsed("bar", bar),
+                        Placeholder.unparsed("progress", String.valueOf(progress)),
+                        Placeholder.unparsed("target", String.valueOf(c.target())),
+                        Placeholder.unparsed("percent", String.valueOf(percent))));
+                lore.add(t(p, "menu-challenges-reward",
+                        Placeholder.unparsed("coins", plugin.eco().fmt(c.coins())),
+                        Placeholder.unparsed("points", String.valueOf(Math.max(0, gm.gc().getLong("challenges." + period + ".points", 0))))));
+                lore.add(t(p, "menu-challenges-reset",
+                        Placeholder.unparsed("time", GameManager.dur(gm.challengeResetMillis(weekly)))));
+                lore.add(t(p, "menu-challenges-state",
+                        Placeholder.parsed("state", st().raw(p, c.claimed() ? "challenge-claimed"
+                                : progress >= c.target() ? "challenge-ready" : "challenge-open"))));
+                lore.addAll(st().lines(p, "menu-challenges-click-hint"));
+                Material icon = weekly ? Material.CALENDAR : Material.CLOCK;
+                put(g, p, "challenges", period, weekly ? 15 : 11,
+                        look(icon, t(p, "menu-challenges-" + period + "-name"), lore)
+                                .glow(c.claimed() || progress >= c.target()),
+                        click -> {
+                            if (progress >= c.target() && !c.claimed()) {
+                                if (gm.claimChallenge(p, weekly)) click(p);
+                                g.render();
+                            } else {
+                                click(p);
+                                p.sendMessage(st().msg(p, c.claimed() ? "challenge-already-claimed" : "challenge-not-ready"));
+                            }
+                        });
+            }
+            List<Component> info = st().lines(p, "menu-challenges-info-lore");
+            put(g, p, "challenges", "info", 13,
+                    look(Material.BOOK, t(p, "menu-challenges-info-name"), info), null);
+            back(g, p, "challenges", 22, () -> openGames(p));
         }).open();
     }
 
