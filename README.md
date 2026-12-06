@@ -984,6 +984,15 @@ items:
 
 ## 14. Minijuegos del chat
 
+### Frecuencia y recompensas automáticas
+
+- De fábrica, aparece un minijuego de chat cada **5 minutos** (`chatgames/games.yml` → `interval-seconds: 300`), si hay al menos 2 jugadores.
+- La votación dura 15 segundos. Puedes apagarla en `vote.enabled`.
+- Las recompensas monetarias se entregan mediante `rewards.payout-command`, ejecutado desde consola. Por defecto usa Source-Economy: `eco give %player% %amount%`.
+- Para otra economía, cambia ese comando. Placeholders disponibles: `%player%`, `%amount%` y `%reason%`. SourceChat no necesita Vault para pagar los premios.
+- Los comandos extra de victoria (`rewards.commands`, por juego, dificultad y hitos) admiten también `%amount%`, `%game%`, `%difficulty%`, `%wins%` y `%points%`.
+
+
 ### 14.1 Cómo funcionan
 
 Cada cierto tiempo (`interval-seconds`, 300 s de fábrica) y si hay jugadores suficientes (`min-players`), el plugin lanza un juego en el chat. **Quien responda primero gana monedas.** Los ganadores acumulan **victorias, puntos y rachas**.
@@ -1141,6 +1150,13 @@ Alias: `/cg`. Variables útiles para otros plugins: `%sourcechat_wins%`, `%sourc
 ---
 
 ## 15. El Arcade
+
+### Invitaciones automáticas
+
+El Arcade no fuerza la apertura de menús ni interrumpe inventarios. Cada **15 minutos** anuncia un juego destacado con un botón para abrir el menú (`chatgames/arcade.yml` → `automation`). La primera invitación sale a los 7 minutos y 30 segundos para no coincidir con el ciclo de ChatGames. Se requiere un mínimo de 2 jugadores y puedes apagarlo con `automation.enabled: false`.
+
+Los juegos de habilidad y el regalo usan el comando universal de recompensas. Tragaperras, ruleta y blackjack son juegos de apuesta: sus movimientos de saldo y reembolsos siguen usando el proveedor económico activo de SourceChat, porque necesitan cobrar y liquidar apuestas de forma segura.
+
 
 Juegos que se juegan **dentro de un menú**: se abre con `/chatgame arcade` o desde el Games Hub. Permiso: `sourcechat.arcade` (de fábrica, todos). Se configura en **`chatgames/arcade.yml`**.
 

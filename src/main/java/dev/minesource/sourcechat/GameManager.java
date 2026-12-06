@@ -500,43 +500,71 @@ final class GameManager {
         long base = own >= 0 ? own : gc.getLong("rewards.coins", 0);
         mult *= Math.max(0, gc.getDouble("kinds." + g.kind() + ".reward-multiplier", 1.0));
         long coins = Math.round(base * mult);
-        if (coins > 0) {
-            plugin.eco().deposit(p, coins);
+        if (coins > 0 && dispatchPayout(p, coins, "chatgame:" + g.kind())) {
             p.sendMessage(plugin.settings().msg(p, "game-reward", Placeholder.unparsed("coins", plugin.eco().fmt(coins))));
             p.sendMessage(plugin.settings().fmt(p, "game-reward-detail",
                     Placeholder.unparsed("mult", String.format(Locale.ROOT, "%.2f", mult)),
                     Placeholder.unparsed("streak", String.valueOf(pr.streak)),
                     Placeholder.unparsed("points", String.valueOf(pr.points))));
         }
-        runRewards(p, gc.getStringList("rewards.commands"));
-        runRewards(p, gc.getStringList("kinds." + g.kind() + ".commands"));
-        runRewards(p, gc.getStringList("rewards.by-difficulty." + g.diff() + ".commands"));
-        runRewards(p, gc.getStringList("rewards.milestones." + pr.wins));
+        runRewards(p, gc.getStringList("rewards.commands"), coins, g.kind(), g.diff());
+        runRewards(p, gc.getStringList("kinds." + g.kind() + ".commands"), coins, g.kind(), g.diff());
+        runRewards(p, gc.getStringList("rewards.by-difficulty." + g.diff() + ".commands"), coins, g.kind(), g.diff());
+        runRewards(p, gc.getStringList("rewards.milestones." + pr.wins), coins, g.kind(), g.diff());
         claim(p, pr, false);
         claim(p, pr, true);
         plugin.profiles().touch();
     }
 
-    /** Comandos de recompensa de consola (%player% se sustituye por el nombre, que Bukkit ya valida). */
-    private void runRewards(Player p, List<String> cmds) {
+    /**
+     * Entrega una recompensa mediante un comando de consola configurable.
+     * Placeholders: %player%, %amount%, %reason%. No consulta ni modifica Vault ni el monedero interno.
+     */
+    boolean dispatchPayout(Player p, long amount, String reason) {
+        if (amount <= 0) return true;
+        String template = gc.getString("rewards.payout-command", "eco give %player% %amount%");
+        if (template == null || template.isBlank()) {
+            plugin.getLogger().warning("No se entregó una recompensa de " + amount + " a " + p.getName()
+                    + ": rewards.payout-command está vacío.");
+            return false;
+        }
+        String command = template.replace("%player%", p.getName())
+                .replace("%amount%", String.valueOf(amount))
+                .replace("%reason%", reason == null ? "game" : reason);
+        boolean accepted = Bukkit.dispatchCommand(Bukkit.getConsoleSender(),
+                command.startsWith("/") ? command.substring(1) : command);
+        if (!accepted) plugin.getLogger().warning("El servidor no reconoció el comando de recompensa configurado: " + command);
+        return accepted;
+    }
+
+    /** Comandos adicionales por victoria. Placeholders: %player%, %amount%, %game%, %difficulty%, %wins%, %points%. */
+    private void runRewards(Player p, List<String> cmds, long amount, String game, String difficulty) {
         for (String cmd : cmds) {
             if (cmd == null || cmd.isBlank()) continue;
-            String c = cmd.replace("%player%", p.getName());
+            String c = cmd.replace("%player%", p.getName())
+                    .replace("%amount%", String.valueOf(amount))
+                    .replace("%game%", game)
+                    .replace("%difficulty%", difficulty)
+                    .replace("%wins%", String.valueOf(plugin.profiles().of(p).wins))
+                    .replace("%points%", String.valueOf(plugin.profiles().of(p).points));
             Bukkit.dispatchCommand(Bukkit.getConsoleSender(), c.startsWith("/") ? c.substring(1) : c);
         }
     }
 
-    /**
-     * Pago genérico (arcade): monedas × dificultad × booster, con puntos. No toca la racha de victorias de chat.
-     * Devuelve las monedas pagadas.
-     */
+    /** Pago de arcade/grupo: usa el mismo comando universal y conserva los puntos internos de SourceChat. */
+    long reward(Player p, long amount, int points, String reason) {
+        boolean paid = amount <= 0 || dispatchPayout(p, amount, reason);
+        Profile pr = plugin.profiles().of(p);
+        pr.points += Math.max(0, points);
+        plugin.profiles().touch();
+        return paid ? Math.max(0, amount) : 0;
+    }
+
+    /** Pago genérico: recompensa × dificultad × booster. No toca la racha de victorias de chat. */
     long payout(Player p, String diff, long base, int points) {
         Profile pr = plugin.profiles().of(p);
         long coins = Math.round(Math.max(0, base) * diffMult(diff) * boosterMult(pr));
-        if (coins > 0) plugin.eco().deposit(p, coins);
-        pr.points += Math.max(0, points);
-        plugin.profiles().touch();
-        return coins;
+        return reward(p, coins, points, "party-game");
     }
 
     // ------------------------------------------------------------ progresión
@@ -576,11 +604,11 @@ final class GameManager {
     private void claim(Player p, Profile pr, boolean weekly) {
         Chal c = chal(pr, weekly);
         if (c.claimed() || c.progress() < c.target()) return;
+        if (c.coins() > 0 && !dispatchPayout(p, c.coins(), weekly ? "challenge:weekly" : "challenge:daily")) return;
         if (weekly) pr.weeklyClaimed = true;
         else pr.dailyClaimed = true;
         long pts = Math.max(0, gc.getLong("challenges." + (weekly ? "weekly" : "daily") + ".points", 0));
         pr.points += pts;
-        if (c.coins() > 0) plugin.eco().deposit(p, c.coins());
         p.sendMessage(plugin.settings().fmt(p, "challenge-done",
                 Placeholder.parsed("challenge", plugin.settings().raw(p, weekly ? "challenge-weekly" : "challenge-daily")),
                 Placeholder.unparsed("coins", plugin.eco().fmt(c.coins()))));

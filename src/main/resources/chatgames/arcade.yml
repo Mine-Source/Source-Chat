@@ -16,6 +16,14 @@
 # ═══════════════════════════════════════════════════════════════════════════════
 
 enabled: true                # false = apaga todo el Arcade
+
+# Invitaciones automáticas: destaca un juego cada cierto tiempo sin abrir menús por la fuerza.
+automation:
+  enabled: true
+  interval-seconds: 900       # Cada 15 minutos.
+  initial-delay-seconds: 450 # Primera invitación a los 7 min 30 s para no coincidir con ChatGames.
+  min-players: 2
+
 daily-cap-coins: 2000        # Tope diario de monedas ganadas en los juegos SIN apuesta (0 = sin tope)
 bets: [10, 50, 100, 500, 1000]   # Apuestas que se pueden elegir en tragaperras, ruleta y blackjack
 
