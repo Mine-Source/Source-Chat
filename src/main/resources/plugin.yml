@@ -104,6 +104,9 @@ permissions:
     default: true
   sourcechat.helpop.receive:
     default: op
+  sourcechat.helpop.bypass:
+    default: op
+    description: Ignora el cooldown de /helpop
   sourcechat.nick:
     default: true
   sourcechat.nick.color:
@@ -185,12 +188,12 @@ permissions:
   sourcechat.format.vip:
     default: false
     description: Usa el formato de chat VIP (formats/vip.yml)
-  sourcechat.welcome.vip:
+  sourcechat.motd.vip:
     default: false
-    description: Usa el perfil de bienvenida VIP (joinquit/vip.yml)
-  sourcechat.welcome.staff:
+    description: Usa el perfil de bienvenida VIP (motd/vip.yml)
+  sourcechat.motd.staff:
     default: false
-    description: Usa el perfil de bienvenida del staff (joinquit/staff.yml)
+    description: Usa el perfil de bienvenida del staff (motd/staff.yml)
   sourcechat.arcade:
     default: true
     description: Juegos de arcade del menu
