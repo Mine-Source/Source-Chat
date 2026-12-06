@@ -341,8 +341,19 @@ final class Filters {
                 }
             }
             case "offense" -> {
+                List<String> offensiveWords = new ArrayList<>();
+                for (String language : safeStrings(y.getStringList("languages"))) {
+                    String code = language.toLowerCase(Locale.ROOT);
+                    if (!code.matches("[a-z]{2}")) {
+                        plugin.getLogger().warning(file + " · código de idioma inválido: " + language);
+                        continue;
+                    }
+                    YamlConfiguration pack = Cfg.load(plugin, "filters/languages/" + code + ".yml");
+                    offensiveWords.addAll(safeStrings(pack.getStringList("words")));
+                }
+                offensiveWords.addAll(safeStrings(y.getStringList("words")));
                 StringBuilder alt = new StringBuilder();
-                for (String w : y.getStringList("words")) {
+                for (String w : offensiveWords) {
                     String rx = wordRegex(w);
                     if (rx == null) continue;
                     if (alt.length() > 0) alt.append('|');
@@ -421,9 +432,9 @@ final class Filters {
     }
 
     /** "idiota" -> i+[\W_]*d+[\W_]*i+... (tolera símbolos entre letras y letras repetidas). */
-    private static String wordRegex(String w) {
+    static String wordRegex(String w) {
         if (w == null) return null;
-        String f = fold(w.toLowerCase(Locale.ROOT), false).replaceAll("[^a-z0-9]", "");
+        String f = fold(w.toLowerCase(Locale.ROOT), false).replaceAll("[^\\\\p{L}\\\\p{N}]", "");
         if (f.length() < 3 || f.length() > 30) return null;
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < f.length(); i++) {
