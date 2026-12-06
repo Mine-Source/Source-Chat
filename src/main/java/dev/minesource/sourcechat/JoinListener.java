@@ -9,7 +9,7 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 
-/** Entrada y salida: mensajes de bienvenida (cosméticos), títulos, mensaje de bienvenida y sincronización de nombres. */
+/** Coordina anuncios públicos Join/Quit, MOTD privado, cosméticos y sincronización de nombres. */
 final class JoinListener implements Listener {
 
     private final SourceChat plugin;
