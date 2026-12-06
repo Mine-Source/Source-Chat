@@ -49,6 +49,15 @@ class CommandPolicyTest {
     }
 
     @Test
+    void commandRootNormalizesNamespacesAndRepeatedLeadingSlashes() {
+        assertEquals("op", Filters.commandRoot("/op"));
+        assertEquals("op", Filters.commandRoot("//op"));
+        assertEquals("op", Filters.commandRoot("/minecraft:op"));
+        assertEquals("op", Filters.commandRoot("  ///minecraft:op Steve"));
+        assertEquals("", Filters.commandRoot("///"));
+    }
+
+    @Test
     void blocklistAllowsUnlistedCommandsAndBlocksListedCommandsCaseInsensitively() {
         assertTrue(Filters.isCommandDenied("blocklist", Set.of("stop", "reload"), Set.of(), "STOP"));
         assertFalse(Filters.isCommandDenied("blocklist", Set.of("stop", "reload"), Set.of(), "help"));
