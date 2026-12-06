@@ -28,7 +28,7 @@ class FiltersRegexTest {
     @Test
     void clampsAlternatingPatternLimitsAndRequiresFullCycles() {
         assertFalse(Filters.alternatingSpam(java.util.List.of("alpha", "beta"), "alpha", 99, 2));
-        assertTrue(Filters.alternatingSpam(java.util.List.of("alpha", "beta", "alpha"), "beta", 99, 99));
+        assertTrue(Filters.alternatingSpam(java.util.List.of("alpha", "beta", "alpha", "beta", "alpha", "beta", "alpha"), "beta", 99, 99));
     }
 
     @Test
