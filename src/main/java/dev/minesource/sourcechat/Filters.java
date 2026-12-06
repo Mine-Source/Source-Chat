@@ -350,7 +350,12 @@ final class Filters {
                         plugin.getLogger().warning(file + " · código de idioma inválido: " + language);
                         continue;
                     }
-                    YamlConfiguration pack = Cfg.load(plugin, "filters/languages/" + code + ".yml");
+                    String packPath = "filters/languages/" + code + ".yml";
+                    if (plugin.getResource(packPath) == null) {
+                        plugin.getLogger().warning(file + " · no existe el paquete de idioma '" + code + "'; se ignora.");
+                        continue;
+                    }
+                    YamlConfiguration pack = Cfg.load(plugin, packPath);
                     offensiveWords.addAll(safeStrings(pack.getStringList("words")));
                 }
                 offensiveWords.addAll(safeStrings(y.getStringList("words")));
