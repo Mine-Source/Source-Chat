@@ -325,7 +325,7 @@ final class Filters {
 
     private static Act parseAct(String s) {
         try {
-            return Act.valueOf(s.toUpperCase(Locale.ROOT));
+            return Act.valueOf(s == null ? "BLOCK" : s.toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException ex) {
             return Act.BLOCK;
         }
@@ -333,7 +333,7 @@ final class Filters {
 
     private static View parseView(String s) {
         try {
-            return View.valueOf(s.toUpperCase(Locale.ROOT));
+            return View.valueOf(s == null ? "RAW" : s.toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException ex) {
             return View.RAW;
         }
@@ -341,6 +341,7 @@ final class Filters {
 
     /** "idiota" -> i+[\W_]*d+[\W_]*i+... (tolera símbolos entre letras y letras repetidas). */
     private static String wordRegex(String w) {
+        if (w == null) return null;
         String f = fold(w.toLowerCase(Locale.ROOT), false).replaceAll("[^a-z0-9]", "");
         if (f.length() < 3 || f.length() > 30) return null;
         StringBuilder sb = new StringBuilder();
@@ -461,6 +462,10 @@ final class Filters {
         }
 
         static Pattern compile(String rx, boolean ci, java.util.function.Consumer<String> warn) {
+            if (rx == null || rx.isBlank()) {
+                warn.accept("expresión vacía");
+                return null;
+            }
             if (rx.length() > 300) {
                 warn.accept("expresión demasiado larga (máx. 300)");
                 return null;
