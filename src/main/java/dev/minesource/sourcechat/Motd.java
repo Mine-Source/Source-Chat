@@ -136,6 +136,9 @@ final class Motd {
     Prof pick(Player p) {
         for (Prof pr : profiles) {
             if (pr.permission().isEmpty() || p.hasPermission(pr.permission())) return pr;
+            // Keep permissions assigned before the MOTD rename working.
+            if (pr.permission().equalsIgnoreCase("sourcechat.motd.vip") && p.hasPermission("sourcechat.welcome.vip")) return pr;
+            if (pr.permission().equalsIgnoreCase("sourcechat.motd.staff") && p.hasPermission("sourcechat.welcome.staff")) return pr;
         }
         return null;
     }
