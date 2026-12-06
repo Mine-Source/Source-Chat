@@ -25,7 +25,7 @@ usa el resto como consulta.
 12. [MOTD: mensajes de entrada y despedida (con cabeza, imagen o GIF)](#12-motd-mensajes-de-entrada-y-despedida)
 13. [Menús: cómo editarlos y crear los tuyos](#13-menús)
 14. [Minijuegos del chat](#14-minijuegos-del-chat)
-15. [El Arcade (juegos dentro de un menú)](#15-el-arcade)
+15. [Alcance de los minijuegos](#15-alcance-de-los-minijuegos)
 16. [Cosméticos: ahora en el plugin SourceCosmetics](#16-cosméticos-ahora-en-el-plugin-sourcecosmetics)
 17. [Apodos, nombre en el tab y monedas](#17-apodos-nombre-en-el-tab-y-monedas)
 18. [Idiomas y textos del plugin](#18-idiomas-y-textos-del-plugin)
@@ -57,7 +57,7 @@ Un **plugin** es un programa que se añade a tu servidor de Minecraft para darle
 | **Filtros antispam** | Bloquea publicidad, insultos, exploits, spam y clientes tramposos. Con puntos y castigos automáticos. |
 | **Anuncios** | Mensajes que salen solos cada cierto tiempo (chat, título, barra de acción, bossbar). |
 | **Bienvenidas** | Mensaje al entrar y salir, con la **cabeza (skin) del jugador, una imagen o un GIF** al lado. |
-| **Minijuegos** | 19 juegos que salen solos en el chat (matemáticas, trivia, ordenar letras…) y un **Arcade** de 11 juegos en menú. |
+| **Minijuegos** | Juegos de respuesta en el chat, trivia, acertijos y partidas sociales de grupo. |
 | **Cosméticos** | La tienda de prefijos, tags y colores es el plugin aparte **SourceCosmetics**; Source Chat lo muestra solo (y funciona igual sin él). |
 | **Apodos** | Cambiar tu nombre con colores; también se ve en el tab. |
 | **Discord** | Lo que se escribe en el juego aparece en Discord y al revés. |
@@ -205,7 +205,7 @@ plugins/SourceChat/
 │   └─ en.yml            Inglés  (copia uno para añadir otro idioma)
 ├─ menus/                UN ARCHIVO = UN MENÚ (aquí rediseñas todos los menús)
 │   ├─ hub.yml  prefs.yml
-│   └─ lang.yml  games.yml  arcade.yml  admin.yml  info.yml
+│   └─ lang.yml  games.yml  admin.yml  info.yml
 ├─ channels/             UN ARCHIVO = UN CANAL (trade, help, admin de ejemplo)
 ├─ formats/              Formatos de chat por permiso o mundo (vip, nether de ejemplo)
 ├─ announcements/        UN ARCHIVO = UN GRUPO DE ANUNCIOS (server, features, events)
@@ -235,7 +235,7 @@ En `config.yml`, sección `modules:`. Cada módulo se puede apagar por completo;
 | Módulo | Qué controla |
 |---|---|
 | `namesync` | Apodos y nombre en el tab |
-| `games` | Minijuegos del chat y Arcade |
+| `games` | Minijuegos del chat y juegos sociales de grupo |
 | `announcements` | Anuncios automáticos |
 | `discord` | Conexión con Discord (apagado de fábrica) |
 | `tokens` | `[item]`, `[inv]`, `[ender]`, `[pos]` |
@@ -1062,7 +1062,7 @@ rewards:
 ```
 **Fórmula:** monedas finales = `coins` × multiplicador de dificultad × bonus de racha × booster × `reward-multiplier` del juego.
 
-- Las recompensas de ChatGames, Arcade gratuito, PartyGames y desafíos se entregan mediante `rewards.payout-command` (no dependen de Vault). Las apuestas de Slots, Ruleta y Blackjack, además de `/pay` y el saldo de `/coins`, usan `economy.provider`: Vault si está disponible o la economía interna de SourceChat.
+- Las recompensas de ChatGames, PartyGames y desafíos se entregan mediante `rewards.payout-command` (no dependen de Vault). `/pay` y el saldo de `/coins` usan `economy.provider`: Vault si está disponible o la economía interna de SourceChat.
 - **Racha:** ganar varios juegos seguidos aumenta la recompensa (`streak.bonus-per-win`: +10 % por victoria seguida; tope `max-bonus`; si pasan `window-minutes` sin ganar, vuelve a 1).
 - **Desafíos diarios y semanales:** se consultan desde Games Hub → Desafíos. La GUI muestra progreso, barra visual, monedas, puntos, estado y cuenta atrás del reinicio. Al completar el objetivo se cobra automáticamente; si el comando de economía no se acepta, el jugador puede reintentar desde el menú. El diario se reinicia cada día y el semanal cada lunes (zona horaria del servidor). Valores de fábrica: 3 victorias → 100 monedas + 5 puntos al día; 15 victorias → 600 monedas + 25 puntos por semana. Se configuran en `chatgames/games.yml` → `challenges`.
 - **Booster:** `/chatgame booster <jugador|all> <multiplicador 1-10> <duración>` (ej. `2 1h`).
@@ -1149,89 +1149,11 @@ Alias: `/cg`. Variables útiles para otros plugins: `%sourcechat_wins%`, `%sourc
 
 ---
 
-## 15. El Arcade
+## 15. Alcance de los minijuegos
 
-### Invitaciones automáticas
+SourceChat se limita a experiencias que nacen del chat: retos de respuesta, trivia, acertijos y juegos sociales de grupo como Patata Caliente y Sillas Musicales. Los minijuegos independientes dentro de inventarios (puzles, memoria, ruleta, tragaperras y blackjack) no forman parte de SourceChat; encajan mejor en un plugin de juegos separado.
 
-El Arcade no fuerza la apertura de menús ni interrumpe inventarios. Cada **15 minutos** anuncia un juego destacado con un botón para abrir el menú (`chatgames/arcade.yml` → `automation`). La primera invitación sale a los 7 minutos y 30 segundos para no coincidir con el ciclo de ChatGames. Se requiere un mínimo de 2 jugadores y puedes apagarlo con `automation.enabled: false`.
-
-Los juegos de habilidad y el regalo usan el comando universal de recompensas. Tragaperras, ruleta y blackjack son juegos de apuesta: sus movimientos de saldo y reembolsos siguen usando el proveedor económico activo de SourceChat, porque necesitan cobrar y liquidar apuestas de forma segura.
-
-
-Juegos que se juegan **dentro de un menú**: se abre con `/chatgame arcade` o desde el Games Hub. Permiso: `sourcechat.arcade` (de fábrica, todos). Se configura en **`chatgames/arcade.yml`**.
-
-### 15.1 Los 11 juegos
-
-| Juego | Tipo | Descripción |
-|---|---|---|
-| `memory` | Recompensa fija | Encuentra las parejas |
-| `lights` | Recompensa fija | Apaga todas las luces |
-| `slide` | Recompensa fija | Puzzle deslizante |
-| `colors` | Recompensa fija | Ordena los colores del arcoíris |
-| `mole` | Recompensa fija | Golpea los topos |
-| `pattern` | Recompensa fija | Repite el patrón de colores |
-| `reaction` | Recompensa fija | Pulsa a tiempo (3 rondas) |
-| `gift` | Recompensa fija | Regalo sorpresa: eliges una caja de 9 |
-| `slots` | **Con apuesta** | Tragaperras de 3 rodillos |
-| `roulette` | **Con apuesta** | Ruleta europea (0-36) |
-| `blackjack` | **Con apuesta** | Blackjack, paga 3:2 |
-
-### 15.2 Ajustes generales
-
-```yaml
-enabled: true                    # false = apaga todo el Arcade
-daily-cap-coins: 2000            # tope diario de monedas ganadas en juegos SIN apuesta (0 = sin tope)
-bets: [10, 50, 100, 500, 1000]   # apuestas que se pueden elegir
-board-background: BLACK_STAINED_GLASS_PANE   # relleno del tablero ("none" = sin relleno)
-icons:                           # material del icono de cada juego en el menú
-  memory: ENDER_EYE
-  slots: GOLD_INGOT
-```
-
-### 15.3 Cada juego
-
-Todos los juegos tienen `enabled`, `reward` (monedas base) y `cooldown` (segundos entre partidas del mismo jugador). Además:
-
-| Juego | Ajustes extra (rango) |
-|---|---|
-| `memory` | `pairs` (2-10) |
-| `lights` | `size` (2-5) |
-| `slide` | `shuffle-moves` (2-500) |
-| `colors` | `colors` (3-9) |
-| `mole` | `hits` (1-100), `speed-ticks` (4-80; menos = más rápido) |
-| `pattern` | `length` (2-14) |
-| `reaction` | `limit-ms` (200-5000) |
-| `gift` | `prizes`: exactamente **9** multiplicadores (0 = caja vacía) |
-
-Se pueden poner **una vez** (valen para las 3 dificultades) o **por dificultad**:
-```yaml
-games:
-  memory:
-    reward: 40
-    easy: { pairs: 4 }
-    hard: { pairs: 12 }
-```
-
-### 15.4 Juegos con apuesta (¡cuidado con la economía!)
-
-```yaml
-slots:
-  weights: [30, 25, 20, 14, 8, 3]            # probabilidad de cada símbolo (exactamente 6 números)
-  multipliers: [6, 10, 16, 28, 75, 280]      # premio con 3 iguales (exactamente 6 números)
-  pair-return: 0.8                           # con 2 iguales se devuelve la apuesta × 0.8
-roulette:
-  payouts: { color: 2, parity: 2, dozen: 3, zero: 36 }
-blackjack:
-  win-payout: 2.0
-  natural-payout: 2.5
-```
-Con los valores de fábrica el retorno teórico a los jugadores es del **96-97 %**: el servidor gana un poco a la larga. **Si subes los premios o bajas las probabilidades de los símbolos caros, tus jugadores ganarán más de lo que apuestan y se romperá tu economía.** Si no estás seguro, no los toques. Si una lista tiene un tamaño incorrecto, se usan los valores de fábrica y la consola avisa.
-
-La apuesta se descuenta al empezar. Si el servidor se reinicia en mitad de un blackjack, la apuesta se **devuelve** al entrar.
-
-### 15.5 Posición y tamaño del menú del Arcade
-
-En `menus/arcade.yml` (ver sección 13). Los nombres y descripciones de los juegos están en `lang/*.yml` (claves `arcade-name-*` y `arcade-desc-*`).
+La actualización retira el acceso al Arcade desde los menús y comandos. Se conserva únicamente la rutina antigua que devuelve apuestas pendientes guardadas por versiones anteriores, para que una actualización no deje monedas retenidas sin recuperar.
 
 ---
 
