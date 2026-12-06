@@ -121,6 +121,8 @@ final class Filters {
     private volatile boolean alternatingEnabled = true;
     private volatile int alternatingMinCycles = 2;
     private volatile int alternatingMaxPatternLength = 3;
+    private volatile int regexBudgetBase = 100_000;
+    private volatile int regexBudgetPerChar = 1_000;
     private volatile int rateMax = 6;
     private volatile long rateWindowMs = 8_000;
     private volatile int cmdMax = 8;
@@ -236,6 +238,8 @@ final class Filters {
         spyIgnore = lower(sec.getStringList("command-spy.ignore"));
         contentSpyEnabled = sec.getBoolean("content-spy.enabled", false);
         contentSpyIgnorePermission = java.util.Objects.requireNonNullElse(sec.getString("content-spy.ignore-permission", "sourcechat.spy.content.bypass"), "sourcechat.spy.content.bypass");
+        regexBudgetBase = boundedInt(sec.getInt("regex-budget.base-operations", 100_000), 10_000, 1_000_000);
+        regexBudgetPerChar = boundedInt(sec.getInt("regex-budget.per-character", 1_000), 100, 10_000);
         YamlConfiguration u = ymls.get("user");
         maxLen = boundedInt(u.getInt("max-length", 256), 16, 512);
         symMin = boundedInt(u.getInt("symbols.min-length", 8), 1, 512);
@@ -654,7 +658,7 @@ final class Filters {
     private Verdict evaluate(Player p, String text, List<String> mods, boolean dry, List<String> trace) {
         String cur = text;
         EnumMap<View, String> normalizedViews = new EnumMap<>(View.class);
-        int[] regexBudget = {100_000 + Math.min(text.length(), 512) * 1_000};
+        int[] regexBudget = {regexBudgetBase + Math.min(text.length(), 512) * regexBudgetPerChar};
         for (String mod : mods) {
             if (!enabled(mod)) continue;
             if (!dry && p.hasPermission("sourcechat.bypass.filter." + mod)) continue;
