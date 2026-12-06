@@ -18,7 +18,7 @@ class ConfigurationSafetyTest {
             YamlConfiguration config = YamlConfiguration.loadConfiguration(
                     new InputStreamReader(stream, StandardCharsets.UTF_8));
 
-            assertTrue(config.getBoolean("content-spy.enabled") == false,
+            assertFalse(config.getBoolean("content-spy.enabled"),
                     "content SocialSpy must remain opt-in by default");
             assertTrue(config.getInt("regex-budget.base-operations") >= 10_000);
 
