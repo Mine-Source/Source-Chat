@@ -581,7 +581,7 @@ Cada archivo de `motd/` es un **perfil**. Se usa el de **mayor `priority`** cuyo
 |---|---|
 | `default.yml` | Todos (permiso vacío, prioridad 0) |
 | `vip.yml` | Quien tenga `sourcechat.motd.vip` |
-| `staff.yml` | Quien tenga `sourcechat .motd.staff` (prioridad 100) |
+| `staff.yml` | Quien tenga `sourcechat.motd.staff` (prioridad 100) |
 
 **Crear otro perfil:** copia `default.yml` como `donador.yml`, cambia `permission:` por tu permiso y sube `priority:`.
 
