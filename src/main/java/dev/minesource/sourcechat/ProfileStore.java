@@ -105,7 +105,7 @@ final class ProfileStore {
                 p.chat = c.getBoolean("chat", true);
                 p.channel = c.getString("channel");
                 p.muteUntil = c.getLong("mute-until", 0L);
-                p.muteReason = c.getString("mute-reason", "");
+                p.muteReason = java.util.Objects.requireNonNullElse(c.getString("mute-reason", ""), "");
                 ConfigurationSection cm = c.getConfigurationSection("channel-mutes");
                 if (cm != null) {
                     for (String ch : cm.getKeys(false)) {
@@ -131,10 +131,10 @@ final class ProfileStore {
                 p.streak = Math.max(0, c.getInt("streak", 0));
                 p.bestStreak = Math.max(0, c.getInt("best-streak", 0));
                 p.lastWin = c.getLong("last-win", 0L);
-                p.dailyKey = c.getString("daily.key", "");
+                p.dailyKey = java.util.Objects.requireNonNullElse(c.getString("daily.key", ""), "");
                 p.dailyWins = Math.max(0, c.getInt("daily.wins", 0));
                 p.dailyClaimed = c.getBoolean("daily.claimed", false);
-                p.weeklyKey = c.getString("weekly.key", "");
+                p.weeklyKey = java.util.Objects.requireNonNullElse(c.getString("weekly.key", ""), "");
                 p.weeklyWins = Math.max(0, c.getInt("weekly.wins", 0));
                 p.weeklyClaimed = c.getBoolean("weekly.claimed", false);
                 p.boosterMult = Math.max(1.0, Math.min(10.0, c.getDouble("booster.mult", 1.0)));
