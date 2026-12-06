@@ -26,6 +26,33 @@ hide-blocked-tab-completions: true
 # Oculta sugerencias sin bloquear la ejecución (independiente de blocked-commands).
 hide-tab-commands: [plugins, pl, version, ver]
 
+# Grupos por permiso: gana el de mayor prioridad. Las políticas se heredan del padre.
+# blocked/unblocked y allowed/denied permiten excepciones; show-tab-commands revierte ocultaciones heredadas.
+# Las acciones solo se ejecutan cuando un comando se bloquea. No se ejecutan scripts ni expresiones arbitrarias.
+command-groups:
+  default:
+    inherits: default
+  vip:
+    permission: sourcechat.commands.vip
+    priority: 10
+    inherits: default
+    blocked-commands: [plugins, pl, version, ver]
+    hide-tab-commands: [plugins, pl, version, ver]
+    message: "<red>Ese comando no está disponible para tu rango."
+    points: 2
+    alert: false
+  staff:
+    permission: sourcechat.commands.staff
+    priority: 50
+    inherits: vip
+    unblocked-commands: [plugins, pl, version, ver]
+    show-tab-commands: [plugins, pl, version, ver]
+    blocked-commands: [stop, reload]
+    hide-tab-commands: [stop, reload]
+    message: "<red>Ese comando está restringido incluso para el staff."
+    points: 5
+    alert: true
+
 # SocialSpy de contenido: /chatspy content (desactivado por privacidad hasta habilitarlo).
 content-spy:
   enabled: false
