@@ -30,6 +30,18 @@ class ConfigurationSafetyTest {
     }
 
     @Test
+    void allBundledLanguagePacksAreValidAndNonEmpty() throws Exception {
+        for (String language : java.util.List.of("es", "en", "fr", "de", "pt", "ru")) {
+            try (InputStream stream = getClass().getResourceAsStream("/filters/languages/" + language + ".yml")) {
+                assertNotNull(stream, "missing language pack: " + language);
+                YamlConfiguration pack = YamlConfiguration.loadConfiguration(
+                        new InputStreamReader(stream, StandardCharsets.UTF_8));
+                assertFalse(pack.getStringList("words").isEmpty(), "empty language pack: " + language);
+            }
+        }
+    }
+
+    @Test
     void userConfigDefinesBoundedAntiSpamSeverityWeights() throws Exception {
         try (InputStream stream = getClass().getResourceAsStream("/filters/user.yml")) {
             assertNotNull(stream, "user.yml must be packaged");
