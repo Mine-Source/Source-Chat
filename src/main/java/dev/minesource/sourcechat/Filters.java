@@ -911,7 +911,7 @@ final class Filters {
         if (current != null && chain.size() == 16 && !current.inherits().equals("default")) {
             plugin.getLogger().warning("filters/security.yml · herencia de command-groups supera 16 niveles; se usa la política global.");
             return new CommandPolicy(commandMode, Set.copyOf(blockedCommands), Set.copyOf(allowedCommands),
-                    Set.copyOf(hiddenTabCommands), hideBlockedTab, "", 5.0);
+                    Set.copyOf(hiddenTabCommands), hideBlockedTab, "", 5.0, List.of(), true);
         }
 
         for (int i = chain.size() - 1; i >= 0; i--) {
