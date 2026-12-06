@@ -87,6 +87,7 @@ final class Filters {
     private volatile List<Threshold> thresholds = List.of();
     private volatile Set<String> blockedCommands = Set.of();
     private volatile Set<String> allowedCommands = Set.of();
+    private volatile Set<String> hiddenTabCommands = Set.of();
     private volatile String commandMode = "blocklist";
     private volatile boolean hideBlockedTab = true;
     private volatile Set<String> spyIgnore = Set.of();
@@ -176,6 +177,7 @@ final class Filters {
         YamlConfiguration sec = ymls.get("security");
         blockedCommands = lower(sec.getStringList("blocked-commands"));
         allowedCommands = lower(sec.getStringList("allowed-commands"));
+        hiddenTabCommands = lower(sec.getStringList("hide-tab-commands"));
         commandMode = sec.getString("command-mode", "blocklist").equalsIgnoreCase("allowlist") ? "allowlist" : "blocklist";
         hideBlockedTab = sec.getBoolean("hide-blocked-tab-completions", true);
         spyIgnore = lower(sec.getStringList("command-spy.ignore"));
@@ -767,6 +769,14 @@ final class Filters {
     boolean dangerousBuffer(String buffer) {
         String b = buffer.toLowerCase(Locale.ROOT);
         return b.contains("${") || b.contains("%24%7b") || b.contains("jndi:");
+    }
+
+    boolean hideTabCommandName(String buffer) {
+        String first = buffer.startsWith("/") ? buffer.substring(1) : buffer;
+        first = first.split("\\s+", 2)[0].toLowerCase(Locale.ROOT);
+        int colon = first.indexOf(':');
+        String bare = colon >= 0 ? first.substring(colon + 1) : first;
+        return (hideBlockedTab && commandDenied(bare)) || hiddenTabCommands.contains(bare);
     }
 
     boolean blockedCommandName(String buffer) {
