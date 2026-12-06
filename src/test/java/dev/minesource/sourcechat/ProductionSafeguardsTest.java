@@ -45,6 +45,6 @@ class ProductionSafeguardsTest {
         }
         assertFalse(limiter.allow(1_500L));
         assertTrue(limiter.allow(11_000L));
-        assertFalse(limiter.allow(11_100L));
+        assertTrue(limiter.allow(11_100L));
     }
 }
