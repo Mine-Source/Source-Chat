@@ -521,6 +521,7 @@ final class ChatListener implements Listener {
         }
         plugin.state().spies.remove(e.getPlayer().getUniqueId());
         plugin.state().cmdSpies.remove(e.getPlayer().getUniqueId());
+        plugin.state().contentSpies.remove(e.getPlayer().getUniqueId());
         plugin.prompts().clear(e.getPlayer().getUniqueId());
         if (plugin.chatBots() != null) plugin.chatBots().forget(e.getPlayer().getUniqueId());
     }
