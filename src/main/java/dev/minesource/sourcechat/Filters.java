@@ -106,6 +106,7 @@ final class Filters {
     private volatile double userPts = 1;
     private volatile boolean userAlerts = false;
     private volatile int historyMax = 100;
+    private volatile int historyRetentionDays = 90;
 
     private final Map<UUID, PState> points = new ConcurrentHashMap<>();
     private final Map<UUID, Rate> rates = new ConcurrentHashMap<>();
@@ -134,7 +135,7 @@ final class Filters {
         cleaner = null;
         if (listener != null) org.bukkit.event.HandlerList.unregisterAll(listener);
         listener = null;
-        saveHistory(false);
+        saveHistory();
         points.clear();
         rates.clear();
     }
@@ -149,7 +150,8 @@ final class Filters {
                         && (r.cmds.isEmpty() || now - r.cmds.peekLast() > 120_000);
             }
         });
-        saveHistory(true);
+        pruneHistory(System.currentTimeMillis());
+        saveHistory();
     }
 
     // ------------------------------------------------------------ carga
@@ -191,7 +193,8 @@ final class Filters {
         ymls.put("punishments", p);
         decay = Math.max(0, p.getDouble("decay-per-minute", 1.0));
         logToFile = p.getBoolean("log-to-file", true);
-        historyMax = Math.max(10, p.getInt("history-size", 100));
+        historyMax = Math.max(10, Math.min(500, p.getInt("history-size", 100)));
+        historyRetentionDays = Math.max(0, Math.min(3650, p.getInt("history-retention-days", 90)));
         List<Threshold> th = new ArrayList<>();
         for (Map<?, ?> mp : p.getMapList("thresholds")) {
             Object pts = mp.get("points");
@@ -434,7 +437,7 @@ final class Filters {
     }
 
     static final class Rx {
-        private static final Pattern NESTED = Pattern.compile("\\((?:[^()\\\\]|\\\\.)*[+*}](?:[^()\\\\]|\\\\.)*\\)[+*{]");
+        private static final Pattern NESTED = Pattern.compile("\\((?:[^()\\\\]|\\\\.)*[+*}](?:[^()\\\\]|\\\\.)*\\)[+*{]|\\((?:[^()\\\\]|\\\\.)*\\|(?:[^()\\\\]|\\\\.)*\\)[+*{]");
 
         private Rx() {
         }
@@ -452,7 +455,7 @@ final class Filters {
                 Pattern p = Pattern.compile(rx, ci ? Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE : 0);
                 try {
                     p.matcher(new Guard("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa!")).find();
-                } catch (IllegalStateException ex) {
+                } catch (IllegalStateException | StackOverflowError ex) {
                     warn.accept("consume demasiados recursos en la prueba de rendimiento");
                     return null;
                 }
@@ -471,7 +474,7 @@ final class Filters {
             while (m.find() && out.size() < 16) {
                 if (m.end() > m.start()) out.add(new int[]{m.start(), m.end()});
             }
-        } catch (IllegalStateException ex) {
+        } catch (IllegalStateException | StackOverflowError ex) {
             if (warned.add(r.module() + "/" + r.id())) {
                 plugin.getLogger().warning("La regla " + r.module() + "/" + r.id() + " superó su presupuesto de CPU y se omitió en un mensaje.");
             }
@@ -840,11 +843,23 @@ final class Filters {
                     // entrada corrupta: se omite
                 }
             }
+            while (d.size() > historyMax) d.pollFirst();
             if (!d.isEmpty()) history.put(id, d);
         }
     }
 
-    private void saveHistory(boolean ignored) {
+    /** El historial conserva un máximo por jugador y descarta entradas antiguas para no crecer indefinidamente. */
+    private void pruneHistory(long now) {
+        long retention = historyRetentionDays <= 0 ? 0L : historyRetentionDays * 86_400_000L;
+        history.entrySet().removeIf(entry -> {
+            Deque<Inf> entries = entry.getValue();
+            if (retention > 0) entries.removeIf(inf -> now - inf.time() > retention);
+            while (entries.size() > historyMax) entries.pollFirst();
+            return entries.isEmpty();
+        });
+    }
+
+    private void saveHistory() {
         YamlConfiguration y = new YamlConfiguration();
         for (Map.Entry<UUID, Deque<Inf>> e : history.entrySet()) {
             List<Map<String, Object>> l = new ArrayList<>();
@@ -866,7 +881,12 @@ final class Filters {
             try {
                 File tmp = new File(histFile.getParentFile(), "infractions.yml.tmp");
                 y.save(tmp);
-                Files.move(tmp.toPath(), histFile.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                try {
+                    Files.move(tmp.toPath(), histFile.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                            java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+                } catch (java.nio.file.AtomicMoveNotSupportedException ignored) {
+                    Files.move(tmp.toPath(), histFile.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                }
             } catch (IOException ex) {
                 plugin.getLogger().warning("No se pudo guardar infractions.yml: " + ex.getMessage());
             }

@@ -12,7 +12,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
@@ -32,7 +31,6 @@ final class PartyGames {
     private boolean joining;
     private final Set<UUID> alive = new LinkedHashSet<>();
     private final List<BukkitTask> tasks = new ArrayList<>();
-    private long startedAt;
 
     // patata
     private UUID holder;
@@ -87,10 +85,9 @@ final class PartyGames {
 
     /** Abre la fase de inscripción. Devuelve false si ya hay una partida de chat o de grupo. */
     boolean start(String k) {
-        if (kind != null || gm.active() || !KINDS.contains(k)) return false;
+        if (kind != null || gm.active() || gm.voting() || !KINDS.contains(k)) return false;
         kind = k;
         joining = true;
-        startedAt = System.currentTimeMillis();
         alive.clear();
         int secs = Math.max(5, gm.gc().getInt("party.join-seconds", 25));
         for (Player p : Bukkit.getOnlinePlayers()) {
@@ -320,7 +317,4 @@ final class PartyGames {
         }
     }
 
-    static String normalize(String s) {
-        return s == null ? "" : s.toLowerCase(Locale.ROOT);
-    }
 }

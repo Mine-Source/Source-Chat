@@ -1,6 +1,7 @@
 # Puntos de infracción y castigos escalonados. Los puntos bajan solos con el tiempo.
 decay-per-minute: 1.0   # puntos que se pierden cada minuto
-history-size: 100       # infracciones guardadas por jugador (infractions.yml)
+history-size: 100       # infracciones guardadas por jugador (se limita automáticamente a 500)
+history-retention-days: 90  # días que se conserva el historial (0 = sin caducidad; máximo 3650)
 log-to-file: true       # registro en plugins/SourceChat/logs/filters.log
 
 # Se ejecutan las acciones del umbral que se acaba de alcanzar (una vez por umbral).

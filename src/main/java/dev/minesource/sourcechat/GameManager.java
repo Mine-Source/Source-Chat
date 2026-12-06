@@ -211,6 +211,10 @@ final class GameManager {
         return current != null;
     }
 
+    boolean voting() {
+        return !voteOptions.isEmpty();
+    }
+
     private static String norm(String s) {
         return s.trim().toLowerCase(Locale.ROOT).replaceAll("\\s+", " ");
     }
@@ -244,7 +248,7 @@ final class GameManager {
 
     /** Inicia un juego (kind null = aleatorio, diff null = el predeterminado). Con force=true ignora el mínimo de jugadores. */
     boolean startGame(boolean force, String kind, String diff) {
-        if (current != null || (party != null && party.active())) return false;
+        if (current != null || (party != null && party.active()) || !voteOptions.isEmpty()) return false;
         if (!force && Bukkit.getOnlinePlayers().size() < gc.getInt("min-players", 2)) return false;
 
         String chosen = kind;
@@ -345,7 +349,7 @@ final class GameManager {
     }
 
     boolean startVote() {
-        if (current != null || !voteOptions.isEmpty()) return false;
+        if (current != null || !voteOptions.isEmpty() || (party != null && party.active())) return false;
         List<String> pool = new ArrayList<>();
         for (String k : enabledKinds()) if (weight(k) > 0) pool.add(k);
         if (pool.isEmpty()) return false;
