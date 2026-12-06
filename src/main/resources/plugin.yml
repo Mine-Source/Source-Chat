@@ -188,12 +188,18 @@ permissions:
   sourcechat.format.vip:
     default: false
     description: Usa el formato de chat VIP (formats/vip.yml)
+  sourcechat.joinquit.vip:
+    default: false
+    description: Usa el perfil de entrada/salida VIP
+  sourcechat.joinquit.staff:
+    default: false
+    description: Usa el perfil de entrada/salida del staff
   sourcechat.motd.vip:
     default: false
-    description: Usa el perfil MOTD VIP (motd/vip.yml)
+    description: Usa el perfil MOTD VIP configurado en config.yml
   sourcechat.motd.staff:
     default: false
-    description: Usa el perfil MOTD del staff (motd/staff.yml)
+    description: Usa el perfil MOTD del staff configurado en config.yml
   sourcechat.welcome.vip:
     default: false
     description: Alias antiguo del permiso MOTD VIP
