@@ -510,6 +510,7 @@ final class Filters {
             if (warned.add(r.module() + "/" + r.id())) {
                 plugin.getLogger().warning("La regla " + r.module() + "/" + r.id() + " superó su presupuesto de CPU y se omitió en un mensaje.");
             }
+            return null; // A rule that exceeds its CPU budget must fail closed, never silently allow the input.
         }
         return out;
     }
@@ -576,6 +577,12 @@ final class Filters {
                 if (!r.exceptPerm().isEmpty() && !dry && p.hasPermission(r.exceptPerm())) continue;
                 String v = view(cur, r.view());
                 List<int[]> spans = find(r, v);
+                if (spans == null) {
+                    Rule budgetRule = synthetic(mod, "regex-budget-" + r.id(), 10, true);
+                    hit(p, budgetRule, cur, "block", dry, trace);
+                    if (dry && trace != null) trace.add("Regla omitida por presupuesto de CPU: " + r.id());
+                    return new Verdict(true, cur, plugin.settings().msg(p, "filter-regex-budget"));
+                }
                 spans.removeIf(sp -> allowed(r, v.substring(sp[0], sp[1])));
                 if (spans.isEmpty()) continue;
                 String content = v.substring(spans.get(0)[0], spans.get(0)[1]);
