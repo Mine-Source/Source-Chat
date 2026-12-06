@@ -78,7 +78,7 @@ class FiltersRegexTest {
                 "(?<![\\p{L}\\p{N}])(?:" + spanish + ")(?:e?s)?(?![\\p{L}\\p{N}])",
                 java.util.regex.Pattern.CASE_INSENSITIVE | java.util.regex.Pattern.UNICODE_CASE);
         assertTrue(spanishPattern.matcher("PUTAAA").find());
-        assertFalse(spanishPattern.matcher("disputa").find());
+        assertFalse(spanishPattern.matcher("disputa").find(), spanishPattern.pattern());
     }
 
     @Test
