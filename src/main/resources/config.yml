@@ -425,7 +425,7 @@ discord:
   username: "Source Chat"
   avatar-url: ""
   chat-format: "**{player}** › {message}"
-  events: [chat, alerts, joins]         # chat · alerts (moderación/seguridad) · joins
+  events: [chat, alerts, joins, commands] # chat · alerts · joins · commands (respeta logs.excluded-commands)
   embed:
     color: "#8B5CF6"
     title: "{title}"                    # formato del título del embed ({title} = título de la alerta)
