@@ -15,7 +15,7 @@ import java.util.Set;
 import java.util.function.Consumer;
 
 /**
- * Todos los menús: inicio, preferencias, idioma (con banderas), juegos, arcade, tienda de cosméticos y panel de administración.
+ * Todos los menús: inicio, preferencias, idioma (con banderas), juegos de chat, tienda de cosméticos y panel de administración.
  * Cada menú lee su archivo de menus/ (tipo de inventario, filas, título, relleno y la posición/aspecto de cada botón); la lógica
  * (qué hace cada botón) está aquí. Si el archivo no existe se usan los valores integrados.
  */
@@ -24,10 +24,8 @@ final class Menus {
     static final Set<String> PREFS_IDS = Set.of("mentions", "sounds", "messages", "chat", "back");
     static final Set<String> LANG_IDS = Set.of("flags", "back");
     static final Set<String> GAMES_IDS = Set.of("start", "kind", "difficulty", "stats", "rewards", "challenges", "booster",
-            "arcade", "top", "back");
+            "top", "back");
     static final Set<String> CHALLENGES_IDS = Set.of("daily", "weekly", "info", "back");
-    static final Set<String> ARCADE_IDS = Set.of("memory", "lights", "slide", "colors", "mole", "gift", "pattern", "reaction",
-            "slots", "roulette", "blackjack", "difficulty", "bet", "cap", "back");
     private static final Set<String> ADMIN_IDS = Set.of("module-namesync", "module-games",
             "module-announcements", "module-discord", "module-tokens", "module-mentions", "module-joinquit", "module-filters",
             "lock", "slow", "clear", "spy", "gamestart", "gamestop", "broadcast", "reload", "back", "close");
@@ -282,10 +280,6 @@ final class Menus {
                 p.closeInventory();
                 gm.top(p);
             });
-            put(g, p, "games", "arcade", 22, btn(p, Material.NOTE_BLOCK, "menu-games-arcade"), c -> {
-                click(p);
-                openArcade(p);
-            });
             back(g, p, "games", 40, () -> openHub(p));
         }).open();
     }
@@ -341,16 +335,6 @@ final class Menus {
                     look(Material.BOOK, t(p, "menu-challenges-info-name"), info), null);
             back(g, p, "challenges", 22, () -> openGames(p));
         }).open();
-    }
-
-    /** Arcade de juegos en menú (Memory, Slots, Blackjack...). */
-    void openArcade(Player p) {
-        GameManager gm = plugin.games();
-        if (gm == null || gm.arcade() == null) {
-            disabled(p);
-            return;
-        }
-        gm.arcade().open(p);
     }
 
     // ================================================================ PREFERENCIAS
