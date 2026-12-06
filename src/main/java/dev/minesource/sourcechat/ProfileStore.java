@@ -255,6 +255,11 @@ final class ProfileStore {
                 Files.createDirectories(file.getParent());
                 Path tmp = file.resolveSibling("data.yml.tmp");
                 Files.writeString(tmp, data, StandardCharsets.UTF_8);
+                // También comprobar después de escribir el temporal: touch() puede ocurrir mientras se escribe.
+                if (version != revision.get()) {
+                    Files.deleteIfExists(tmp);
+                    return;
+                }
                 try {
                     Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
                 } catch (java.nio.file.AtomicMoveNotSupportedException ignored) {
