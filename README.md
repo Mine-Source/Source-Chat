@@ -241,7 +241,7 @@ En `config.yml`, sección `modules:`. Cada módulo se puede apagar por completo;
 | `discord` | Conexión con Discord (apagado de fábrica) |
 | `tokens` | `[item]`, `[inv]`, `[ender]`, `[pos]` |
 | `mentions` | `@jugador` |
-| `joinquit` | Mensajes de entrada y salida |
+| `motd` | Mensajes de entrada y salida |
 | `filters` | Antispam, publicidad, ofensas, clientes, reglas propias |
 
 **Desde el juego:** `/sourcechat module <nombre> on|off|toggle` o el panel `/sourcechat admin` (cada módulo es un botón).
