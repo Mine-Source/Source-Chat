@@ -60,7 +60,7 @@ final class Filters {
     private record Threshold(double points, List<String> actions) {
     }
 
-    private record CommandGroup(String id, String permission, int priority, String inherits, String mode,
+    record CommandGroup(String id, String permission, int priority, String inherits, String mode,
                                 Set<String> blocked, Set<String> unblocked, Set<String> allowed, Set<String> denied,
                                 Set<String> hidden, Set<String> unhidden, Boolean hideBlocked, String message, double points, List<String> commands, Boolean alert) {
     }
@@ -886,30 +886,11 @@ final class Filters {
             }
         }
 
-        List<CommandGroup> chain = new ArrayList<>();
-        Set<String> visited = new HashSet<>();
-        CommandGroup current = selected;
-        for (int depth = 0; current != null && depth < 16; depth++) {
-            if (!visited.add(current.id())) {
-                if (warned.add("command-group-cycle:" + current.id())) {
-                    plugin.getLogger().warning("filters/security.yml · ciclo de herencia en command-groups cerca de '" + current.id() + "'; se usa la política global.");
-                }
-                return new CommandPolicy(commandMode, Set.copyOf(blockedCommands), Set.copyOf(allowedCommands),
-                        Set.copyOf(hiddenTabCommands), hideBlockedTab, "", 5.0, List.of(), true);
+        List<CommandGroup> chain = commandGroupChain(commandGroups, selected == null ? null : selected.id());
+        if (chain == null) {
+            if (warned.add("command-group-invalid-chain")) {
+                plugin.getLogger().warning("filters/security.yml · herencia de command-groups inválida; se usa la política global.");
             }
-            chain.add(current);
-            if (current.inherits().equals("default")) break;
-            current = commandGroups.get(current.inherits());
-            if (current == null) {
-                if (warned.add("command-group-parent:" + chain.get(chain.size() - 1).id())) {
-                    plugin.getLogger().warning("filters/security.yml · grupo con padre inexistente; se usa la política global.");
-                }
-                return new CommandPolicy(commandMode, Set.copyOf(blockedCommands), Set.copyOf(allowedCommands),
-                        Set.copyOf(hiddenTabCommands), hideBlockedTab, "", 5.0, List.of(), true);
-            }
-        }
-        if (current != null && chain.size() == 16 && !current.inherits().equals("default")) {
-            plugin.getLogger().warning("filters/security.yml · herencia de command-groups supera 16 niveles; se usa la política global.");
             return new CommandPolicy(commandMode, Set.copyOf(blockedCommands), Set.copyOf(allowedCommands),
                     Set.copyOf(hiddenTabCommands), hideBlockedTab, "", 5.0, List.of(), true);
         }
@@ -931,6 +912,22 @@ final class Filters {
         }
         return new CommandPolicy(mode, Set.copyOf(blocked), Set.copyOf(allowed), Set.copyOf(hidden),
                 hide, message, pointsValue, commands, alert);
+    }
+
+    static List<CommandGroup> commandGroupChain(Map<String, CommandGroup> groups, String selectedId) {
+        if (selectedId == null || selectedId.isBlank()) return List.of();
+        List<CommandGroup> chain = new ArrayList<>();
+        Set<String> visited = new HashSet<>();
+        String id = selectedId.toLowerCase(Locale.ROOT);
+        for (int depth = 0; depth < 16; depth++) {
+            CommandGroup group = groups.get(id);
+            if (group == null || !visited.add(id)) return null;
+            chain.add(group);
+            String parent = group.inherits();
+            if (parent == null || parent.equalsIgnoreCase("default")) return List.copyOf(chain);
+            id = parent.toLowerCase(Locale.ROOT);
+        }
+        return null;
     }
 
     private static boolean commandDenied(CommandPolicy policy, String root) {
