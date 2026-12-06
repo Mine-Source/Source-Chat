@@ -1,4 +1,4 @@
-# Perfil de bienvenida y despedida · Source Chat
+# Perfil MOTD de entrada y despedida · Source Chat
 # Gana el perfil con mayor "priority" cuyo permiso tenga el jugador ("" = todos).
 # Texto: MiniMessage (https://docs.papermc.io/adventure/minimessage/format/) y PlaceholderAPI si está instalado.
 # Variables: <player> <displayname> <online>
