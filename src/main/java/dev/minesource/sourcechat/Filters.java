@@ -195,6 +195,34 @@ final class Filters {
         blockedCommands = lower(sec.getStringList("blocked-commands"));
         allowedCommands = lower(sec.getStringList("allowed-commands"));
         hiddenTabCommands = lower(sec.getStringList("hide-tab-commands"));
+        Map<String, CommandGroup> groups = new HashMap<>();
+        ConfigurationSection groupSection = sec.getConfigurationSection("command-groups");
+        if (groupSection != null) {
+            for (String rawId : groupSection.getKeys(false)) {
+                ConfigurationSection group = groupSection.getConfigurationSection(rawId);
+                if (group == null) continue;
+                String id = rawId.toLowerCase(Locale.ROOT);
+                String mode = java.util.Objects.requireNonNullElse(group.getString("mode", ""), "").trim().toLowerCase(Locale.ROOT);
+                if (!mode.isEmpty() && !mode.equals("blocklist") && !mode.equals("allowlist")) {
+                    plugin.getLogger().warning("filters/security.yml · grupo '" + id + "': mode inválido; se hereda el modo padre.");
+                    mode = "";
+                }
+                Boolean hide = group.contains("hide-blocked-tab-completions")
+                        ? group.getBoolean("hide-blocked-tab-completions") : null;
+                groups.put(id, new CommandGroup(id,
+                        java.util.Objects.requireNonNullElse(group.getString("permission", ""), "").trim(),
+                        boundedInt(group.getInt("priority", 0), -10_000, 10_000),
+                        java.util.Objects.requireNonNullElse(group.getString("inherits", "default"), "default").toLowerCase(Locale.ROOT),
+                        mode, lower(group.getStringList("blocked-commands")),
+                        lower(group.getStringList("unblocked-commands")),
+                        lower(group.getStringList("allowed-commands")),
+                        lower(group.getStringList("denied-commands")),
+                        lower(group.getStringList("hide-tab-commands")), hide,
+                        java.util.Objects.requireNonNullElse(group.getString("message", ""), ""),
+                        boundedDouble(group.getDouble("points", 5.0), 5.0, 0.0, 100.0)));
+            }
+        }
+        commandGroups = Map.copyOf(groups);
         commandMode = sec.getString("command-mode", "blocklist").equalsIgnoreCase("allowlist") ? "allowlist" : "blocklist";
         hideBlockedTab = sec.getBoolean("hide-blocked-tab-completions", true);
         spyIgnore = lower(sec.getStringList("command-spy.ignore"));
