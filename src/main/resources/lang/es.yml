@@ -459,7 +459,9 @@ party-chairs-out: "<red><player> se quedó sin silla."
 party-too-early: "<red><player> se sentó antes de tiempo y queda eliminado."
 party-no-chair: "<red>No quedan sillas."
 party-seated: "<green>Te sentaste (<white><n></white>/<white><chairs></white>)."
-arcade-refund: "<green>Se devolvió tu apuesta retenida de arcade: <gold><coins></gold>."
+arcade-refund: "<green>Se devolvió tu saldo pendiente del Arcade: <gold><coins></gold>."
+arcade-refund-failed: "<red>No se pudo devolver <gold><coins></gold> todavía. Se conservará para reintentarlo en tu próxima entrada."
+arcade-payout-pending: "<yellow>Tu premio de <gold><coins></gold> no pudo ingresarse. Quedó guardado y se reintentará cuando vuelvas a entrar."
 
 # ── 3.1: bienvenida con imagen, lista de menús, minijuegos configurables ──
 motd-list: "<gray>Perfiles MOTD: <white><list>"

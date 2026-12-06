@@ -25,10 +25,10 @@ final class JoinListener implements Listener {
         final Profile pr = plugin.profiles().of(p);
         pr.name = p.getName();
         Settings s = plugin.settings();
-        // Devuelve una apuesta de arcade retenida si el servidor cayó a mitad de una mano.
-        if (pr.arcadeStake > 0 && plugin.games() != null) {
-            org.bukkit.Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                if (p.isOnline() && plugin.games() != null && plugin.games().arcade() != null) plugin.games().arcade().recover(p);
+        // Recupera apuestas o premios pendientes incluso si el módulo Arcade está desactivado.
+        if (pr.arcadeStake > 0) {
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (p.isOnline()) Arcade.recoverPending(plugin, p);
             }, 40L);
         }
 

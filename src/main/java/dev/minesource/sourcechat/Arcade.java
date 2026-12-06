@@ -132,15 +132,26 @@ final class Arcade {
         }
     }
 
-    /** Al entrar: si el servidor se cayó con una apuesta retenida, se devuelve. */
-    void recover(Player p) {
+    /**
+     * Recupera un saldo pendiente incluso si el módulo de juegos está desactivado.
+     * Solo se limpia el registro cuando el proveedor confirma el depósito.
+     */
+    static void recoverPending(SourceChat plugin, Player p) {
         Profile pr = plugin.profiles().of(p);
-        long stake = pr.arcadeStake;
-        if (stake <= 0 || sessions.containsKey(p.getUniqueId())) return;
+        long pending = pr.arcadeStake;
+        if (pending <= 0) return;
+        if (!plugin.eco().deposit(p, pending)) {
+            plugin.getLogger().severe("No se pudo devolver el saldo pendiente del Arcade a " + p.getName()
+                    + " (" + pending + "). Se conserva en data.yml para reintentar.");
+            p.sendMessage(plugin.settings().msg(p, "arcade-refund-failed",
+                    Placeholder.unparsed("coins", plugin.eco().fmt(pending))));
+            return;
+        }
         pr.arcadeStake = 0;
         plugin.profiles().touch();
-        plugin.eco().deposit(p, stake);
-        p.sendMessage(st().msg(p, "arcade-refund", Placeholder.unparsed("coins", plugin.eco().fmt(stake))));
+        plugin.profiles().flush();
+        p.sendMessage(plugin.settings().msg(p, "arcade-refund",
+                Placeholder.unparsed("coins", plugin.eco().fmt(pending))));
     }
 
     // ------------------------------------------------------------ configuración
@@ -904,6 +915,7 @@ final class Arcade {
     private abstract class BetSess extends Sess {
         long bet;
         long stake; // apuesta retenida de una mano en curso (solo blackjack la mantiene abierta)
+        boolean payoutPending; // el proveedor rechazó el premio; queda guardado para reintentar al volver
 
         BetSess(Player p, String id, String d) {
             super(p, id, d);
@@ -921,6 +933,7 @@ final class Arcade {
             Profile pr = plugin.profiles().of(p);
             pr.arcadeStake = bet; // si el servidor cae ahora, se devuelve al volver a entrar
             plugin.profiles().touch();
+            plugin.profiles().flush();
             return true;
         }
 
@@ -930,17 +943,42 @@ final class Arcade {
             if (pr.arcadeStake != 0) {
                 pr.arcadeStake = 0;
                 plugin.profiles().touch();
+                plugin.profiles().flush();
             }
         }
 
-        /** El resultado ya está decidido: el dinero se mueve AHORA (la animación es solo visual, así un cierre o una caída no lo pierden). */
-        void payNow(long pay) {
+        private void keepPending(long amount) {
+            stake = 0;
+            Profile pr = plugin.profiles().of(p);
+            pr.arcadeStake = Math.max(0L, amount);
+            plugin.profiles().touch();
+            plugin.profiles().flush();
+            payoutPending = true;
+            plugin.getLogger().severe("Premio Arcade pendiente para " + p.getName() + " (" + amount
+                    + "). Se conservará en data.yml para reintentar al volver a entrar.");
+        }
+
+        /** El resultado se liquida antes de la animación; si el proveedor falla, el premio queda pendiente. */
+        boolean payNow(long pay) {
+            if (pay > 0 && !plugin.eco().deposit(p, pay)) {
+                keepPending(pay);
+                return false;
+            }
             release();
-            if (pay > 0) plugin.eco().deposit(p, pay);
+            return true;
+        }
+
+        void showPending(long amount) {
+            if (p.isOnline()) p.sendMessage(st().msg(p, "arcade-payout-pending",
+                    Placeholder.unparsed("coins", plugin.eco().fmt(amount))));
         }
 
         void show(long pay, boolean win) {
             if (!p.isOnline()) return;
+            if (payoutPending) {
+                showPending(pay);
+                return;
+            }
             plugin.sounds().play(p, win ? "game-win" : "error");
             p.sendMessage(st().msg(p, win ? "arcade-bet-win" : "arcade-bet-lose",
                     Placeholder.unparsed("coins", plugin.eco().fmt(pay)), Placeholder.unparsed("bet", plugin.eco().fmt(bet))));
@@ -954,14 +992,18 @@ final class Arcade {
 
         @Override
         void abandoned() {
-            release(); // cerrar a mitad de una mano = rendirse
+            if (!payoutPending) release(); // cerrar a mitad de una mano = rendirse
         }
 
         @Override
         void refundOnStop() {
             long back = stake;
-            release();
-            if (back > 0) plugin.eco().deposit(p, back);
+            if (back > 0) {
+                if (plugin.eco().deposit(p, back)) release();
+                else keepPending(back);
+            } else if (!payoutPending) {
+                release();
+            }
             over = true;
         }
     }
@@ -1255,8 +1297,11 @@ final class Arcade {
 
         void settle(long pay, boolean win, String key) {
             if (key != null) {
-                payNow(pay);
-                p.sendMessage(st().msg(p, key, Placeholder.unparsed("bet", plugin.eco().fmt(bet))));
+                if (payNow(pay)) {
+                    p.sendMessage(st().msg(p, key, Placeholder.unparsed("bet", plugin.eco().fmt(bet))));
+                } else {
+                    showPending(pay);
+                }
                 return;
             }
             settle(pay, win);

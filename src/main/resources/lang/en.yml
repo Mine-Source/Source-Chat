@@ -459,7 +459,9 @@ party-chairs-out: "<red><player> got no chair."
 party-too-early: "<red><player> sat too early and is out."
 party-no-chair: "<red>No chairs left."
 party-seated: "<green>You sat down (<white><n></white>/<white><chairs></white>)."
-arcade-refund: "<green>Your held arcade bet was returned: <gold><coins></gold>."
+arcade-refund: "<green>Your pending Arcade balance was returned: <gold><coins></gold>."
+arcade-refund-failed: "<red>Could not return <gold><coins></gold> yet. It will be kept and retried on your next join."
+arcade-payout-pending: "<yellow>Your <gold><coins></gold> prize could not be deposited. It has been saved and will be retried when you join again."
 
 # ── 3.1: welcome image, menu list, configurable minigames ──
 motd-list: "<gray>MOTD profiles: <white><list>"

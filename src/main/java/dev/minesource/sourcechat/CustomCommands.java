@@ -96,10 +96,14 @@ final class CustomCommands implements Listener {
             return;
         }
         File dir = new File(plugin.getDataFolder(), "commands");
-        if (!dir.exists()) {
-            dir.mkdirs();
-            for (String d : DEFAULTS) {
-                if (plugin.getResource("commands/" + d + ".yml") != null) plugin.saveResource("commands/" + d + ".yml", false);
+        if (!dir.exists() && !dir.mkdirs()) {
+            plugin.getLogger().warning("No se pudo crear la carpeta commands/");
+        }
+        // Añade nuevos comandos de ejemplo también en instalaciones existentes, sin sobrescribir YAML propios.
+        for (String d : DEFAULTS) {
+            File target = new File(dir, d + ".yml");
+            if (!target.exists() && plugin.getResource("commands/" + d + ".yml") != null) {
+                plugin.saveResource("commands/" + d + ".yml", false);
             }
         }
         File[] files = dir.listFiles((d, n) -> n.toLowerCase(Locale.ROOT).endsWith(".yml"));

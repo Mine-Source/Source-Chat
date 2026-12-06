@@ -128,10 +128,14 @@ final class GameManager {
     /** Carga chatgames/*.yml (se crean solo si falta la carpeta; nunca se pisan). */
     void loadData() {
         File dir = new File(plugin.getDataFolder(), "chatgames");
-        if (!dir.exists()) {
-            if (!dir.mkdirs()) plugin.getLogger().warning("No se pudo crear la carpeta chatgames/");
-            for (String d : DATA_FILES) {
-                if (plugin.getResource("chatgames/" + d + ".yml") != null) plugin.saveResource("chatgames/" + d + ".yml", false);
+        if (!dir.exists() && !dir.mkdirs()) {
+            plugin.getLogger().warning("No se pudo crear la carpeta chatgames/");
+        }
+        // Copia los archivos que falten también en instalaciones existentes, sin sobrescribir personalizaciones.
+        for (String d : DATA_FILES) {
+            File target = new File(dir, d + ".yml");
+            if (!target.exists() && plugin.getResource("chatgames/" + d + ".yml") != null) {
+                plugin.saveResource("chatgames/" + d + ".yml", false);
             }
         }
         lists.clear();
