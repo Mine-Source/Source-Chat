@@ -437,7 +437,7 @@ final class Filters {
     }
 
     static final class Rx {
-        private static final Pattern NESTED = Pattern.compile("\\((?:[^()\\\\]|\\\\.)*[+*}](?:[^()\\\\]|\\\\.)*\\)[+*{]");
+        private static final Pattern NESTED = Pattern.compile("\\((?:[^()\\\\]|\\\\.)*[+*}](?:[^()\\\\]|\\\\.)*\\)[+*{]|\\((?:[^()\\\\]|\\\\.)*\\|(?:[^()\\\\]|\\\\.)*\\)[+*{]");
 
         private Rx() {
         }
@@ -455,7 +455,7 @@ final class Filters {
                 Pattern p = Pattern.compile(rx, ci ? Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE : 0);
                 try {
                     p.matcher(new Guard("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa!")).find();
-                } catch (IllegalStateException ex) {
+                } catch (IllegalStateException | StackOverflowError ex) {
                     warn.accept("consume demasiados recursos en la prueba de rendimiento");
                     return null;
                 }
@@ -474,7 +474,7 @@ final class Filters {
             while (m.find() && out.size() < 16) {
                 if (m.end() > m.start()) out.add(new int[]{m.start(), m.end()});
             }
-        } catch (IllegalStateException ex) {
+        } catch (IllegalStateException | StackOverflowError ex) {
             if (warned.add(r.module() + "/" + r.id())) {
                 plugin.getLogger().warning("La regla " + r.module() + "/" + r.id() + " superó su presupuesto de CPU y se omitió en un mensaje.");
             }
