@@ -221,6 +221,20 @@ joinquit:
           - "<dark_gray>[<red>✦</red>] <red>STAFF</red> <gray><displayname> salió"
         players: {}
 
+# ── Imágenes de la bienvenida MOTD (ajustes globales) ──────────────────
+# La imagen concreta se configura DENTRO de cada perfil: motd.profiles.<perfil>.image.
+# Así tienes juntos el texto, la imagen, el título y los sonidos de cada bienvenida.
+# Estos ajustes globales solo controlan límites, descarga y caché de imágenes.
+images:
+  enabled: true
+  allow-urls: true              # false = no se permite descargar imágenes de internet (solo la skin y archivos de images/)
+  player-provider: "https://minotar.net/avatar/{name}/64.png"   # si no se puede leer la skin directamente. {name} = nombre
+  cache-minutes: 60             # cuánto tiempo se recuerda cada imagen
+  timeout-ms: 4000              # tiempo máximo de espera de la descarga (se envía el mensaje sin imagen si se pasa)
+  max-kb: 1024                  # tamaño máximo de una imagen (50-4096 KB)
+  pad-ratio: 1.5                # espacios por bloque cuando una fila de texto no tiene imagen (ajusta si el texto se desalinea)
+  char-aspect: 0.66             # proporción alto/ancho de un carácter, para calcular el alto automático (height: 0)
+
 # ── MOTD privado (bienvenida al jugador) ───────────────────────────────
 # Solo lo recibe quien entra. No cambia el anuncio público Join/Quit.
 # Puedes crear perfiles adicionales copiando "default" y cambiando permission/priority.
@@ -403,19 +417,6 @@ nick:
 #   chatgames/arcade.yml   Arcade (juegos en menú): premios, apuestas, iconos y dificultad
 #   chatgames/*.yml        palabras, trivia, acertijos, frases y lista de compras
 # (Si venías de una versión anterior y aún tienes un bloque "games:" aquí, solo se usa para lo que falte en games.yml.)
-
-# ── Imágenes del MOTD (cabeza/skin, imagen o GIF) ─────────────────────
-# Cada perfil motd.profiles.<id>.image decide qué imagen usar. Estos son los límites globales.
-# Las imágenes se descargan en segundo plano y se guardan en caché; si algo falla, el mensaje sale igualmente sin imagen.
-images:
-  enabled: true
-  allow-urls: true              # false = no se permite descargar imágenes de internet (solo la skin y archivos de images/)
-  player-provider: "https://minotar.net/avatar/{name}/64.png"   # si no se puede leer la skin directamente. {name} = nombre
-  cache-minutes: 60             # cuánto tiempo se recuerda cada imagen
-  timeout-ms: 4000              # tiempo máximo de espera de la descarga (se envía el mensaje sin imagen si se pasa)
-  max-kb: 1024                  # tamaño máximo de una imagen (50-4096 KB)
-  pad-ratio: 1.5                # espacios por bloque cuando una fila de texto no tiene imagen (ajusta si el texto se desalinea)
-  char-aspect: 0.66             # proporción alto/ancho de un carácter, para calcular el alto automático (height: 0)
 
 # ── Discord (módulo discord, desactivado hasta que pongas tu webhook) ─
 # Saliente: crea un webhook en Discord (Ajustes del canal > Integraciones) y pega la URL abajo.
