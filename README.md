@@ -198,6 +198,7 @@ Todo está en `plugins/SourceChat/`:
 ```
 plugins/SourceChat/
 ├─ config.yml            Ajustes generales: módulos, chat, canales, formatos, emojis, placeholders propios, apodos, imágenes, Discord
+├─ chat-bots.yml         Respuestas automáticas para preguntas frecuentes
 ├─ menu.yml              Ajustes globales de los menús (acciones de consola, cambios rápidos de textos)
 ├─ sounds.yml            Sonidos de cada evento
 ├─ lang/                 TEXTOS que ven los jugadores
@@ -212,7 +213,6 @@ plugins/SourceChat/
 ├─ images/               Imágenes y GIF del MOTD (logo.png, ejemplo.gif de muestra)
 ├─ chatgames/
 │   ├─ games.yml         TODOS los ajustes de los minijuegos del chat
-│   ├─ arcade.yml        Ajustes del Arcade
 │   └─ words / trivia / riddles / shopping / phrases .yml   Palabras, preguntas, acertijos…
 ├─ filters/              Filtros: security, advertisement, offense, client, user, punishments
 ├─ logs/                 Registros (filters.log, actions.log)
@@ -844,7 +844,6 @@ Menús incluidos:
 | `prefs.yml` | Preferencias del jugador (menciones, sonidos, privados…) |
 | `lang.yml` | Selector de idioma con banderas |
 | `games.yml` | Games Hub (minijuegos) |
-| `arcade.yml` | Arcade |
 | `admin.yml` | Panel de administración |
 | `info.yml` | Información |
 
@@ -1138,7 +1137,6 @@ Lo que los jugadores **leen** (anuncios, "¡Ganó!", nombres de juegos, descripc
 | `/chatgame stats` | Todos | Tus estadísticas |
 | `/chatgame types` | Todos | Juegos disponibles |
 | `/chatgame vote <n>` | Todos | Votar el siguiente juego |
-| `/chatgame arcade` | Todos | Abre el Arcade |
 | `/chatgame start [juego\|random] [dificultad]` | Admin | Lanza un juego ahora |
 | `/chatgame startvote` | Admin | Inicia una votación |
 | `/chatgame stop` | Admin | Detiene el juego actual |
@@ -1398,7 +1396,6 @@ Asígnalos con tu plugin de permisos (LuckPerms, por ejemplo). Los que dicen "to
 | `sourcechat.format.vip` | nadie | Formato VIP (`formats/vip.yml`) |
 | `sourcechat.joinquit.vip` · `sourcechat.joinquit.staff` | nadie | Perfiles públicos Join/Quit |
 | `sourcechat.motd.vip` · `sourcechat.motd.staff` | nadie | Perfiles de bienvenida privada MOTD |
-| `sourcechat.arcade` | todos | Arcade |
 | `sourcechat.games.start` | OP | Lanzar juegos desde el Games Hub |
 | `sourcechat.games.vote` | todos | Votar juegos |
 | `sourcechat.bypass.filter` | OP | Saltarse todos los filtros |
@@ -1558,10 +1555,6 @@ Para que sepas qué esperar:
 
 *Source Chat — por Mine Source.*
 
-
-## Alcance de los minijuegos
-
-SourceChat conserva los juegos que se desarrollan directamente en el chat: retos de respuesta, trivia, acertijos y juegos sociales de grupo como Patata Caliente y Sillas Musicales. El Arcade de inventarios (puzles, memoria, ruleta, tragaperras y blackjack) se ha retirado de los menús y comandos de SourceChat porque funciona como un paquete de minijuegos independiente, no como una función de chat. La recuperación de apuestas/saldos pendientes antiguos se mantiene temporalmente para que una actualización no deje monedas retenidas sin devolver. No se inician nuevas partidas de Arcade desde SourceChat.
 
 ## Bots de preguntas frecuentes
 
