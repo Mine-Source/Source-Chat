@@ -737,6 +737,7 @@ Opciones de cada perfil MOTD:
 
 - Join/Quit VIP: `sourcechat.joinquit.vip`; Join/Quit staff: `sourcechat.joinquit.staff`.
 - MOTD VIP: `sourcechat.motd.vip`; MOTD staff: `sourcechat.motd.staff`.
+- Los permisos antiguos `sourcechat.welcome.vip/staff` y los permisos `sourcechat.motd.vip/staff` asignados antes de esta separación siguen reconocidos para los anuncios Join/Quit.
 - Para crear un perfil personalizado, copia un bloque dentro de `joinquit.profiles` o `motd.profiles`, cambia el ID, el permiso y la prioridad.
 - Los dos módulos se pueden activar/desactivar de forma independiente.
 - `/sourcechat motd list` lista los perfiles MOTD.
