@@ -245,7 +245,7 @@ final class Arcade {
             return;
         }
         Menus mn = plugin.menus();
-        mn.gui(p, "arcade", t(p, "arcade-title"), 5, Menus.ARCADE_IDS, g -> {
+        mn.gui(p, "arcade", t(p, "arcade-title"), 5, Set.of("memory", "lights", "slide", "colors", "mole", "gift", "pattern", "reaction", "slots", "roulette", "blackjack", "difficulty", "bet", "cap", "back"), g -> {
             int[] slots = {10, 11, 12, 13, 14, 15, 16, 20, 21, 22, 23};
             for (int i = 0; i < IDS.size(); i++) {
                 final String id = IDS.get(i);
