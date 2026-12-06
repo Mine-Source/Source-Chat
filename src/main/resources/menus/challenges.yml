@@ -13,6 +13,6 @@ items:
     material: BOOK
   weekly:
     slot: 15
-    material: CALENDAR
+    material: KNOWLEDGE_BOOK
   back:
     slot: 22
