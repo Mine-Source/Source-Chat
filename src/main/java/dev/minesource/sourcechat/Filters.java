@@ -341,7 +341,7 @@ final class Filters {
                 }
             }
             case "offense" -> {
-                List<String> offensiveWords = new ArrayList<>();
+                Set<String> offensiveWords = new LinkedHashSet<>();
                 for (String language : safeStrings(y.getStringList("languages"))) {
                     String code = language.toLowerCase(Locale.ROOT);
                     if (!code.matches("[a-z]{2}")) {
