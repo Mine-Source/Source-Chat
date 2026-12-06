@@ -127,7 +127,7 @@ final class Cfg {
         };
         for (String separator : separators) {
             if (migrated.contains(separator)) {
-                return migrated.replace(separator, separator.replace("›", "<tag>›"));
+                return migrated.replace(separator, separator.replace(" <dark_gray>›", " <tag><dark_gray>›").replace(" <gray>›", " <tag><gray>›"));
             }
         }
         // No se reconoce un separador seguro: conserva el formato original en lugar de perder el tag.
