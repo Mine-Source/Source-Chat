@@ -132,15 +132,25 @@ final class Arcade {
         }
     }
 
-    /** Al entrar: si el servidor se cayó con una apuesta retenida, se devuelve. */
-    void recover(Player p) {
+    /**
+     * Recupera un saldo pendiente incluso si el módulo de juegos está desactivado.
+     * Solo se limpia el registro cuando el proveedor confirma el depósito.
+     */
+    static void recoverPending(SourceChat plugin, Player p) {
         Profile pr = plugin.profiles().of(p);
-        long stake = pr.arcadeStake;
-        if (stake <= 0 || sessions.containsKey(p.getUniqueId())) return;
+        long pending = pr.arcadeStake;
+        if (pending <= 0) return;
+        if (!plugin.eco().deposit(p, pending)) {
+            plugin.getLogger().severe("No se pudo devolver el saldo pendiente del Arcade a " + p.getName()
+                    + " (" + pending + "). Se conserva en data.yml para reintentar.");
+            p.sendMessage(plugin.settings().msg(p, "arcade-refund-failed",
+                    Placeholder.unparsed("coins", plugin.eco().fmt(pending))));
+            return;
+        }
         pr.arcadeStake = 0;
         plugin.profiles().touch();
-        plugin.eco().deposit(p, stake);
-        p.sendMessage(st().msg(p, "arcade-refund", Placeholder.unparsed("coins", plugin.eco().fmt(stake))));
+        p.sendMessage(plugin.settings().msg(p, "arcade-refund",
+                Placeholder.unparsed("coins", plugin.eco().fmt(pending))));
     }
 
     // ------------------------------------------------------------ configuración
