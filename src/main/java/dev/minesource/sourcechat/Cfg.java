@@ -134,7 +134,10 @@ final class Cfg {
             copy(old, config, "join.toast", motdBase + ".toast");
             ConfigurationSection image = old.getConfigurationSection("join.image");
             if (image == null) image = old.getConfigurationSection("join.avatar");
-            if (image != null) copySection(image, config, motdBase + ".image");
+            if (image != null) {
+                copySection(image, config, motdBase + ".image");
+                config.set(motdBase + ".image.show-to", "self"); // MOTD is always private.
+            }
 
             plugin.getLogger().info("Perfil migrado a config.yml: " + directory + "/" + file.getName());
         }
