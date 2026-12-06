@@ -154,6 +154,12 @@ permissions:
   sourcechat.spy.commands:
     default: op
     description: Espiar comandos de jugadores
+  sourcechat.spy.content:
+    default: op
+    description: Espiar texto de carteles, libros y yunques
+  sourcechat.spy.content.bypass:
+    default: false
+    description: Excluir el contenido de este jugador del SocialSpy
   sourcechat.bypass.filter.user:
     default: op
     description: Ignorar el modulo de filtros user
