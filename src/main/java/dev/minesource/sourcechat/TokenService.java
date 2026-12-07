@@ -23,8 +23,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
-import java.util.function.ToLongFunction;
 import java.util.concurrent.TimeoutException;
+import java.util.function.ToLongFunction;
 import java.util.regex.Pattern;
 
 /** Tokens interactivos del chat: [item], [inv], [ender], [pos]. */
@@ -62,14 +62,22 @@ final class TokenService {
     /** Reemplaza los tokens por componentes interactivos. Se llama desde el hilo asíncrono del chat. */
     Component process(Player p, Component msg, String plain) {
         if (!Bukkit.isPrimaryThread()) {
-            Future<Component> future;
+            final Future<Component> future;
             try {
                 future = Bukkit.getScheduler().callSyncMethod(plugin, () -> process(p, msg, plain));
+            } catch (RuntimeException ex) {
+                return msg;
+            }
+            try {
                 return future.get(2, TimeUnit.SECONDS);
             } catch (InterruptedException ex) {
+                future.cancel(false);
                 Thread.currentThread().interrupt();
                 return msg;
-            } catch (ExecutionException | TimeoutException | RuntimeException ex) {
+            } catch (ExecutionException ex) {
+                return msg;
+            } catch (TimeoutException ex) {
+                future.cancel(false);
                 return msg;
             }
         }
