@@ -42,6 +42,26 @@ class ConfigurationSafetyTest {
     }
 
     @Test
+    void everyBundledOffenseWordCompilesAndMatchesItsNormalizedForm() throws Exception {
+        for (String language : java.util.List.of("es", "en", "fr", "de", "pt", "ru")) {
+            try (InputStream stream = getClass().getResourceAsStream("/filters/languages/" + language + ".yml")) {
+                assertNotNull(stream);
+                YamlConfiguration pack = YamlConfiguration.loadConfiguration(
+                        new InputStreamReader(stream, StandardCharsets.UTF_8));
+                for (String word : pack.getStringList("words")) {
+                    String regex = Filters.wordRegex(word);
+                    assertNotNull(regex, language + " word is not usable: " + word);
+                    var pattern = java.util.regex.Pattern.compile(
+                            "(?<![\\p{L}\\p{N}])(?:" + regex + ")(?:e?s)?(?![\\p{L}\\p{N}])",
+                            java.util.regex.Pattern.CASE_INSENSITIVE | java.util.regex.Pattern.UNICODE_CASE);
+                    assertTrue(pattern.matcher(Filters.fold(word, true)).find(),
+                            language + " word does not match its normalized form: " + word);
+                }
+            }
+        }
+    }
+
+    @Test
     void userConfigDefinesBoundedAntiSpamSeverityWeights() throws Exception {
         try (InputStream stream = getClass().getResourceAsStream("/filters/user.yml")) {
             assertNotNull(stream, "user.yml must be packaged");
