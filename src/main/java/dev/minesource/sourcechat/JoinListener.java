@@ -71,7 +71,6 @@ final class JoinListener implements Listener {
         Player p = e.getPlayer();
         Profile pr = plugin.profiles().of(p);
         pr.testing.clear();
-        if (plugin.commands() != null) plugin.commands().forgetHelpop(p.getUniqueId());
         Discord dc = plugin.discord();
         if (dc != null) dc.event("joins", "**-** " + p.getName());
         Settings s = plugin.settings();
