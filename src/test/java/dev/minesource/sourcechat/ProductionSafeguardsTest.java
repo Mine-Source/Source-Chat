@@ -181,6 +181,11 @@ class ProductionSafeguardsTest {
         assertEquals("claimed", MailService.recoveryOutcome("claim-added", true));
         assertEquals("clean", MailService.recoveryOutcome("claimed", true));
         assertEquals("invalid", MailService.recoveryOutcome("unknown", false));
+        assertTrue(MailService.removeDeathDropForRecovery("marked"));
+        assertTrue(MailService.removeDeathDropForRecovery("claim-prepared"));
+        assertTrue(MailService.removeDeathDropForRecovery("claim-added"));
+        assertFalse(MailService.removeDeathDropForRecovery("prepared"));
+        assertFalse(MailService.removeDeathDropForRecovery("claimed"));
     }
 
     @Test
