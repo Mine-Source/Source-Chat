@@ -290,7 +290,7 @@ final class MailService implements TabExecutor, Listener {
     }
 
     private int maxMessagesTotal() {
-        return boundedLimit(plugin.getConfig().getInt("mail.max-total", 10000), 100, 50000);
+        return boundedLimit(plugin.getConfig().getInt("mail.max-total", 5000), 100, 5000);
     }
 
     private int maxBody() {
@@ -302,7 +302,7 @@ final class MailService implements TabExecutor, Listener {
     }
 
     static int boundedTotalAttachmentBytes(int configured) {
-        return boundedLimit(configured, 65_536, 8_388_608);
+        return boundedLimit(configured, 65_536, 4_194_304);
     }
 
     private int maxTotalAttachmentBytes() {
