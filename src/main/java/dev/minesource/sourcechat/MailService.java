@@ -173,6 +173,10 @@ final class MailService implements TabExecutor, Listener {
                 continue;
             }
             String state = entry.getValue();
+            UUID playerId = plugin.profiles().id(player);
+            boolean senderTransaction = state.equals("prepared") || state.equals("marked");
+            if (senderTransaction && !mail.senderId().equals(playerId)) continue;
+            if (!senderTransaction && !mail.recipientId().equals(playerId)) continue;
             boolean marker = hasMarker(player, transactionId);
             switch (state) {
                 case "prepared" -> {
