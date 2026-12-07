@@ -12,7 +12,9 @@ import org.bukkit.entity.Player;
 import org.bukkit.scoreboard.Scoreboard;
 import org.bukkit.scoreboard.Team;
 
+import java.util.ArrayList;
 import java.util.Locale;
+import java.util.UUID;
 import java.util.Map;
 import java.util.regex.Pattern;
 
@@ -26,6 +28,7 @@ final class Names {
 
     static final LegacyComponentSerializer LEGACY = LegacyComponentSerializer.builder().character('&').hexColors().build();
 
+    private static final Pattern SAFE_NICK_PATTERN = Pattern.compile("^[\\\\p{L}\\\\p{N}_ ]+$");
     private final SourceChat plugin;
     private boolean applied;
 
@@ -70,6 +73,10 @@ final class Names {
         return LEGACY.serialize(c);
     }
 
+    static Pattern allowedNickPattern(Pattern configured) {
+        return configured == null ? SAFE_NICK_PATTERN : configured;
+    }
+
     // ------------------------------------------------------------ aplicar al servidor (hilo principal)
 
     void apply(Player p) {
@@ -80,7 +87,9 @@ final class Names {
             p.displayName(name(p, pr));
             FileConfiguration cfg = plugin.getConfig();
             if (cfg.getBoolean("namesync.tab", true)) p.playerListName(tab(p, pr));
+            else p.playerListName(null);
             if (cfg.getBoolean("namesync.nametag", false)) team(p, pr);
+            else removeTeam(p);
         } catch (RuntimeException ex) {
             plugin.getLogger().warning("namesync: " + ex.getMessage());
         }
@@ -102,7 +111,11 @@ final class Names {
         for (Player p : Bukkit.getOnlinePlayers()) reset(p);
     }
 
-    private static String teamId(Player p) {
+    static String teamId(UUID playerId) {
+        return "nc" + playerId.toString().replace("-", "").substring(0, 14);
+    }
+
+    private static String legacyTeamId(Player p) {
         return "nc" + Integer.toHexString(p.getName().hashCode());
     }
 
@@ -110,8 +123,20 @@ final class Names {
         var mgr = Bukkit.getScoreboardManager();
         if (mgr == null) return;
         Scoreboard sb = mgr.getMainScoreboard();
-        Team t = sb.getTeam(teamId(p));
-        if (t == null) t = sb.registerNewTeam(teamId(p));
+        String id = teamId(p.getUniqueId());
+        String legacyId = legacyTeamId(p);
+        if (!legacyId.equals(id)) {
+            Team legacy = sb.getTeam(legacyId);
+            if (legacy != null) {
+                legacy.removeEntry(p.getName());
+                if (legacy.getEntries().isEmpty()) legacy.unregister();
+            }
+        }
+        Team t = sb.getTeam(id);
+        if (t == null) t = sb.registerNewTeam(id);
+        for (String entry : new ArrayList<>(t.getEntries())) {
+            if (!entry.equals(p.getName())) t.removeEntry(entry);
+        }
         t.prefix(Cosmo.slot(p, Cosmo.PREFIX));
         Component tag = Cosmo.component(p, Cosmo.TAG);
         t.suffix(tag == null ? Component.empty() : Component.space().append(tag));
@@ -121,8 +146,17 @@ final class Names {
     void removeTeam(Player p) {
         var mgr = Bukkit.getScoreboardManager();
         if (mgr == null) return;
-        Team t = mgr.getMainScoreboard().getTeam(teamId(p));
-        if (t != null) t.unregister();
+        Scoreboard sb = mgr.getMainScoreboard();
+        Team current = sb.getTeam(teamId(p.getUniqueId()));
+        if (current != null) current.unregister();
+        String legacyId = legacyTeamId(p);
+        if (!legacyId.equals(teamId(p.getUniqueId()))) {
+            Team legacy = sb.getTeam(legacyId);
+            if (legacy != null) {
+                legacy.removeEntry(p.getName());
+                if (legacy.getEntries().isEmpty()) legacy.unregister();
+            }
+        }
     }
 
     // ------------------------------------------------------------ apodos
@@ -148,14 +182,19 @@ final class Names {
             setter.sendMessage(st.msg(setter, "nick-too-long", Placeholder.unparsed("max", String.valueOf(max))));
             return;
         }
-        String allowed = c.getString("nick.allowed-regex", "^[\\p{L}\\p{N}_ ]+$");
+        String allowed = c.getString("nick.allowed-regex", SAFE_NICK_PATTERN.pattern());
+        Pattern allowedPattern = Filters.Rx.compile(allowed, true,
+                why -> plugin.getLogger().warning("nick.allowed-regex inválido o inseguro: " + why));
+        allowedPattern = allowedNickPattern(allowedPattern);
+        int[] regexBudget = {50_000 + Math.min(visible.length(), 512) * 200};
         try {
-            if (!Pattern.compile(allowed).matcher(visible).matches()) {
+            if (!allowedPattern.matcher(new Filters.Guard(visible, regexBudget)).matches()) {
                 setter.sendMessage(st.msg(setter, "nick-invalid-chars"));
                 return;
             }
-        } catch (RuntimeException ex) {
-            plugin.getLogger().warning("nick.allowed-regex inválido: " + allowed);
+        } catch (IllegalStateException | StackOverflowError ex) {
+            setter.sendMessage(st.msg(setter, "nick-invalid-chars"));
+            return;
         }
         String lower = visible.toLowerCase(Locale.ROOT);
         if (!setter.hasPermission("sourcechat.nick.bypass")) {
@@ -164,14 +203,20 @@ final class Names {
                 setter.sendMessage(st.msg(setter, "nick-blocked"));
                 return;
             }
-            for (String b : c.getStringList("nick.blocked")) {
+            List<String> blocked = c.getStringList("nick.blocked");
+            if (blocked.size() > 100) plugin.getLogger().warning("nick.blocked: máximo 100 expresiones; las restantes se ignoran.");
+            for (String expression : blocked.stream().limit(100).toList()) {
+                Pattern pattern = Filters.Rx.compile(expression, true,
+                        why -> plugin.getLogger().warning("nick.blocked: regex inválido o inseguro: " + why));
+                if (pattern == null) continue;
                 try {
-                    if (Pattern.compile(b, Pattern.CASE_INSENSITIVE).matcher(visible).find()) {
+                    if (pattern.matcher(new Filters.Guard(visible, regexBudget)).find()) {
                         setter.sendMessage(st.msg(setter, "nick-blocked"));
                         return;
                     }
-                } catch (RuntimeException ignored) {
-                    // regex inválido: se omite
+                } catch (IllegalStateException | StackOverflowError ex) {
+                    setter.sendMessage(st.msg(setter, "nick-blocked"));
+                    return;
                 }
             }
         }
