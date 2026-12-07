@@ -93,7 +93,7 @@ La disponibilidad de subcomandos depende de los permisos asignados. Consulta [Me
 - No uses `/reload` de Bukkit para actualizar plugins; reemplaza el JAR con el servidor detenido y vuelve a iniciarlo.
 - La comprobación automatizada de CI no sustituye las pruebas con jugadores reales ni la validación de tus integraciones.
 
-Consulta la [lista de preproducción](PREPRODUCTION_CHECKLIST.md) para conocer las pruebas que siguen requiriendo un servidor real.
+Consulta la [guía de migración a SourceAdmin](docs/MIGRACION-SOURCEADMIN.md) para conocer los comandos y permisos que cambiaron. Revisa también la [lista de preproducción](PREPRODUCTION_CHECKLIST.md) para las pruebas que siguen requiriendo un servidor real.
 
 ## Desarrollo y contribuciones
 
