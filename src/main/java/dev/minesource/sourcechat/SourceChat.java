@@ -117,6 +117,7 @@ public final class SourceChat extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new ChatListener(this), this);
         getServer().getPluginManager().registerEvents(new JoinListener(this), this);
         getServer().getPluginManager().registerEvents(new MenuListener(this), this);
+        getServer().getPluginManager().registerEvents(mail, this);
 
         bind(new AdminCommand(this), "sourcechat");
         commands = new Commands(this);
