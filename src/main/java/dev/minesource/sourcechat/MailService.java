@@ -609,13 +609,13 @@ final class MailService implements TabExecutor, Listener {
             case "outbox", "sent" -> openList(player, true, 0);
             case "send" -> {
                 if (args.length < 4) {
-                    player.sendMessage(Component.text("§eUso: /mail send <jugador> <asunto> | <mensaje>"));
+                    tell(player, "mail-usage-send");
                     return true;
                 }
                 String joined = String.join(" ", java.util.Arrays.copyOfRange(args, 2, args.length));
                 int sep = joined.indexOf('|');
                 if (sep < 1 || sep == joined.length() - 1) {
-                    player.sendMessage(Component.text("§eSepara el asunto y el mensaje con |. Ejemplo: /mail send Steve Hola | Nos vemos."));
+                    tell(player, "mail-usage-separator");
                     return true;
                 }
                 return send(player, args[1], joined.substring(0, sep).trim(), joined.substring(sep + 1).trim());
@@ -626,28 +626,28 @@ final class MailService implements TabExecutor, Listener {
                     return true;
                 }
                 if (args.length < 4) {
-                    player.sendMessage(Component.text("§eUso: /mail attach <jugador> <asunto> | <mensaje> (adjunta el objeto de tu mano)"));
+                    tell(player, "mail-usage-attach");
                     return true;
                 }
                 String joined = String.join(" ", java.util.Arrays.copyOfRange(args, 2, args.length));
                 int sep = joined.indexOf('|');
                 if (sep < 1 || sep == joined.length() - 1) {
-                    player.sendMessage(Component.text("§eSepara el asunto y el mensaje con |."));
+                    tell(player, "mail-usage-separator");
                     return true;
                 }
                 return send(player, args[1], joined.substring(0, sep).trim(), joined.substring(sep + 1).trim(),
                         player.getInventory().getItemInMainHand().clone());
             }
             case "read" -> {
-                if (args.length < 2) player.sendMessage(Component.text("§eUso: /mail read <id>"));
+                if (args.length < 2) tell(player, "mail-usage-read");
                 else read(player, args[1]);
             }
             case "delete" -> {
-                if (args.length < 2) player.sendMessage(Component.text("§eUso: /mail delete <id>"));
+                if (args.length < 2) tell(player, "mail-usage-delete");
                 else delete(player, args[1]);
             }
-            case "help" -> player.sendMessage(Component.text("§e/mail inbox · /mail outbox · /mail send|attach <jugador> <asunto> | <mensaje> · /mail read <id> · /mail delete <id>"));
-            default -> player.sendMessage(Component.text("§eUsa /mail help."));
+            case "help" -> tell(player, "mail-help");
+            default -> tell(player, "mail-help-hint");
         }
         return true;
     }
@@ -655,18 +655,18 @@ final class MailService implements TabExecutor, Listener {
     private void read(Player player, String rawId) {
         UUID id;
         try { id = UUID.fromString(rawId); } catch (IllegalArgumentException ex) {
-            player.sendMessage(Component.text("§cID de correo inválido.")); return;
+            tell(player, "mail-invalid-id"); return;
         }
         int index = indexOf(id);
         if (index < 0 || !messages.get(index).recipientId().equals(plugin.profiles().id(player))) {
-            player.sendMessage(Component.text("§cEse correo no existe en tu bandeja.")); return;
+            tell(player, "mail-not-found-inbox"); return;
         }
         Mail old = messages.get(index);
         if (!old.read()) {
             messages.set(index, old.withRead(true));
             try { save(); } catch (IllegalStateException ex) {
                 messages.set(index, old);
-                player.sendMessage(Component.text("§cNo se pudo actualizar el estado del correo."));
+                tell(player, "mail-read-save-failed");
                 return;
             }
         }
@@ -681,7 +681,7 @@ final class MailService implements TabExecutor, Listener {
         messages.set(index, old.withRead(true));
         try { save(); } catch (IllegalStateException ex) {
             messages.set(index, old);
-            player.sendMessage(Component.text("§cNo se pudo actualizar el estado del correo."));
+            tell(player, "mail-read-save-failed");
         }
     }
 
@@ -701,16 +701,16 @@ final class MailService implements TabExecutor, Listener {
     private void delete(Player player, String rawId) {
         UUID id;
         try { id = UUID.fromString(rawId); } catch (IllegalArgumentException ex) {
-            player.sendMessage(Component.text("§cID de correo inválido.")); return;
+            tell(player, "mail-invalid-id"); return;
         }
         int index = indexOf(id);
         if (index < 0) {
-            player.sendMessage(Component.text("§cEse correo no existe.")); return;
+            tell(player, "mail-not-found"); return;
         }
         Mail mail = messages.get(index);
         boolean recipientOwner = mail.recipientId().equals(plugin.profiles().id(player));
         if (!canDelete(recipientOwner)) {
-            player.sendMessage(Component.text("§cNo puedes borrar ese correo.")); return;
+            tell(player, "mail-delete-forbidden"); return;
         }
         if (attachments.containsKey(mail.id())) {
             tell(player, "mail-attachment-must-claim");
@@ -721,10 +721,10 @@ final class MailService implements TabExecutor, Listener {
         try { save(); } catch (IllegalStateException ex) {
             messages.add(index, mail);
             if (oldState != null) attachmentStates.put(mail.id(), oldState);
-            player.sendMessage(Component.text("§cNo se pudo borrar el correo."));
+            tell(player, "mail-delete-save-failed");
             return;
         }
-        player.sendMessage(Component.text("§aCorreo eliminado."));
+        tell(player, "mail-deleted");
         openList(player, mail.senderId().equals(plugin.profiles().id(player)), 0);
     }
 
