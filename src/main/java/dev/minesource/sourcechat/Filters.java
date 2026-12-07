@@ -185,8 +185,13 @@ final class Filters {
         anvilChecks.clear();
     }
 
+    private static long rateClockMillis() {
+        return java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime());
+    }
+
     private void cleanup() {
         long now = System.currentTimeMillis();
+        long rateNow = rateClockMillis();
         points.forEach((id, state) -> points.computeIfPresent(id, (key, currentState) -> {
             if (currentState != state) return currentState;
             synchronized (currentState) {
@@ -196,10 +201,10 @@ final class Filters {
         rates.forEach((id, observed) -> rates.computeIfPresent(id, (key, currentState) -> {
             if (currentState != observed) return currentState;
             synchronized (currentState) {
-                boolean stale = (currentState.times.isEmpty() || now - currentState.times.peekLast() > 120_000)
-                        && (currentState.cmds.isEmpty() || now - currentState.cmds.peekLast() > 120_000)
+                boolean stale = (currentState.times.isEmpty() || rateNow - currentState.times.peekLast() > 120_000)
+                        && (currentState.cmds.isEmpty() || rateNow - currentState.cmds.peekLast() > 120_000)
                         && (currentState.recent.isEmpty()
-                        || now - currentState.recent.peekLast().time() > Math.max(120_000L, simWindowMs));
+                        || rateNow - currentState.recent.peekLast().time() > Math.max(120_000L, simWindowMs));
                 return stale ? null : currentState;
             }
         }));
@@ -932,7 +937,8 @@ final class Filters {
     }
 
     private Verdict user(Player p, String text, boolean dry, List<String> trace) {
-        long now = System.currentTimeMillis();
+        long now = rateClockMillis();
+        long pointNow = System.currentTimeMillis();
         String rule;
         if (text.length() > maxLen) {
             rule = "length";
@@ -944,13 +950,13 @@ final class Filters {
                 Rate state = rates.get(playerId);
                 if (state == null) state = new Rate();
                 synchronized (state) {
-                    violation.set(userViolation(state, now, playerId, text, norm, false));
+                    violation.set(userViolation(state, now, pointNow, playerId, text, norm, false));
                 }
             } else {
                 rates.compute(playerId, (id, existing) -> {
                     Rate state = existing == null ? new Rate() : existing;
                     synchronized (state) {
-                        violation.set(userViolation(state, now, playerId, text, norm, true));
+                        violation.set(userViolation(state, now, pointNow, playerId, text, norm, true));
                     }
                     return state;
                 });
@@ -964,12 +970,12 @@ final class Filters {
         return new Verdict(true, text, plugin.settings().msg(p, "filter-user-" + rule));
     }
 
-    private String userViolation(Rate state, long now, UUID playerId, String text, String norm, boolean record) {
+    private String userViolation(Rate state, long now, long pointNow, UUID playerId, String text, String norm, boolean record) {
         while (!state.times.isEmpty() && now - state.times.peekFirst() > rateWindowMs) state.times.pollFirst();
         while (!state.recent.isEmpty() && now - state.recent.peekFirst().time() > simWindowMs) state.recent.pollFirst();
         while (!state.sequence.isEmpty() && now - state.sequence.peekFirst().time() > simWindowMs) state.sequence.pollFirst();
         String rule = null;
-        if (state.times.size() >= adaptiveLimit(playerId, now, rateMax)) {
+        if (state.times.size() >= adaptiveLimit(playerId, pointNow, rateMax)) {
             rule = "rate";
         } else if (text.length() >= symMin && symbolPercent(text) >= symPercent) {
             rule = "symbols";
@@ -1091,13 +1097,14 @@ final class Filters {
                 p.hasPermission("sourcechat.bypass.filter.user"),
                 p.hasPermission("sourcechat.bypass.filter"));
         if (enabled("user") && !commandSpamBypassed) {
-            long now = System.currentTimeMillis();
+            long now = rateClockMillis();
+            long pointNow = System.currentTimeMillis();
             AtomicReference<Boolean> spamResult = new AtomicReference<>(false);
             rates.compute(p.getUniqueId(), (id, existing) -> {
                 Rate state = existing == null ? new Rate() : existing;
                 synchronized (state) {
                     while (!state.cmds.isEmpty() && now - state.cmds.peekFirst() > cmdWindowMs) state.cmds.pollFirst();
-                    boolean spam = state.cmds.size() >= adaptiveLimit(id, now, cmdMax);
+                    boolean spam = state.cmds.size() >= adaptiveLimit(id, pointNow, cmdMax);
                     if (!spam) state.cmds.addLast(now);
                     spamResult.set(spam);
                 }
