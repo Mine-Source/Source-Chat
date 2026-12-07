@@ -1796,6 +1796,8 @@ final class Filters {
                     Text.MM.deserialize(plugin.settings().raw(player, "filter-gui-empty")), List.of()), null);
             g.set(45, Items.of(Material.ARROW, Text.MM.deserialize(plugin.settings().raw(player, "filter-gui-back")), List.of()),
                     click -> openAdminGui(player));
+            g.set(47, Items.of(Material.ARROW, Text.MM.deserialize(plugin.settings().raw(player, "filter-gui-prev")), List.of()),
+                    click -> openRulesGui(player, module, current - 1));
             g.set(49, Items.of(Material.PAPER, Text.MM.deserialize(plugin.settings().raw(player, "filter-gui-page"),
                     Placeholder.unparsed("page", String.valueOf(current + 1)), Placeholder.unparsed("pages", String.valueOf(pages))), List.of()), null);
             g.set(53, Items.of(Material.ARROW, Text.MM.deserialize(plugin.settings().raw(player, "filter-gui-next")), List.of()),
