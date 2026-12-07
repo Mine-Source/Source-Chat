@@ -352,13 +352,22 @@ final class MailService implements TabExecutor, Listener {
         return true;
     }
 
+    boolean sendAttachmentFromApi(Player sender, String recipientName, String subject, String body, ItemStack item) {
+        if (!org.bukkit.Bukkit.isPrimaryThread()) throw new IllegalStateException("SourceMail API must be called on the server thread");
+        if (sender == null || item == null || item.getType().isAir()) return false;
+        UUID senderId = plugin.profiles().id(sender);
+        long before = messages.stream().filter(m -> m.senderId().equals(senderId)).count();
+        send(sender, recipientName, subject, body, item);
+        return messages.stream().filter(m -> m.senderId().equals(senderId)).count() > before;
+    }
+
     long unreadCount(UUID recipientId) {
         return unread(recipientId);
     }
 
     List<SourceMailAPI.Message> apiInbox(UUID recipientId) {
         return inbox(recipientId).stream().map(m -> new SourceMailAPI.Message(m.id(), m.senderId(),
-                m.sender(), m.recipientId(), m.recipient(), m.subject(), m.body(), m.createdAt(), m.read())).toList();
+                m.sender(), m.recipientId(), m.recipient(), m.subject(), m.body(), m.createdAt(), m.read(), attachments.containsKey(m.id()))).toList();
     }
 
     private List<Mail> inbox(UUID id) {
