@@ -55,7 +55,6 @@ background: BLACK_STAINED_GLASS_PANE
 border: PURPLE_STAINED_GLASS_PANE
 open-sound: "ui.button.click 0.7 1.0"
 open-command: []       # ej: [menu, inicio] para abrirlo con /menu
-open-sound: ""
 
 items:
   section-main:
