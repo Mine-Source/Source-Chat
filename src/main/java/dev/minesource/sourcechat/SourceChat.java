@@ -70,7 +70,6 @@ public final class SourceChat extends JavaPlugin {
         eco = new Eco(this);
         prompts = new Prompts(this);
         tokens = new TokenService(this);
-        tokens.start();
         pics = new Pics(this);
         menus = new Menus(this);
         menuFile = new MenuFile(this);
@@ -183,6 +182,7 @@ public final class SourceChat extends JavaPlugin {
 
     private void startModules() {
         stopModules();
+        if (settings.module("tokens")) tokens.start();
         if (settings.module("games")) {
             try {
                 games = new GameManager(this);
@@ -241,6 +241,7 @@ public final class SourceChat extends JavaPlugin {
     }
 
     private void stopModules() {
+        if (tokens != null) tokens.stop();
         if (games != null) games.stop();
         games = null;
         if (announcer != null) announcer.stop();

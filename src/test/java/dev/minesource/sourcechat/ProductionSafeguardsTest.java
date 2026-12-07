@@ -37,6 +37,14 @@ class ProductionSafeguardsTest {
     }
 
     @Test
+    void tokenCleanerRunsOnlyWhenModuleIsEnabledAndHasNoActiveTask() {
+        assertTrue(TokenService.shouldStartCleaner(true, false));
+        assertFalse(TokenService.shouldStartCleaner(false, false));
+        assertFalse(TokenService.shouldStartCleaner(true, true));
+        assertFalse(TokenService.shouldStartCleaner(false, true));
+    }
+
+    @Test
     void namesyncUsesUuidTeamIdsAndSafeNickFallback() {
         java.util.UUID first = java.util.UUID.fromString("11111111-1111-1111-1111-111111111111");
         java.util.UUID second = java.util.UUID.fromString("22222222-2222-2222-2222-222222222222");

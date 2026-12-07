@@ -55,7 +55,13 @@ final class TokenService {
         this.plugin = plugin;
     }
 
+    static boolean shouldStartCleaner(boolean moduleEnabled, boolean taskRunning) {
+        return moduleEnabled && !taskRunning;
+    }
+
     void start() {
+        boolean running = cleaner != null && !cleaner.isCancelled();
+        if (!shouldStartCleaner(plugin.settings().module("tokens"), running)) return;
         cleaner = plugin.getServer().getScheduler().runTaskTimerAsynchronously(plugin, () -> {
             long now = System.currentTimeMillis();
             snapshots.values().removeIf(s -> s.expires() < now);
@@ -64,11 +70,13 @@ final class TokenService {
 
     void stop() {
         if (cleaner != null) cleaner.cancel();
+        cleaner = null;
         snapshots.clear();
     }
 
     /** Reemplaza los tokens por componentes interactivos. Se llama desde el hilo asíncrono del chat. */
     Component process(Player p, Component msg, String plain) {
+        if (!plugin.settings().module("tokens")) return msg;
         if (!Bukkit.isPrimaryThread()) {
             final Future<Component> future;
             try {
@@ -195,6 +203,10 @@ final class TokenService {
 
     /** Abre la vista de solo lectura de un snapshot. Hilo principal. */
     void open(Player viewer, String id) {
+        if (!plugin.settings().module("tokens")) {
+            viewer.sendMessage(plugin.settings().msg(viewer, "module-disabled"));
+            return;
+        }
         Snapshot s = snapshots.get(id);
         if (s == null || s.expires() < System.currentTimeMillis()) {
             viewer.sendMessage(plugin.settings().msg("view-expired"));
