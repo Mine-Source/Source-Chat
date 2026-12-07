@@ -169,7 +169,10 @@ final class MailService implements TabExecutor, Listener {
 
     @EventHandler
     public void onJoin(PlayerJoinEvent event) {
-        recoverPendingTransactions(event.getPlayer());
+        Player player = event.getPlayer();
+        recoverPendingTransactions(player);
+        long unreadCount = unread(plugin.profiles().id(player));
+        if (unreadCount > 0) tell(player, "mail-unread-on-join", Placeholder.unparsed("count", String.valueOf(unreadCount)));
     }
 
     /** Resolves interrupted sender escrow/recipient claims before the player can interact. */
@@ -202,6 +205,13 @@ final class MailService implements TabExecutor, Listener {
                 case "committed" -> {
                     attachmentStates.put(transactionId, "committed");
                     changed = true;
+                    if (state.equals("marked")) {
+                        org.bukkit.Bukkit.getPluginManager().callEvent(new SourceMailReceivedEvent(
+                                mail.senderId(), mail.sender(), mail.recipientId(), mail.recipient(),
+                                mail.subject(), true));
+                        Player recipient = org.bukkit.Bukkit.getPlayer(mail.recipientId());
+                        if (recipient != null) tell(recipient, "mail-new", Placeholder.unparsed("player", mail.sender()));
+                    }
                 }
                 case "claimed" -> {
                     if (marker) removeMarker(player, transactionId);
