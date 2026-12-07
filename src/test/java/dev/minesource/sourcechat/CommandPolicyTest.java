@@ -131,4 +131,19 @@ class CommandPolicyTest {
         assertFalse(Filters.commandSpamBypassed(false, false, false));
     }
 
+    @Test
+    void commandSpyNeverCapturesPrivateMessagePayloadsOrAuthenticationCommands() {
+        Set<String> ignored = Set.of("login", "register", "msg", "m", "w", "tell",
+                "whisper", "reply", "r", "conv");
+
+        assertTrue(Filters.isCommandSpyIgnored(ignored, "/msg Steve my private password"));
+        assertTrue(Filters.isCommandSpyIgnored(ignored, "/minecraft:msg Steve private text"));
+        assertTrue(Filters.isCommandSpyIgnored(ignored, "/r private reply"));
+        assertTrue(Filters.isCommandSpyIgnored(ignored, "/conv Steve"));
+        assertTrue(Filters.isCommandSpyIgnored(ignored, "/login super-secret"));
+        assertFalse(Filters.isCommandSpyIgnored(ignored, "/home"));
+        assertFalse(Filters.isCommandSpyIgnored(ignored, "/message Steve hello"));
+        assertFalse(Filters.isCommandSpyIgnored(null, "/msg Steve private text"));
+    }
+
 }
