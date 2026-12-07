@@ -65,6 +65,12 @@
 - [ ] Probar YAML inválido, Regex inválida, idioma desconocido y sonido mal formado; el plugin debe fallar de forma segura y explicar el problema.
 - [ ] Probar Regex personalizadas con entradas adversariales largas; recordar que el límite de accesos no es un timeout de CPU.
 
+## 6.5 Discord
+
+- [ ] Probar Discord Gateway desconectado, reconexión, heartbeat y apagado limpio.
+- [ ] Confirmar que el limitador entrante usa reloj monotónico y limita a cinco mensajes por cada ventana deslizante de diez segundos, incluso si cambia la hora del sistema.
+- [ ] Confirmar que mensajes entrantes con menciones, formato o texto malicioso se muestran como texto plano y no ejecutan acciones.
+
 ## 7. Rendimiento y aceptación
 
 - [ ] Medir MSPT/TPS y CPU con Spark antes y después de activar filtros.
