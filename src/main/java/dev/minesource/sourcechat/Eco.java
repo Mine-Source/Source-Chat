@@ -134,7 +134,7 @@ final class Eco {
                 }
                 return true;
             } catch (Throwable ex) {
-                plugin.getLogger().warning("Vault falló al fijar el saldo; no se modificó la moneda interna: " + ex.getMessage());
+                plugin.getLogger().warning("Vault falló al fijar el saldo: " + ex.getMessage());
                 return false;
             }
         }
