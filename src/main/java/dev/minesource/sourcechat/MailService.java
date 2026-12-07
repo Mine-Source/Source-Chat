@@ -150,6 +150,10 @@ final class MailService implements TabExecutor, Listener {
         }
     }
 
+    static boolean removeDeathDropForRecovery(String state) {
+        return "marked".equals(state) || "claim-prepared".equals(state) || "claim-added".equals(state);
+    }
+
     static String recoveryOutcome(String state, boolean markerFound) {
         return switch (state) {
             case "prepared" -> "abort";
@@ -240,7 +244,7 @@ final class MailService implements TabExecutor, Listener {
             try { transactionId = UUID.fromString(raw); }
             catch (IllegalArgumentException ex) { continue; }
             String state = attachmentStates.get(transactionId);
-            if ("marked".equals(state) || "claim-prepared".equals(state) || "claim-added".equals(state)) {
+            if (removeDeathDropForRecovery(state)) {
                 iterator.remove();
             } else {
                 var meta = drop.getItemMeta();
