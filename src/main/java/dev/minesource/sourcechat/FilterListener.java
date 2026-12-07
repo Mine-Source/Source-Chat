@@ -1,6 +1,5 @@
 package dev.minesource.sourcechat;
 
-import com.destroystokyo.paper.event.server.AsyncTabCompleteEvent;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
@@ -13,6 +12,8 @@ import org.bukkit.event.block.SignChangeEvent;
 import org.bukkit.event.inventory.PrepareAnvilEvent;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.event.player.PlayerEditBookEvent;
+import org.bukkit.event.player.PlayerCommandSendEvent;
+import org.bukkit.event.server.TabCompleteEvent;
 import org.bukkit.inventory.meta.BookMeta;
 
 import java.util.ArrayList;
@@ -134,16 +135,23 @@ final class FilterListener implements Listener {
         if (v.blocked() || !v.text().equals(name)) e.setResult(null);
     }
 
-    @EventHandler(priority = EventPriority.LOWEST)
-    public void onTab(AsyncTabCompleteEvent e) {
-        String buf = e.getBuffer();
-        if (filters.dangerousBuffer(buf)) {
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onCommandSend(PlayerCommandSendEvent e) {
+        Player player = e.getPlayer();
+        if (player.hasPermission("sourcechat.bypass.tab")) return;
+        e.getCommands().removeIf(command -> filters.hideTabCommandName(player, command));
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onTab(TabCompleteEvent e) {
+        if (!(e.getSender() instanceof Player player) || !e.isCommand()) return;
+        String buffer = e.getBuffer();
+        if (filters.dangerousBuffer(buffer)) {
             e.setCancelled(true);
             return;
         }
-        if (e.getSender() instanceof Player p && buf.startsWith("/") && buf.indexOf(' ') < 0
-                && filters.hideTabCommandName(p, buf)
-                && !p.hasPermission("sourcechat.bypass.tab")) {
+        if (!player.hasPermission("sourcechat.bypass.tab")
+                && filters.hideTabCommandName(player, buffer)) {
             e.setCompletions(List.of());
         }
     }
