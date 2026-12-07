@@ -71,6 +71,9 @@ class ProductionSafeguardsTest {
         assertTrue(Logs.isExcludedCommand(configured, "/login secret"));
         assertTrue(Logs.isExcludedCommand(configured, "/authme:login secret"));
         assertTrue(Logs.isExcludedCommand(configured, "/authme changepassword old new"));
+        assertTrue(Logs.isExcludedCommand(configured, "/nlogin register Steve secret"));
+        assertTrue(Logs.isExcludedCommand(configured, "/librelogin:changepw old new"));
+        assertTrue(Logs.isExcludedCommand(configured, "/changeemail private@example.com"));
         assertTrue(Logs.isExcludedCommand(configured, "/premium token"));
         assertTrue(Logs.isExcludedCommand(configured, "/totp 123456"));
         assertTrue(Logs.isExcludedCommand(configured, "/email set private@example.com"));
