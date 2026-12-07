@@ -1895,7 +1895,7 @@ final class Filters {
 
     List<String> tab(CommandSender s, String[] a) {
         List<String> out = new ArrayList<>();
-        if (a.length == 1) out.addAll(List.of("list", "toggle", "reload", "log", "points", "clear", "test"));
+        if (a.length == 1) out.addAll(List.of("gui", "list", "toggle", "reload", "log", "points", "clear", "test"));
         else if (a.length == 2 && a[0].equalsIgnoreCase("toggle")) out.addAll(MODULES);
         else if (a.length == 2 && List.of("log", "points", "clear").contains(a[0].toLowerCase(Locale.ROOT))) {
             for (Player p : Bukkit.getOnlinePlayers()) out.add(p.getName());
