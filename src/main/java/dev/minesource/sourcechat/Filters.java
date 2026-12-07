@@ -742,6 +742,9 @@ final class Filters {
         if (matched == null || allow == null || allow.isEmpty()) return false;
         String full = matched.toLowerCase(Locale.ROOT).replaceAll("\\s+", "")
                 .replaceFirst("^[a-z]+://", "").replaceFirst("^www\\.", "");
+        while (!full.isEmpty() && ".,!;:)]}".indexOf(full.charAt(full.length() - 1)) >= 0) {
+            full = full.substring(0, full.length() - 1);
+        }
         int slash = full.indexOf('/');
         String host = slash >= 0 ? full.substring(0, slash) : full;
         for (String raw : allow) {
