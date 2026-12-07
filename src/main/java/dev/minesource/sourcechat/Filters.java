@@ -1584,6 +1584,15 @@ final class Filters {
         return total;
     }
 
+    /** Removes all in-memory infraction state for one player, including the staff-facing recent feed. */
+    static void clearPlayerRecords(UUID playerId, Map<UUID, ?> pointStates,
+                                   Map<UUID, ?> playerHistory, Deque<Inf> recentEvents) {
+        if (playerId == null) return;
+        if (pointStates != null) pointStates.remove(playerId);
+        if (playerHistory != null) playerHistory.remove(playerId);
+        if (recentEvents != null) recentEvents.removeIf(event -> playerId.equals(event.id()));
+    }
+
     /** El historial conserva un máximo por jugador y descarta entradas antiguas para no crecer indefinidamente. */
     private void pruneHistory(long now) {
         long retention = historyRetentionDays <= 0 ? 0L : historyRetentionDays * 86_400_000L;
@@ -1722,8 +1731,8 @@ final class Filters {
                     s.sendMessage(st.msg(s, "player-not-found"));
                     return;
                 }
-                points.remove(t.id());
-                history.remove(t.id());
+                clearPlayerRecords(t.id(), points, history, recent);
+                queueHistorySave();
                 s.sendMessage(st.msg(s, "filter-cleared", Placeholder.unparsed("player", t.name())));
             }
             case "test" -> {
