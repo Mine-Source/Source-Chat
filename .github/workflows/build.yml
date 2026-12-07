@@ -94,7 +94,7 @@ jobs:
             exit 1
           fi
           grep -q 'Done (' server.log
-          echo "SourceChat 4.0.0 enabled, info command and reload completed on Paper ${PAPER_VERSION} build ${BUILD}."
+          echo "SourceChat 4.0.0 enabled, info command and reload completed on Paper ${PAPER_VERSION} build ${BUILD_ID}."
 
       - name: Upload JAR
         uses: actions/upload-artifact@v6
