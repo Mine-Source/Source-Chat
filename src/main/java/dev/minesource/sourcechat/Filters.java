@@ -1081,7 +1081,11 @@ final class Filters {
                 if (v.blocked()) return v.message();
             }
         }
-        if (enabled("user") && !p.hasPermission("sourcechat.bypass.filter.user") && !p.hasPermission("sourcechat.bypass.filter")) {
+        boolean commandSpamBypassed = commandSpamBypassed(
+                p.hasPermission("sourcechat.bypass.commands"),
+                p.hasPermission("sourcechat.bypass.filter.user"),
+                p.hasPermission("sourcechat.bypass.filter"));
+        if (enabled("user") && !commandSpamBypassed) {
             long now = System.currentTimeMillis();
             AtomicReference<Boolean> spamResult = new AtomicReference<>(false);
             rates.compute(p.getUniqueId(), (id, existing) -> {
@@ -1100,6 +1104,10 @@ final class Filters {
             }
         }
         return null;
+    }
+
+    static boolean commandSpamBypassed(boolean commandBypass, boolean userFilterBypass, boolean globalFilterBypass) {
+        return commandBypass || userFilterBypass || globalFilterBypass;
     }
 
     Verdict checkAnvilContent(Player player, String text) {
