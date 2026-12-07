@@ -9,6 +9,29 @@ import static org.junit.jupiter.api.Assertions.*;
 class CommandPolicyTest {
 
     @Test
+    void selectsHighestPriorityGrantedGroupAndUsesDefaultOnlyAsFallback() {
+        var groups = java.util.Map.of(
+                "default", group("default", "", 0, "default"),
+                "vip", group("vip", "sourcechat.commands.vip", 10, "default"),
+                "staff", group("staff", "sourcechat.commands.staff", 50, "vip"));
+
+        assertEquals("default", Filters.selectCommandGroup(groups, Set.of()).id());
+        assertEquals("vip", Filters.selectCommandGroup(groups, Set.of("sourcechat.commands.vip")).id());
+        assertEquals("staff", Filters.selectCommandGroup(groups,
+                Set.of("sourcechat.commands.vip", "sourcechat.commands.staff")).id());
+    }
+
+    @Test
+    void breaksEqualPriorityCommandGroupTiesDeterministically() {
+        var groups = java.util.Map.of(
+                "default", group("default", "", 0, "default"),
+                "zeta", group("zeta", "group.zeta", 20, "default"),
+                "alpha", group("alpha", "group.alpha", 20, "default"));
+
+        assertEquals("alpha", Filters.selectCommandGroup(groups, Set.of("group.alpha", "group.zeta")).id());
+    }
+
+    @Test
     void resolvesCommandGroupsFromChildToParentInDeterministicOrder() {
         var groups = java.util.Map.of(
                 "default", group("default", "default"),
@@ -43,7 +66,11 @@ class CommandPolicyTest {
     }
 
     private static Filters.CommandGroup group(String id, String parent) {
-        return new Filters.CommandGroup(id, "", 0, parent, "",
+        return group(id, "", 0, parent);
+    }
+
+    private static Filters.CommandGroup group(String id, String permission, int priority, String parent) {
+        return new Filters.CommandGroup(id, permission, priority, parent, "",
                 Set.of(), Set.of(), Set.of(), Set.of(), Set.of(), Set.of(),
                 null, "", -1.0, java.util.List.of(), null);
     }
