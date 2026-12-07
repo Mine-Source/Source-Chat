@@ -173,12 +173,12 @@ class ConfigurationSafetyTest {
         for (String menu : java.util.List.of("admin", "hub", "prefs", "games", "challenges", "lang", "info")) {
             try (InputStream stream = getClass().getResourceAsStream("/menus/" + menu + ".yml")) {
                 assertNotNull(stream, "missing menu: " + menu);
+                String source = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
                 YamlConfiguration config = YamlConfiguration.loadConfiguration(
-                        new InputStreamReader(stream, StandardCharsets.UTF_8));
+                        new java.io.StringReader(source));
                 assertFalse(config.getString("title", "").isBlank(), "menu title missing: " + menu);
                 assertNotNull(config.getConfigurationSection("items"), "menu items missing: " + menu);
                 if (menu.equals("hub")) {
-                    String source = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
                     assertEquals(1, source.lines().filter(line -> line.startsWith("open-sound:")).count(),
                             "hub.yml must not contain duplicate open-sound keys");
                 }
