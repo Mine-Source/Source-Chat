@@ -90,4 +90,13 @@ class ProductionSafeguardsTest {
         assertEquals(cooldown, Commands.helpopRemainingNanos(last, last - 1L, cooldown));
     }
 
+    @Test
+    void discordRetryAfterIsBoundedAndDefaultsSafely() {
+        assertEquals(java.util.concurrent.TimeUnit.SECONDS.toNanos(1), Discord.retryDelayNanos("0.25"));
+        assertEquals(java.util.concurrent.TimeUnit.SECONDS.toNanos(5), Discord.retryDelayNanos("5"));
+        assertEquals(java.util.concurrent.TimeUnit.SECONDS.toNanos(60), Discord.retryDelayNanos("999"));
+        assertEquals(java.util.concurrent.TimeUnit.SECONDS.toNanos(2), Discord.retryDelayNanos("invalid"));
+        assertEquals(java.util.concurrent.TimeUnit.SECONDS.toNanos(2), Discord.retryDelayNanos(null));
+    }
+
 }
