@@ -120,7 +120,7 @@ Una lista corta para dejar el servidor listo:
 2. Escribe `/sourcechat` y mira el menú. Escribe `/sourcechat admin` para el **panel de administración** (encender módulos, recargar…).
 3. **Cambia el idioma por defecto** si hace falta: `config.yml` → `language: default: es` (o `en`).
 4. **Pon el nombre y los enlaces de tu servidor**: en `config.yml` → `custom-placeholders` cambia el enlace de Discord y la IP. Y en `config.yml` → `motd.profiles.default` cambia el texto de bienvenida.
-5. **Revisa los anuncios** de la carpeta `announcements/` (traen ejemplos con intervalo corto de 120 s para que veas que funcionan; súbelo en producción).
+5. **Revisa los anuncios** de la carpeta `announcements/`: los grupos de demostración se ejecutan cada 120 s (`server.yml`), 150 s (`features.yml`) y 240 s (`events.yml`), con inicio escalonado. Son intervalos deliberadamente frecuentes para pruebas; ajústalos antes de abrir el servidor al público.
 6. **Decide qué módulos quieres** (sección 7). Apaga los que no uses.
 7. **Prueba las bienvenidas** sin entrar y salir: `/sourcechat motd preview`.
 8. Cada vez que edites un archivo: guarda y escribe **`/sourcechat reload`**. No hace falta reiniciar.
