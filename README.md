@@ -453,7 +453,7 @@ El módulo `user.yml` combina límite por ventana temporal, similitud, longitud,
 
 #### Protección de Regex
 
-Todas las reglas Regex personalizadas se validan al cargar y comparten un presupuesto de CPU por mensaje. Si una regla supera el presupuesto, SourceChat bloquea ese mensaje de forma segura en vez de dejarlo pasar sin verificarlo. El presupuesto tiene límites seguros configurables en `security.yml` → `regex-budget`.
+Todas las reglas Regex personalizadas se validan al cargar con límites de longitud y patrones sospechosos. Durante cada evaluación comparten un límite de accesos a caracteres (`regex-budget`), con un coste base y otro proporcional a la longitud del mensaje. Si se agota, SourceChat bloquea el mensaje de forma segura. **No es un timeout de CPU ni una garantía matemática contra ReDoS**: Java `Pattern` no ofrece cancelación segura por tiempo; por eso no se debe presentar este contador como medición exacta de CPU. Evita regex personalizadas complejas y prueba cada regla con mensajes adversariales antes de habilitarla.
 
 #### Bloqueo avanzado de comandos
 
