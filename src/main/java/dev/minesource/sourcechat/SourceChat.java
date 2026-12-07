@@ -44,6 +44,7 @@ public final class SourceChat extends JavaPlugin {
     private ChatLog chatLog;
     private ModLog modLog;
     private Commands commands;
+    private MailService mail;
     private Logs logs;
     private Deaths deaths;
     private Extras extras;
@@ -76,6 +77,7 @@ public final class SourceChat extends JavaPlugin {
         names = new Names(this);
         chatLog = new ChatLog(this);
         modLog = new ModLog(this);
+        mail = new MailService(this);
 
         papi = getServer().getPluginManager().isPluginEnabled("PlaceholderAPI");
         if (papi) {
@@ -117,6 +119,7 @@ public final class SourceChat extends JavaPlugin {
         bind(new AdminCommand(this), "sourcechat");
         commands = new Commands(this);
         bind(commands, "msg", "reply", "ignore", "togglemsg", "helpop", "conv");
+        bind(mail, "mail");
         bind(new ModCommands(this), "mute", "unmute", "clearchat", "lockchat", "slowmode", "chatspy", "channel",
                 "broadcast", "staffchat", "announce", "chatgame", "channelmute", "channelunmute");
         bind(extras, "rules", "ping", "players", "staff");
@@ -154,6 +157,8 @@ public final class SourceChat extends JavaPlugin {
     public ChatLog chatLog() { return chatLog; }
 
     public ModLog modlog() { return modLog; }
+
+    MailService mail() { return mail; }
 
     Commands commands() { return commands; }
 
