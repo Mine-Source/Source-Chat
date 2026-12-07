@@ -3,8 +3,6 @@
 **Chat, comunicación y moderación para servidores Minecraft Paper.**  
 Una solución modular de Mine Source, diseñada para administradores que quieren configurar y operar el chat desde archivos claros y menús dentro del juego.
 
-< p align="center"> </p>
-
 | Compatibilidad | Requisito |
 |---|---|
 | Servidor | Paper **1.21.11** |
