@@ -925,15 +925,19 @@ final class Filters {
         if (!contentSpyIgnorePermission.isBlank() && source.hasPermission(contentSpyIgnorePermission)) return;
         String safe = content == null ? "" : content.replaceAll("[\\r\\n]+", " ");
         if (safe.length() > 120) safe = safe.substring(0, 120) + "…";
+        List<Player> recipients = new ArrayList<>();
+        for (UUID id : plugin.state().contentSpies) {
+            Player staff = Bukkit.getPlayer(id);
+            if (staff != null && staff.isOnline() && !staff.equals(source)
+                    && staff.hasPermission("sourcechat.spy.content")) recipients.add(staff);
+        }
+        if (recipients.isEmpty()) return;
         if ("anvil".equals(type)) {
             String previous = lastAnvilSpy.put(source.getUniqueId(), safe);
             if (safe.equals(previous)) return; // PrepareAnvilEvent fires repeatedly while the rename preview is refreshed.
         }
         Settings settings = plugin.settings();
-        for (UUID id : plugin.state().contentSpies) {
-            Player staff = Bukkit.getPlayer(id);
-            if (staff == null || !staff.isOnline() || staff.equals(source)
-                    || !staff.hasPermission("sourcechat.spy.content")) continue;
+        for (Player staff : recipients) {
             staff.sendMessage(settings.fmt(staff, "spy-content",
                     Placeholder.unparsed("type", type),
                     Placeholder.unparsed("player", source.getName()),
