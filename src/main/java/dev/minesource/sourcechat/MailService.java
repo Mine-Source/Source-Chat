@@ -52,7 +52,17 @@ final class MailService implements TabExecutor {
     private void load() {
         if (!Files.exists(file)) return;
         try {
+            if (Files.size(file) > 16L * 1024L * 1024L) {
+                storageHealthy = false;
+                plugin.getLogger().severe("mail.yml supera 16 MiB; SourceMail se desactiva para evitar consumo excesivo de memoria.");
+                return;
+            }
             YamlConfiguration yaml = YamlConfiguration.loadConfiguration(file.toFile());
+            if (Files.size(file) > 0 && !yaml.contains("messages")) {
+                storageHealthy = false;
+                plugin.getLogger().severe("mail.yml no contiene la sección messages; SourceMail se desactiva para no sobrescribir datos posiblemente dañados.");
+                return;
+            }
             var root = yaml.getMapList("messages");
             for (var row : root) {
                 try {
@@ -72,7 +82,10 @@ final class MailService implements TabExecutor {
             }
             messages.sort(Comparator.comparingLong(Mail::createdAt));
             int cap = maxMessagesTotal();
-            if (messages.size() > cap) messages.subList(0, messages.size() - cap).clear();
+            if (messages.size() > cap) {
+                storageHealthy = false;
+                plugin.getLogger().severe("mail.yml contiene más mensajes que mail.max-total; aumenta el límite para conservarlos. SourceMail queda en solo lectura.");
+            }
         } catch (RuntimeException ex) {
             storageHealthy = false;
             plugin.getLogger().severe("SourceMail no puede leer mail.yml; el correo se desactiva para evitar sobrescribir datos: " + ex.getMessage());
@@ -314,6 +327,10 @@ final class MailService implements TabExecutor {
         }
     }
 
+    static boolean canDelete(boolean isRecipient) {
+        return isRecipient;
+    }
+
     private int indexOf(UUID id) {
         for (int i = 0; i < messages.size(); i++) if (messages.get(i).id().equals(id)) return i;
         return -1;
@@ -329,8 +346,8 @@ final class MailService implements TabExecutor {
             player.sendMessage(Component.text("§cEse correo no existe.")); return;
         }
         Mail mail = messages.get(index);
-        UUID owner = mail.recipientId().equals(plugin.profiles().id(player)) ? mail.recipientId() : null;
-        if (owner == null) {
+        boolean recipientOwner = mail.recipientId().equals(plugin.profiles().id(player));
+        if (!canDelete(recipientOwner)) {
             player.sendMessage(Component.text("§cNo puedes borrar ese correo.")); return;
         }
         messages.remove(index);
