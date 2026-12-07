@@ -51,8 +51,15 @@ title: "lang:menu-lang-title"
 type: CHEST
 rows: 4
 background: BLACK_STAINED_GLASS_PANE
+border: PURPLE_STAINED_GLASS_PANE
+open-sound: "ui.button.click 0.7 1.0"
 
 items:
+  section-language:
+    slot: 4
+    material: BOOK
+    name: "<gradient:#8B5CF6:#22D3EE><bold>IDIOMA DE INTERFAZ</bold></gradient>"
+    lore: ["<gray>Selecciona el idioma de tus mensajes", "<dark_gray>El idioma actual aparece resaltado"]
   flags:                  # aquí se colocan las banderas, una por cada archivo de lang/ (en orden)
     slots: [10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25]
   back:
