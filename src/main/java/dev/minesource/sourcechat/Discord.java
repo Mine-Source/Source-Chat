@@ -16,8 +16,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.BlockingQueue;
-import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.BlockingDeque;
+import java.util.concurrent.LinkedBlockingDeque;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 
@@ -30,7 +30,7 @@ final class Discord {
 
     private final SourceChat plugin;
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
-    private final BlockingQueue<String> queue = new LinkedBlockingQueue<>(300);
+    private final BlockingDeque<String> queue = new LinkedBlockingDeque<>(300);
     private final BlockingQueue<String> embeds = new LinkedBlockingQueue<>(60);
     private final AtomicBoolean busy = new AtomicBoolean();
     private volatile long retryAfterNanos;
@@ -192,8 +192,7 @@ final class Discord {
     private void drain() {
         if (System.nanoTime() < retryAfterNanos || !busy.compareAndSet(false, true)) return;
         try {
-            List<String> batch = new ArrayList<>();
-            queue.drainTo(batch, 15);
+            List<String> batch = drainBatch();
             if (!batch.isEmpty()) {
                 String content = String.join("\n", batch);
                 if (!post(base() + ",\"content\":" + quote(cut(content, 1900)) + ",\"allowed_mentions\":{\"parse\":[]}}")) {
@@ -216,9 +215,30 @@ final class Discord {
         }
     }
 
+    /** Extrae hasta 15 mensajes sin truncar el lote completo al superar el límite de Discord. */
+    private List<String> drainBatch() {
+        List<String> batch = new ArrayList<>(15);
+        int length = 0;
+        while (batch.size() < 15) {
+            String next = queue.pollFirst();
+            if (next == null) break;
+            int separator = batch.isEmpty() ? 0 : 1;
+            if (!batch.isEmpty() && length + separator + next.length() > 1800) {
+                if (!queue.offerFirst(next)) plugin.getLogger().warning("Discord: no se pudo reencolar un mensaje que excedía el tamaño del lote.");
+                break;
+            }
+            if (next.length() > 1800) next = cut(next, 1800);
+            batch.add(next);
+            length += separator + next.length();
+        }
+        return batch;
+    }
+
     private void requeue(List<String> batch) {
         int dropped = 0;
-        for (String message : batch) if (!queue.offer(message)) dropped++;
+        for (int i = batch.size() - 1; i >= 0; i--) {
+            if (!queue.offerFirst(batch.get(i))) dropped++;
+        }
         if (dropped > 0) plugin.getLogger().warning("Discord: se descartaron " + dropped + " mensajes al reintentar; la cola está llena.");
     }
 
