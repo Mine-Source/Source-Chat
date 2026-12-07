@@ -89,9 +89,12 @@ final class MailService implements TabExecutor, Listener {
                     long created = Math.max(0L, Long.parseLong(String.valueOf(row.get("created-at"))));
                     boolean read = Boolean.parseBoolean(String.valueOf(row.get("read")));
                     messages.add(new Mail(id, from, sender, to, recipient, subject, body, created, read));
-                    Object attachment = row.get("attachment");
+                            Object attachment = row.get("attachment");
                     Object state = row.get("attachment-state");
-                    if (attachment instanceof String encoded && !encoded.isBlank()) attachments.put(id, encoded);
+                    if (attachment instanceof String encoded && !encoded.isBlank()) {
+                        if (encoded.length() > 90_000) throw new IllegalArgumentException("adjunto supera el límite almacenado");
+                        attachments.put(id, encoded);
+                    }
                     if (state instanceof String status && !status.isBlank()) attachmentStates.put(id, status);
                 } catch (RuntimeException ex) {
                     plugin.getLogger().warning("Se omitió un mensaje dañado de mail.yml: " + ex.getMessage());
@@ -437,7 +440,15 @@ final class MailService implements TabExecutor, Listener {
                 return true;
             }
             originalItem = heldItem.clone();
-            if (originalItem.serializeAsBytes().length > 65_536) {
+            byte[] serialized;
+            try {
+                serialized = originalItem.serializeAsBytes();
+            } catch (RuntimeException ex) {
+                tell(sender, "mail-attachment-unavailable");
+                return true;
+            }
+            int attachmentLimit = boundedLimit(plugin.getConfig().getInt("mail.max-attachment-bytes", 65536), 1024, 65536);
+            if (serialized.length > attachmentLimit) {
                 tell(sender, "mail-attachment-too-large");
                 return true;
             }
@@ -533,6 +544,10 @@ final class MailService implements TabExecutor, Listener {
                 return send(player, args[1], joined.substring(0, sep).trim(), joined.substring(sep + 1).trim());
             }
             case "attach" -> {
+                if (!player.hasPermission("sourcechat.mail.attach")) {
+                    player.sendMessage(plugin.settings().msg(player, "no-permission"));
+                    return true;
+                }
                 if (args.length < 4) {
                     player.sendMessage(Component.text("§eUso: /mail attach <jugador> <asunto> | <mensaje> (adjunta el objeto de tu mano)"));
                     return true;
