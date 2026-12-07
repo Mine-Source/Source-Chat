@@ -52,10 +52,17 @@ title: "lang:menu-hub-title"
 type: CHEST            # prueba también: HOPPER (5 botones en una fila) o DROPPER (9 huecos)
 rows: 5
 background: BLACK_STAINED_GLASS_PANE
+border: PURPLE_STAINED_GLASS_PANE
+open-sound: "ui.button.click 0.7 1.0"
 open-command: []       # ej: [menu, inicio] para abrirlo con /menu
 open-sound: ""
 
 items:
+  section-main:
+    slot: 4
+    material: COMPASS
+    name: "<gradient:#8B5CF6:#22D3EE><bold>CENTRO DE JUGADOR</bold></gradient>"
+    lore: ["<gray>Accesos, personalización y servicios", "<dark_gray>Selecciona una sección para continuar"]
   shop:
     slot: 10
     material: ENDER_CHEST
