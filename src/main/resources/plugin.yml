@@ -92,6 +92,9 @@ permissions:
   sourcechat.mail.use:
     default: true
     description: Usar el buzón SourceMail
+  sourcechat.mail.attach:
+    default: true
+    description: Adjuntar el objeto de la mano a un correo
   sourcechat.mail.bypass-ignore:
     default: op
     description: Enviar correo aunque el destinatario ignore al remitente
