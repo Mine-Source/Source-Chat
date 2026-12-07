@@ -398,7 +398,7 @@ final class AdminCommand implements TabExecutor {
         } else if (a.length == 2 && (a[0].equalsIgnoreCase("chatlog") || a[0].equalsIgnoreCase("actions")
                 || a[0].equalsIgnoreCase("delmsg")) && s.hasPermission("sourcechat.logs")) {
             for (Player p : Bukkit.getOnlinePlayers()) out.add(p.getName());
-        } else if (adm) {
+        } else if (adm || ((a[0].equalsIgnoreCase("filter") || a[0].equalsIgnoreCase("filters")) && s.hasPermission("sourcechat.filter.list"))) {
             String sub = a[0].toLowerCase(Locale.ROOT);
             if (sub.equals("book") && a.length == 2 && plugin.customCommands() != null) {
                 for (String n : plugin.customCommands().names()) if (plugin.customCommands().hasBook(n)) out.add(n);
