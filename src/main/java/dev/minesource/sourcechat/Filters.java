@@ -1272,9 +1272,12 @@ final class Filters {
     }
 
     private void record(Inf inf) {
-        Deque<Inf> h = history.computeIfAbsent(inf.id(), k -> new ConcurrentLinkedDeque<>());
-        h.addLast(inf);
-        while (h.size() > historyMax) h.pollFirst();
+        history.compute(inf.id(), (id, existing) -> {
+            Deque<Inf> entries = existing == null ? new ConcurrentLinkedDeque<>() : existing;
+            entries.addLast(inf);
+            while (entries.size() > historyMax) entries.pollFirst();
+            return entries;
+        });
         queueHistorySave();
         recent.addLast(inf);
         while (recent.size() > 500) recent.pollFirst();
@@ -1445,12 +1448,12 @@ final class Filters {
     /** El historial conserva un máximo por jugador y descarta entradas antiguas para no crecer indefinidamente. */
     private void pruneHistory(long now) {
         long retention = historyRetentionDays <= 0 ? 0L : historyRetentionDays * 86_400_000L;
-        history.entrySet().removeIf(entry -> {
-            Deque<Inf> entries = entry.getValue();
+        history.forEach((id, observed) -> history.computeIfPresent(id, (key, entries) -> {
+            if (entries != observed) return entries;
             if (retention > 0) entries.removeIf(inf -> now - inf.time() > retention);
             while (entries.size() > historyMax) entries.pollFirst();
-            return entries.isEmpty();
-        });
+            return entries.isEmpty() ? null : entries;
+        }));
     }
 
     private void saveHistory() {
