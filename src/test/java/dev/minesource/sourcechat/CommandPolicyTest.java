@@ -101,7 +101,7 @@ class CommandPolicyTest {
         assertTrue(Filters.isCommandDenied("blocklist", Set.of("plugin.*", "admin*"), Set.of(), "plugin.reload"));
         assertTrue(Filters.isCommandDenied("blocklist", Set.of("plugin.*", "admin*"), Set.of(), "adminpanel"));
         assertFalse(Filters.isCommandDenied("blocklist", Set.of("plugin.*", "admin*"), Set.of(), "plugins"));
-        assertFalse(Filters.isCommandDenied("allowlist", Set.of(), Set.of("help", "source.*"), "sourcechat"));
+        assertFalse(Filters.isCommandDenied("allowlist", Set.of(), Set.of("help", "source.*"), "source.home"));
         assertTrue(Filters.isCommandDenied("allowlist", Set.of(), Set.of("help", "source.*"), "stop"));
         assertFalse(Filters.isCommandDenied("allowlist", Set.of(), Set.of("*"), "anything"));
     }
