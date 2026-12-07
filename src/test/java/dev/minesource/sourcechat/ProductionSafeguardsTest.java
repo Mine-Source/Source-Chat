@@ -261,6 +261,12 @@ class ProductionSafeguardsTest {
     void acceptsOnlyHttpsDiscordWebhookEndpoints() {
         assertTrue(Discord.isDiscordWebhook(URI.create("https://discord.com/api/webhooks/123/token")));
         assertTrue(Discord.isDiscordWebhook(URI.create("https://canary.discord.com/api/webhooks/123/token")));
+        assertTrue(Discord.isDiscordWebhook(URI.create("https://ptb.discord.com/api/webhooks/123/token")));
+        assertTrue(Discord.isDiscordWebhook(URI.create("https://discordapp.com/api/webhooks/123/token")));
+        assertFalse(Discord.isDiscordWebhook(URI.create("https://random.discord.com/api/webhooks/123/token")));
+        assertFalse(Discord.isDiscordWebhook(URI.create("https://foo.discordapp.com/api/webhooks/123/token")));
+        assertFalse(Discord.isDiscordWebhook(URI.create("https://discord.com/api/webhooks/123")));
+        assertFalse(Discord.isDiscordWebhook(URI.create("https://discord.com/api/webhooks/123/token/extra")));
         assertFalse(Discord.isDiscordWebhook(URI.create("http://discord.com/api/webhooks/123/token")));
         assertFalse(Discord.isDiscordWebhook(URI.create("https://evil-discord.com/api/webhooks/123/token")));
         assertFalse(Discord.isDiscordWebhook(URI.create("https://discord.com.attacker.invalid/api/webhooks/123/token")));

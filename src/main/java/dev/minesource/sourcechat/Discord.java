@@ -162,9 +162,11 @@ final class Discord {
                 || uri.getHost() == null || uri.getUserInfo() != null
                 || (uri.getPort() != -1 && uri.getPort() != 443)) return false;
         String host = uri.getHost().toLowerCase(Locale.ROOT);
-        boolean discordHost = host.equals("discord.com") || host.endsWith(".discord.com")
-                || host.equals("discordapp.com") || host.endsWith(".discordapp.com");
-        return discordHost && uri.getPath() != null && uri.getPath().startsWith("/api/webhooks/");
+        // No aceptar cualquier subdominio: solo los hosts oficiales conocidos de Discord.
+        boolean discordHost = Set.of("discord.com", "canary.discord.com", "ptb.discord.com",
+                "discordapp.com", "canary.discordapp.com", "ptb.discordapp.com").contains(host);
+        String path = uri.getPath();
+        return discordHost && path != null && path.matches("^/api/webhooks/[0-9]+/[^/]+/?$");
     }
 
     private static String cut(String s, int max) {
