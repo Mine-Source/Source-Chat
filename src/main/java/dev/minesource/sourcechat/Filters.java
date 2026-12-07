@@ -1693,11 +1693,20 @@ final class Filters {
     }
 
     private boolean saveFilterFile(String module) {
+        File target = new File(plugin.getDataFolder(), "filters/" + module + ".yml");
+        File temp = new File(target.getParentFile(), target.getName() + ".tmp");
         try {
-            ymls.get(module).save(new File(plugin.getDataFolder(), "filters/" + module + ".yml"));
+            ymls.get(module).save(temp);
+            try {
+                Files.move(temp.toPath(), target.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                        java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+            } catch (java.nio.file.AtomicMoveNotSupportedException ex) {
+                Files.move(temp.toPath(), target.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            }
             load();
             return true;
         } catch (IOException ex) {
+            try { Files.deleteIfExists(temp.toPath()); } catch (IOException ignored) { }
             plugin.getLogger().warning("No se pudo guardar filters/" + module + ".yml: " + ex.getMessage());
             return false;
         }
@@ -1723,8 +1732,10 @@ final class Filters {
                             return;
                         }
                         YamlConfiguration yaml = ymls.get(module);
-                        yaml.set("enabled", !enabled(module));
+                        boolean previous = enabled(module);
+                        yaml.set("enabled", !previous);
                         if (!saveFilterFile(module)) {
+                            yaml.set("enabled", previous);
                             player.sendMessage(plugin.settings().msg(player, "filter-gui-save-failed"));
                             return;
                         }
@@ -1771,6 +1782,7 @@ final class Filters {
                     }
                     yaml.set(path + ".enabled", !active);
                     if (!saveFilterFile(module)) {
+                        yaml.set(path + ".enabled", active);
                         player.sendMessage(plugin.settings().msg(player, "filter-gui-save-failed"));
                         return;
                     }
@@ -1814,14 +1826,14 @@ final class Filters {
                 }
                 String m = a[1].toLowerCase(Locale.ROOT);
                 YamlConfiguration y = ymls.get(m);
-                boolean now = !y.getBoolean("enabled", true);
+                boolean previous = y.getBoolean("enabled", true);
+                boolean now = !previous;
                 y.set("enabled", now);
-                try {
-                    y.save(new File(plugin.getDataFolder(), "filters/" + m + ".yml"));
-                } catch (IOException ex) {
-                    plugin.getLogger().warning("No se pudo guardar filters/" + m + ".yml: " + ex.getMessage());
+                if (!saveFilterFile(m)) {
+                    y.set("enabled", previous);
+                    s.sendMessage(st.msg(s, "filter-gui-save-failed"));
+                    return;
                 }
-                load();
                 s.sendMessage(st.msg(s, "filter-toggled", Placeholder.unparsed("module", m),
                         Placeholder.parsed("state", st.raw(s, now ? "state-on" : "state-off"))));
             }
