@@ -6,7 +6,7 @@
 |---|---|
 | Servidor | Paper 1.21.11 |
 | Java | Java 21 |
-| Plugin | SourceChat 4.1.1 o versión posterior compatible |
+| Plugin | SourceChat 4.2.0-rc.1 o versión posterior compatible |
 | Gestor de permisos | Recomendado: LuckPerms |
 | Vault | Opcional; solo si quieres enlazar una economía externa |
 | PlaceholderAPI | Opcional; para exponer placeholders a otros plugins |
@@ -25,7 +25,7 @@ Descarga el JAR desde [Releases de SourceChat](https://github.com/Mine-Source/So
 
 ## 3. Instalación limpia
 
-1. Copia `SourceChat-4.1.1.jar` a `plugins/`.
+1. Descarga el artefacto `SourceChat` de una ejecución exitosa del workflow de preproducción y copia el JAR a `plugins/`.
 2. Inicia el servidor. No uses el comando vanilla `/reload`.
 3. Revisa la consola: SourceChat debe habilitarse sin errores.
 4. Comprueba que se creó `plugins/SourceChat/`.
