@@ -93,7 +93,7 @@ class FiltersRegexTest {
                 java.util.regex.Pattern.CASE_INSENSITIVE | java.util.regex.Pattern.UNICODE_CASE);
         assertTrue(pattern.matcher("f.u.c.k").find());
         assertTrue(pattern.matcher("fuuuck").find());
-        assertTrue(pattern.matcher("f\\u200Buck").find());
+        assertTrue(pattern.matcher("f\u200Buck").find());
     }
 
     @Test
