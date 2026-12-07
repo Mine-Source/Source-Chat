@@ -398,7 +398,7 @@ logs:
   signs: true
   keep-days: 30                   # borra los registros diarios con más días (0 = nunca borrar)
   max-file-mb: 20                 # filters.log y actions.log se rotan a .old.log al pasar este tamaño
-  excluded-commands: [login, l, register, reg, changepassword, passwd, unregister, auth, authme, password, setpassword, resetpassword, premium, cracked, 2fa, totp, otp, pin, captcha, verify, recovery, email, msg, m, w, tell, whisper, reply, r, conv, mail, correo]   # Nunca se registran (credenciales, recuperación ni mensajes privados)
+  excluded-commands: [login, l, register, reg, changepassword, passwd, unregister, auth, authme, nlogin, loginsecurity, librelogin, xauth, advancedlogin, fastlogin, password, changepw, setpassword, setpw, resetpassword, resetpw, premium, cracked, 2fa, totp, otp, pin, captcha, verify, recovery, email, changeemail, setemail, verifyemail, msg, m, w, tell, whisper, reply, r, conv, mail, correo]   # Nunca se registran (credenciales, recuperación ni mensajes privados)
 
 # ── Anuncios ──────────────────────────────────────────────────────────
 # Se administran con /announce y se guardan en announcements.yml
