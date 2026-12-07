@@ -4,7 +4,7 @@ group:
   interval: 240
   start-delay: 80
   random: false
-  min-players: 2         # solo se anuncia si hay al menos 2 jugadores
+  min-players: 1         # perfil de demostración: visible incluso con un jugador
   category: events
   permission: ""
   worlds: []
@@ -18,10 +18,10 @@ messages:
     chat:
       - "<aqua><bold>★ Desafío</bold></aqua> <gray>¿Cuántos minijuegos puedes ganar hoy? Consulta tus victorias con <click:run_command:'/chatgame stats'><yellow><u>/chatgame stats</u></yellow></click>."
     condition:
-      min-players: 2
+      min-players: 1
 
   updates:
-    enabled: false        # ejemplo desactivado: actívalo con /announce toggle updates
+    enabled: true         # ejemplo activo: reemplaza el texto por las novedades reales del servidor
     chat:
       - "<gradient:#22D3EE:#8B5CF6><bold>NOVEDAD</bold></gradient> <gray>Escribe aquí tus novedades del servidor."
     title:
