@@ -51,7 +51,7 @@ final class DiscordGateway implements WebSocket.Listener {
     private volatile int backoff = 5;
     private ScheduledFuture<?> heartbeat;
     private volatile boolean heartbeatPending;
-    private final SlidingWindowLimiter inboundLimiter = new SlidingWindowLimiter(5, 10_000L);
+    private final SlidingWindowLimiter inboundLimiter = new SlidingWindowLimiter(5, TimeUnit.SECONDS.toNanos(10));
 
     static final class SlidingWindowLimiter {
         private final int maxEvents;
@@ -212,7 +212,7 @@ final class DiscordGateway implements WebSocket.Listener {
             if (ra != null) reply = clean(!str(ra, "global_name").isEmpty() ? str(ra, "global_name") : str(ra, "username"), 32);
         }
         // Límite global real de ventana deslizante: hasta 5 mensajes en cualquier periodo de 10 s.
-        if (!inboundLimiter.allow(System.currentTimeMillis())) return;
+        if (!inboundLimiter.allow(System.nanoTime())) return;
 
         final String fReply = reply;
         Bukkit.getScheduler().runTask(plugin, () -> {
