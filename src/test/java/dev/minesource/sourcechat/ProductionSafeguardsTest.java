@@ -113,4 +113,12 @@ class ProductionSafeguardsTest {
         assertFalse(backup.contains("balances.22222222-2222-2222-2222-222222222222"));
     }
 
+    @Test
+    void restrictedChannelMessagesAreNotPersistedToChatLogsWithoutExplicitOptIn() {
+        assertTrue(Logs.shouldLogChat(true, false, false));
+        assertFalse(Logs.shouldLogChat(true, false, true));
+        assertTrue(Logs.shouldLogChat(true, true, true));
+        assertFalse(Logs.shouldLogChat(false, true, false));
+    }
+
 }
