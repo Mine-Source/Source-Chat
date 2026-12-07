@@ -1,10 +1,12 @@
 package dev.minesource.sourcechat;
 
+import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import net.kyori.adventure.title.Title;
 import org.bukkit.Bukkit;
-import org.bukkit.Sound;
+import org.bukkit.NamespacedKey;
+import org.bukkit.Registry;
 import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -68,11 +70,11 @@ final class Filters {
 
     record CommandGroup(String id, String permission, int priority, String inherits, String mode,
                                 Set<String> blocked, Set<String> unblocked, Set<String> allowed, Set<String> denied,
-                                Set<String> hidden, Set<String> unhidden, Boolean hideBlocked, String message, double points, List<String> commands, Boolean alert, Sound sound, String title, String subtitle) {
+                                Set<String> hidden, Set<String> unhidden, Boolean hideBlocked, String message, double points, List<String> commands, Boolean alert, Key sound, String title, String subtitle) {
     }
 
     private record CommandPolicy(String mode, Set<String> blocked, Set<String> allowed, Set<String> hidden,
-                                 boolean hideBlocked, String message, double points, List<String> commands, boolean alert, Sound sound, String title, String subtitle) {
+                                 boolean hideBlocked, String message, double points, List<String> commands, boolean alert, Key sound, String title, String subtitle) {
     }
 
     private static final class PState {
@@ -317,14 +319,15 @@ final class Filters {
         }
     }
 
-    private Sound parseCommandSound(String raw, String groupId) {
+    private Key parseCommandSound(String raw, String groupId) {
         if (raw == null || raw.isBlank()) return null;
-        try {
-            return Sound.valueOf(raw.trim().toUpperCase(Locale.ROOT));
-        } catch (IllegalArgumentException ex) {
-            plugin.getLogger().warning("filters/security.yml · grupo '" + groupId + "': sonido inválido '" + raw + "'; se ignora.");
+        NamespacedKey namespacedKey = NamespacedKey.fromString(raw.trim().toLowerCase(Locale.ROOT));
+        if (namespacedKey == null || Registry.SOUND_EVENT.get(namespacedKey) == null) {
+            plugin.getLogger().warning("filters/security.yml · grupo '" + groupId + "': sonido desconocido '" + raw
+                    + "'; usa una clave namespaced válida, por ejemplo minecraft:block.note_block.bass.");
             return null;
         }
+        return Key.key(namespacedKey.toString());
     }
 
     private static int boundedInt(int value, int min, int max) {
@@ -994,7 +997,8 @@ final class Filters {
     private void commandFeedback(Player player, CommandPolicy policy) {
         try {
             if (policy.sound() != null) {
-                player.playSound(player.getLocation(), policy.sound(), 1.0f, 1.0f);
+                player.playSound(net.kyori.adventure.sound.Sound.sound(policy.sound(),
+                        net.kyori.adventure.sound.Sound.Source.MASTER, 1.0f, 1.0f));
             }
             if (!policy.title().isBlank() || !policy.subtitle().isBlank()) {
                 Component title = policy.title().isBlank() ? Component.empty()
