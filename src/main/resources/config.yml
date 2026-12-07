@@ -22,6 +22,7 @@ modules:
   motd: true            # bienvenida privada al jugador
   filters: true         # antispam, publicidad, ofensas, clientes y reglas propias (filters/)
   mail: true            # correo offline, bandejas y adjuntos transaccionales
+  chatbots: true        # respuestas automáticas privadas de chat-bots.yml
 
 # ── SourceMail ─────────────────────────────────────────────────────────
 mail:
@@ -30,7 +31,6 @@ mail:
   max-body-length: 500     # 50–1000 caracteres
   max-attachment-bytes: 65536 # máximo serializado por adjunto (1–64 KiB)
   max-total-attachment-bytes: 2097152 # presupuesto total de adjuntos (64 KiB–8 MiB)
-  max-attachment-bytes: 65536 # máximo serializado por adjunto (1–64 KiB)
   cooldown-seconds: 10
   block-muted-senders: true
 
