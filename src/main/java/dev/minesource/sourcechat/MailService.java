@@ -616,9 +616,15 @@ final class MailService implements TabExecutor, Listener {
         if (!canDelete(recipientOwner)) {
             player.sendMessage(Component.text("§cNo puedes borrar ese correo.")); return;
         }
+        if (attachments.containsKey(mail.id())) {
+            tell(player, "mail-attachment-must-claim");
+            return;
+        }
+        String oldState = attachmentStates.remove(mail.id());
         messages.remove(index);
         try { save(); } catch (IllegalStateException ex) {
             messages.add(index, mail);
+            if (oldState != null) attachmentStates.put(mail.id(), oldState);
             player.sendMessage(Component.text("§cNo se pudo borrar el correo."));
             return;
         }
