@@ -33,6 +33,7 @@
 - [ ] IPv4 válida, IPv4 inválida y direcciones incrustadas en palabras.
 - [ ] Whitelist por dominio y por ruta específica de invitación.
 - [ ] Verificar que el modo de simulación informa acciones sin sancionar.
+- [ ] Abrir `/sourcechat filter gui`; comprobar acceso por permisos, toggles de módulos, reglas builtin/custom, paginación y persistencia atómica tras reiniciar.
 
 ## 4. Command Guard
 
@@ -88,6 +89,8 @@
 - [ ] Simular fallo de escritura/renombrado de mail.yml: no confirmar envío ni perder el mensaje anterior; confirmar que el servicio pasa a modo seguro.
 - [ ] Probar API desde un plugin de integración y confirmar que las mutaciones fuera del hilo principal se rechazan.
 - [ ] Verificar SourceMailReceivedEvent solo después de persistencia satisfactoria.
+- [ ] Confirmar que `/mail`, `/correo` y `/mailbox` no filtran asunto/cuerpo a CommandSpy, archivos de comandos ni Discord.
+- [ ] Probar módulo SourceMail desde `/sourcechat` → administración → módulos; al desactivarlo no debe aceptar comandos ni llamadas API.
 - [ ] Simular apagado/crash tras cada estado de escrow: `prepared`, `marked`, `claim-prepared`, `claim-added` y `claimed`; verificar que el objeto se restaura o entrega exactamente una vez y que el marcador PDC se limpia.
 
 ## 7. Rendimiento y aceptación
@@ -115,7 +118,7 @@ La compilación y las pruebas automatizadas del repositorio son necesarias, pero
 
 ## Bloqueos de alcance antes de declarar preproducción
 
-- [ ] Implementar SourceMail nativo completo: correo offline, bandeja/elementos enviados en GUI, lectura, eliminación, límites, anti-spam, persistencia, API y adjuntos con semántica transaccional demostrable. No anunciarlo como disponible hasta cerrar pruebas de recuperación ante fallos.
-- [ ] Completar la administración GUI de los módulos y reglas que el alcance promete; identificar expresamente cualquier ajuste que siga requiriendo YAML/comandos y no presentarlo como GUI-first si no lo es.
+- [ ] SourceMail y el panel gráfico de filtros están implementados en la rama; aún deben pasar los escenarios de staging de las secciones 6.6 y 3, incluidos fallos de escritura y reinicios reales.
+- [ ] La GUI permite activar/desactivar módulos y reglas. La creación de expresiones Regex complejas, condiciones encadenadas, grupos de comandos y acciones personalizadas sigue requiriendo YAML; no se debe prometer un editor visual para esas capacidades todavía.
 - [ ] Ejecutar benchmarks reproducibles de latencia/CPU/memoria con tráfico sintético y un servidor Paper staging; comparar las mismas condiciones con los plugins de referencia.
 - [ ] Validar falsos positivos/negativos con un corpus multilingüe y casos adversariales, no solo pruebas unitarias de helpers.
