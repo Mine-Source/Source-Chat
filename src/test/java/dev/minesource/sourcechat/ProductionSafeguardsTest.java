@@ -63,6 +63,20 @@ class ProductionSafeguardsTest {
     }
 
     @Test
+    void tokenProcessingRequestsOnlyTheDataMentionedInTheMessage() {
+        TokenService.Needs needs = TokenService.needs("[item] hello [pos] [POS]");
+        assertTrue(needs.item());
+        assertFalse(needs.inv());
+        assertFalse(needs.ender());
+        assertTrue(needs.pos());
+        assertTrue(needs.any());
+
+        assertFalse(TokenService.needs("ordinary chat").any());
+        assertTrue(TokenService.needs("[inv] [ender]").inv());
+        assertTrue(TokenService.needs("[inv] [ender]").ender());
+    }
+
+    @Test
     void tokenSnapshotStorageRemovesExpiredAndOldestEntriesBeforeAdding() {
         java.util.Map<String, Long> snapshots = new java.util.HashMap<>();
         snapshots.put("expired", 5L);
