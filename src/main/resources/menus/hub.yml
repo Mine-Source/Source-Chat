@@ -80,6 +80,13 @@ items:
     lore: "lang:menu-hub-games-lore"
     conditions: ["module:games"]
     actions: ["[menu] games"]
+  mail:
+    slot: 24
+    material: WRITABLE_BOOK
+    name: "lang:menu-hub-mail-name"
+    lore: "lang:menu-hub-mail-lore"
+    conditions: ["module:mail"]
+    actions: ["[command] mail inbox"]
   nick:
     slot: 28
     material: NAME_TAG
