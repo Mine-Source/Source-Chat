@@ -224,6 +224,7 @@ final class Filters {
                 ConfigurationSection group = groupSection.getConfigurationSection(rawId);
                 if (group == null) continue;
                 String id = rawId.toLowerCase(Locale.ROOT);
+                if (id.length() > 64) { plugin.getLogger().warning("filters/security.yml · id de command-group demasiado largo; se ignora."); continue; }
                 String mode = java.util.Objects.requireNonNullElse(group.getString("mode", ""), "").trim().toLowerCase(Locale.ROOT);
                 if (!mode.isEmpty() && !mode.equals("blocklist") && !mode.equals("allowlist")) {
                     plugin.getLogger().warning("filters/security.yml · grupo '" + id + "': mode inválido; se hereda el modo padre.");
@@ -348,6 +349,11 @@ final class Filters {
         return Set.copyOf(s);
     }
 
+    private static String boundedText(String value, int maxLength) {
+        if (value == null) return "";
+        return value.length() <= maxLength ? value : value.substring(0, maxLength);
+    }
+
     private static List<String> safeStrings(List<String> values) {
         if (values == null || values.isEmpty()) return List.of();
         return values.stream().filter(v -> v != null && !v.isBlank()).toList();
@@ -459,11 +465,11 @@ final class Filters {
                 List<String> allow = new ArrayList<>();
                 for (String w : safeStrings(x.getStringList("whitelist"))) allow.add(w.toLowerCase(Locale.ROOT));
                 out.add(new Rule(mod, file, id.toLowerCase(Locale.ROOT), pt, parseView(x.getString("view", mod.equals("offense") ? "leet" : "raw")),
-                        parseAct(x.getString("action", "block")), java.util.Objects.requireNonNullElse(x.getString("replace", ""), ""),
+                        parseAct(x.getString("action", "block")), boundedText(x.getString("replace", ""), 512),
                         boundedDouble(x.getDouble("points", 1), 1.0, 0.0, 1000.0),
-                        java.util.Objects.requireNonNullElse(x.getString("message", ""), ""), x.getBoolean("alert", true),
-                        safeStrings(x.getStringList("commands")), Set.copyOf(worlds),
-                        java.util.Objects.requireNonNullElse(x.getString("except-permission", ""), ""), List.copyOf(allow), false));
+                        boundedText(x.getString("message", ""), 512), x.getBoolean("alert", true),
+                        safeStrings(x.getStringList("commands")).stream().filter(command -> command.length() <= 256).limit(8).toList(), Set.copyOf(worlds),
+                        boundedText(x.getString("except-permission", ""), 128), List.copyOf(allow), false));
             }
         }
         return List.copyOf(out);
