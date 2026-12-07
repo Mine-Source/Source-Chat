@@ -15,6 +15,7 @@ import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
@@ -220,6 +221,12 @@ final class MailService implements TabExecutor, Listener {
     @EventHandler
     public void onConsume(PlayerItemConsumeEvent event) {
         if (hasTransactionMarker(event.getItem())) event.setCancelled(true);
+    }
+
+    @EventHandler
+    public void onRespawn(PlayerRespawnEvent event) {
+        org.bukkit.Bukkit.getScheduler().runTask(plugin,
+                () -> recoverPendingTransactions(event.getPlayer()));
     }
 
     @EventHandler
