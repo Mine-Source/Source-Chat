@@ -37,6 +37,21 @@ class ProductionSafeguardsTest {
     }
 
     @Test
+    void menuConsoleActionsRequireGlobalOptInAndPerItemPermission() {
+        assertFalse(MenuFile.canRunConsoleAction(false, "sourcechat.menu.console"));
+        assertFalse(MenuFile.canRunConsoleAction(true, ""));
+        assertFalse(MenuFile.canRunConsoleAction(true, "   "));
+        assertTrue(MenuFile.canRunConsoleAction(true, "sourcechat.menu.console"));
+        assertTrue(MenuFile.hasConsoleAction(new MenuFile.Item("x", new int[]{1}, true, null, 1,
+                null, null, 0, null, "", false, "", "", java.util.List.of(), "", java.util.List.of("[console] say hi"), java.util.List.of(), java.util.List.of())));
+        assertFalse(MenuFile.hasConsoleAction(new MenuFile.Item("x", new int[]{1}, true, null, 1,
+                null, null, 0, null, "", false, "", "", java.util.List.of(), "", java.util.List.of("[command] spawn"), java.util.List.of(), java.util.List.of())));
+        assertFalse(MenuFile.menuPermissionAllows("sourcechat.menu.admin", false));
+        assertTrue(MenuFile.menuPermissionAllows("", false));
+        assertTrue(MenuFile.menuPermissionAllows(null, false));
+    }
+
+    @Test
     void customCommandConsoleActionsRequireAnExplicitPermission() {
         assertFalse(CustomCommands.canRunConsoleAction(true, ""));
         assertFalse(CustomCommands.canRunConsoleAction(true, "   "));
