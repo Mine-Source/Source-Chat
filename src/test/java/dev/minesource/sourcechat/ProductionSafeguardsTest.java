@@ -159,6 +159,10 @@ class ProductionSafeguardsTest {
         assertFalse(MailService.validContent("Subject", "B".repeat(501), 500));
         assertTrue(MailService.canDelete(true));
         assertFalse(MailService.canDelete(false));
+        assertFalse(MailService.canDelete(false));
+        assertTrue(MailService.canDelete(false, true));
+        assertTrue(MailService.canDelete(true, false));
+        assertFalse(MailService.canDelete(false, false));
         assertTrue(MailService.canReceive(true, false, false));
         assertFalse(MailService.canReceive(false, false, true));
         assertFalse(MailService.canReceive(true, true, false));
