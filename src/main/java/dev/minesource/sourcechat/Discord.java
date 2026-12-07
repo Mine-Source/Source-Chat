@@ -170,7 +170,7 @@ final class Discord {
         String markdown = "\\`*_{}[]()#+-.!|>~";
         for (int i = 0; i < s.length(); i++) {
             char ch = s.charAt(i);
-            if (ch == '\\n' || ch == '\\r') {
+            if (ch == '\n' || ch == '\r') {
                 out.append(' ');
             } else {
                 if (markdown.indexOf(ch) >= 0) out.append('\\');
