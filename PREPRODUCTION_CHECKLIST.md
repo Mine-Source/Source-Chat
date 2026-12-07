@@ -76,6 +76,18 @@
 - [ ] Confirmar que el limitador entrante usa reloj monotónico y limita a cinco mensajes por cada ventana deslizante de diez segundos, incluso si cambia la hora del sistema.
 - [ ] Confirmar que mensajes entrantes con menciones, formato o texto malicioso se muestran como texto plano y no ejecutan acciones.
 
+
+## 6.6 SourceMail
+
+- [ ] Enviar correo a jugador conectado y desconectado; confirmar identidad UUID/nombre esperada.
+- [ ] Revisar bandeja, enviados, lectura, borrado solo por destinatario y navegación de páginas.
+- [ ] Probar jugador que ignora al remitente, remitente silenciado, cooldown y permisos bypass.
+- [ ] Probar límites de longitud, bandeja llena, límite global y YAML con mensajes dañados.
+- [ ] Simular fallo de escritura/renombrado de mail.yml: no confirmar envío ni perder el mensaje anterior; confirmar que el servicio pasa a modo seguro.
+- [ ] Probar API desde un plugin de integración y confirmar que las mutaciones fuera del hilo principal se rechazan.
+- [ ] Verificar SourceMailReceivedEvent solo después de persistencia satisfactoria.
+- [ ] **Bloqueo:** no aceptar el alcance completo de SourceMail hasta implementar adjuntos de ítems con escrow y recuperación transaccional probada.
+
 ## 7. Rendimiento y aceptación
 
 - [ ] Medir MSPT/TPS y CPU con Spark antes y después de activar filtros.
