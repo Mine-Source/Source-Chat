@@ -133,7 +133,7 @@ final class MailService implements TabExecutor, Listener {
                         if (totalAttachmentBytes > maxTotalAttachmentBytes())
                             throw new IllegalArgumentException("el buzón supera mail.max-total-attachment-bytes");
                         ItemStack.deserializeBytes(bytes);
-                        if (!List.of("prepared", "marked", "committed", "claim-prepared", "claim-added", "aborted").contains(status))
+                        if (!List.of("prepared", "marked", "committed", "claim-prepared", "claim-added").contains(status))
                             throw new IllegalArgumentException("estado de adjunto inválido");
                         attachments.put(id, encoded);
                     } else if (!status.isBlank() && !status.equals("claimed") && !status.equals("aborted")) {
@@ -393,7 +393,10 @@ final class MailService implements TabExecutor, Listener {
                     changed = true;
                 }
                 case "clean" -> {
-                    if (terminalAttachmentState(state)) terminalToClear.add(transactionId);
+                    if (terminalAttachmentState(state)) {
+                        attachments.remove(transactionId);
+                        terminalToClear.add(transactionId);
+                    }
                 }
                 default -> {
                     storageHealthy = false;
