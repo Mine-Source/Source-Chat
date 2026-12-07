@@ -128,10 +128,10 @@ public final class SourceChat extends JavaPlugin {
 
         bind(new AdminCommand(this), "sourcechat");
         commands = new Commands(this);
-        bind(commands, "msg", "reply", "ignore", "togglemsg", "helpop", "conv");
+        bind(commands, "msg", "reply", "ignore", "togglemsg", "conv");
         bind(mail, "mail");
-        bind(new ModCommands(this), "mute", "unmute", "clearchat", "lockchat", "slowmode", "chatspy", "channel",
-                "broadcast", "staffchat", "announce", "chatgame", "channelmute", "channelunmute");
+        bind(new ModCommands(this), "chatmute", "chatunmute", "clearchat", "lockchat", "slowmode", "chatspy", "channel",
+                "broadcast", "announce", "chatgame", "channelmute", "channelunmute");
         bind(extras, "rules", "ping", "players", "staff");
         bind(new ProfileCommands(this), "nick", "realname", "coins", "pay", "lang");
 
