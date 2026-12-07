@@ -102,4 +102,83 @@ class ConfigurationSafetyTest {
             assertEquals(3, config.getInt("adaptive.max-limit-reduction"));
         }
     }
+
+    @Test
+    void demonstrationProfileEnablesEveryLocalModuleAndKeepsDiscordOptIn() throws Exception {
+        try (InputStream stream = getClass().getResourceAsStream("/config.yml")) {
+            assertNotNull(stream);
+            YamlConfiguration config = YamlConfiguration.loadConfiguration(
+                    new InputStreamReader(stream, StandardCharsets.UTF_8));
+            assertEquals(14, config.getInt("config-version"));
+            for (String module : java.util.List.of("namesync", "games", "announcements", "tokens",
+                    "mentions", "joinquit", "motd", "filters", "mail", "chatbots")) {
+                assertTrue(config.getBoolean("modules." + module), "demo module should be enabled: " + module);
+            }
+            assertFalse(config.getBoolean("modules.discord"),
+                    "Discord must stay opt-in until the owner configures real credentials");
+        }
+    }
+
+    @Test
+    void demonstrationFaqBotsAndAnnouncementGroupsAreActuallyEnabled() throws Exception {
+        try (InputStream stream = getClass().getResourceAsStream("/chat-bots.yml")) {
+            assertNotNull(stream);
+            YamlConfiguration bots = YamlConfiguration.loadConfiguration(
+                    new InputStreamReader(stream, StandardCharsets.UTF_8));
+            assertTrue(bots.getBoolean("enabled"));
+            var triggers = bots.getConfigurationSection("triggers");
+            assertNotNull(triggers);
+            assertFalse(triggers.getKeys(false).isEmpty());
+            for (String id : triggers.getKeys(false)) {
+                assertTrue(bots.getBoolean("triggers." + id + ".enabled"), "disabled demo trigger: " + id);
+                assertFalse(bots.getStringList("triggers." + id + ".match").isEmpty());
+                assertFalse(bots.getStringList("triggers." + id + ".response").isEmpty());
+            }
+        }
+        for (String group : java.util.List.of("server", "features", "events")) {
+            try (InputStream stream = getClass().getResourceAsStream("/announcements/" + group + ".yml")) {
+                assertNotNull(stream, "missing announcement group: " + group);
+                YamlConfiguration config = YamlConfiguration.loadConfiguration(
+                        new InputStreamReader(stream, StandardCharsets.UTF_8));
+                assertTrue(config.getBoolean("group.enabled"), "demo announcement group disabled: " + group);
+                assertEquals(1, config.getInt("group.min-players"));
+            }
+        }
+    }
+
+    @Test
+    void adminMenuHasEveryModuleExactlyOnceAndNoOverlappingSlots() throws Exception {
+        try (InputStream stream = getClass().getResourceAsStream("/menus/admin.yml")) {
+            assertNotNull(stream);
+            YamlConfiguration menu = YamlConfiguration.loadConfiguration(
+                    new InputStreamReader(stream, StandardCharsets.UTF_8));
+            var items = menu.getConfigurationSection("items");
+            assertNotNull(items);
+            var expected = java.util.List.of("namesync", "games", "announcements", "discord", "tokens",
+                    "mentions", "joinquit", "filters", "mail", "motd", "chatbots");
+            java.util.Set<Integer> slots = new java.util.HashSet<>();
+            for (String module : expected) {
+                String key = "module-" + module;
+                assertTrue(items.contains(key + ".slot"), "admin menu missing " + key);
+            }
+            for (String id : items.getKeys(false)) {
+                int slot = items.getInt(id + ".slot", -1);
+                if (slot >= 0) assertTrue(slots.add(slot), "admin menu slot collision at " + slot + " (" + id + ")");
+            }
+        }
+    }
+
+    @Test
+    void allBundledMenuYamlFilesAreValid() throws Exception {
+        for (String menu : java.util.List.of("admin", "hub", "prefs", "games", "challenges", "lang", "info")) {
+            try (InputStream stream = getClass().getResourceAsStream("/menus/" + menu + ".yml")) {
+                assertNotNull(stream, "missing menu: " + menu);
+                YamlConfiguration config = YamlConfiguration.loadConfiguration(
+                        new InputStreamReader(stream, StandardCharsets.UTF_8));
+                assertFalse(config.getString("title", "").isBlank(), "menu title missing: " + menu);
+                assertNotNull(config.getConfigurationSection("items"), "menu items missing: " + menu);
+            }
+        }
+    }
+
 }
