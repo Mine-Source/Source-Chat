@@ -1593,3 +1593,18 @@ El archivo `chat-bots.yml` permite definir respuestas automáticas privadas. Act
 ## Protección de comandos
 
 En `filters/security.yml`, `command-mode: blocklist` conserva el comportamiento habitual. Con `command-mode: allowlist`, solo se ejecutan los comandos incluidos en `allowed-commands`; el permiso `sourcechat.bypass.commands` permite al personal autorizado saltarse esta restricción. `hide-blocked-tab-completions: true` oculta también las sugerencias de comandos bloqueados. La lista se compara por nombre base, por lo que también cubre variantes con namespace como `/minecraft:op`.
+
+
+## SourceMail — correo offline
+
+SourceMail ofrece buzón de entrada y enviados con GUI, mensajes para jugadores desconectados, lectura, eliminación por el destinatario, límites por buzón y globales, cooldown y persistencia en `mail.yml`. Los cambios se guardan mediante archivo temporal y reemplazo atómico; si la lectura o escritura falla, el módulo bloquea nuevas operaciones para evitar sobrescribir el buzón. Los destinatarios offline deben existir en la caché del servidor (modo UUID) o usar la identidad configurada para servidores no premium.
+
+- `/mail inbox`: abrir bandeja.
+- `/mail outbox`: ver enviados.
+- `/mail send <jugador> <asunto> | <mensaje>`: enviar correo de texto.
+- `/mail read <uuid>` y `/mail delete <uuid>`: consultar/eliminar un correo propio recibido.
+- `mail.enabled`, `mail.max-per-player`, `mail.max-total`, `mail.max-body-length` y `mail.cooldown-seconds` limitan el servicio.
+- Permisos: `sourcechat.mail.use`, `sourcechat.mail.bypass-ignore` y `sourcechat.mail.bypass-cooldown`.
+- API para plugins: `SourceChat#mailApi()` permite enviar mensajes, consultar no leídos y obtener una instantánea inmutable de la bandeja. `SourceMailReceivedEvent` se dispara después de persistir un mensaje.
+
+**Límite actual:** SourceMail admite texto; no admite adjuntos de ítems. No debe anunciarse como sistema de correo con adjuntos ni considerarse cerrado ese requisito hasta implementar y probar un protocolo de escrow/recuperación transaccional.
