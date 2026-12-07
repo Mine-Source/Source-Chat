@@ -992,14 +992,18 @@ final class Filters {
         }
         if (enabled("user") && !p.hasPermission("sourcechat.bypass.filter.user") && !p.hasPermission("sourcechat.bypass.filter")) {
             long now = System.currentTimeMillis();
-            Rate rt = rates.computeIfAbsent(p.getUniqueId(), k -> new Rate());
-            boolean spam;
-            synchronized (rt) {
-                while (!rt.cmds.isEmpty() && now - rt.cmds.peekFirst() > cmdWindowMs) rt.cmds.pollFirst();
-                spam = rt.cmds.size() >= cmdMax;
-                if (!spam) rt.cmds.addLast(now);
-            }
-            if (spam) {
+            AtomicReference<Boolean> spamResult = new AtomicReference<>(false);
+            rates.compute(p.getUniqueId(), (id, existing) -> {
+                Rate state = existing == null ? new Rate() : existing;
+                synchronized (state) {
+                    while (!state.cmds.isEmpty() && now - state.cmds.peekFirst() > cmdWindowMs) state.cmds.pollFirst();
+                    boolean spam = state.cmds.size() >= cmdMax;
+                    if (!spam) state.cmds.addLast(now);
+                    spamResult.set(spam);
+                }
+                return state;
+            });
+            if (spamResult.get()) {
                 hit(p, synthetic("user", "command-spam", userPoints("command-spam"), userAlerts), "/" + bare, "block", false, null);
                 return plugin.settings().msg(p, "filter-user-command");
             }
