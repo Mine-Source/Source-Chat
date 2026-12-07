@@ -21,6 +21,7 @@ import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.LinkedBlockingDeque;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 
 /**
@@ -35,6 +36,7 @@ final class Discord {
     private final BlockingDeque<String> queue = new LinkedBlockingDeque<>(300);
     private final BlockingQueue<String> embeds = new LinkedBlockingQueue<>(60);
     private final AtomicBoolean busy = new AtomicBoolean();
+    private final AtomicLong dropped = new AtomicLong();
     private volatile long retryAfterNanos;
     private BukkitTask task;
     private URI uri;
@@ -117,13 +119,13 @@ final class Discord {
     /** Mensaje de chat hacia Discord. Seguro desde cualquier hilo. */
     void send(String player, String text) {
         if (task == null || !events.contains("chat")) return;
-        queue.offer(chatFormat.replace("{player}", escape(player)).replace("{message}", escape(text)));
+        if (!queue.offer(chatFormat.replace("{player}", escape(player)).replace("{message}", escape(text)))) dropped.incrementAndGet();
     }
 
     /** Evento (entrada/salida, etc.). */
     void event(String type, String text) {
         if (task == null || !events.contains(type)) return;
-        queue.offer(text);
+        if (!queue.offer(text)) dropped.incrementAndGet();
     }
 
     /** Alerta (moderación/seguridad) como embed. */
@@ -151,7 +153,7 @@ final class Discord {
         }
         if (!footer.isEmpty()) sb.append(",\"footer\":{\"text\":").append(quote(cut(footer, 200))).append('}');
         if (thumbnail.startsWith("https://")) sb.append(",\"thumbnail\":{\"url\":").append(quote(thumbnail)).append('}');
-        embeds.offer(sb.append('}').toString());
+        if (!embeds.offer(sb.append('}').toString())) dropped.incrementAndGet();
     }
 
     static boolean isDiscordWebhook(URI uri) {
@@ -213,6 +215,8 @@ final class Discord {
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
         } finally {
+            long lost = dropped.getAndSet(0);
+            if (lost > 0) plugin.getLogger().warning("Discord: se descartaron " + lost + " eventos porque las colas alcanzaron su capacidad máxima.");
             busy.set(false);
         }
     }
