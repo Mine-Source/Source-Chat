@@ -72,7 +72,7 @@ chat:
     final-dot: false     # añade "." si el mensaje largo no termina en signo
     min-length: 12       # el punto final solo se añade a mensajes de al menos estos caracteres
   log-size: 300          # mensajes recientes (30–5000) para /sourcechat chatlog y el borrado
-  # Botón [✖] para staff (permiso sourcechat.delete) al final de cada mensaje.
+  # Botón [✖]: sourcechat.delete para chat normal; sourcechat.delete.restricted adicional para canales restringidos.
   delete:
     mode: auto           # auto = usa la firma del chat de Minecraft si existe (limpio, sin borrar la pantalla) y si no, resend
                          # resend = borra la vista y reenvía el chat sin ese mensaje (funciona siempre)
