@@ -43,6 +43,7 @@ final class Extras implements Listener, CommandExecutor, TabCompleter {
 
     // Anti-bot
     private final Map<UUID, double[]> unverified = new ConcurrentHashMap<>();
+    private final Set<UUID> verified = ConcurrentHashMap.newKeySet();
     private volatile boolean antibot;
     private volatile double antibotDist = 1.0;
     private volatile boolean antibotCommands = true;
@@ -86,6 +87,41 @@ final class Extras implements Listener, CommandExecutor, TabCompleter {
             }
         }
         rules = List.copyOf(pages);
+        refreshPlayerTracking();
+    }
+
+    static boolean shouldMarkUnverified(boolean enabled, boolean alreadyVerified, boolean bypass) {
+        return enabled && !alreadyVerified && !bypass;
+    }
+
+    private void refreshPlayerTracking() {
+        if (!antibot) {
+            unverified.clear();
+            verified.clear();
+        } else {
+            for (Player p : Bukkit.getOnlinePlayers()) {
+                UUID id = p.getUniqueId();
+                if (p.hasPermission("sourcechat.bypass.antibot")) {
+                    unverified.remove(id);
+                    verified.add(id);
+                } else if (shouldMarkUnverified(true, verified.contains(id), false)) {
+                    var location = p.getLocation();
+                    unverified.computeIfAbsent(id, ignored ->
+                            new double[]{location.getX(), location.getY(), location.getZ()});
+                }
+            }
+        }
+
+        if (!newbie) {
+            played.clear();
+        } else {
+            long now = System.currentTimeMillis();
+            for (Player p : Bukkit.getOnlinePlayers()) {
+                UUID id = p.getUniqueId();
+                played.computeIfAbsent(id, ignored ->
+                        new long[]{p.getStatistic(Statistic.PLAY_ONE_MINUTE), now});
+            }
+        }
     }
 
     private static Set<String> lower(List<String> in) {
@@ -101,7 +137,14 @@ final class Extras implements Listener, CommandExecutor, TabCompleter {
     // ------------------------------------------------------------ consultas (seguras desde el hilo del chat)
 
     boolean antibotBlocked(Player p) {
-        return antibot && unverified.containsKey(p.getUniqueId());
+        if (!antibot) return false;
+        UUID id = p.getUniqueId();
+        if (p.hasPermission("sourcechat.bypass.antibot")) {
+            unverified.remove(id);
+            verified.add(id);
+            return false;
+        }
+        return unverified.containsKey(id);
     }
 
     /** Segundos que le faltan a un recién llegado para poder escribir (0 = puede). */
@@ -123,9 +166,16 @@ final class Extras implements Listener, CommandExecutor, TabCompleter {
     public void onJoin(PlayerJoinEvent e) {
         Player p = e.getPlayer();
         var c = plugin.getConfig();
-        if (antibot && !p.hasPermission("sourcechat.bypass.antibot")) {
-            var l = p.getLocation();
-            unverified.put(p.getUniqueId(), new double[]{l.getX(), l.getY(), l.getZ()});
+        if (antibot) {
+            UUID id = p.getUniqueId();
+            if (p.hasPermission("sourcechat.bypass.antibot")) {
+                unverified.remove(id);
+                verified.add(id);
+            } else {
+                verified.remove(id);
+                var l = p.getLocation();
+                unverified.put(id, new double[]{l.getX(), l.getY(), l.getZ()});
+            }
         }
         if (newbie) {
             played.put(p.getUniqueId(), new long[]{p.getStatistic(Statistic.PLAY_ONE_MINUTE), System.currentTimeMillis()});
@@ -146,6 +196,7 @@ final class Extras implements Listener, CommandExecutor, TabCompleter {
     @EventHandler
     public void onQuit(PlayerQuitEvent e) {
         unverified.remove(e.getPlayer().getUniqueId());
+        verified.remove(e.getPlayer().getUniqueId());
         played.remove(e.getPlayer().getUniqueId());
     }
 
@@ -156,7 +207,10 @@ final class Extras implements Listener, CommandExecutor, TabCompleter {
         if (o == null) return;
         var to = e.getTo();
         double dx = to.getX() - o[0], dy = to.getY() - o[1], dz = to.getZ() - o[2];
-        if (dx * dx + dy * dy + dz * dz >= antibotDist * antibotDist) unverified.remove(e.getPlayer().getUniqueId());
+        if (dx * dx + dy * dy + dz * dz >= antibotDist * antibotDist) {
+            UUID id = e.getPlayer().getUniqueId();
+            if (unverified.remove(id) != null) verified.add(id);
+        }
     }
 
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)

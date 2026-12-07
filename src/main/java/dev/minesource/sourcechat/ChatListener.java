@@ -317,7 +317,13 @@ final class ChatListener implements Listener {
         // La gramática (mayúscula inicial / punto final) solo cambia lo que se ve, no lo que valida el minijuego.
         final String shown = bypassFilter ? text : grammar(text, s);
         Component msg = style != null ? Text.SAFE.deserialize(style + Text.MM.escapeTags(shown)) : Text.user(p, shown);
-        if (s.module("tokens")) msg = plugin.tokens().process(p, msg, text);
+        if (s.module("tokens")) {
+            try {
+                msg = plugin.tokens().process(p, msg, text);
+            } catch (RuntimeException ex) {
+                plugin.failModule("tokens", ex);
+            }
+        }
         for (Settings.Custom cu : s.customs()) {
             if (!cu.permission().isEmpty() && !p.hasPermission(cu.permission())) continue;
             msg = msg.replaceText(TextReplacementConfig.builder().matchLiteral(cu.trigger())
