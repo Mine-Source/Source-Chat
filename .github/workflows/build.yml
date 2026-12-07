@@ -84,8 +84,10 @@ jobs:
           grep -q 'Enabling SourceChat v4.0.0' server.log
           printf 'sourcechat info\n' >&3
           sleep 2
+          grep -q 'Módulos activos:' server.log
           printf 'sourcechat reload\n' >&3
           sleep 3
+          grep -q 'Configuración e idiomas recargados' server.log
           printf 'stop\n' >&3
           wait "${SERVER_PID}"
           trap - EXIT
