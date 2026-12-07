@@ -263,6 +263,7 @@ final class Filters {
         }
         commandGroups = Map.copyOf(groups);
         commandMode = sec.getString("command-mode", "blocklist").equalsIgnoreCase("allowlist") ? "allowlist" : "blocklist";
+        maxCommandLength = boundedInt(sec.getInt("max-command-length", 1024), 1024, 64, 4096);
         hideBlockedTab = sec.getBoolean("hide-blocked-tab-completions", true);
         spyIgnore = lower(sec.getStringList("command-spy.ignore"));
         contentSpyEnabled = sec.getBoolean("content-spy.enabled", false);
@@ -1007,6 +1008,13 @@ final class Filters {
     /** @return null si el comando puede ejecutarse; si no, el mensaje a mostrar. */
     Component checkCommand(Player p, String message) {
         requireMainThread("Command filtering");
+        if (message == null) return null;
+        if (message.length() > maxCommandLength && !p.hasPermission("sourcechat.bypass.commands")) {
+            Rule oversized = new Rule("security", "filters/security.yml", "command-length", null, View.RAW,
+                    Act.BLOCK, "", 1.0, "", false, List.of(), Set.of(), "", List.of(), false);
+            hit(p, oversized, message, "block", false, null);
+            return plugin.settings().msg(p, "filter-cmd-blocked");
+        }
         String bare = commandRoot(message);
         if (enabled("security")) {
             CommandPolicy policy = commandPolicy(p);
