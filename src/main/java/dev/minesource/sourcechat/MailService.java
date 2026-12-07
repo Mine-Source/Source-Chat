@@ -882,11 +882,13 @@ final class MailService implements TabExecutor, Listener {
             return;
         }
         Gui confirmation = new Gui(player, label(player, "mail-delete-confirm-title"), 3, g -> {
+            g.set(13, Items.of(Material.BOOK, label(player, "mail-delete-confirm-title"), List.of(label(player, "mail-delete-lore"))), null);
             g.set(11, Items.of(Material.LIME_DYE, label(player, "mail-delete-confirm"), List.of()),
                     click -> delete(player, mail.id().toString()));
             g.set(15, Items.of(Material.ARROW, label(player, "mail-delete-cancel"), List.of()),
                     click -> showDetail(player, mail, true));
-        });
+        }).background(Material.BLACK_STAINED_GLASS_PANE).border(Material.PURPLE_STAINED_GLASS_PANE)
+                .openSound("ui.button.click 0.7 1.0");
         confirmation.open();
     }
 
@@ -946,6 +948,7 @@ final class MailService implements TabExecutor, Listener {
 
     private void showDetail(Player player, Mail mail, boolean sent) {
         Gui gui = new Gui(player, label(player, "mail-detail-title", Placeholder.unparsed("subject", mail.subject())), 3, g -> {
+            g.set(4, Items.of(Material.WRITTEN_BOOK, label(player, "mail-detail-title", Placeholder.unparsed("subject", mail.subject())), List.of()), null);
             g.set(10, Items.of(Material.PLAYER_HEAD, label(player, "mail-from-label", Placeholder.unparsed("player", mail.sender())),
                     List.of(label(player, "mail-to-label", Placeholder.unparsed("player", mail.recipient())), Component.text(java.time.Instant.ofEpochMilli(mail.createdAt()).toString()))), null);
             g.set(13, Items.of(Material.WRITTEN_BOOK, Component.text(mail.subject()),
@@ -968,7 +971,8 @@ final class MailService implements TabExecutor, Listener {
             }
             g.set(22, Items.of(Material.ARROW, label(player, "mail-back-button"), List.of()),
                     click -> openList(player, sent, 0));
-        });
+        }).background(Material.BLACK_STAINED_GLASS_PANE).border(Material.PURPLE_STAINED_GLASS_PANE)
+                .openSound("ui.button.click 0.7 1.0");
         gui.open();
     }
 
@@ -977,6 +981,10 @@ final class MailService implements TabExecutor, Listener {
         int pages = Math.max(1, (list.size() + 20) / 21);
         int current = boundedLimit(page, 0, pages - 1);
         Gui gui = new Gui(player, Text.MM.deserialize(plugin.settings().raw(player, sent ? "mail-outbox-title" : "mail-inbox-title")), 6, g -> {
+            List<Component> summary = sent ? List.of(label(player, "mail-page-label", Placeholder.unparsed("page", String.valueOf(current + 1)), Placeholder.unparsed("pages", String.valueOf(pages))))
+                    : List.of(label(player, "mail-unread-count", Placeholder.unparsed("count", String.valueOf(unread(plugin.profiles().id(player))))));
+            g.set(4, Items.of(sent ? Material.WRITABLE_BOOK : Material.BARREL,
+                    label(player, sent ? "mail-outbox-title" : "mail-inbox-title"), summary), null);
             int start = current * 21;
             for (int slot = 0; slot < 21 && start + slot < list.size(); slot++) {
                 Mail mail = list.get(start + slot);
@@ -1001,7 +1009,8 @@ final class MailService implements TabExecutor, Listener {
             g.set(53, Items.of(Material.ARROW, label(player, "mail-next-button"), List.of()), click -> openList(player, sent, current + 1));
             g.set(48, Items.of(Material.BARREL, label(player, "mail-inbox-button"), List.of()), click -> openList(player, false, 0));
             g.set(50, Items.of(Material.HOPPER, label(player, "mail-outbox-button"), List.of()), click -> openList(player, true, 0));
-        });
+        }).background(Material.BLACK_STAINED_GLASS_PANE).border(Material.PURPLE_STAINED_GLASS_PANE)
+                .openSound("ui.button.click 0.7 1.0");
         gui.open();
     }
 
