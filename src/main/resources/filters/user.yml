@@ -1,4 +1,5 @@
 # Filtro USER: comportamiento del jugador (anti-spam multicapa). Los mensajes bloqueados suman puntos.
+# Las ventanas de rate-limit usan reloj monotónico para no alterarse por cambios de hora del sistema.
 # El cooldown, mensajes duplicados, mayúsculas y letras repetidas siguen en config.yml → chat.*
 enabled: true
 points: 1               # puntos por cada bloqueo de este módulo
