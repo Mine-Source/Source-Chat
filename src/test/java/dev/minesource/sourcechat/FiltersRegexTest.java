@@ -69,6 +69,13 @@ class FiltersRegexTest {
     }
 
     @Test
+    void ipv4DetectorRequiresStandaloneAddressTokens() {
+        assertTrue(Filters.IPV4_ENDPOINT.matcher("server: 192.168.1.10:25565").find());
+        assertFalse(Filters.IPV4_ENDPOINT.matcher("version192.168.1.10").find());
+        assertFalse(Filters.IPV4_ENDPOINT.matcher("192.168.1.10beta").find());
+    }
+
+    @Test
     void validatesIpv4AdvertisementEndpointsWithoutFalsePositives() {
         assertTrue(Filters.validIpv4Endpoint("192.168.1.10"));
         assertTrue(Filters.validIpv4Endpoint("255.255.255.255:65535"));
