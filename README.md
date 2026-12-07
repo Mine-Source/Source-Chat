@@ -1,4 +1,6 @@
-# Source Chat — La guía completa (wiki)
+# SourceChat 4.0 — Documentación oficial
+
+> Plugin modular de chat, comunicación y moderación para Paper. Esta guía describe el comportamiento real de la versión del repositorio; las integraciones externas requieren sus propias credenciales y los ejemplos deben personalizarse antes de producción.
 
 Antes de probar en un servidor, sigue la [lista de verificación de preproducción](PREPRODUCTION_CHECKLIST.md).
 
@@ -239,12 +241,14 @@ En `config.yml`, sección `modules:`. Cada módulo se puede apagar por completo;
 | `namesync` | Apodos y nombre en el tab |
 | `games` | Minijuegos del chat y juegos sociales de grupo |
 | `announcements` | Anuncios automáticos |
-| `discord` | Conexión con Discord (apagado de fábrica) |
+| `discord` | Integración opcional con Discord; requiere webhook y/o token propios (apagado hasta configurarlos) |
 | `tokens` | `[item]`, `[inv]`, `[ender]`, `[pos]` |
 | `mentions` | `@jugador` |
 | `joinquit` | Anuncios públicos de entrada, primera entrada y salida |
 | `motd` | Bienvenida privada (MOTD), independiente de Join/Quit |
-| `filters` | Antispam, publicidad, ofensas, clientes, reglas propias |
+| `filters` | Antispam, publicidad, ofensas, clientes y reglas propias |
+| `mail` | SourceMail: buzón offline, enviados, adjuntos y API |
+| `chatbots` | Asistentes privados de preguntas frecuentes (`chat-bots.yml`) |
 
 **Desde el juego:** `/sourcechat module <nombre> on|off|toggle` o el panel `/sourcechat admin` (cada módulo es un botón).
 
@@ -1588,7 +1592,7 @@ Para que sepas qué esperar:
 
 ## Bots de preguntas frecuentes
 
-El archivo `chat-bots.yml` permite definir respuestas automáticas privadas. Activa `enabled: true` y configura cada entrada de `triggers:` con `match`, `mode` (`exact`, `contains` o `starts-with`), `response`, `permission` opcional y `cooldown-seconds`. Las coincidencias son literales, no expresiones regulares, para mantener un coste predecible. Las respuestas admiten MiniMessage y el placeholder `<player>`. Los bots están apagados de fábrica.
+El archivo `chat-bots.yml` permite definir respuestas automáticas privadas. Activa `enabled: true` y configura cada entrada de `triggers:` con `match`, `mode` (`exact`, `contains` o `starts-with`), `response`, `permission` opcional y `cooldown-seconds`. Las coincidencias son literales, no expresiones regulares, para mantener un coste predecible. Las respuestas admiten MiniMessage y el placeholder `<player>`. La configuración de demostración viene activada: `enabled: true` en `chat-bots.yml` y `modules.chatbots: true` en `config.yml`. Incluye ejemplos ficticios de ayuda, reglas, minijuegos, correo y contacto con el staff. Las respuestas son privadas, usan coincidencias literales (no Regex), tienen cooldown por jugador y no ejecutan comandos. Personaliza las respuestas antes de abrir el servidor al público. Para apagar todo el subsistema, usa `/sourcechat module chatbots off`; para apagar un trigger concreto, cambia su `enabled` a `false`.
 
 ## Protección de comandos
 
@@ -1601,7 +1605,7 @@ Abre `/sourcechat filter gui` o entra desde el panel de administración. El pane
 
 ## SourceMail — correo offline
 
-SourceMail se activa desde el panel `/sourcechat` → administración → módulos (`SourceMail`). Ofrece buzón de entrada y enviados con GUI, mensajes para jugadores desconectados, lectura, eliminación por el destinatario, límites por buzón y globales, cooldown y persistencia en `mail.yml`. Los cambios se guardan mediante archivo temporal y reemplazo atómico; si la lectura o escritura falla, el módulo bloquea nuevas operaciones para evitar sobrescribir el buzón. Los destinatarios offline deben existir en la caché del servidor (modo UUID) o usar la identidad configurada para servidores no premium.
+SourceMail se activa desde el panel `/sourcechat` → administración → módulos (`SourceMail`). Ofrece buzón de entrada y enviados con GUI, mensajes para jugadores desconectados, lectura, eliminación por el destinatario, límites por buzón y globales, cooldown y persistencia en `mail.yml`. Los cambios se guardan mediante archivo temporal y reemplazo atómico; si la lectura o escritura falla, el módulo bloquea nuevas operaciones para evitar sobrescribir el buzón. Los destinatarios offline deben existir en la caché del servidor (modo UUID) o usar la identidad configurada para servidores no premium. El remitente puede ocultar su copia desde Enviados sin borrar la copia del destinatario; la eliminación desde Enviados tiene confirmación y se conserva tras reiniciar.
 
 - `/mail inbox`: abrir bandeja.
 - `/mail outbox`: ver enviados.
