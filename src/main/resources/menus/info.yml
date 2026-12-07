@@ -53,9 +53,16 @@ title: "<gradient:#8B5CF6:#22D3EE><bold>Información</bold></gradient>"
 type: CHEST
 rows: 3
 background: GRAY_STAINED_GLASS_PANE
+border: PURPLE_STAINED_GLASS_PANE
+open-sound: "ui.button.click 0.7 1.0"
 open-command: [info]    # también se abre con /info
 
 items:
+  section-info:
+    slot: 4
+    material: KNOWLEDGE_BOOK
+    name: "<gradient:#8B5CF6:#22D3EE><bold>INFORMACIÓN DEL SERVIDOR</bold></gradient>"
+    lore: ["<gray>Enlaces y datos de la comunidad", "<dark_gray>Personaliza los ejemplos antes de publicar"]
   discord:
     slot: 11
     material: PAPER
