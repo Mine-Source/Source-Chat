@@ -76,6 +76,10 @@ final class ChatLog {
         return !restricted || includeRestricted;
     }
 
+    static boolean canShowDeleteButton(boolean restricted, boolean canDelete, boolean canDeleteRestricted) {
+        return canDelete && (!restricted || canDeleteRestricted);
+    }
+
     static String auditText(boolean restricted, String text) {
         return restricted ? "[contenido omitido: canal restringido]" : text;
     }
@@ -147,6 +151,7 @@ final class ChatLog {
             if (v == null) continue;
             v.sendMessage(blanks);
             boolean staff = v.hasPermission("sourcechat.delete");
+            boolean restrictedDelete = v.hasPermission("sourcechat.delete.restricted");
             for (int i = from; i < hist.size(); i++) {
                 Entry e = hist.get(i);
                 if (!e.viewers().contains(u)) continue;
@@ -155,7 +160,8 @@ final class ChatLog {
                     gone = deleted.contains(e.id());
                 }
                 if (gone) continue;
-                v.sendMessage(staff ? e.line().append(button(e.id(), v)) : e.line());
+                boolean showDelete = canShowDeleteButton(e.restricted(), staff, restrictedDelete);
+                v.sendMessage(showDelete ? e.line().append(button(e.id(), v)) : e.line());
             }
         }
     }
