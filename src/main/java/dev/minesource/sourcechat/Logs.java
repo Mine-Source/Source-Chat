@@ -41,9 +41,10 @@ final class Logs implements Listener {
     // Namespaced aliases are normalized by isExcludedCommand() before this set is checked.
     private static final Set<String> SENSITIVE_COMMANDS = Set.of(
             "login", "l", "log", "logout", "register", "reg", "unregister",
-            "auth", "authme", "password", "changepassword", "changepass", "setpassword", "resetpassword", "passwd", "pass",
+            "auth", "authme", "nlogin", "loginsecurity", "librelogin", "xauth", "advancedlogin", "fastlogin", "loginplugin",
+            "password", "changepassword", "changepass", "changepw", "setpassword", "setpw", "resetpassword", "resetpw", "passwd", "pass", "pw",
             "premium", "cracked", "2fa", "totp", "otp", "pin", "captcha", "verify", "verification", "recovery", "recover",
-            "email", "msg", "m", "w", "tell", "whisper", "reply", "r", "conv", "mail", "correo", "mailbox");
+            "email", "changeemail", "setemail", "verifyemail", "emailverify", "msg", "m", "w", "tell", "whisper", "reply", "r", "conv", "mail", "correo", "mailbox");
 
     private record Line(String kind, String date, String text) {
     }
