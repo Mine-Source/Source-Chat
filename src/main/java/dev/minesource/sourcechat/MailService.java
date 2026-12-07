@@ -431,6 +431,14 @@ final class MailService implements TabExecutor, Listener {
         return true;
     }
 
+    boolean claimAttachmentFromApi(Player recipient, UUID mailId) {
+        if (!org.bukkit.Bukkit.isPrimaryThread()) throw new IllegalStateException("SourceMail API must be called on the server thread");
+        if (recipient == null || mailId == null || !enabled() || !storageHealthy) return false;
+        int index = indexOf(mailId);
+        if (index < 0) return false;
+        return claimAttachment(recipient, messages.get(index));
+    }
+
     boolean sendAttachmentFromApi(Player sender, String recipientName, String subject, String body, ItemStack item) {
         if (!org.bukkit.Bukkit.isPrimaryThread()) throw new IllegalStateException("SourceMail API must be called on the server thread");
         if (!enabled() || !storageHealthy || sender == null || item == null || item.getType().isAir()) return false;
@@ -741,10 +749,10 @@ final class MailService implements TabExecutor, Listener {
         openList(player, mail.senderId().equals(plugin.profiles().id(player)), 0);
     }
 
-    private void claimAttachment(Player player, Mail mail) {
+    private boolean claimAttachment(Player player, Mail mail) {
         if (!mail.recipientId().equals(plugin.profiles().id(player))) {
             tell(player, "mail-attachment-not-yours");
-            return;
+            return false;
         }
         ItemStack item = attachment(mail.id());
         if (item == null) {
@@ -788,8 +796,10 @@ final class MailService implements TabExecutor, Listener {
             removeMarker(player, mail.id());
             player.saveData();
             tell(player, "mail-attachment-claimed");
+            return true;
         } catch (RuntimeException ex) {
             tell(player, "mail-attachment-pending");
+            return false;
         }
     }
 
