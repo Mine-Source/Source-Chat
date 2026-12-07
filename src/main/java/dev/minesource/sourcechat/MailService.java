@@ -382,6 +382,10 @@ final class MailService implements TabExecutor, Listener {
     }
 
     private boolean send(Player sender, String targetName, String subject, String body) {
+        return send(sender, targetName, subject, body, null);
+    }
+
+    private boolean send(Player sender, String targetName, String subject, String body, ItemStack heldItem) {
         if (!storageHealthy) {
             tell(sender, "mail-storage-disabled");
             return true;
@@ -435,15 +439,63 @@ final class MailService implements TabExecutor, Listener {
             tell(sender, "mail-server-full");
             return true;
         }
+        ItemStack originalItem = null;
+        if (heldItem != null) {
+            if (heldItem.getType().isAir() || heldItem.getAmount() < 1) {
+                tell(sender, "mail-attachment-empty");
+                return true;
+            }
+            originalItem = heldItem.clone();
+            if (originalItem.serializeAsBytes().length > 65_536) {
+                tell(sender, "mail-attachment-too-large");
+                return true;
+            }
+            if (!sender.getInventory().getItemInMainHand().isSimilar(originalItem)
+                    || sender.getInventory().getItemInMainHand().getAmount() != originalItem.getAmount()) {
+                tell(sender, "mail-attachment-changed");
+                return true;
+            }
+        }
         Mail mail = new Mail(UUID.randomUUID(), senderId, sender.getName(), target.id(), target.name(),
                 safeSubject, safeBody, System.currentTimeMillis(), false);
+        if (originalItem != null) {
+            attachments.put(mail.id(), Base64.getEncoder().encodeToString(originalItem.serializeAsBytes()));
+            attachmentStates.put(mail.id(), "prepared");
+        }
         messages.add(mail);
         try {
             save();
         } catch (IllegalStateException ex) {
             messages.remove(mail);
+            attachments.remove(mail.id());
+            attachmentStates.remove(mail.id());
             tell(sender, "mail-save-failed");
             return true;
+        }
+        if (originalItem != null) {
+            boolean removed = false;
+            try {
+                sender.getInventory().setItemInMainHand(marked(originalItem, mail.id()));
+                sender.saveData();
+                attachmentStates.put(mail.id(), "marked");
+                save();
+                sender.getInventory().setItemInMainHand(null);
+                sender.saveData();
+                removed = true;
+                attachmentStates.put(mail.id(), "committed");
+                save();
+            } catch (RuntimeException ex) {
+                if (!removed) {
+                    removeMarker(sender, mail.id());
+                    sender.getInventory().setItemInMainHand(originalItem);
+                    sender.saveData();
+                    attachments.remove(mail.id());
+                    attachmentStates.remove(mail.id());
+                    messages.remove(mail);
+                }
+                tell(sender, removed ? "mail-attachment-pending" : "mail-save-failed");
+                return true;
+            }
         }
         lastSend.put(senderId, now);
         org.bukkit.Bukkit.getPluginManager().callEvent(new SourceMailReceivedEvent(
