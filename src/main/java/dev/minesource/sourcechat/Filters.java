@@ -627,7 +627,7 @@ final class Filters {
 
     // ------------------------------------------------------------ regex seguras
 
-    /** CharSequence con presupuesto: si una regex consume demasiado, se aborta (defensa contra ReDoS). */
+    /** CharSequence con límite compartido de accesos a caracteres; no es un timeout de reloj. */
     static final class Guard implements CharSequence {
         private final CharSequence s;
         private final int[] budget;
@@ -715,7 +715,7 @@ final class Filters {
             }
         } catch (IllegalStateException | StackOverflowError ex) {
             if (warned.add(r.module() + "/" + r.id())) {
-                plugin.getLogger().warning("La regla " + r.module() + "/" + r.id() + " superó su presupuesto de CPU; el mensaje se bloqueó por seguridad.");
+                plugin.getLogger().warning("La regla " + r.module() + "/" + r.id() + " agotó el límite de accesos a caracteres; el mensaje se bloqueó por seguridad.");
             }
             return null; // A rule that exceeds its CPU budget must fail closed, never silently allow the input.
         }
@@ -861,7 +861,7 @@ final class Filters {
                 if (spans == null) {
                     Rule budgetRule = synthetic(mod, "regex-budget-" + r.id(), 10, true);
                     hit(p, budgetRule, cur, "block", dry, trace);
-                    if (dry && trace != null) trace.add("Regla omitida por presupuesto de CPU: " + r.id());
+                    if (dry && trace != null) trace.add("Regla omitida por límite de accesos: " + r.id());
                     return new Verdict(true, cur, plugin.settings().msg(p, "filter-regex-budget"));
                 }
                 spans.removeIf(sp -> {
