@@ -125,6 +125,16 @@ class ProductionSafeguardsTest {
     }
 
     @Test
+    void restrictedMessageDeleteButtonRequiresDedicatedPermissionInLiveAndReplayPaths() {
+        assertTrue(ChatLog.canShowDeleteButton(false, true, false));
+        assertTrue(ChatLog.canShowDeleteButton(false, true, true));
+        assertFalse(ChatLog.canShowDeleteButton(true, true, false));
+        assertTrue(ChatLog.canShowDeleteButton(true, true, true));
+        assertFalse(ChatLog.canShowDeleteButton(true, false, true));
+        assertFalse(ChatLog.canShowDeleteButton(false, false, false));
+    }
+
+    @Test
     void restrictedChatHistoryRequiresDedicatedViewOrDeletePermission() {
         assertTrue(ChatLog.canAccess(false, false));
         assertFalse(ChatLog.canAccess(true, false));
