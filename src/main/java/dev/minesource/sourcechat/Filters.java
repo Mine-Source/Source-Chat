@@ -781,7 +781,10 @@ final class Filters {
         if (contentSpyEnabled && (contentSpyIgnorePermission.isBlank()
                 || !source.hasPermission(contentSpyIgnorePermission))) return true;
         if (source.hasPermission("sourcechat.bypass.filter")) return false;
-        return enabled("security") || enabled("client") || enabled("advertisement") || enabled("offense");
+        for (String module : List.of("security", "client", "advertisement", "offense")) {
+            if (enabled(module) && !source.hasPermission("sourcechat.bypass.filter." + module)) return true;
+        }
+        return false;
     }
 
     boolean enabled(String module) {
