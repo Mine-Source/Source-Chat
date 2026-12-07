@@ -58,8 +58,8 @@ items:
   section-games:
     slot: 4
     material: FIREWORK_ROCKET
-    name: "<gradient:#8B5CF6:#22D3EE><bold>CENTRO DE MINIJUEGOS</bold></gradient>"
-    lore: ["<gray>Configura el tipo y dificultad", "<dark_gray>Consulta recompensas, desafíos y clasificación"]
+    name: "lang:menu-games-section-title"
+    lore: "lang:menu-games-section-lore"
   start:                  # inicia la partida con el tipo y la dificultad elegidos
     slot: 10
   kind:                   # click izquierdo / derecho: cambia el tipo de juego
