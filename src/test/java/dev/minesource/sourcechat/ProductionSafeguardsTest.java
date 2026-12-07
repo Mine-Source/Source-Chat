@@ -63,6 +63,24 @@ class ProductionSafeguardsTest {
     }
 
     @Test
+    void tokenSnapshotStorageRemovesExpiredAndOldestEntriesBeforeAdding() {
+        java.util.Map<String, Long> snapshots = new java.util.HashMap<>();
+        snapshots.put("expired", 5L);
+        snapshots.put("oldest", 20L);
+        snapshots.put("newer", 30L);
+        snapshots.put("newest", 40L);
+
+        TokenService.makeSnapshotRoom(snapshots, 3, 10L, Long::longValue);
+
+        assertFalse(snapshots.containsKey("expired"));
+        assertFalse(snapshots.containsKey("oldest"));
+        assertTrue(snapshots.containsKey("newer"));
+        assertTrue(snapshots.containsKey("newest"));
+        assertEquals(32, TokenService.newSnapshotId().length());
+        assertEquals(512, TokenService.MAX_SNAPSHOTS);
+    }
+
+    @Test
     void imageWorkerQueueIsBounded() {
         java.util.concurrent.ThreadPoolExecutor pool = Pics.newImageExecutor();
         try {

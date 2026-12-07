@@ -15,18 +15,22 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.scheduler.BukkitTask;
 
+import java.util.Comparator;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.function.ToLongFunction;
 import java.util.concurrent.TimeoutException;
 import java.util.regex.Pattern;
 
 /** Tokens interactivos del chat: [item], [inv], [ender], [pos]. */
 final class TokenService {
 
+    static final int MAX_SNAPSHOTS = 512;
     private static final Pattern TOKEN = Pattern.compile("\\[(item|inv|ender|pos)]", Pattern.CASE_INSENSITIVE);
 
     private record Snapshot(Component title, ItemStack[] items, boolean playerInv, long expires) {
@@ -57,21 +61,20 @@ final class TokenService {
 
     /** Reemplaza los tokens por componentes interactivos. Se llama desde el hilo asíncrono del chat. */
     Component process(Player p, Component msg, String plain) {
-        if (!TOKEN.matcher(plain).find()) return msg;
-
-        final Data d;
-        if (Bukkit.isPrimaryThread()) {
-            d = capture(p);
-        } else {
+        if (!Bukkit.isPrimaryThread()) {
+            Future<Component> future;
             try {
-                d = Bukkit.getScheduler().callSyncMethod(plugin, () -> capture(p)).get(2, TimeUnit.SECONDS);
-            } catch (InterruptedException e) {
+                future = Bukkit.getScheduler().callSyncMethod(plugin, () -> process(p, msg, plain));
+                return future.get(2, TimeUnit.SECONDS);
+            } catch (InterruptedException ex) {
                 Thread.currentThread().interrupt();
                 return msg;
-            } catch (ExecutionException | TimeoutException e) {
+            } catch (ExecutionException | TimeoutException | RuntimeException ex) {
                 return msg;
             }
         }
+        if (!TOKEN.matcher(plain).find()) return msg;
+        Data d = capture(p);
 
         Settings s = plugin.settings();
         return msg.replaceText(TextReplacementConfig.builder().match(TOKEN).replacement((mr, b) -> {
@@ -107,10 +110,27 @@ final class TokenService {
         return c;
     }
 
+    static <T> void makeSnapshotRoom(Map<String, T> entries, int limit, long now, ToLongFunction<T> expiresAt) {
+        if (entries == null || expiresAt == null || limit < 1) return;
+        entries.entrySet().removeIf(entry -> expiresAt.applyAsLong(entry.getValue()) < now);
+        while (entries.size() >= limit) {
+            Map.Entry<String, T> oldest = entries.entrySet().stream()
+                    .min(Comparator.comparingLong(entry -> expiresAt.applyAsLong(entry.getValue())))
+                    .orElse(null);
+            if (oldest == null) break;
+            entries.remove(oldest.getKey(), oldest.getValue());
+        }
+    }
+
+    static String newSnapshotId() {
+        return UUID.randomUUID().toString().replace("-", "");
+    }
+
     private Component view(Component label, Component title, ItemStack[] items, boolean playerInv) {
-        String id = UUID.randomUUID().toString().substring(0, 8);
-        snapshots.put(id, new Snapshot(title, items, playerInv,
-                System.currentTimeMillis() + plugin.settings().snapshotMs()));
+        long now = System.currentTimeMillis();
+        makeSnapshotRoom(snapshots, MAX_SNAPSHOTS, now, Snapshot::expires);
+        String id = newSnapshotId();
+        snapshots.put(id, new Snapshot(title, items, playerInv, now + plugin.settings().snapshotMs()));
         return label
                 .hoverEvent(HoverEvent.showText(plugin.settings().fmt("token-hover")))
                 .clickEvent(ClickEvent.runCommand("/sourcechat view " + id));
