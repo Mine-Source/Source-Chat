@@ -9,6 +9,17 @@ import static org.junit.jupiter.api.Assertions.*;
 class ProductionSafeguardsTest {
 
     @Test
+    void legacyChatRegexMatchingUsesSharedBudgetAndFailsClosed() {
+        java.util.regex.Pattern safe = java.util.regex.Pattern.compile("https?://\\\\S+");
+        assertEquals(java.util.List.of("https://example.org"),
+                Settings.findAllWithinBudget(safe, "visit https://example.org", new int[]{10_000}));
+
+        java.util.regex.Pattern expensive = java.util.regex.Pattern.compile("(a+)+$");
+        assertNull(Settings.findAllWithinBudget(expensive, "a".repeat(128) + "!", new int[]{8}));
+        assertNull(Settings.matchesWithinBudget(expensive, "a".repeat(128) + "!", new int[]{8}));
+    }
+
+    @Test
     void malformedProfileAndInfractionYamlIsRejectedInsteadOfLoadedAsEmptyData() throws Exception {
         java.nio.file.Path malformed = java.nio.file.Files.createTempFile("sourcechat-corrupt", ".yml");
         try {

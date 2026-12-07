@@ -24,7 +24,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /** Corazón del plugin: canales, filtros, cosméticos, formato, tokens, menciones, ignorados, espía y Discord. */
@@ -37,6 +36,7 @@ final class ChatListener implements Listener {
     private final Map<UUID, Long> lastTime = new ConcurrentHashMap<>();
     private final Map<UUID, String> lastText = new ConcurrentHashMap<>();
     private final Map<String, Long> channelLast = new ConcurrentHashMap<>();
+    private final Set<String> warnedRegexBudget = ConcurrentHashMap.newKeySet();
 
     ChatListener(SourceChat plugin) {
         this.plugin = plugin;
@@ -221,17 +221,34 @@ final class ChatListener implements Listener {
                 p.sendMessage(s.msg(p, "duplicate"));
                 return;
             }
+            int[] legacyRegexBudget = {50_000 + Math.min(plain.length(), 4096) * 200};
             for (Pattern pt : s.blocked()) {
-                if (pt.matcher(plain).find()) {
+                List<String> matches = Settings.findAllWithinBudget(pt, plain, legacyRegexBudget);
+                if (matches == null) {
+                    warnRegexBudget(pt);
+                    e.setCancelled(true);
+                    p.sendMessage(s.msg(p, "blocked"));
+                    return;
+                }
+                if (!matches.isEmpty()) {
                     e.setCancelled(true);
                     p.sendMessage(s.msg(p, "blocked"));
                     return;
                 }
             }
-            if (!p.hasPermission("sourcechat.bypass.links") && hasBadLink(plain, s)) {
-                e.setCancelled(true);
-                p.sendMessage(s.msg(p, "link-blocked"));
-                return;
+            if (!p.hasPermission("sourcechat.bypass.links")) {
+                Boolean badLink = hasBadLink(plain, s, legacyRegexBudget);
+                if (badLink == null) {
+                    warnRegexBudget(s.linkPattern());
+                    e.setCancelled(true);
+                    p.sendMessage(s.msg(p, "blocked"));
+                    return;
+                }
+                if (badLink) {
+                    e.setCancelled(true);
+                    p.sendMessage(s.msg(p, "link-blocked"));
+                    return;
+                }
             }
             if (s.floodPattern() != null) {
                 plain = s.floodPattern().matcher(plain).replaceAll(s.floodReplacement());
@@ -244,7 +261,14 @@ final class ChatListener implements Listener {
                 for (int i = 0; i < plain.length(); ) {
                     int cp = plain.codePointAt(i);
                     i += Character.charCount(cp);
-                    if (uni.matcher(new String(Character.toChars(cp))).matches()) sb.appendCodePoint(cp);
+                    Boolean allowed = Settings.matchesWithinBudget(uni, new String(Character.toChars(cp)), legacyRegexBudget);
+                    if (allowed == null) {
+                        warnRegexBudget(uni);
+                        e.setCancelled(true);
+                        p.sendMessage(s.msg(p, "blocked"));
+                        return;
+                    }
+                    if (allowed) sb.appendCodePoint(cp);
                     else removed = true;
                 }
                 if (removed && s.unicodeBlock()) {
@@ -403,11 +427,12 @@ final class ChatListener implements Listener {
         }
     }
 
-    private boolean hasBadLink(String text, Settings s) {
+    private Boolean hasBadLink(String text, Settings s, int[] budget) {
         if (!s.antiLink()) return false;
-        Matcher m = s.linkPattern().matcher(text);
-        while (m.find()) {
-            String host = m.group().toLowerCase(Locale.ROOT);
+        List<String> matches = Settings.findAllWithinBudget(s.linkPattern(), text, budget);
+        if (matches == null) return null;
+        for (String match : matches) {
+            String host = match.toLowerCase(Locale.ROOT);
             int scheme = host.indexOf("://");
             if (scheme >= 0) host = host.substring(scheme + 3);
             int slash = host.indexOf('/');
@@ -423,6 +448,13 @@ final class ChatListener implements Listener {
             if (!allowed) return true;
         }
         return false;
+    }
+
+    private void warnRegexBudget(Pattern pattern) {
+        if (pattern != null && warnedRegexBudget.add(pattern.pattern())) {
+            plugin.getLogger().warning("Regex de chat '" + pattern.pattern()
+                    + "' agotó el presupuesto de análisis; los mensajes que la activen se bloquearán por seguridad.");
+        }
     }
 
     /**
