@@ -20,6 +20,14 @@ class FiltersRegexTest {
     }
 
     @Test
+    void detectsMaximumConfiguredThreeMessageCycleAfterFourCycles() {
+        assertTrue(Filters.alternatingSpam(
+                java.util.List.of("alpha", "beta", "gamma", "alpha", "beta", "gamma",
+                        "alpha", "beta", "gamma", "alpha", "beta"),
+                "gamma", 3, 4));
+    }
+
+    @Test
     void doesNotFlagNaturalConversationOrSingleRepeatedMessageAsAlternation() {
         assertFalse(Filters.alternatingSpam(java.util.List.of("alpha", "beta", "alpha"), "gamma", 3, 2));
         assertFalse(Filters.alternatingSpam(java.util.List.of("alpha", "alpha", "alpha"), "alpha", 3, 2));
