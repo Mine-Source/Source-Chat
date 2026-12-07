@@ -4,12 +4,17 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabExecutor;
 import org.bukkit.entity.Player;
 import org.bukkit.event.inventory.ClickType;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 
@@ -19,6 +24,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.Base64;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
@@ -29,7 +38,7 @@ import java.util.UUID;
  * server thread and committed by atomic file replacement before success is reported.
  * Messages are plain text; arbitrary item attachments are deliberately not accepted.
  */
-final class MailService implements TabExecutor {
+final class MailService implements TabExecutor, Listener {
     private record Mail(UUID id, UUID senderId, String sender, UUID recipientId, String recipient,
                         String subject, String body, long createdAt, boolean read) {
         Mail withRead(boolean value) {
@@ -40,12 +49,16 @@ final class MailService implements TabExecutor {
     private final SourceChat plugin;
     private final Path file;
     private final List<Mail> messages = new ArrayList<>();
-    private final java.util.Map<UUID, Long> lastSend = new java.util.HashMap<>();
+    private final Map<UUID, Long> lastSend = new HashMap<>();
+    private final Map<UUID, String> attachments = new HashMap<>();
+    private final Map<UUID, String> attachmentStates = new HashMap<>();
+    private final NamespacedKey transactionMarker;
     private boolean storageHealthy = true;
 
     MailService(SourceChat plugin) {
         this.plugin = plugin;
         this.file = plugin.getDataFolder().toPath().resolve("mail.yml");
+        this.transactionMarker = new NamespacedKey(plugin, "mail-transaction");
         load();
     }
 
@@ -76,6 +89,10 @@ final class MailService implements TabExecutor {
                     long created = Math.max(0L, Long.parseLong(String.valueOf(row.get("created-at"))));
                     boolean read = Boolean.parseBoolean(String.valueOf(row.get("read")));
                     messages.add(new Mail(id, from, sender, to, recipient, subject, body, created, read));
+                    Object attachment = row.get("attachment");
+                    Object state = row.get("attachment-state");
+                    if (attachment instanceof String encoded && !encoded.isBlank()) attachments.put(id, encoded);
+                    if (state instanceof String status && !status.isBlank()) attachmentStates.put(id, status);
                 } catch (RuntimeException ex) {
                     plugin.getLogger().warning("Se omitió un mensaje dañado de mail.yml: " + ex.getMessage());
                 }
@@ -141,6 +158,10 @@ final class MailService implements TabExecutor {
             row.put("body", m.body());
             row.put("created-at", m.createdAt());
             row.put("read", m.read());
+            String attachment = attachments.get(m.id());
+            if (attachment != null) row.put("attachment", attachment);
+            String state = attachmentStates.get(m.id());
+            if (state != null) row.put("attachment-state", state);
             rows.add(row);
         }
         yaml.set("messages", rows);
