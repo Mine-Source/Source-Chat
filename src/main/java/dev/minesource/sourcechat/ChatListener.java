@@ -369,12 +369,13 @@ final class ChatListener implements Listener {
         plugin.chatLog().add(new ChatLog.Entry(messageId, System.currentTimeMillis(), p.getUniqueId(), p.getName(), ch.id(),
                 text, line, viewerIds, signature));
 
+        // Los canales restringidos no se escriben en logs locales salvo opt-in explícito.
+        final boolean restricted = ch.radius() >= 0 || ch.worldOnly() || !ch.permission().isEmpty() || s.worldChatFor(ch.id());
         Logs lg = plugin.logs();
-        if (lg != null) lg.chat(p, ch.id(), text);
+        if (lg != null) lg.chat(p, ch.id(), text, restricted);
 
         // 10) Espías (solo en canales restringidos), menciones y Discord.
         final Set<Audience> viewers = e.viewers();
-        final boolean restricted = ch.radius() >= 0 || ch.worldOnly() || !ch.permission().isEmpty() || s.worldChatFor(ch.id());
         final List<Player> spies = new ArrayList<>();
         if (restricted) {
             for (UUID u : plugin.state().spies) {
