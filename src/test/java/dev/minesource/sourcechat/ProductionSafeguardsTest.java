@@ -170,7 +170,7 @@ class ProductionSafeguardsTest {
 
     @Test
     void sourceMailSanitizesControlCharactersAndBoundsStoredText() {
-        assertEquals("hello\nworld", MailService.bounded("hello\u0000\nworld", 20));
+        assertEquals("hello\nworld", MailService.bounded("hello" + (char) 0 + "\nworld", 20));
         assertEquals("abc", MailService.bounded("abcdef", 3));
         assertEquals("", MailService.bounded(null, 20));
     }
