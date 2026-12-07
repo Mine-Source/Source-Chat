@@ -361,11 +361,17 @@ final class Filters {
                 }
                 offensiveWords.addAll(safeStrings(y.getStringList("words")));
                 StringBuilder alt = new StringBuilder();
+                int acceptedWords = 0;
                 for (String w : offensiveWords) {
+                    if (acceptedWords >= 500 || alt.length() >= 100_000) {
+                        plugin.getLogger().warning(file + " · diccionario limitado a 500 entradas / 100000 caracteres de patrón.");
+                        break;
+                    }
                     String rx = wordRegex(w);
                     if (rx == null) continue;
                     if (alt.length() > 0) alt.append('|');
                     alt.append(rx);
+                    acceptedWords++;
                 }
                 if (alt.length() > 0) {
                     String full = "(?<![\\p{L}\\p{N}])(?:" + alt + ")(?:e?s)?(?![\\p{L}\\p{N}])";
@@ -383,7 +389,12 @@ final class Filters {
         }
         ConfigurationSection sec = y.getConfigurationSection("rules");
         if (sec != null) {
+            int acceptedRules = 0;
             for (String id : sec.getKeys(false)) {
+                if (acceptedRules >= 500) {
+                    plugin.getLogger().warning(file + " · máximo 500 reglas personalizadas; las restantes se ignoran.");
+                    break;
+                }
                 ConfigurationSection x = sec.getConfigurationSection(id);
                 if (x == null || !x.getBoolean("enabled", true)) continue;
                 String rx = x.getString("regex", "");
@@ -400,6 +411,7 @@ final class Filters {
                         java.util.Objects.requireNonNullElse(x.getString("message", ""), ""), x.getBoolean("alert", true),
                         safeStrings(x.getStringList("commands")), Set.copyOf(worlds),
                         java.util.Objects.requireNonNullElse(x.getString("except-permission", ""), ""), List.copyOf(allow), false));
+                acceptedRules++;
             }
         }
         return List.copyOf(out);
