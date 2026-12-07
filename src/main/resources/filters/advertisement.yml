@@ -6,7 +6,7 @@ enabled: true
 whitelist: [youtube.com, youtu.be, github.com, minecraft.net, discord.com, discord.gg]
 
 # Extensiones que cuentan como dominio.
-tlds: [com, net, org, gg, io, xyz, es, mx, ar, co, tk, ml, me, tv, cc, us, info, club, online, site, top, pro, dev, app, gl, ly, fun, lol]
+tlds: [com, net, org, gg, io, xyz, es, mx, ar, co, tk, ml, me, tv, cc, us, info, club, online, site, top, pro, dev, app, gl, ly, fun, lol, pa, cr, cl, pe, ve, uk, de, fr, br, jp, cn, ru, au, nz, in, it, ca, ai, tech, store, shop, live, world, space, website, cloud, biz, name, mobi, travel, agency, services, solutions, company, email, network, social, games, game, ninja, design, art, blog, news, media, today, life, fit, health, finance, money, cash, bank, credit, loan, support, help, work, jobs, career, business, marketing, group, team, community, chat, center, zone, global, academy, school, university, education, courses, training, events, party, esports, sports, auto, cars, sale, deals, market, shopping, fashion, style, beauty, food, restaurant, cafe, pizza, digital, studio, link, click, download, stream, host, server, systems, exchange, page, win, vip, plus, one]
 
 builtin:
   ip:
