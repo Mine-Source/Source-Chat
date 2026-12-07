@@ -96,19 +96,8 @@ final class ProfileStore {
     private boolean backupLegacyCoins(ConfigurationSection root) {
         Path backup = file.resolveSibling("legacy-internal-coins.yml");
         if (Files.exists(backup)) return true;
-        YamlConfiguration legacy = new YamlConfiguration();
-        boolean found = false;
-        for (String key : root.getKeys(false)) {
-            ConfigurationSection player = root.getConfigurationSection(key);
-            if (player == null) continue;
-            long amount = Math.max(0L, player.getLong("coins", 0L));
-            if (amount <= 0L) continue;
-            found = true;
-            legacy.set("balances." + key + ".name",
-                    java.util.Objects.requireNonNullElse(player.getString("name"), key));
-            legacy.set("balances." + key + ".amount", amount);
-        }
-        if (!found) return true;
+        YamlConfiguration legacy = legacyCoinsSnapshot(root);
+        if (legacy.getConfigurationSection("balances") == null) return true;
         Path temp = backup.resolveSibling(backup.getFileName() + ".tmp");
         try {
             Files.writeString(temp, legacy.saveToString(), StandardCharsets.UTF_8);
@@ -127,6 +116,21 @@ final class ProfileStore {
             plugin.getLogger().severe("No se pudieron respaldar los antiguos saldos locales; se cancela la carga para no sobrescribir data.yml: " + ex.getMessage());
             return false;
         }
+    }
+
+    static YamlConfiguration legacyCoinsSnapshot(ConfigurationSection root) {
+        YamlConfiguration legacy = new YamlConfiguration();
+        if (root == null) return legacy;
+        for (String key : root.getKeys(false)) {
+            ConfigurationSection player = root.getConfigurationSection(key);
+            if (player == null) continue;
+            long amount = Math.max(0L, player.getLong("coins", 0L));
+            if (amount <= 0L) continue;
+            legacy.set("balances." + key + ".name",
+                    java.util.Objects.requireNonNullElse(player.getString("name"), key));
+            legacy.set("balances." + key + ".amount", amount);
+        }
+        return legacy;
     }
 
     void load() {
