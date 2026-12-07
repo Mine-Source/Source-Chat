@@ -59,7 +59,7 @@ final class Filters {
 
     record Rule(String module, String file, String id, Pattern pattern, View view, Act act, String replace,
                 double points, String message, boolean alert, List<String> commands, Set<String> worlds,
-                String exceptPerm, List<String> allow, boolean host) {
+                String exceptPerm, List<String> allow, int priority, boolean host) {
     }
 
     record Verdict(boolean blocked, String text, Component message) {
@@ -478,7 +478,7 @@ final class Filters {
                         List<String> allow = new ArrayList<>();
                         for (String w : y.getStringList("word-whitelist")) allow.add(w.toLowerCase(Locale.ROOT));
                         out.add(new Rule(r.module(), r.file(), r.id(), r.pattern(), r.view(), r.act(), r.replace(), r.points(),
-                                r.message(), r.alert(), r.commands(), r.worlds(), r.exceptPerm(), List.copyOf(allow), false));
+                                r.message(), r.alert(), r.commands(), r.worlds(), r.exceptPerm(), List.copyOf(allow), r.priority(), false));
                     }
                 }
             }
@@ -509,10 +509,18 @@ final class Filters {
                         boundedDouble(x.getDouble("points", 1), 1.0, 0.0, 1000.0),
                         boundedText(x.getString("message", ""), 512), x.getBoolean("alert", true),
                         safeStrings(x.getStringList("commands")).stream().filter(command -> command.length() <= 256).limit(8).toList(), Set.copyOf(worlds),
-                        boundedText(x.getString("except-permission", ""), 128), List.copyOf(allow), false));
+                        boundedText(x.getString("except-permission", ""), 128), List.copyOf(allow),
+                        boundedInt(x.getInt("priority", 0), -10_000, 10_000), false));
             }
         }
-        return List.copyOf(out);
+        return orderRules(out);
+    }
+
+    /** Priority is deterministic within a module; equal priorities preserve YAML declaration order. */
+    static List<Rule> orderRules(List<Rule> source) {
+        List<Rule> ordered = new ArrayList<>(source == null ? List.of() : source);
+        ordered.sort((a, b) -> Integer.compare(b.priority(), a.priority()));
+        return List.copyOf(ordered);
     }
 
     private static void add(List<Rule> l, Rule r) {
@@ -530,7 +538,7 @@ final class Filters {
                 java.util.Objects.requireNonNullElse(y.getString(b + "replace", ""), ""),
                 boundedDouble(y.getDouble(b + "points", pts), pts, 0.0, 1000.0),
                 java.util.Objects.requireNonNullElse(y.getString(b + "message", ""), ""), y.getBoolean(b + "alert", true),
-                safeStrings(y.getStringList(b + "commands")), Set.of(), "", host ? List.copyOf(allow) : List.of(), host);
+                safeStrings(y.getStringList(b + "commands")), Set.of(), "", host ? List.copyOf(allow) : List.of(), 0, host);
     }
 
     private static Act parseAct(String s) {
@@ -967,7 +975,7 @@ final class Filters {
         }
         if (rule == null) return null;
         Rule r = new Rule("user", "filters/user.yml", rule, null, View.RAW, Act.BLOCK, "", userPoints(rule), "", userAlerts,
-                List.of(), Set.of(), "", List.of(), false);
+                List.of(), Set.of(), "", List.of(), 0, false);
         hit(p, r, text, "block", dry, trace);
         return new Verdict(true, text, plugin.settings().msg(p, "filter-user-" + rule));
     }
@@ -1073,7 +1081,7 @@ final class Filters {
         if ((enabled("security") || enabled("user")) && message.length() > maxCommandLength
                 && !p.hasPermission("sourcechat.bypass.commands")) {
             Rule oversized = new Rule("security", "filters/security.yml", "command-length", null, View.RAW,
-                    Act.BLOCK, "", 1.0, "", false, List.of(), Set.of(), "", List.of(), false);
+                    Act.BLOCK, "", 1.0, "", false, List.of(), Set.of(), "", List.of(), 0, false);
             hit(p, oversized, message, "block", false, null);
             return plugin.settings().msg(p, "filter-cmd-blocked");
         }
@@ -1083,7 +1091,7 @@ final class Filters {
             if (commandDenied(policy, bare) && !p.hasPermission("sourcechat.bypass.commands")) {
                 Rule r = new Rule("security", "filters/security.yml", "blocked-command", null, View.RAW,
                         Act.BLOCK, "", policy.points(), policy.message(), policy.alert(), policy.commands(),
-                        Set.of(), "", List.of(), false);
+                        Set.of(), "", List.of(), 0, false);
                 hit(p, r, "/" + bare, "block", false, null);
                 commandFeedback(p, policy, bare);
                 return policy.message().isBlank() ? plugin.settings().msg(p, "filter-cmd-blocked")
@@ -1354,7 +1362,7 @@ final class Filters {
 
     private static Rule synthetic(String module, String id, double pts, boolean alert) {
         return new Rule(module, "filters/" + module + ".yml", id, null, View.RAW, Act.BLOCK, "", pts, "", alert,
-                List.of(), Set.of(), "", List.of(), false);
+                List.of(), Set.of(), "", List.of(), 0, false);
     }
 
     // ------------------------------------------------------------ infracciones
