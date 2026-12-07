@@ -9,6 +9,31 @@ import static org.junit.jupiter.api.Assertions.*;
 class ProductionSafeguardsTest {
 
     @Test
+    void customCommandOverridesRestorePreviousHandlersWithoutOverwritingNewOwners() {
+        org.bukkit.command.Command original = new org.bukkit.command.Command("original") {
+            @Override
+            public boolean execute(org.bukkit.command.CommandSender sender, String label, String[] args) {
+                return true;
+            }
+        };
+        org.bukkit.command.Command replacement = new org.bukkit.command.Command("replacement") {
+            @Override
+            public boolean execute(org.bukkit.command.CommandSender sender, String label, String[] args) {
+                return true;
+            }
+        };
+        java.util.Map<String, org.bukkit.command.Command> displaced = java.util.Map.of("welcome", original);
+        java.util.Map<String, org.bukkit.command.Command> known = new java.util.HashMap<>();
+
+        CustomCommands.restoreDisplacedCommands(known, displaced);
+        assertSame(original, known.get("welcome"));
+
+        known.put("welcome", replacement);
+        CustomCommands.restoreDisplacedCommands(known, displaced);
+        assertSame(replacement, known.get("welcome"));
+    }
+
+    @Test
     void customCommandsCannotOverrideSourceChatOrEcosystemCommandRoots() {
         for (String root : java.util.List.of("msg", "mail", "mute", "sourcechat", "chatspy",
                 "discord", "ayuda", "info", "pay", "staffchat", "execute", "stop")) {

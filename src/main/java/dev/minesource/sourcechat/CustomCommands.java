@@ -8,6 +8,7 @@ import net.kyori.adventure.title.Title;
 import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandMap;
+import org.bukkit.command.PluginCommand;
 import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -19,6 +20,8 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import java.io.File;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -48,6 +51,7 @@ final class CustomCommands implements Listener {
 
     private final SourceChat plugin;
     private final List<Command> registered = new ArrayList<>();
+    private final Map<Command, Map<String, Command>> displacedCommands = new IdentityHashMap<>();
     private final Map<UUID, Long> cooldowns = new ConcurrentHashMap<>();
     private final Set<UUID> running = ConcurrentHashMap.newKeySet();
 
@@ -151,18 +155,25 @@ final class CustomCommands implements Listener {
                     warn.add("commands/" + fn + ": el comando '" + d.name() + "' está repetido en otro archivo; se ignora este.");
                     continue;
                 }
+                Map<String, Command> displaced = new LinkedHashMap<>();
                 if (d.override()) {
                     if (isProtectedCommand(d.name())) {
                         warn.add("commands/" + fn + ": '/" + d.name() + "' está protegido y no se puede reemplazar (override ignorado).");
                     } else {
-                        map.getKnownCommands().remove(d.name());
-                        for (String a : d.aliases()) if (!isProtectedCommand(a)) map.getKnownCommands().remove(a);
+                        Command previous = map.getKnownCommands().remove(d.name());
+                        if (previous != null) displaced.put(d.name(), previous);
+                        for (String alias : d.aliases()) {
+                            if (isProtectedCommand(alias)) continue;
+                            previous = map.getKnownCommands().remove(alias);
+                            if (previous != null) displaced.put(alias, previous);
+                        }
                     }
                 } else if (map.getCommand(d.name()) != null) {
                     warn.add("commands/" + fn + ": '/" + d.name() + "' ya existe en el servidor; se registra como /sourcechat:" + d.name()
                             + " (usa override: true para reemplazarlo).");
                 }
                 Handler h = new Handler(d, console);
+                if (!displaced.isEmpty()) displacedCommands.put(h, displaced);
                 map.register("sourcechat", h);
                 registered.add(h);
                 if (!d.pages().isEmpty()) books.put(d.name(), d);
@@ -179,14 +190,25 @@ final class CustomCommands implements Listener {
         unregisterAll();
     }
 
+    static void restoreDisplacedCommands(Map<String, Command> knownCommands, Map<String, Command> displaced) {
+        if (knownCommands == null || displaced == null || displaced.isEmpty()) return;
+        displaced.forEach((name, command) -> {
+            if (command == null || knownCommands.containsKey(name)) return;
+            if (command instanceof PluginCommand pluginCommand && !pluginCommand.getPlugin().isEnabled()) return;
+            knownCommands.put(name, command);
+        });
+    }
+
     private void unregisterAll() {
         if (registered.isEmpty()) return;
         CommandMap map = Bukkit.getCommandMap();
         for (Command c : registered) {
             c.unregister(map);
             map.getKnownCommands().values().removeIf(x -> x == c);
+            restoreDisplacedCommands(map.getKnownCommands(), displacedCommands.remove(c));
         }
         registered.clear();
+        displacedCommands.clear();
         cooldowns.clear();
     }
 
