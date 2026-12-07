@@ -461,9 +461,9 @@ final class Filters {
                 Pattern pt = Rx.compile(rx, x.getBoolean("ignore-case", true), why ->
                         plugin.getLogger().warning(file + " · regla '" + id + "' descartada: " + why));
                 if (pt == null) continue;
-                Set<String> worlds = new HashSet<>(safeStrings(x.getStringList("worlds")));
+                Set<String> worlds = new HashSet<>(safeStrings(x.getStringList("worlds")).stream().limit(1000).toList());
                 List<String> allow = new ArrayList<>();
-                for (String w : safeStrings(x.getStringList("whitelist"))) allow.add(w.toLowerCase(Locale.ROOT));
+                for (String w : safeStrings(x.getStringList("whitelist")).stream().limit(1000).toList()) allow.add(w.toLowerCase(Locale.ROOT));
                 out.add(new Rule(mod, file, id.toLowerCase(Locale.ROOT), pt, parseView(x.getString("view", mod.equals("offense") ? "leet" : "raw")),
                         parseAct(x.getString("action", "block")), boundedText(x.getString("replace", ""), 512),
                         boundedDouble(x.getDouble("points", 1), 1.0, 0.0, 1000.0),
