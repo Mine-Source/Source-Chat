@@ -80,7 +80,8 @@ final class MailService implements TabExecutor, Listener {
         messages.clear();
         attachments.clear();
         attachmentStates.clear();
-        lastSend.clear();
+        // Reloading storage must not reset live sender cooldowns; otherwise /sourcechat reload
+        // becomes a trivial way to bypass the anti-flood protection.
         storageHealthy = true;
         load();
         if (storageHealthy) {
@@ -447,6 +448,14 @@ final class MailService implements TabExecutor, Listener {
         return total;
     }
 
+    /** Remaining cooldown using System.nanoTime semantics, including wrap-around-safe subtraction. */
+    static long cooldownRemainingNanos(Long lastSendNanos, long nowNanos, long cooldownNanos) {
+        if (lastSendNanos == null || cooldownNanos <= 0L) return 0L;
+        long elapsed = nowNanos - lastSendNanos;
+        if (elapsed < 0L) return cooldownNanos; // clock sample moved backwards or invalid interval
+        return elapsed >= cooldownNanos ? 0L : cooldownNanos - elapsed;
+    }
+
     private long cooldownNanos() {
         return boundedLimit(plugin.getConfig().getInt("mail.cooldown-seconds", 10), 0, 3600) * 1_000_000_000L;
     }
@@ -505,7 +514,7 @@ final class MailService implements TabExecutor, Listener {
         long retention = Math.max(cooldown, 60_000_000_000L);
         lastSend.entrySet().removeIf(entry -> now - entry.getValue() >= retention);
         Long last = lastSend.get(senderId);
-        if (last != null && now - last < cooldown) return false;
+        if (cooldownRemainingNanos(last, now, cooldown) > 0L) return false;
         Profile recipientProfile = plugin.profiles().get(recipientId);
         if (!canReceive(recipientProfile.messages, recipientProfile.ignored.contains(senderId), false)) return false;
         String safeSubject = bounded(subject, 64);
@@ -612,8 +621,9 @@ final class MailService implements TabExecutor, Listener {
         long retention = Math.max(cooldown, 60_000_000_000L);
         lastSend.entrySet().removeIf(entry -> now - entry.getValue() >= retention);
         Long last = lastSend.get(plugin.profiles().id(sender));
-        if (!sender.hasPermission("sourcechat.mail.bypass-cooldown") && last != null && now - last < cooldown) {
-            long remain = Math.max(1L, (cooldown - (now - last) + 999_999_999L) / 1_000_000_000L);
+        long remainingCooldown = cooldownRemainingNanos(last, now, cooldown);
+        if (!sender.hasPermission("sourcechat.mail.bypass-cooldown") && remainingCooldown > 0L) {
+            long remain = Math.max(1L, (remainingCooldown + 999_999_999L) / 1_000_000_000L);
             tell(sender, "mail-cooldown", Placeholder.unparsed("seconds", String.valueOf(remain)));
             return true;
         }

@@ -208,4 +208,19 @@ class ProductionSafeguardsTest {
         assertEquals("", MailService.bounded(null, 20));
     }
 
+    @Test
+    void sourceMailCooldownCannotBeBypassedByReloadAndUsesMonotonicElapsedTime() {
+        long cooldown = java.util.concurrent.TimeUnit.SECONDS.toNanos(30);
+        long sentAt = 10_000_000_000L;
+
+        assertEquals(0L, MailService.cooldownRemainingNanos(null, sentAt, cooldown));
+        assertEquals(cooldown, MailService.cooldownRemainingNanos(sentAt, sentAt, cooldown));
+        assertEquals(java.util.concurrent.TimeUnit.SECONDS.toNanos(15),
+                MailService.cooldownRemainingNanos(sentAt, sentAt + java.util.concurrent.TimeUnit.SECONDS.toNanos(15), cooldown));
+        assertEquals(0L, MailService.cooldownRemainingNanos(sentAt, sentAt + cooldown, cooldown));
+        assertEquals(0L, MailService.cooldownRemainingNanos(sentAt, sentAt + cooldown + 1L, cooldown));
+        assertEquals(cooldown, MailService.cooldownRemainingNanos(sentAt, sentAt - 1L, cooldown));
+        assertEquals(0L, MailService.cooldownRemainingNanos(sentAt, sentAt, 0L));
+    }
+
 }
