@@ -757,18 +757,18 @@ final class MailService implements TabExecutor, Listener {
         ItemStack item = attachment(mail.id());
         if (item == null) {
             tell(player, "mail-attachment-unavailable");
-            return;
+            return false;
         }
         if (player.getInventory().firstEmpty() < 0) {
             tell(player, "mail-attachment-inventory-full");
-            return;
+            return false;
         }
         ItemStack tagged;
         try {
             tagged = marked(item, mail.id());
         } catch (RuntimeException ex) {
             tell(player, "mail-attachment-unavailable");
-            return;
+            return false;
         }
         attachmentStates.put(mail.id(), "claim-prepared");
         try {
@@ -776,14 +776,14 @@ final class MailService implements TabExecutor, Listener {
         } catch (IllegalStateException ex) {
             attachmentStates.put(mail.id(), "committed");
             tell(player, "mail-save-failed");
-            return;
+            return false;
         }
         int freeSlot = player.getInventory().firstEmpty();
         if (freeSlot < 0) {
             attachmentStates.put(mail.id(), "committed");
             try { save(); } catch (IllegalStateException ignored) { }
             tell(player, "mail-attachment-inventory-full");
-            return;
+            return false;
         }
         try {
             player.getInventory().setItem(freeSlot, tagged);
