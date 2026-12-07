@@ -120,6 +120,7 @@ final class Filters {
     private volatile boolean notifyReplace = true;
     private volatile boolean logToFile = true;
     private volatile int maxLen = 256;
+    private volatile int maxCommandLength = 1024;
     private volatile int symMin = 8;
     private volatile int symPercent = 60;
     private volatile double simThreshold = 0.85;
@@ -263,7 +264,7 @@ final class Filters {
         }
         commandGroups = Map.copyOf(groups);
         commandMode = sec.getString("command-mode", "blocklist").equalsIgnoreCase("allowlist") ? "allowlist" : "blocklist";
-        maxCommandLength = boundedInt(sec.getInt("max-command-length", 1024), 1024, 64, 4096);
+        maxCommandLength = boundedInt(sec.getInt("max-command-length", 1024), 64, 4096);
         hideBlockedTab = sec.getBoolean("hide-blocked-tab-completions", true);
         spyIgnore = lower(sec.getStringList("command-spy.ignore"));
         contentSpyEnabled = sec.getBoolean("content-spy.enabled", false);
