@@ -26,7 +26,7 @@ import java.util.concurrent.atomic.AtomicLong;
 final class ChatLog {
 
     record Entry(long id, long time, UUID sender, String name, String channel, String text, Component line,
-                 Set<UUID> viewers, SignedMessage.Signature signature) {
+                 Set<UUID> viewers, SignedMessage.Signature signature, boolean restricted) {
     }
 
     private final SourceChat plugin;
@@ -69,11 +69,11 @@ final class ChatLog {
     }
 
     /** Últimos mensajes (los más recientes al final), de un jugador o de todos. */
-    List<Entry> last(int n, String player) {
+    List<Entry> last(int n, String player, boolean includeRestricted) {
         List<Entry> out = new ArrayList<>();
         synchronized (ring) {
             for (Entry e : ring) {
-                if (deleted.contains(e.id())) continue;
+                if (deleted.contains(e.id()) || (e.restricted() && !includeRestricted)) continue;
                 if (player == null || e.name().equalsIgnoreCase(player)) out.add(e);
             }
         }
@@ -81,18 +81,18 @@ final class ChatLog {
         return new ArrayList<>(out.subList(from, out.size()));
     }
 
-    Entry lastOf(String player) {
-        List<Entry> l = last(1, player);
+    Entry lastOf(String player, boolean includeRestricted) {
+        List<Entry> l = last(1, player, includeRestricted);
         return l.isEmpty() ? null : l.get(0);
     }
 
     /** Elimina un mensaje para todos. Hilo principal. Devuelve false si ya no existe. */
-    boolean delete(long id, String by) {
+    boolean delete(long id, String by, boolean includeRestricted) {
         Entry target;
         synchronized (ring) {
             target = null;
             for (Entry e : ring) if (e.id() == id) target = e;
-            if (target == null || !deleted.add(id)) return false;
+            if (target == null || (target.restricted() && !includeRestricted) || !deleted.add(id)) return false;
         }
         String mode = plugin.getConfig().getString("chat.delete.mode", "auto").toLowerCase(Locale.ROOT);
         boolean viaSignature = false;
