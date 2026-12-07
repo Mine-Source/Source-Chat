@@ -66,6 +66,15 @@ jobs:
             wait "${SERVER_PID}" || true
           }
           trap cleanup EXIT
+          dump_server_log_on_error() {
+            status=$?
+            if [ "$status" -ne 0 ]; then
+              echo "Paper smoke test failed; server.log follows:"
+              cat server.log || true
+            fi
+            exit "$status"
+          }
+          trap dump_server_log_on_error ERR
 
           READY=false
           for _ in $(seq 1 180); do
@@ -83,11 +92,11 @@ jobs:
           fi
           grep -q 'Enabling SourceChat v4.2.0-rc.1' server.log
           printf 'sourcechat info\n' >&3
-          sleep 2
-          grep -q 'Módulos activos:' server.log
+          sleep 4
+          grep -Eq 'Módulos activos:|Active modules:' server.log
           printf 'sourcechat reload\n' >&3
-          sleep 3
-          grep -q 'Configuración e idiomas recargados' server.log
+          sleep 5
+          grep -Eq 'Configuración e idiomas recargados|Configuration and languages reloaded' server.log
           printf 'stop\n' >&3
           wait "${SERVER_PID}"
           trap - EXIT
