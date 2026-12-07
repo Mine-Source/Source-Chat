@@ -129,7 +129,7 @@ final class Settings {
         blocked = List.copyOf(ps);
 
         antiLink = c.getBoolean("chat.anti-link.enabled", true);
-        Pattern link = compile(c.getString("chat.anti-link.regex", "a^"), "chat.anti-link.regex");
+        Pattern link = compile(c.getString("chat.anti-link.regex", SAFE_LINK_FALLBACK.pattern()), "chat.anti-link.regex");
         linkPattern = linkPatternOrFallback(link);
         List<String> wl = new ArrayList<>();
         for (String w : c.getStringList("chat.anti-link.whitelist")) wl.add(w.toLowerCase(Locale.ROOT));
