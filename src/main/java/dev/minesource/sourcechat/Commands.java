@@ -244,6 +244,7 @@ final class Commands implements TabExecutor {
                 plugin.getConfig().getLong("helpop.cooldown-seconds", 30))) * 1_000_000_000L;
         long now = System.nanoTime();
         if (waitNanos > 0) helpopLast.entrySet().removeIf(entry -> now - entry.getValue() >= waitNanos);
+        else helpopLast.clear();
         if (s instanceof Player p && !p.hasPermission("sourcechat.helpop.bypass")) {
             Long last = helpopLast.get(p.getUniqueId());
             long remainingNanos = last == null ? 0L : helpopRemainingNanos(last, now, waitNanos);
