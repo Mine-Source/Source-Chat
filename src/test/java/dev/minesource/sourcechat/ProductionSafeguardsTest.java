@@ -65,6 +65,9 @@ class ProductionSafeguardsTest {
         assertTrue(Logs.isExcludedCommand(configured, "/w Steve private text"));
         assertTrue(Logs.isExcludedCommand(configured, "/r private reply"));
         assertTrue(Logs.isExcludedCommand(configured, "/conv Steve"));
+        assertTrue(Logs.isExcludedCommand(configured, "/mail send Steve Subject | private content"));
+        assertTrue(Logs.isExcludedCommand(configured, "/minecraft:mail attach Steve Subject | private content"));
+        assertTrue(Logs.isExcludedCommand(configured, "/correo send Steve Asunto | contenido privado"));
         assertTrue(Logs.isExcludedCommand(configured, "/login secret"));
         assertFalse(Logs.isExcludedCommand(configured, "/home"));
         assertFalse(Logs.isExcludedCommand(configured, "/message Steve public command"));
