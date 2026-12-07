@@ -394,7 +394,7 @@ final class MenuFile {
         String n = name.toLowerCase(Locale.ROOT);
         Menus m = plugin.menus();
         Def d = menus.get(n);
-        if (d != null && !menuPermissionAllows(d.permission(), d.permission().isBlank() || p.hasPermission(d.permission()))) {
+        if (d != null && !menuPermissionAllows(d.permission(), d.permission() == null || d.permission().isBlank() || p.hasPermission(d.permission()))) {
             denyClick(p);
             return;
         }
@@ -517,7 +517,7 @@ final class MenuFile {
                     : Look.of(it.material() != null ? it.material() : Material.STONE, Component.empty(), List.of());
             ItemStack st = render(p, it, base);
             for (int s : it.slots()) g.set(s, st.clone(), clickable ? c -> {
-                if (!menuPermissionAllows(d.permission(), d.permission().isBlank() || p.hasPermission(d.permission()))) {
+                if (!menuPermissionAllows(d.permission(), d.permission() == null || d.permission().isBlank() || p.hasPermission(d.permission()))) {
                     denyClick(p);
                     return;
                 }
@@ -619,7 +619,10 @@ final class MenuFile {
     /** Comprobación de clic para un botón integrado con ajustes del archivo (permiso/condiciones/sonido). false = bloqueado. */
     boolean allowClick(Player p, String menu, Item it) {
         Def d = menus.get(menu.toLowerCase(Locale.ROOT));
-        if (d != null && !menuPermissionAllows(d.permission(), d.permission().isBlank() || p.hasPermission(d.permission()))) return false;
+        if (d != null && !menuPermissionAllows(d.permission(), d.permission() == null || d.permission().isBlank() || p.hasPermission(d.permission()))) {
+            denyClick(p);
+            return false;
+        }
         if (!it.viewPerm().isEmpty() && !p.hasPermission(it.viewPerm())) return false;
         if (!conds(p, it.conditions())) return false;
         if (!it.clickPerm().isEmpty() && !p.hasPermission(it.clickPerm())) {
