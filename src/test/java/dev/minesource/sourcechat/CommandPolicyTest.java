@@ -93,6 +93,7 @@ class CommandPolicyTest {
     @Test
     void allowlistBlocksEverythingExceptExplicitlyAllowedCommands() {
         assertFalse(Filters.isCommandDenied("allowlist", Set.of(), Set.of("help", "msg"), "MSG"));
+        assertFalse(Filters.isCommandDenied("allowlist", Set.of(), Set.of("help", "msg", "mail", "correo", "mailbox"), "mail"));
         assertTrue(Filters.isCommandDenied("allowlist", Set.of(), Set.of("help", "msg"), "plugins"));
     }
 
