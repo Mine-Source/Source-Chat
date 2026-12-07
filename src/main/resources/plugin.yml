@@ -22,21 +22,16 @@ commands:
   togglemsg:
     description: Activa o desactiva los mensajes privados
     aliases: [tm]
-  helpop:
-    description: Pide ayuda al staff
   mail:
     description: Buzón de correo privado de SourceChat
     aliases: [correo, mailbox]
   channel:
     description: Cambia de canal de chat
     aliases: [ch]
-  staffchat:
-    description: Chat del staff (alterna el canal o envia un mensaje)
-    aliases: [sc]
-  mute:
-    description: Silencia a un jugador (tiempo opcional)
-  unmute:
-    description: Quita el silencio a un jugador
+  chatmute:
+    description: Silencia a un jugador en el chat de SourceChat (no es una sanción global)
+  chatunmute:
+    description: Quita el silencio local de SourceChat
   channelmute:
     description: Silencia a un jugador en un canal
     aliases: [cmute]
@@ -108,20 +103,14 @@ permissions:
     description: Recarga, modulos, monedas y herramientas de administracion
   sourcechat.mod:
     default: op
-    description: Mute, clearchat, lockchat, slowmode, broadcast y panel de staff
+    description: Moderación del chat de SourceChat: chatmute, channelmute, clearchat, lockchat y slowmode
   sourcechat.spy:
     default: op
   sourcechat.staffchat:
     default: op
+    description: Permiso heredado para listar al staff en /staff
   sourcechat.announce:
     default: op
-  sourcechat.helpop:
-    default: true
-  sourcechat.helpop.receive:
-    default: op
-  sourcechat.helpop.bypass:
-    default: op
-    description: Ignora el cooldown de /helpop
   sourcechat.nick:
     default: true
   sourcechat.nick.color:
