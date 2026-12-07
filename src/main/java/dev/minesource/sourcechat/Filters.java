@@ -12,6 +12,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.scheduler.BukkitTask;
 
 import java.io.File;
+import java.io.InputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -383,6 +384,18 @@ final class Filters {
                         continue;
                     }
                     String packPath = "filters/languages/" + code + ".yml";
+                    File existingPack = new File(plugin.getDataFolder(), packPath);
+                    if (!existingPack.isFile()) {
+                        try (InputStream resource = plugin.getResource(packPath)) {
+                            if (resource == null) {
+                                plugin.getLogger().warning(file + " · no existe el paquete de idioma '" + code + "'; se ignora.");
+                                continue;
+                            }
+                        } catch (IOException ex) {
+                            plugin.getLogger().warning(file + " · no se pudo comprobar el paquete '" + code + "': " + ex.getMessage());
+                            continue;
+                        }
+                    }
                     YamlConfiguration pack = Cfg.load(plugin, packPath);
                     List<String> packWords = safeStrings(pack.getStringList("words"));
                     if (packWords.isEmpty()) {
