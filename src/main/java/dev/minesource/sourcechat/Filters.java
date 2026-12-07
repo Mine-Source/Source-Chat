@@ -846,49 +846,69 @@ final class Filters {
 
     private Verdict user(Player p, String text, boolean dry, List<String> trace) {
         long now = System.currentTimeMillis();
-        Rate rt = rates.computeIfAbsent(p.getUniqueId(), k -> new Rate());
-        String rule = null;
         String norm = fold(text, false).replaceAll("[^\\p{L}\\p{N}]", "");
+        String rule;
         if (text.length() > maxLen) {
             rule = "length";
         } else {
-            synchronized (rt) {
-                while (!rt.times.isEmpty() && now - rt.times.peekFirst() > rateWindowMs) rt.times.pollFirst();
-                while (!rt.recent.isEmpty() && now - rt.recent.peekFirst().time() > simWindowMs) rt.recent.pollFirst();
-                while (!rt.sequence.isEmpty() && now - rt.sequence.peekFirst().time() > simWindowMs) rt.sequence.pollFirst();
-                if (rt.times.size() >= rateMax) {
-                    rule = "rate";
-                } else if (text.length() >= symMin && symbolPercent(text) >= symPercent) {
-                    rule = "symbols";
-                } else if (norm.length() >= simMinLen) {
-                    for (Sent s : rt.recent) {
-                        if (similarity(norm, s.norm()) >= simThreshold) {
-                            rule = "similar";
-                            break;
-                        }
+            UUID playerId = p.getUniqueId();
+            AtomicReference<String> violation = new AtomicReference<>();
+            if (dry) {
+                Rate state = rates.get(playerId);
+                if (state == null) state = new Rate();
+                synchronized (state) {
+                    violation.set(userViolation(state, now, text, norm, false));
+                }
+            } else {
+                rates.compute(playerId, (id, existing) -> {
+                    Rate state = existing == null ? new Rate() : existing;
+                    synchronized (state) {
+                        violation.set(userViolation(state, now, text, norm, true));
                     }
-                }
-                if (rule == null && alternatingEnabled && norm.length() >= simMinLen) {
-                    List<String> sequence = new ArrayList<>(rt.sequence.size());
-                    for (Sequence sent : rt.sequence) sequence.add(sent.norm());
-                    if (alternatingSpam(sequence, norm, alternatingMaxPatternLength, alternatingMinCycles)) {
-                        rule = "alternating";
-                    }
-                }
-                if (rule == null && !dry) {
-                    rt.times.addLast(now);
-                    rt.recent.addLast(new Sent(now, norm));
-                    while (rt.recent.size() > simKeep) rt.recent.pollFirst();
-                    rt.sequence.addLast(new Sequence(now, norm));
-                    while (rt.sequence.size() > 12) rt.sequence.pollFirst();
-                }
+                    return state;
+                });
             }
+            rule = violation.get();
         }
         if (rule == null) return null;
         Rule r = new Rule("user", "filters/user.yml", rule, null, View.RAW, Act.BLOCK, "", userPoints(rule), "", userAlerts,
                 List.of(), Set.of(), "", List.of(), false);
         hit(p, r, text, "block", dry, trace);
         return new Verdict(true, text, plugin.settings().msg(p, "filter-user-" + rule));
+    }
+
+    private String userViolation(Rate state, long now, String text, String norm, boolean record) {
+        while (!state.times.isEmpty() && now - state.times.peekFirst() > rateWindowMs) state.times.pollFirst();
+        while (!state.recent.isEmpty() && now - state.recent.peekFirst().time() > simWindowMs) state.recent.pollFirst();
+        while (!state.sequence.isEmpty() && now - state.sequence.peekFirst().time() > simWindowMs) state.sequence.pollFirst();
+        String rule = null;
+        if (state.times.size() >= rateMax) {
+            rule = "rate";
+        } else if (text.length() >= symMin && symbolPercent(text) >= symPercent) {
+            rule = "symbols";
+        } else if (norm.length() >= simMinLen) {
+            for (Sent sent : state.recent) {
+                if (similarity(norm, sent.norm()) >= simThreshold) {
+                    rule = "similar";
+                    break;
+                }
+            }
+        }
+        if (rule == null && alternatingEnabled && norm.length() >= simMinLen) {
+            List<String> sequence = new ArrayList<>(state.sequence.size());
+            for (Sequence sent : state.sequence) sequence.add(sent.norm());
+            if (alternatingSpam(sequence, norm, alternatingMaxPatternLength, alternatingMinCycles)) {
+                rule = "alternating";
+            }
+        }
+        if (rule == null && record) {
+            state.times.addLast(now);
+            state.recent.addLast(new Sent(now, norm));
+            while (state.recent.size() > simKeep) state.recent.pollFirst();
+            state.sequence.addLast(new Sequence(now, norm));
+            while (state.sequence.size() > 12) state.sequence.pollFirst();
+        }
+        return rule;
     }
 
     /**
