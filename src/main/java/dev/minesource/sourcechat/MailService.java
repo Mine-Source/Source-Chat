@@ -278,6 +278,8 @@ final class MailService implements TabExecutor {
             return true;
         }
         lastSend.put(senderId, now);
+        org.bukkit.Bukkit.getPluginManager().callEvent(new SourceMailReceivedEvent(
+                senderId, sender.getName(), target.id(), target.name(), safeSubject));
         tell(sender, "mail-sent", Placeholder.unparsed("player", target.name()));
         if (target.online() != null) {
             tell(target.online(), "mail-new", Placeholder.unparsed("player", sender.getName()));
