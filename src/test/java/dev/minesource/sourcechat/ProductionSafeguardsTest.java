@@ -37,6 +37,16 @@ class ProductionSafeguardsTest {
     }
 
     @Test
+    void namesyncUsesUuidTeamIdsAndSafeNickFallback() {
+        java.util.UUID first = java.util.UUID.fromString("11111111-1111-1111-1111-111111111111");
+        java.util.UUID second = java.util.UUID.fromString("22222222-2222-2222-2222-222222222222");
+        assertEquals(16, Names.teamId(first).length());
+        assertNotEquals(Names.teamId(first), Names.teamId(second));
+        assertTrue(Names.allowedNickPattern(null).matcher("Player_1").matches());
+        assertFalse(Names.allowedNickPattern(null).matcher("Player!").matches());
+    }
+
+    @Test
     void menuConsoleActionsRequireGlobalOptInAndPerItemPermission() {
         assertFalse(MenuFile.canRunConsoleAction(false, "sourcechat.menu.console"));
         assertFalse(MenuFile.canRunConsoleAction(true, ""));
