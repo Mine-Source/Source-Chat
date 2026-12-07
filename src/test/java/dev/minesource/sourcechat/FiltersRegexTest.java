@@ -248,4 +248,17 @@ class FiltersRegexTest {
         assertEquals(0.0, Filters.decayedPoints(Double.NaN, 1_000L, 121_000L, 1.0), 0.0001);
         assertEquals(10.0, Filters.decayedPoints(10.0, 1_000L, 121_000L, Double.NaN), 0.0001);
     }
+
+    @Test
+    void punishmentThresholdsCanTriggerAgainAfterPointsDecayBelowThem() {
+        var thresholds = java.util.List.of(
+                new Filters.Threshold(5.0, java.util.List.of("warn")),
+                new Filters.Threshold(10.0, java.util.List.of("mute:1m")),
+                new Filters.Threshold(15.0, java.util.List.of("kick")));
+        assertEquals(2, Filters.thresholdLevel(10.0, thresholds));
+        assertEquals(0, Filters.thresholdLevel(0.0, thresholds));
+        assertEquals(1, Filters.thresholdLevel(7.0, thresholds));
+        assertEquals(2, Filters.thresholdLevel(12.0, thresholds));
+        assertEquals(0, Filters.thresholdLevel(Double.NaN, thresholds));
+    }
 }
