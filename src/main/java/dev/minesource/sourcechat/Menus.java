@@ -27,12 +27,12 @@ final class Menus {
             "top", "back");
     static final Set<String> CHALLENGES_IDS = Set.of("daily", "weekly", "info", "back");
     private static final Set<String> ADMIN_IDS = Set.of("module-namesync", "module-games",
-            "module-announcements", "module-discord", "module-tokens", "module-mentions", "module-joinquit", "module-filters",
+            "module-announcements", "module-discord", "module-tokens", "module-mentions", "module-joinquit", "module-filters", "module-mail",
             "lock", "slow", "clear", "spy", "gamestart", "gamestop", "broadcast", "reload", "back", "close");
     private static final int[] LANG_SLOTS = {10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25};
 
-    private static final String[] MODULES = {"namesync", "games", "announcements", "discord", "tokens", "mentions", "joinquit", "filters"};
-    private static final int[] MODULE_SLOTS = {10, 11, 12, 13, 14, 15, 16, 19};
+    private static final String[] MODULES = {"namesync", "games", "announcements", "discord", "tokens", "mentions", "joinquit", "filters", "mail"};
+    private static final int[] MODULE_SLOTS = {10, 11, 12, 13, 14, 15, 16, 19, 17};
     private static final int[] SLOW_STEPS = {0, 3, 5, 10, 30};
 
     private final SourceChat plugin;
