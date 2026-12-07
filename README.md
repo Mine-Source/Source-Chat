@@ -1,11 +1,11 @@
-# SourceChat 4.0 — Documentación oficial
+# SourceChat 4.1 — Documentación oficial
 
 > Plugin modular de chat, comunicación y moderación para Paper. Esta guía describe el comportamiento real de la versión del repositorio; las integraciones externas requieren sus propias credenciales y los ejemplos deben personalizarse antes de producción.
 
 Antes de probar en un servidor, sigue la [lista de verificación de preproducción](PREPRODUCTION_CHECKLIST.md).
 
 **Plugin de chat para servidores de Minecraft, por Mine Source.**
-Versión 4.0 · Para **Paper 1.21.11** · Java 21 · Funciona en servidores premium y no premium (cracked).
+Versión 4.1 · Para **Paper 1.21.11** · Java 21 · Funciona en servidores premium y no premium (cracked).
 
 Esta guía está escrita para personas que **nunca han configurado un plugin**. No necesitas saber programar: todo se cambia
 escribiendo en archivos de texto o con menús dentro del juego. Si es tu primera vez, lee las secciones 1 a 5 en orden y después
@@ -92,7 +92,7 @@ Un **plugin** es un programa que se añade a tu servidor de Minecraft para darle
 - Permisos para subir archivos a tu servidor (por FTP, el panel de tu hosting, etc.).
 
 **Pasos**
-1. Consigue el archivo `SourceChat-4.0.0.jar` (si compilas desde GitHub, lo encuentras en la sección *Releases* del repositorio).
+1. Consigue el archivo `SourceChat-4.1.0.jar` (si compilas desde GitHub, lo encuentras en la sección *Releases* del repositorio).
 2. Copia ese `.jar` dentro de la carpeta `plugins/` de tu servidor.
 3. **Reinicia** el servidor (no uses `/reload`).
 4. En la consola debe aparecer que Source Chat se activó. Se crea la carpeta `plugins/SourceChat/` con todos los archivos de configuración.
@@ -107,7 +107,7 @@ Un **plugin** es un programa que se añade a tu servidor de Minecraft para darle
 
 **Compilar tú mismo (opcional, para quien use GitHub)**
 - Sube la carpeta del proyecto a un repositorio de GitHub. El archivo `.github/workflows/build.yml` ("Build & Release") compila solo cada vez que subes cambios y publica el `.jar` en *Releases*.
-- Para una versión con nombre fijo: crea una etiqueta (por ejemplo `v4.0.0`).
+- Para una versión con nombre fijo: crea una etiqueta (por ejemplo `v4.1.0`).
 - En GitHub: *Settings → Actions → General → Workflow permissions → Read and write permissions*.
 
 ---
