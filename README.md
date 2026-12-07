@@ -13,6 +13,16 @@ usa el resto como consulta.
 
 ---
 
+## Perfil de demostración incluido
+
+Una instalación nueva está preparada para que el administrador pueda descubrir las funciones sin construir toda la configuración desde cero. Los módulos locales vienen activados en `config.yml`: `namesync`, `games`, `announcements`, `tokens`, `mentions`, `joinquit`, `motd`, `filters`, `mail` y `chatbots`. Discord es la única excepción: permanece apagado hasta que el propietario añada un webhook o las credenciales reales del bot.
+
+Los archivos de ejemplo incluyen anuncios informativos, canales, reglas, perfiles MOTD, filtros y asistentes de chat. Los nombres, enlaces, normas, recompensas y textos de muestra son **datos ficticios**, no servicios reales ni una comunidad ya configurada. Reemplázalos antes de abrir el servidor al público. Los anuncios de demostración tienen intervalos cortos para facilitar la comprobación inicial; aumenta esos intervalos en producción.
+
+La activación no equivale a una integración externa lista: Vault y PlaceholderAPI solo se detectan si están instalados; Discord necesita credenciales; SourceCosmetics muestra su acceso únicamente cuando el plugin está presente. No pegues tokens ni secretos en el repositorio.
+
+---
+
 ## Índice
 
 1. [¿Qué es Source Chat y qué hace?](#1-qué-es-source-chat-y-qué-hace)
@@ -247,10 +257,10 @@ En `config.yml`, sección `modules:`. Cada módulo se puede apagar por completo;
 | `joinquit` | Anuncios públicos de entrada, primera entrada y salida |
 | `motd` | Bienvenida privada (MOTD), independiente de Join/Quit |
 | `filters` | Antispam, publicidad, ofensas, clientes y reglas propias |
-| `mail` | SourceMail: buzón offline, enviados, adjuntos y API |
+| `mail` | SourceMail: buzón offline, recibidos/enviados, adjuntos transaccionales y API pública |
 | `chatbots` | Asistentes privados de preguntas frecuentes (`chat-bots.yml`) |
 
-**Desde el juego:** `/sourcechat module <nombre> on|off|toggle` o el panel `/sourcechat admin` (cada módulo es un botón).
+**Desde el juego:** `/sourcechat module <nombre> on|off|toggle` o el panel `/sourcechat admin`. El panel separa visualmente el estado de los módulos de las herramientas de moderación. Para modificar Regex, condiciones avanzadas, grupos de comandos y acciones de filtros, edita los archivos YAML correspondientes; el panel no pretende sustituir esos controles avanzados.
 
 ---
 
