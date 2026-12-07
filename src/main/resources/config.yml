@@ -381,6 +381,7 @@ lists:
 logs:
   enabled: true
   chat: true
+  chat-restricted: false # false = no guardar canales privados/restringidos en logs/chat-*.log
   commands: true
   signs: true
   keep-days: 30                   # borra los registros diarios con más días (0 = nunca borrar)
