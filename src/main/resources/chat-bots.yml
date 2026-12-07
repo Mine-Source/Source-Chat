@@ -1,29 +1,57 @@
-# Respuestas automáticas a preguntas frecuentes.
-# Usa coincidencias literales para mantener el análisis rápido y evitar regex peligrosas.
-# Modos: exact, contains, starts-with. Los mensajes se envían en privado al jugador.
-enabled: false
+# SourceChat · Asistentes de chat de demostración
+# Respuestas privadas al jugador; no hablan en público ni ejecutan comandos.
+# Los textos y nombres son ejemplos ficticios. Personaliza enlaces y normas para tu servidor.
+# Modos: exact, contains, starts-with. Coincidencias literales: no se evalúan regex.
+enabled: true
 
 triggers:
   discord:
-    enabled: false
+    enabled: true
     mode: contains
-    match:
-      - "cual es el discord"
-      - "¿cuál es el discord?"
-      - "discord"
+    match: ["discord", "cual es el discord", "¿cuál es el discord?", "tienen discord"]
     permission: ""
-    cooldown-seconds: 10
+    cooldown-seconds: 20
     response:
-      - "<dark_gray>[<aqua>Ayuda</aqua>] <gray>Configura aquí el enlace de Discord del servidor."
-
+      - "<dark_gray>[<aqua>Asistente</aqua>] <gray>La comunidad de demostración todavía no tiene un enlace configurado. Consulta los anuncios del servidor."
   help:
-    enabled: false
+    enabled: true
     mode: exact
-    match:
-      - "ayuda"
-      - "help"
+    match: ["ayuda", "help", "comandos"]
     permission: ""
-    cooldown-seconds: 15
+    cooldown-seconds: 20
     response:
-      - "<gradient:#8B5CF6:#22D3EE><bold>AYUDA</bold></gradient>"
-      - "<gray>Usa <aqua>/sourcechat</a> para abrir el menú y consultar los comandos disponibles."
+      - "<gradient:#8B5CF6:#22D3EE><bold>ASISTENTE · AYUDA</bold></gradient>"
+      - "<gray>Menú: <aqua>/sourcechat</aqua> <dark_gray>·</dark_gray> <gray>Canales: <aqua>/channel</aqua> <dark_gray>·</dark_gray> <gray>Reglas: <aqua>/rules</aqua>"
+      - "<gray>Si necesitas al staff, usa <aqua>/helpop <mensaje></aqua>."
+  rules:
+    enabled: true
+    mode: contains
+    match: ["reglas", "normas"]
+    permission: ""
+    cooldown-seconds: 25
+    response:
+      - "<dark_gray>[<aqua>Asistente</aqua>] <gray>Consulta las reglas completas con <aqua>/rules</aqua>."
+  games:
+    enabled: true
+    mode: contains
+    match: ["minijuego", "minijuegos", "juegos", "game"]
+    permission: ""
+    cooldown-seconds: 20
+    response:
+      - "<dark_gray>[<light_purple>Asistente</light_purple>] <gray>Los minijuegos aparecen automáticamente. Usa <aqua>/chatgame stats</aqua> para consultar tus estadísticas."
+  mail:
+    enabled: true
+    mode: contains
+    match: ["correo", "mail", "buzon", "buzón"]
+    permission: ""
+    cooldown-seconds: 20
+    response:
+      - "<dark_gray>[<aqua>Asistente</aqua>] <gray>Abre tu buzón con <aqua>/mail inbox</aqua>. Puedes consultar recibidos y enviados."
+  staff:
+    enabled: true
+    mode: contains
+    match: ["admin", "moderador", "staff", "ayuda staff"]
+    permission: ""
+    cooldown-seconds: 30
+    response:
+      - "<dark_gray>[<aqua>Asistente</aqua>] <gray>Para contactar con el equipo utiliza <aqua>/helpop <mensaje></aqua>."
