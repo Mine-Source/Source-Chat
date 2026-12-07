@@ -267,6 +267,10 @@ final class MailService implements TabExecutor, Listener {
         }
     }
 
+    private Component label(Player who, String key, TagResolver... tags) {
+        return Text.MM.deserialize(plugin.settings().raw(who, key), TagResolver.resolver(tags));
+    }
+
     private void tell(CommandSender who, String key, TagResolver... tags) {
         who.sendMessage(plugin.settings().msg(who, key, tags));
     }
@@ -772,23 +776,23 @@ final class MailService implements TabExecutor, Listener {
     }
 
     private void showDetail(Player player, Mail mail, boolean sent) {
-        Gui gui = new Gui(player, Component.text("Correo · " + mail.subject()), 3, g -> {
-            g.set(10, Items.of(Material.PLAYER_HEAD, Component.text("De: " + mail.sender()),
-                    List.of(Component.text("Para: " + mail.recipient()), Component.text(java.time.Instant.ofEpochMilli(mail.createdAt()).toString()))), null);
+        Gui gui = new Gui(player, label(player, "mail-detail-title", Placeholder.unparsed("subject", mail.subject())), 3, g -> {
+            g.set(10, Items.of(Material.PLAYER_HEAD, label(player, "mail-from-label", Placeholder.unparsed("player", mail.sender())),
+                    List.of(label(player, "mail-to-label", Placeholder.unparsed("player", mail.recipient())), Component.text(java.time.Instant.ofEpochMilli(mail.createdAt()).toString()))), null);
             g.set(13, Items.of(Material.WRITTEN_BOOK, Component.text(mail.subject()),
                     List.of(Component.text(mail.body()))), null);
             ItemStack attachment = attachment(mail.id());
             if (attachment != null) {
                 g.set(15, attachment, null);
-                if (!sent) g.set(16, Items.of(Material.HOPPER, Component.text("Recoger adjunto"), List.of()),
+                if (!sent) g.set(16, Items.of(Material.HOPPER, label(player, "mail-claim-button"), List.of()),
                         click -> claimAttachment(player, mail));
             } else if (attachments.containsKey(mail.id()) && !sent) {
-                g.set(16, Items.of(Material.CLOCK, Component.text("Adjunto pendiente de recuperación"), List.of()), null);
+                g.set(16, Items.of(Material.CLOCK, label(player, "mail-attachment-pending-label"), List.of()), null);
             } else if (!sent) {
-                g.set(16, Items.of(Material.BARRIER, Component.text("Eliminar correo"), List.of(Component.text("No se puede deshacer"))),
+                g.set(16, Items.of(Material.BARRIER, label(player, "mail-delete-button"), List.of(label(player, "mail-delete-lore"))),
                         click -> delete(player, mail.id().toString()));
             }
-            g.set(22, Items.of(Material.ARROW, Component.text("Volver"), List.of()),
+            g.set(22, Items.of(Material.ARROW, label(player, "mail-back-button"), List.of()),
                     click -> openList(player, sent, 0));
         });
         gui.open();
@@ -804,22 +808,22 @@ final class MailService implements TabExecutor, Listener {
                 Mail mail = list.get(start + slot);
                 boolean unread = !mail.read() && !sent;
                 ItemStack icon = Items.of(unread ? Material.WRITABLE_BOOK : Material.BOOK,
-                        Component.text((unread ? "§b● " : "§f") + mail.subject()),
-                        List.of(Component.text((sent ? "Para: " : "De: ") + (sent ? mail.recipient() : mail.sender())),
-                                Component.text("ID: " + mail.id().toString().substring(0, 8)),
+                        label(player, unread ? "mail-unread-subject" : "mail-read-subject", Placeholder.unparsed("subject", mail.subject())),
+                        List.of(label(player, sent ? "mail-to-label" : "mail-from-label", Placeholder.unparsed("player", sent ? mail.recipient() : mail.sender())),
+                                label(player, "mail-id-label", Placeholder.unparsed("id", mail.id().toString().substring(0, 8))),
                                 Component.text(java.time.Instant.ofEpochMilli(mail.createdAt()).toString()),
-                                Component.text("Click para abrir")));
+                                label(player, "mail-open-hint")));
                 g.set(slot + 10, icon, click -> {
                     if (!sent) markRead(player, mail.id());
                     showDetail(player, mail, sent);
                 });
             }
-            g.set(45, Items.of(Material.ARROW, Component.text("Anterior"), List.of()), click -> openList(player, sent, current - 1));
-            g.set(49, Items.of(Material.PAPER, Component.text("Página " + (current + 1) + "/" + pages),
-                    List.of(Component.text("No leídos: " + unread(plugin.profiles().id(player))))), null);
-            g.set(53, Items.of(Material.ARROW, Component.text("Siguiente"), List.of()), click -> openList(player, sent, current + 1));
-            g.set(48, Items.of(Material.BARREL, Component.text("Bandeja"), List.of()), click -> openList(player, false, 0));
-            g.set(50, Items.of(Material.HOPPER, Component.text("Enviados"), List.of()), click -> openList(player, true, 0));
+            g.set(45, Items.of(Material.ARROW, label(player, "mail-prev-button"), List.of()), click -> openList(player, sent, current - 1));
+            g.set(49, Items.of(Material.PAPER, label(player, "mail-page-label", Placeholder.unparsed("page", String.valueOf(current + 1)), Placeholder.unparsed("pages", String.valueOf(pages))),
+                    List.of(label(player, "mail-unread-count", Placeholder.unparsed("count", String.valueOf(unread(plugin.profiles().id(player)))))), null);
+            g.set(53, Items.of(Material.ARROW, label(player, "mail-next-button"), List.of()), click -> openList(player, sent, current + 1));
+            g.set(48, Items.of(Material.BARREL, label(player, "mail-inbox-button"), List.of()), click -> openList(player, false, 0));
+            g.set(50, Items.of(Material.HOPPER, label(player, "mail-outbox-button"), List.of()), click -> openList(player, true, 0));
         });
         gui.open();
     }
