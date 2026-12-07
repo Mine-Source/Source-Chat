@@ -22,7 +22,7 @@ builtin:
 command-mode: blocklist
 max-command-length: 1024
 blocked-commands: [op, deop, stop, reload, rl, execute, data, pardon]
-allowed-commands: [help, sourcechat, schat, msg, reply, ignore, togglemsg, channel, staffchat, rules, ping, players, staff, lang]
+allowed-commands: [help, sourcechat, schat, msg, reply, ignore, togglemsg, channel, staffchat, rules, ping, players, staff, lang, mail, correo, mailbox]
 hide-blocked-tab-completions: true
 # Oculta sugerencias sin bloquear la ejecución (independiente de blocked-commands).
 hide-tab-commands: [plugins, pl, version, ver]
