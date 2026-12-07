@@ -62,7 +62,9 @@ content-spy:
   enabled: false
   ignore-permission: sourcechat.spy.content.bypass
 
-# Presupuesto total compartido por todas las Regex de un mensaje (si se agota, el mensaje se bloquea).
+# Límite de accesos a caracteres compartido por las Regex de una evaluación.
+# No es un timeout de CPU. Si se agota, el mensaje se bloquea por seguridad.
+# Se conserva el nombre regex-budget por compatibilidad con configuraciones existentes.
 regex-budget:
   base-operations: 100000
   per-character: 1000
@@ -72,7 +74,7 @@ regex-budget:
 command-spy:
   ignore: [login, l, register, reg, changepassword, passwd, unregister, 2fa]
 
-# Reglas propias (regex validadas: se rechazan las demasiado largas o con riesgo de ReDoS).
+# Reglas propias (regex validadas: se rechazan las demasiado largas y algunos patrones sospechosos).
 #   regex: expresión · action: block | replace | warn · replace: texto (vacío = ***)
 #   points: puntos de infracción · message: aviso al jugador (MiniMessage) · alert: avisar al staff
 #   commands: comandos de consola ("%player%") · whitelist: textos que anulan la coincidencia
