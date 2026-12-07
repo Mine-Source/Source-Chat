@@ -34,6 +34,21 @@ final class Settings {
     record Custom(String trigger, Component component, String permission) {
     }
 
+    private static final Pattern SAFE_LINK_FALLBACK = Pattern.compile(
+            "(?:https?://|www\.)\S+|\b[a-z0-9-]{2,}\.(?:com|net|org|gg|io|xyz|es|mx|ar|co|tk|ml)\b",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+    private static final Pattern SAFE_UNICODE_FALLBACK = Pattern.compile(
+            "[\p{L}\p{M}\p{N}\p{P}\p{Z}\p{Sc}\p{Sm}]",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+
+    static Pattern linkPatternOrFallback(Pattern configured) {
+        return configured == null ? SAFE_LINK_FALLBACK : configured;
+    }
+
+    static Pattern unicodePatternOrFallback(Pattern configured) {
+        return configured == null ? SAFE_UNICODE_FALLBACK : configured;
+    }
+
     private static final Format FALLBACK = new Format("",
             "<channel><prefix><tag><gray><player></gray> <dark_gray>›</dark_gray> <white><message>", List.of(), 0);
 
@@ -115,7 +130,7 @@ final class Settings {
 
         antiLink = c.getBoolean("chat.anti-link.enabled", true);
         Pattern link = compile(c.getString("chat.anti-link.regex", "a^"), "chat.anti-link.regex");
-        linkPattern = link != null ? link : Pattern.compile("a^");
+        linkPattern = linkPatternOrFallback(link);
         List<String> wl = new ArrayList<>();
         for (String w : c.getStringList("chat.anti-link.whitelist")) wl.add(w.toLowerCase(Locale.ROOT));
         linkWhitelist = List.copyOf(wl);
@@ -169,7 +184,7 @@ final class Settings {
         if (c.getBoolean("chat.anti-unicode.enabled", false)) {
             Pattern up = compile(c.getString("chat.anti-unicode.allowed",
                     "[\\p{L}\\p{M}\\p{N}\\p{P}\\p{Z}\\p{Sc}\\p{Sm}]"), "chat.anti-unicode.allowed");
-            unicodeAllowed = up;
+            unicodeAllowed = unicodePatternOrFallback(up);
         }
         unicodeBlock = c.getString("chat.anti-unicode.action", "remove").equalsIgnoreCase("block");
         grammarCap = c.getBoolean("chat.grammar.capitalize", false);
