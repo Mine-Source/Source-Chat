@@ -21,6 +21,21 @@ class ProductionSafeguardsTest {
     }
 
     @Test
+    void profileWriteFailuresAreRetriedOnlyForTheCurrentSnapshot() {
+        assertTrue(ProfileStore.shouldRetryWrite(7L, 7L));
+        assertFalse(ProfileStore.shouldRetryWrite(7L, 8L));
+    }
+
+    @Test
+    void customCommandConsoleActionsRequireAnExplicitPermission() {
+        assertFalse(CustomCommands.canRunConsoleAction(true, ""));
+        assertFalse(CustomCommands.canRunConsoleAction(true, "   "));
+        assertFalse(CustomCommands.canRunConsoleAction(false, "sourcechat.custom.example"));
+        assertTrue(CustomCommands.canRunConsoleAction(true, "sourcechat.custom.example"));
+        assertTrue(CustomCommands.isProtectedCommand("conv"));
+    }
+
+    @Test
     void moderationLogMemoryLimitIsBounded() {
         assertEquals(50, ModLog.boundedMemory(0));
         assertEquals(300, ModLog.boundedMemory(300));
