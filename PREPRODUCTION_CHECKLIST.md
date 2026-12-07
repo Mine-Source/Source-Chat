@@ -94,3 +94,11 @@
 ## Estado
 
 La compilación y las pruebas automatizadas del repositorio son necesarias, pero no sustituyen las pruebas de servidor. No marcar SourceChat como listo para producción hasta completar y registrar esta lista.
+
+
+## Bloqueos de alcance antes de declarar preproducción
+
+- [ ] Implementar SourceMail nativo completo: correo offline, bandeja/elementos enviados en GUI, lectura, eliminación, límites, anti-spam, persistencia, API y adjuntos con semántica transaccional demostrable. No anunciarlo como disponible hasta cerrar pruebas de recuperación ante fallos.
+- [ ] Completar la administración GUI de los módulos y reglas que el alcance promete; identificar expresamente cualquier ajuste que siga requiriendo YAML/comandos y no presentarlo como GUI-first si no lo es.
+- [ ] Ejecutar benchmarks reproducibles de latencia/CPU/memoria con tráfico sintético y un servidor Paper staging; comparar las mismas condiciones con los plugins de referencia.
+- [ ] Validar falsos positivos/negativos con un corpus multilingüe y casos adversariales, no solo pruebas unitarias de helpers.
