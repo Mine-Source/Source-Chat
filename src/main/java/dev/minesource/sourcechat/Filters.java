@@ -49,8 +49,8 @@ import java.util.regex.PatternSyntaxException;
 /**
  * Protección del chat por módulos (filters/*.yml): security, client, advertisement, offense y user.
  * Reglas YAML con regex validadas (anti-ReDoS), puntos de infracción con escalado, alertas a staff e historial.
- * Todo el análisis es CPU puro y seguro desde el hilo asíncrono del chat; los efectos (alertas, comandos,
- * castigos) se ejecutan siempre en el hilo principal.
+ * El análisis de reglas usa texto y regex con presupuesto acotado. Las entradas que consultan jugador/mundo
+ * exigen el hilo principal; los efectos (alertas, comandos y castigos) también se ejecutan allí.
  */
 final class Filters {
 
@@ -1465,8 +1465,8 @@ final class Filters {
             }
             if (!batch.isEmpty()) writeFilterLogBatch(batch);
             long dropped = filterLogDropped.getAndSet(0L);
-            if (dropped > 0L) plugin.getLogger().warning("SourceChat: se descartaron " + dropped
-                    + " registros de filtros por alcanzar el límite de cola (" + FILTER_LOG_QUEUE_CAPACITY + ").");
+            if (dropped > 0L) plugin.getLogger().warning("SourceChat: no se pudieron conservar " + dropped
+                    + " registros de filtros (cola llena o fallo de escritura).");
         } finally {
             filterLogDrainQueued.set(false);
             if (!stopping && !filterLogQueue.isEmpty()) scheduleFilterLogDrain();
