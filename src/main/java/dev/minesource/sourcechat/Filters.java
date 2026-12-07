@@ -11,6 +11,8 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
+import org.bukkit.Material;
+import org.bukkit.event.inventory.ClickType;
 import org.bukkit.scheduler.BukkitTask;
 
 import java.io.File;
@@ -1682,6 +1684,112 @@ final class Filters {
         };
         w.run();
         }
+    }
+
+    // ------------------------------------------------------------ panel GUI de filtros
+
+    private boolean canToggleFilters(CommandSender sender) {
+        return sender.hasPermission("sourcechat.filter.toggle") || sender.hasPermission("sourcechat.admin");
+    }
+
+    private boolean saveFilterFile(String module) {
+        try {
+            ymls.get(module).save(new File(plugin.getDataFolder(), "filters/" + module + ".yml"));
+            load();
+            return true;
+        } catch (IOException ex) {
+            plugin.getLogger().warning("No se pudo guardar filters/" + module + ".yml: " + ex.getMessage());
+            return false;
+        }
+    }
+
+    void openAdminGui(Player player) {
+        if (!player.hasPermission("sourcechat.filter.list") && !player.hasPermission("sourcechat.admin")) {
+            player.sendMessage(plugin.settings().msg(player, "no-permission"));
+            return;
+        }
+        Gui gui = new Gui(player, Text.MM.deserialize(plugin.settings().raw(player, "filter-gui-title")), 3, g -> {
+            for (int i = 0; i < MODULES.size(); i++) {
+                String module = MODULES.get(i);
+                boolean active = enabled(module);
+                Material material = active ? Material.LIME_DYE : Material.GRAY_DYE;
+                List<Component> lore = plugin.settings().lines(player, active ? "filter-gui-module-active" : "filter-gui-module-inactive");
+                lore = new ArrayList<>(lore);
+                lore.addAll(plugin.settings().lines(player, "filter-gui-module-help"));
+                g.set(10 + i, Items.of(material, Component.text(module), lore), click -> {
+                    if (click == ClickType.RIGHT || click == ClickType.SHIFT_RIGHT) {
+                        if (!canToggleFilters(player)) {
+                            player.sendMessage(plugin.settings().msg(player, "no-permission"));
+                            return;
+                        }
+                        YamlConfiguration yaml = ymls.get(module);
+                        yaml.set("enabled", !enabled(module));
+                        if (!saveFilterFile(module)) {
+                            player.sendMessage(plugin.settings().msg(player, "filter-gui-save-failed"));
+                            return;
+                        }
+                        player.sendMessage(plugin.settings().msg(player, "filter-gui-module-toggled",
+                                Placeholder.unparsed("module", module),
+                                Placeholder.parsed("state", plugin.settings().raw(player, enabled(module) ? "state-on" : "state-off"))));
+                        g.render();
+                    } else {
+                        openRulesGui(player, module, 0);
+                    }
+                });
+            }
+            g.set(22, Items.of(Material.BARRIER, Text.MM.deserialize(plugin.settings().raw(player, "filter-gui-close")), List.of()),
+                    click -> player.closeInventory());
+        });
+        gui.open();
+    }
+
+    private void openRulesGui(Player player, String module, int page) {
+        YamlConfiguration yaml = ymls.get(module);
+        if (yaml == null) return;
+        List<String> paths = new ArrayList<>();
+        ConfigurationSection builtins = yaml.getConfigurationSection("builtin");
+        if (builtins != null) for (String id : builtins.getKeys(false)) paths.add("builtin." + id);
+        ConfigurationSection custom = yaml.getConfigurationSection("rules");
+        if (custom != null) for (String id : custom.getKeys(false)) paths.add("rules." + id);
+        paths.sort(String.CASE_INSENSITIVE_ORDER);
+        int pages = Math.max(1, (paths.size() + 44) / 45);
+        int current = Math.max(0, Math.min(pages - 1, page));
+        Gui gui = new Gui(player, Text.MM.deserialize(plugin.settings().raw(player, "filter-gui-rules-title"),
+                Placeholder.unparsed("module", module)), 6, g -> {
+            int start = current * 45;
+            for (int slot = 0; slot < 45 && start + slot < paths.size(); slot++) {
+                String path = paths.get(start + slot);
+                boolean active = yaml.getBoolean(path + ".enabled", true);
+                String id = path.substring(path.indexOf('.') + 1);
+                List<Component> lore = plugin.settings().lines(player, active ? "filter-gui-rule-enabled" : "filter-gui-rule-disabled");
+                lore = new ArrayList<>(lore);
+                lore.addAll(plugin.settings().lines(player, "filter-gui-rule-click"));
+                g.set(slot, Items.of(active ? Material.LIME_DYE : Material.GRAY_DYE, Component.text(id), lore), click -> {
+                    if (!canToggleFilters(player)) {
+                        player.sendMessage(plugin.settings().msg(player, "no-permission"));
+                        return;
+                    }
+                    yaml.set(path + ".enabled", !active);
+                    if (!saveFilterFile(module)) {
+                        player.sendMessage(plugin.settings().msg(player, "filter-gui-save-failed"));
+                        return;
+                    }
+                    player.sendMessage(plugin.settings().msg(player, "filter-gui-rule-toggled",
+                            Placeholder.unparsed("rule", id),
+                            Placeholder.parsed("state", plugin.settings().raw(player, !active ? "state-on" : "state-off"))));
+                    openRulesGui(player, module, current);
+                });
+            }
+            if (paths.isEmpty()) g.set(22, Items.of(Material.PAPER,
+                    Text.MM.deserialize(plugin.settings().raw(player, "filter-gui-empty")), List.of()), null);
+            g.set(45, Items.of(Material.ARROW, Text.MM.deserialize(plugin.settings().raw(player, "filter-gui-back")), List.of()),
+                    click -> openAdminGui(player));
+            g.set(49, Items.of(Material.PAPER, Text.MM.deserialize(plugin.settings().raw(player, "filter-gui-page"),
+                    Placeholder.unparsed("page", String.valueOf(current + 1)), Placeholder.unparsed("pages", String.valueOf(pages))), List.of()), null);
+            g.set(53, Items.of(Material.ARROW, Text.MM.deserialize(plugin.settings().raw(player, "filter-gui-next")), List.of()),
+                    click -> openRulesGui(player, module, current + 1));
+        });
+        gui.open();
     }
 
     // ------------------------------------------------------------ comandos de staff
