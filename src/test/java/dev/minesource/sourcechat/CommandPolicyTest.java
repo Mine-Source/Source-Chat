@@ -123,4 +123,12 @@ class CommandPolicyTest {
         assertFalse(Filters.isCommandDenied("allowlist", Set.of(), Set.of(), ""));
         assertFalse(Filters.shouldHideTab(true, true, Set.of("stop"), ""));
     }
+    @Test
+    void documentedCommandBypassAlsoBypassesCommandSpamWithoutChangingOtherBypasses() {
+        assertTrue(Filters.commandSpamBypassed(true, false, false));
+        assertTrue(Filters.commandSpamBypassed(false, true, false));
+        assertTrue(Filters.commandSpamBypassed(false, false, true));
+        assertFalse(Filters.commandSpamBypassed(false, false, false));
+    }
+
 }
