@@ -148,6 +148,7 @@ final class Filters {
     private final Set<String> warned = ConcurrentHashMap.newKeySet();
     private final Map<UUID, String> lastAnvilSpy = new ConcurrentHashMap<>();
     private final Object historyWriteLock = new Object();
+    private final Object filterLogWriteLock = new Object();
     private final AtomicBoolean historyDirty = new AtomicBoolean();
     private final AtomicBoolean historySaveQueued = new AtomicBoolean();
     private BukkitTask cleaner;
@@ -1299,10 +1300,15 @@ final class Filters {
                     inf.module(), inf.rule(), inf.action(), inf.points(), inf.content().replaceAll("[\\r\\n]+", " "));
             Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
                 try {
-                    Files.createDirectories(logFile.toPath().getParent());
-                    Files.writeString(logFile.toPath(), line, StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
-                } catch (IOException ignored) {
-                    // el registro en archivo es opcional
+                    synchronized (filterLogWriteLock) {
+                        Files.createDirectories(logFile.toPath().getParent());
+                        Files.writeString(logFile.toPath(), line, StandardCharsets.UTF_8,
+                                StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+                    }
+                } catch (IOException ex) {
+                    if (warned.add("filter-log")) {
+                        plugin.getLogger().warning("No se pudo escribir logs/filters.log: " + ex.getMessage());
+                    }
                 }
             });
         }
