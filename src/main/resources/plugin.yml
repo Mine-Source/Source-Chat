@@ -103,7 +103,7 @@ permissions:
     description: Recarga, modulos, monedas y herramientas de administracion
   sourcechat.mod:
     default: op
-    description: Moderación del chat de SourceChat: chatmute, channelmute, clearchat, lockchat y slowmode
+    description: "Moderación del chat de SourceChat: chatmute, channelmute, clearchat, lockchat y slowmode"
   sourcechat.spy:
     default: op
   sourcechat.staffchat:
