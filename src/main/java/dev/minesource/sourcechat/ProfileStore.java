@@ -40,6 +40,7 @@ final class ProfileStore {
     private final AtomicLong revision = new AtomicLong();
     private final Object writeLock = new Object();
     private final boolean nameMode;
+    private boolean loadFailed;
 
     ProfileStore(SourceChat plugin) {
         this.plugin = plugin;
@@ -92,9 +93,9 @@ final class ProfileStore {
      * Conserva los saldos de la antigua cartera local para una migración manual controlada.
      * Nunca los acredita automáticamente en Vault: eso podría duplicar dinero en la economía externa.
      */
-    private void backupLegacyCoins(ConfigurationSection root) {
+    private boolean backupLegacyCoins(ConfigurationSection root) {
         Path backup = file.resolveSibling("legacy-internal-coins.yml");
-        if (Files.exists(backup)) return;
+        if (Files.exists(backup)) return true;
         YamlConfiguration legacy = new YamlConfiguration();
         boolean found = false;
         for (String key : root.getKeys(false)) {
@@ -107,7 +108,7 @@ final class ProfileStore {
                     java.util.Objects.requireNonNullElse(player.getString("name"), key));
             legacy.set("balances." + key + ".amount", amount);
         }
-        if (!found) return;
+        if (!found) return true;
         Path temp = backup.resolveSibling(backup.getFileName() + ".tmp");
         try {
             Files.writeString(temp, legacy.saveToString(), StandardCharsets.UTF_8);
@@ -117,12 +118,14 @@ final class ProfileStore {
                 Files.move(temp, backup);
             }
             plugin.getLogger().warning("Se guardaron saldos de la antigua cartera local en legacy-internal-coins.yml. No se importaron en Vault para evitar duplicados; revisa el archivo si necesitas migrarlos manualmente.");
+            return true;
         } catch (IOException ex) {
             try {
                 Files.deleteIfExists(temp);
             } catch (IOException ignored) {
             }
-            plugin.getLogger().severe("No se pudieron respaldar los antiguos saldos locales; data.yml se conserva y no se debe sobrescribir hasta resolverlo: " + ex.getMessage());
+            plugin.getLogger().severe("No se pudieron respaldar los antiguos saldos locales; se cancela la carga para no sobrescribir data.yml: " + ex.getMessage());
+            return false;
         }
     }
 
@@ -131,7 +134,10 @@ final class ProfileStore {
         YamlConfiguration y = YamlConfiguration.loadConfiguration(file.toFile());
         ConfigurationSection root = y.getConfigurationSection("players");
         if (root == null) return;
-        backupLegacyCoins(root);
+        if (!backupLegacyCoins(root)) {
+            loadFailed = true;
+            throw new IllegalStateException("No se pudo respaldar la cartera local anterior; data.yml se conserva sin modificaciones.");
+        }
         for (String key : root.getKeys(false)) {
             try {
                 UUID id = UUID.fromString(key);
@@ -206,6 +212,7 @@ final class ProfileStore {
     }
 
     void touch() {
+        if (loadFailed) return;
         // Serializa la invalidación con la sustitución del archivo para cerrar la carrera
         // entre el último chequeo de revisión y el movimiento atómico.
         synchronized (writeLock) {
@@ -216,6 +223,7 @@ final class ProfileStore {
 
     /** Serializa en el hilo principal y escribe en un hilo asíncrono. */
     void flush() {
+        if (loadFailed) return;
         if (dirty.compareAndSet(true, false)) {
             long version = revision.get();
             String data = serialize();
@@ -228,6 +236,7 @@ final class ProfileStore {
      * anterior y siempre escribe el estado actual, aunque el último flush ya limpiara dirty.
      */
     void saveNow() {
+        if (loadFailed) return;
         dirty.set(false);
         long version = revision.incrementAndGet();
         write(serialize(), version);
