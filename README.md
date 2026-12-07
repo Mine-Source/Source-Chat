@@ -525,12 +525,13 @@ rules:
     action: replace            # block = bloquea · replace = censura con *** · warn = solo avisa
     replace: "***"
     points: 1
+    priority: 20               # prioridad dentro del módulo: mayor número se evalúa primero (-10000..10000; empate conserva el orden YAML)
     alert: true                # avisa al staff
     # message: "<red>No hagas spoilers"
     # commands: ["kick %player% Spoilers"]
     # whitelist: ["spoiler alert"]
 ```
-Por seguridad, las expresiones regulares demasiado largas o peligrosas se rechazan.
+Por seguridad, las expresiones regulares demasiado largas o peligrosas se rechazan. Las prioridades solo ordenan reglas dentro de su módulo; el orden global de módulos permanece fijo (security → client → advertisement → offense → user) para que las protecciones críticas no puedan quedar relegadas por una regla personalizada.
 
 **Comandos de filtros:** `/sourcechat filter toggle <módulo>` · `reload` · `log [jugador]` · `points <jugador>` · `clear <jugador>` · `test <texto>` (prueba un texto sin enviarlo). Los avisos al staff los ven quienes tengan `sourcechat.alerts`.
 
