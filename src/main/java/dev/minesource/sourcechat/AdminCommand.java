@@ -310,6 +310,10 @@ final class AdminCommand implements TabExecutor {
 
     private void coins(CommandSender s, String[] a) {
         Settings st = plugin.settings();
+        if (!plugin.eco().available()) {
+            s.sendMessage(st.msg(s, "economy-error"));
+            return;
+        }
         if (a.length < 3) {
             s.sendMessage(st.fmt(s, "coins-usage"));
             return;
