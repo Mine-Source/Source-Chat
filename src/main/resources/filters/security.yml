@@ -20,6 +20,7 @@ builtin:
 # Los nombres se comparan sin namespace: /minecraft:op también se reconoce como op.
 # El modo allowlist es opcional y debe configurarse con cuidado para no bloquear comandos necesarios.
 command-mode: blocklist
+max-command-length: 1024
 blocked-commands: [op, deop, stop, reload, rl, execute, data, pardon]
 allowed-commands: [help, sourcechat, schat, msg, reply, ignore, togglemsg, channel, staffchat, rules, ping, players, staff, lang]
 hide-blocked-tab-completions: true
