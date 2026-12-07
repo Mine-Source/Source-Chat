@@ -1602,9 +1602,10 @@ SourceMail ofrece buzón de entrada y enviados con GUI, mensajes para jugadores 
 - `/mail inbox`: abrir bandeja.
 - `/mail outbox`: ver enviados.
 - `/mail send <jugador> <asunto> | <mensaje>`: enviar correo de texto.
+- `/mail attach <jugador> <asunto> | <mensaje>`: adjuntar el objeto de la mano principal; el destinatario lo recoge desde el detalle del correo.
 - `/mail read <uuid>` y `/mail delete <uuid>`: consultar/eliminar un correo propio recibido.
-- `mail.enabled`, `mail.max-per-player`, `mail.max-total`, `mail.max-body-length` y `mail.cooldown-seconds` limitan el servicio.
+- `mail.enabled`, `mail.max-per-player`, `mail.max-total`, `mail.max-body-length`, `mail.max-attachment-bytes` y `mail.cooldown-seconds` limitan el servicio.
 - Permisos: `sourcechat.mail.use`, `sourcechat.mail.bypass-ignore` y `sourcechat.mail.bypass-cooldown`.
 - API para plugins: `SourceChat#mailApi()` permite enviar mensajes, consultar no leídos y obtener una instantánea inmutable de la bandeja. `SourceMailReceivedEvent` se dispara después de persistir un mensaje.
 
-**Límite actual:** SourceMail admite texto; no admite adjuntos de ítems. No debe anunciarse como sistema de correo con adjuntos ni considerarse cerrado ese requisito hasta implementar y probar un protocolo de escrow/recuperación transaccional.
+Los adjuntos usan un protocolo de escrow en dos fases: el correo se registra como preparado, el objeto recibe un marcador PDC, se persiste el inventario del remitente, se retira el objeto y se confirma el adjunto. La recogida del destinatario usa un flujo equivalente. Si el servidor se interrumpe entre fases, SourceMail resuelve la transacción al reconectar el propietario: restaura el objeto o confirma la entrega sin duplicarlo. Los estados pendientes quedan guardados en `mail.yml`; el límite por defecto es 64 KiB serializados. La API `SourceMailAPI#sendAttachment` utiliza el mismo flujo. El evento `SourceMailReceivedEvent` incluye `hasAttachment()` y se dispara tras la confirmación.
