@@ -61,8 +61,8 @@ items:
   section-modules:
     slot: 4
     material: BOOK
-    name: "<gradient:#8B5CF6:#22D3EE><bold>MÓDULOS</bold></gradient>"
-    lore: ["<gray>Estado de cada subsistema", "<dark_gray>Verde = activo · Gris = apagado"]
+    name: "lang:menu-admin-section-modules"
+    lore: "lang:menu-admin-section-modules-desc"
   module-namesync:      { slot: 11 }
   module-games:         { slot: 12 }
   module-announcements: { slot: 13 }
@@ -77,8 +77,8 @@ items:
   section-tools:
     slot: 31
     material: SHIELD
-    name: "<gold><bold>HERRAMIENTAS DE STAFF</bold></gold>"
-    lore: ["<gray>Moderación y control del chat"]
+    name: "lang:menu-admin-section-tools"
+    lore: "lang:menu-admin-section-tools-desc"
   filter-gui:  { slot: 28 }
   lock:        { slot: 29 }
   slow:        { slot: 30 }
