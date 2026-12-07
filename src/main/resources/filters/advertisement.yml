@@ -3,7 +3,7 @@
 enabled: true
 
 # Dominios permitidos (el dominio y sus subdominios).
-whitelist: [youtube.com, youtu.be, github.com, minecraft.net, discord.com, discord.gg]
+whitelist: [youtube.com, youtu.be, github.com, minecraft.net] # Añade discord.com/invite/TU_CODIGO para permitir solo tu invitación.
 
 # Combina la lista mantenida filters/default-tlds.yml con los TLDs personalizados de abajo.
 use-default-tlds: true
