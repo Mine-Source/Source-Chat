@@ -391,7 +391,7 @@ final class Filters {
                 add(out, builtin(y, mod, file, "long-token", "\\S{40,}", View.RAW, Act.BLOCK, 2, false));
             }
             case "advertisement" -> {
-                add(out, builtin(y, mod, file, "ip", "(?<![0-9])\\d{1,3}(?:\\.\\d{1,3}){3}(?::\\d{1,5})?(?![0-9])", View.ADS, Act.BLOCK, 4, true));
+                add(out, builtin(y, mod, file, "ip", IPV4_ENDPOINT.pattern(), View.ADS, Act.BLOCK, 4, true));
                 Set<String> tldSet = new LinkedHashSet<>();
                 if (y.getBoolean("use-default-tlds", true)) {
                     YamlConfiguration defaults = Cfg.load(plugin, "filters/default-tlds.yml");
@@ -583,6 +583,9 @@ final class Filters {
     }
 
     private static final Pattern DOT_BRACKET = Pattern.compile("[(\\[{]\\s*(?:dot|punto)\\s*[)\\]}]");
+    static final Pattern IPV4_ENDPOINT = Pattern.compile(
+            "(?<![a-z0-9])\\d{1,3}(?:\\.\\d{1,3}){3}(?::\\d{1,5})?(?![a-z0-9])",
+            Pattern.CASE_INSENSITIVE);
     private static final Pattern DOT_WORD = Pattern.compile(
             "(?<=[a-z0-9])\\s+(?:dot|punto)\\s+(?=[a-z]{2,12}\\b)");
     /** Espacios a ambos lados del punto, o solo antes ("a . com", "a .com"); nunca solo después (frases normales). */
