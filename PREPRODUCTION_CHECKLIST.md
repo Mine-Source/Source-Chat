@@ -54,6 +54,7 @@
 - [ ] Confirmar que comandos de autenticación no aparecen en CommandSpy.
 - [ ] Confirmar que mensajes privados no aparecen en archivos commands-*.log ni en los registros de comandos enviados a Discord, incluso con logs.commands y discord.command-logs.enabled activos.
 - [ ] Confirmar que los mensajes de canales restringidos no aparecen en chat-*.log por defecto; verificar que solo se registran si logs.chat-restricted=true.
+- [ ] Verificar que /sourcechat chatlog y /sourcechat delmsg no revelan ni eliminan mensajes de canales restringidos sin sourcechat.logs.restricted / sourcechat.delete.restricted.
 - [ ] Confirmar que /msg, /reply, /conv y sus alias no aparecen en CommandSpy; los mensajes privados solo se auditan mediante SocialSpy explícito.
 - [ ] Probar desconexión/reconexión de staff y limpieza de sus estados.
 - [ ] Probar que un jugador no puede reiniciar el cooldown de /helpop saliendo y volviendo a entrar; comprobar limpieza de entradas expiradas y cooldown desactivado.
