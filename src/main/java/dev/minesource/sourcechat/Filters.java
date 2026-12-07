@@ -354,6 +354,14 @@ final class Filters {
         return value.length() <= maxLength ? value : value.substring(0, maxLength);
     }
 
+    private static void addLimited(Set<String> target, List<String> values, int maxEntries) {
+        if (target == null || values == null) return;
+        for (String value : values) {
+            if (target.size() >= maxEntries) return;
+            if (value != null && !value.isBlank()) target.add(value);
+        }
+    }
+
     private static List<String> safeStrings(List<String> values) {
         if (values == null || values.isEmpty()) return List.of();
         return values.stream().filter(v -> v != null && !v.isBlank()).toList();
@@ -396,7 +404,7 @@ final class Filters {
             case "offense" -> {
                 Set<String> offensiveWords = new LinkedHashSet<>();
                 List<String> selectedLanguages = y.contains("languages") ? y.getStringList("languages") : List.of("es", "en");
-                for (String language : safeStrings(selectedLanguages)) {
+                for (String language : safeStrings(selectedLanguages).stream().limit(20).toList()) {
                     String code = language.toLowerCase(Locale.ROOT);
                     if (!code.matches("[a-z]{2}")) {
                         plugin.getLogger().warning(file + " · código de idioma inválido: " + language);
@@ -421,9 +429,9 @@ final class Filters {
                         plugin.getLogger().warning(file + " · paquete de idioma vacío o inexistente '" + code + "'; se ignora.");
                         continue;
                     }
-                    offensiveWords.addAll(packWords);
+                    addLimited(offensiveWords, packWords, 500);
                 }
-                offensiveWords.addAll(safeStrings(y.getStringList("words")));
+                addLimited(offensiveWords, safeStrings(y.getStringList("words")), 500);
                 StringBuilder alt = new StringBuilder();
                 int processedWords = 0;
                 for (String w : offensiveWords) {
