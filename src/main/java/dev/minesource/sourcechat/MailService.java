@@ -46,13 +46,17 @@ import java.util.UUID;
 /**
  * SourceMail: persistent offline mailbox. All state transitions are serialized on the
  * server thread and committed by atomic file replacement before success is reported.
- * Messages are plain text; arbitrary item attachments are deliberately not accepted.
+ * Messages and optional item attachments are persisted with bounded, recoverable transactions.
  */
 final class MailService implements TabExecutor, Listener {
     private record Mail(UUID id, UUID senderId, String sender, UUID recipientId, String recipient,
-                        String subject, String body, long createdAt, boolean read) {
+                        String subject, String body, long createdAt, boolean read, boolean senderDeleted) {
         Mail withRead(boolean value) {
-            return new Mail(id, senderId, sender, recipientId, recipient, subject, body, createdAt, value);
+            return new Mail(id, senderId, sender, recipientId, recipient, subject, body, createdAt, value, senderDeleted);
+        }
+
+        Mail withSenderDeleted(boolean value) {
+            return new Mail(id, senderId, sender, recipientId, recipient, subject, body, createdAt, read, value);
         }
     }
 
@@ -114,7 +118,8 @@ final class MailService implements TabExecutor, Listener {
                     String body = bounded(String.valueOf(row.get("body")), 500);
                     long created = Math.max(0L, Long.parseLong(String.valueOf(row.get("created-at"))));
                     boolean read = Boolean.parseBoolean(String.valueOf(row.get("read")));
-                    messages.add(new Mail(id, from, sender, to, recipient, subject, body, created, read));
+                    boolean senderDeleted = Boolean.parseBoolean(String.valueOf(row.getOrDefault("sender-deleted", false)));
+                    messages.add(new Mail(id, from, sender, to, recipient, subject, body, created, read, senderDeleted));
                             Object attachment = row.get("attachment");
                     Object state = row.get("attachment-state");
                     String status = state instanceof String value ? value : "";
@@ -460,6 +465,7 @@ final class MailService implements TabExecutor, Listener {
             row.put("body", m.body());
             row.put("created-at", m.createdAt());
             row.put("read", m.read());
+            row.put("sender-deleted", m.senderDeleted());
             String attachment = attachments.get(m.id());
             if (attachment != null) row.put("attachment", attachment);
             String state = attachmentStates.get(m.id());
@@ -507,7 +513,7 @@ final class MailService implements TabExecutor, Listener {
         if (messages.stream().filter(m -> m.recipientId().equals(recipientId)).count() >= maxPerPlayer()
                 || messages.size() >= maxMessagesTotal()) return false;
         Mail mail = new Mail(UUID.randomUUID(), senderId, senderName, recipientId, recipientName,
-                safeSubject, safeBody, System.currentTimeMillis(), false);
+                safeSubject, safeBody, System.currentTimeMillis(), false, false);
         messages.add(mail);
         try {
             save();
@@ -558,7 +564,7 @@ final class MailService implements TabExecutor, Listener {
     }
 
     private List<Mail> outbox(UUID id) {
-        return messages.stream().filter(m -> m.senderId().equals(id))
+        return messages.stream().filter(m -> m.senderId().equals(id) && !m.senderDeleted())
                 .sorted(Comparator.comparingLong(Mail::createdAt).reversed()).toList();
     }
 
@@ -654,7 +660,7 @@ final class MailService implements TabExecutor, Listener {
             }
         }
         Mail mail = new Mail(UUID.randomUUID(), senderId, sender.getName(), target.id(), target.name(),
-                safeSubject, safeBody, System.currentTimeMillis(), false);
+                safeSubject, safeBody, System.currentTimeMillis(), false, false);
         if (originalItem != null) {
             attachments.put(mail.id(), Base64.getEncoder().encodeToString(originalItem.serializeAsBytes()));
             attachmentStates.put(mail.id(), "prepared");
@@ -809,6 +815,10 @@ final class MailService implements TabExecutor, Listener {
         return isRecipient;
     }
 
+    static boolean canDelete(boolean isRecipient, boolean isSender) {
+        return isRecipient || isSender;
+    }
+
     private int indexOf(UUID id) {
         for (int i = 0; i < messages.size(); i++) if (messages.get(i).id().equals(id)) return i;
         return -1;
@@ -824,9 +834,29 @@ final class MailService implements TabExecutor, Listener {
             tell(player, "mail-not-found"); return;
         }
         Mail mail = messages.get(index);
-        boolean recipientOwner = mail.recipientId().equals(plugin.profiles().id(player));
-        if (!canDelete(recipientOwner)) {
+        UUID viewerId = plugin.profiles().id(player);
+        boolean recipientOwner = mail.recipientId().equals(viewerId);
+        boolean senderOwner = mail.senderId().equals(viewerId);
+        if (!canDelete(recipientOwner, senderOwner)) {
             tell(player, "mail-delete-forbidden"); return;
+        }
+        if (senderOwner && !recipientOwner) {
+            if (mail.senderDeleted()) {
+                tell(player, "mail-not-found");
+                return;
+            }
+            Mail updated = mail.withSenderDeleted(true);
+            messages.set(index, updated);
+            try {
+                save();
+            } catch (IllegalStateException ex) {
+                messages.set(index, mail);
+                tell(player, "mail-delete-save-failed");
+                return;
+            }
+            tell(player, "mail-deleted");
+            openList(player, true, 0);
+            return;
         }
         if (attachments.containsKey(mail.id())) {
             tell(player, "mail-attachment-must-claim");
@@ -842,6 +872,21 @@ final class MailService implements TabExecutor, Listener {
         }
         tell(player, "mail-deleted");
         openList(player, mail.senderId().equals(plugin.profiles().id(player)), 0);
+    }
+
+    private void confirmDeleteSent(Player player, Mail mail) {
+        if (!mail.senderId().equals(plugin.profiles().id(player)) || mail.senderDeleted()) {
+            tell(player, "mail-not-found");
+            openList(player, true, 0);
+            return;
+        }
+        Gui confirmation = new Gui(player, label(player, "mail-delete-confirm-title"), 3, g -> {
+            g.set(11, Items.of(Material.LIME_DYE, label(player, "mail-delete-confirm"), List.of()),
+                    click -> delete(player, mail.id().toString()));
+            g.set(15, Items.of(Material.ARROW, label(player, "mail-delete-cancel"), List.of()),
+                    click -> showDetail(player, mail, true));
+        });
+        confirmation.open();
     }
 
     private boolean claimAttachment(Player player, Mail mail) {
@@ -914,6 +959,11 @@ final class MailService implements TabExecutor, Listener {
             } else if (!sent) {
                 g.set(16, Items.of(Material.BARRIER, label(player, "mail-delete-button"), List.of(label(player, "mail-delete-lore"))),
                         click -> delete(player, mail.id().toString()));
+            }
+            if (sent) {
+                g.set(16, Items.of(Material.BARRIER, label(player, "mail-delete-button"),
+                                List.of(label(player, "mail-delete-lore"))),
+                        click -> confirmDeleteSent(player, mail));
             }
             g.set(22, Items.of(Material.ARROW, label(player, "mail-back-button"), List.of()),
                     click -> openList(player, sent, 0));
