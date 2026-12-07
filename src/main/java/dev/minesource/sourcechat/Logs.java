@@ -38,7 +38,7 @@ final class Logs implements Listener {
     private static final PlainTextComponentSerializer PLAIN = PlainTextComponentSerializer.plainText();
     private static final Set<String> KINDS = Set.of("chat", "commands", "signs");
     private static final Set<String> SENSITIVE_COMMANDS = Set.of("login", "l", "register", "reg",
-            "changepassword", "passwd", "unregister", "2fa");
+            "changepassword", "passwd", "unregister", "2fa", "msg", "m", "w", "tell", "whisper", "reply", "r", "conv");
 
     private record Line(String kind, String date, String text) {
     }
@@ -118,17 +118,22 @@ final class Logs implements Listener {
         add("chat", p.getWorld().getName() + " | " + channel + " | " + p.getName() + " | " + text);
     }
 
+    static boolean isExcludedCommand(Set<String> excludedCommands, String message) {
+        if (message == null || message.isBlank()) return false;
+        String base = message.startsWith("/") ? message.substring(1) : message;
+        String first = base.split("\\s+", 2)[0].toLowerCase(Locale.ROOT);
+        int colon = first.indexOf(':');
+        String bare = colon >= 0 ? first.substring(colon + 1) : first;
+        return SENSITIVE_COMMANDS.contains(bare)
+                || (excludedCommands != null && (excludedCommands.contains(bare) || excludedCommands.contains(first)));
+    }
+
     // ------------------------------------------------------------ eventos
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onCommand(PlayerCommandPreprocessEvent e) {
         String msg = e.getMessage();
-        String base = msg.startsWith("/") ? msg.substring(1) : msg;
-        String first = base.split("\\s+", 2)[0].toLowerCase(Locale.ROOT);
-        int colon = first.indexOf(':');
-        String bare = colon >= 0 ? first.substring(colon + 1) : first;
-        // La misma lista excluye contraseñas tanto del archivo como de las alertas de Discord.
-        if (excluded.contains(bare) || excluded.contains(first)) return;
+        if (isExcludedCommand(excluded, msg)) return;
         Player p = e.getPlayer();
         Discord dc = plugin.discord();
         if (dc != null) dc.event("commands", p.getName() + " ejecutó: "
