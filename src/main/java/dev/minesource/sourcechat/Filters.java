@@ -982,15 +982,13 @@ final class Filters {
         List<String> commands = List.of();
         boolean alert = true;
 
-        CommandGroup selected = commandGroups.get("default");
+        Set<String> grantedGroupPermissions = new HashSet<>();
         for (CommandGroup candidate : commandGroups.values()) {
-            if (candidate.id().equals("default") || candidate.permission().isBlank()
-                    || !player.hasPermission(candidate.permission())) continue;
-            if (selected == null || candidate.priority() > selected.priority()
-                    || (candidate.priority() == selected.priority() && candidate.id().compareTo(selected.id()) < 0)) {
-                selected = candidate;
+            if (!candidate.permission().isBlank() && player.hasPermission(candidate.permission())) {
+                grantedGroupPermissions.add(candidate.permission());
             }
         }
+        CommandGroup selected = selectCommandGroup(commandGroups, grantedGroupPermissions);
 
         List<CommandGroup> chain = commandGroupChain(commandGroups, selected == null ? null : selected.id());
         if (chain == null) {
@@ -1018,6 +1016,19 @@ final class Filters {
         }
         return new CommandPolicy(mode, Set.copyOf(blocked), Set.copyOf(allowed), Set.copyOf(hidden),
                 hide, message, pointsValue, commands, alert);
+    }
+
+    static CommandGroup selectCommandGroup(Map<String, CommandGroup> groups, Set<String> grantedPermissions) {
+        CommandGroup selected = null;
+        for (CommandGroup candidate : groups.values()) {
+            if (candidate.id().equals("default") || candidate.permission().isBlank()
+                    || grantedPermissions == null || !grantedPermissions.contains(candidate.permission())) continue;
+            if (selected == null || candidate.priority() > selected.priority()
+                    || (candidate.priority() == selected.priority() && candidate.id().compareTo(selected.id()) < 0)) {
+                selected = candidate;
+            }
+        }
+        return selected != null ? selected : groups.get("default");
     }
 
     static List<CommandGroup> commandGroupChain(Map<String, CommandGroup> groups, String selectedId) {
