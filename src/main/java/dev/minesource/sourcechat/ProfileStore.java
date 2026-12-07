@@ -245,9 +245,24 @@ final class ProfileStore {
         }
     }
 
+    /** Removes transient default profiles so churn from new players cannot grow memory forever. */
+    static int pruneDefaultProfiles(Map<UUID, Profile> profiles) {
+        if (profiles == null || profiles.isEmpty()) return 0;
+        java.util.concurrent.atomic.AtomicInteger removed = new java.util.concurrent.atomic.AtomicInteger();
+        profiles.entrySet().removeIf(entry -> {
+            Profile profile = entry.getValue();
+            boolean unused = profile != null && profile.isDefault()
+                    && profile.conv == null && profile.testing.isEmpty();
+            if (unused) removed.incrementAndGet();
+            return unused;
+        });
+        return removed.get();
+    }
+
     /** Serializa en el hilo principal y escribe en un hilo asíncrono. */
     void flush() {
         if (loadFailed) return;
+        pruneDefaultProfiles(map);
         if (dirty.compareAndSet(true, false)) {
             long version = revision.get();
             String data = serialize();

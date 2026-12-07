@@ -32,12 +32,16 @@ final class ModLog {
         this.file = new File(dir, "actions.log");
     }
 
+    static int boundedMemory(int configured) {
+        return Math.max(50, Math.min(5000, configured));
+    }
+
     /** Registra una acción. Seguro desde cualquier hilo. */
     void record(String actor, String action, String target, String detail) {
         Entry e = new Entry(System.currentTimeMillis(), clean(actor), clean(action), clean(target), clean(detail));
         synchronized (ring) {
             ring.addLast(e);
-            int max = Math.max(50, plugin.getConfig().getInt("moderation.log-memory", 300));
+            int max = boundedMemory(plugin.getConfig().getInt("moderation.log-memory", 300));
             while (ring.size() > max) ring.removeFirst();
         }
         if (plugin.discord() != null && java.util.Set.of("channel-mute", "channel-unmute", "delete-message", "lockchat-on", "lockchat-off",

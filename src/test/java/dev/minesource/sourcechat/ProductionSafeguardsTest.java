@@ -9,6 +9,33 @@ import static org.junit.jupiter.api.Assertions.*;
 class ProductionSafeguardsTest {
 
     @Test
+    void moderationLogMemoryLimitIsBounded() {
+        assertEquals(50, ModLog.boundedMemory(0));
+        assertEquals(300, ModLog.boundedMemory(300));
+        assertEquals(5000, ModLog.boundedMemory(Integer.MAX_VALUE));
+    }
+
+    @Test
+    void profileStorePrunesOnlyTransientDefaultProfiles() {
+        java.util.UUID emptyId = java.util.UUID.randomUUID();
+        java.util.UUID conversationId = java.util.UUID.randomUUID();
+        java.util.UUID savedId = java.util.UUID.randomUUID();
+        java.util.Map<java.util.UUID, Profile> profiles = new java.util.HashMap<>();
+        profiles.put(emptyId, new Profile());
+        Profile conversation = new Profile();
+        conversation.conv = java.util.UUID.randomUUID();
+        profiles.put(conversationId, conversation);
+        Profile saved = new Profile();
+        saved.nick = "Persisted";
+        profiles.put(savedId, saved);
+
+        assertEquals(1, ProfileStore.pruneDefaultProfiles(profiles));
+        assertFalse(profiles.containsKey(emptyId));
+        assertTrue(profiles.containsKey(conversationId));
+        assertTrue(profiles.containsKey(savedId));
+    }
+
+    @Test
     void legacyChatRegexMatchingUsesSharedBudgetAndFailsClosed() {
         java.util.regex.Pattern safe = java.util.regex.Pattern.compile("https?://\\S+");
         assertEquals(java.util.List.of("https://example.org"),
