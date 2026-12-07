@@ -48,6 +48,14 @@ class ProductionSafeguardsTest {
     }
 
     @Test
+    void invalidLinkAndUnicodeRegexUseSafeDefaultPatterns() {
+        assertTrue(Settings.linkPatternOrFallback(null).matcher("example.com").find());
+        assertTrue(Settings.linkPatternOrFallback(null).matcher("https://example.org").find());
+        assertTrue(Settings.unicodePatternOrFallback(null).matcher("A").matches());
+        assertFalse(Settings.unicodePatternOrFallback(null).matcher("💥").matches());
+    }
+
+    @Test
     void legacyChatRegexMatchingUsesSharedBudgetAndFailsClosed() {
         java.util.regex.Pattern safe = java.util.regex.Pattern.compile("https?://\\S+");
         assertEquals(java.util.List.of("https://example.org"),
