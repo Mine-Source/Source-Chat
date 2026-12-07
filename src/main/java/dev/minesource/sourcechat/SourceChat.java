@@ -45,6 +45,7 @@ public final class SourceChat extends JavaPlugin {
     private ModLog modLog;
     private Commands commands;
     private MailService mail;
+    private SourceMailAPI mailApi;
     private Logs logs;
     private Deaths deaths;
     private Extras extras;
@@ -78,6 +79,7 @@ public final class SourceChat extends JavaPlugin {
         chatLog = new ChatLog(this);
         modLog = new ModLog(this);
         mail = new MailService(this);
+        mailApi = new SourceMailAPI(mail);
 
         papi = getServer().getPluginManager().isPluginEnabled("PlaceholderAPI");
         if (papi) {
@@ -159,6 +161,9 @@ public final class SourceChat extends JavaPlugin {
     public ModLog modlog() { return modLog; }
 
     MailService mail() { return mail; }
+
+    /** Public API for other plugins that integrate with SourceMail. */
+    public SourceMailAPI mailApi() { return mailApi; }
 
     Commands commands() { return commands; }
 
