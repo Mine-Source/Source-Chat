@@ -52,6 +52,7 @@
 - [ ] Confirmar que el preview del yunque no genera alertas repetidas.
 - [ ] Probar permisos de visualización y bypass de privacidad.
 - [ ] Confirmar que comandos de autenticación no aparecen en CommandSpy.
+- [ ] Confirmar que mensajes privados no aparecen en archivos commands-*.log ni en los registros de comandos enviados a Discord, incluso con logs.commands y discord.command-logs.enabled activos.
 - [ ] Confirmar que /msg, /reply, /conv y sus alias no aparecen en CommandSpy; los mensajes privados solo se auditan mediante SocialSpy explícito.
 - [ ] Probar desconexión/reconexión de staff y limpieza de sus estados.
 
