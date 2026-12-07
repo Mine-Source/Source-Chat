@@ -1462,7 +1462,7 @@ final class Filters {
                     if (snapshot == null) continue;
                     double savedPoints = snapshot.getDouble("value", Double.NaN);
                     long savedAt = snapshot.getLong("time", 0L);
-                    if (!Double.isFinite(savedPoints) || savedPoints < 0.0 || savedAt <= 0L) continue;
+                    if (!Double.isFinite(savedPoints) || savedPoints < 0.0 || savedPoints > 1_000_000.0 || savedAt <= 0L) continue;
                     snapshotIds.add(id);
                     double restored = restorePointSnapshot(savedPoints, savedAt, now, decay);
                     if (restored <= 0.01) {
@@ -1507,7 +1507,7 @@ final class Filters {
         if (!Double.isFinite(savedPoints) || savedPoints < 0.0 || savedAt <= 0L
                 || !Double.isFinite(decayPerMinute) || decayPerMinute < 0.0) return 0.0;
         long elapsed = Math.max(0L, now - Math.min(savedAt, now));
-        return Math.max(0.0, savedPoints - elapsed / 60_000.0 * decayPerMinute);
+        return Math.min(1_000_000.0, Math.max(0.0, savedPoints - elapsed / 60_000.0 * decayPerMinute));
     }
 
     static double rebuildPoints(List<Long> eventTimes, List<Double> additions, long now, double decayPerMinute) {
