@@ -806,7 +806,7 @@ final class Filters {
                     rt.recent.addLast(new Sent(now, norm));
                     while (rt.recent.size() > simKeep) rt.recent.pollFirst();
                     rt.sequence.addLast(new Sequence(now, norm));
-                    while (rt.sequence.size() > 8) rt.sequence.pollFirst();
+                    while (rt.sequence.size() > 12) rt.sequence.pollFirst();
                 }
             }
         }
