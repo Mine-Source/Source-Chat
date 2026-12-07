@@ -300,6 +300,7 @@ public final class SourceChat extends JavaPlugin {
     void reloadAll() {
         reloadConfig();
         settings.reload();
+        if (mail != null) mail.reloadStorage();
         lang.load();
         sounds.load();
         menuFile.load();
