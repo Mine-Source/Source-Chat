@@ -186,6 +186,7 @@ final class MailService implements TabExecutor, Listener {
         if (!storageHealthy) return;
         Player player = event.getPlayer();
         recoverPendingTransactions(player);
+        if (!enabled()) return;
         long unreadCount = unread(plugin.profiles().id(player));
         if (unreadCount > 0) tell(player, "mail-unread-on-join", Placeholder.unparsed("count", String.valueOf(unreadCount)));
     }
@@ -413,7 +414,7 @@ final class MailService implements TabExecutor, Listener {
 
     boolean sendAttachmentFromApi(Player sender, String recipientName, String subject, String body, ItemStack item) {
         if (!org.bukkit.Bukkit.isPrimaryThread()) throw new IllegalStateException("SourceMail API must be called on the server thread");
-        if (sender == null || item == null || item.getType().isAir()) return false;
+        if (!enabled() || !storageHealthy || sender == null || item == null || item.getType().isAir()) return false;
         UUID senderId = plugin.profiles().id(sender);
         long before = messages.stream().filter(m -> m.senderId().equals(senderId)).count();
         send(sender, recipientName, subject, body, item);
@@ -588,7 +589,7 @@ final class MailService implements TabExecutor, Listener {
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        if (!plugin.getConfig().getBoolean("mail.enabled", true)) {
+        if (!enabled()) {
             tell(sender, "mail-disabled");
             return true;
         }
