@@ -91,7 +91,7 @@
 - [ ] Verificar SourceMailReceivedEvent solo después de persistencia satisfactoria.
 - [ ] Confirmar que `/mail`, `/correo` y `/mailbox` no filtran asunto/cuerpo a CommandSpy, archivos de comandos ni Discord.
 - [ ] Probar módulo SourceMail desde `/sourcechat` → administración → módulos; al desactivarlo no debe aceptar comandos ni llamadas API.
-- [ ] Simular apagado/crash tras cada estado de escrow: `prepared`, `marked`, `claim-prepared`, `claim-added` y `claimed`; verificar que el objeto se restaura o entrega exactamente una vez y que el marcador PDC se limpia.
+- [ ] Simular `/sourcechat reload` y apagado/crash tras cada estado de escrow: `prepared`, `marked`, `claim-prepared`, `claim-added` y `claimed`; verificar que el objeto se restaura o entrega exactamente una vez y que el marcador PDC se limpia.
 
 ## 7. Rendimiento y aceptación
 
