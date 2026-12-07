@@ -541,6 +541,20 @@ final class MailService implements TabExecutor, Listener {
                 }
                 return send(player, args[1], joined.substring(0, sep).trim(), joined.substring(sep + 1).trim());
             }
+            case "attach" -> {
+                if (args.length < 4) {
+                    player.sendMessage(Component.text("§eUso: /mail attach <jugador> <asunto> | <mensaje> (adjunta el objeto de tu mano)"));
+                    return true;
+                }
+                String joined = String.join(" ", java.util.Arrays.copyOfRange(args, 2, args.length));
+                int sep = joined.indexOf('|');
+                if (sep < 1 || sep == joined.length() - 1) {
+                    player.sendMessage(Component.text("§eSepara el asunto y el mensaje con |."));
+                    return true;
+                }
+                return send(player, args[1], joined.substring(0, sep).trim(), joined.substring(sep + 1).trim(),
+                        player.getInventory().getItemInMainHand().clone());
+            }
             case "read" -> {
                 if (args.length < 2) player.sendMessage(Component.text("§eUso: /mail read <id>"));
                 else read(player, args[1]);
@@ -549,7 +563,7 @@ final class MailService implements TabExecutor, Listener {
                 if (args.length < 2) player.sendMessage(Component.text("§eUso: /mail delete <id>"));
                 else delete(player, args[1]);
             }
-            case "help" -> player.sendMessage(Component.text("§e/mail inbox · /mail outbox · /mail send <jugador> <asunto> | <mensaje> · /mail read <id> · /mail delete <id>"));
+            case "help" -> player.sendMessage(Component.text("§e/mail inbox · /mail outbox · /mail send|attach <jugador> <asunto> | <mensaje> · /mail read <id> · /mail delete <id>"));
             default -> player.sendMessage(Component.text("§eUsa /mail help."));
         }
         return true;
@@ -650,13 +664,14 @@ final class MailService implements TabExecutor, Listener {
             tell(player, "mail-save-failed");
             return;
         }
-        java.util.Map<Integer, ItemStack> leftovers = player.getInventory().addItem(tagged);
-        if (!leftovers.isEmpty()) {
+        int freeSlot = player.getInventory().firstEmpty();
+        if (freeSlot < 0) {
             attachmentStates.put(mail.id(), "committed");
             try { save(); } catch (IllegalStateException ignored) { }
             tell(player, "mail-attachment-inventory-full");
             return;
         }
+        player.getInventory().setItem(freeSlot, tagged);
         player.saveData();
         attachmentStates.put(mail.id(), "claim-added");
         try {
@@ -725,7 +740,7 @@ final class MailService implements TabExecutor, Listener {
 
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
-        if (args.length == 1) return List.of("inbox", "outbox", "send", "read", "delete", "help").stream()
+        if (args.length == 1) return List.of("inbox", "outbox", "send", "attach", "read", "delete", "help").stream()
                 .filter(s -> s.startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
         if (args.length == 2 && args[0].equalsIgnoreCase("send")) {
             return org.bukkit.Bukkit.getOnlinePlayers().stream().map(Player::getName)
