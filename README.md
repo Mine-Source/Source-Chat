@@ -52,7 +52,7 @@ Los cosméticos y la economía no se gestionan como sistemas propios de SourceCh
 
 ## Instalación rápida
 
-1. Para preproducción, descarga el artefacto de una ejecución exitosa de [GitHub Actions](https://github.com/Mine-Source/Source-Chat/actions/workflows/build.yml); para una versión estable, usa [Releases](https://github.com/Mine-Source/Source-Chat/releases).
+1. Para preproducción individual, descarga el artefacto de una ejecución exitosa de [GitHub Actions](https://github.com/Mine-Source/Source-Chat/actions/workflows/build.yml). Para instalar el ecosistema coordinado, descarga `Source-Ecosystem-Preproduction-1.1.0-rc.1_4.2.0-rc.1` desde una ejecución exitosa de [Source ecosystem integration](https://github.com/Mine-Source/Source-Admin/actions/workflows/ecosystem-integration.yml); incluye ambos JAR, SHA-256, manifiesto y checklists. Para una versión estable, usa [Releases](https://github.com/Mine-Source/Source-Chat/releases).
 2. Comprueba que el servidor utiliza Paper 1.21.11 y Java 21. Para compilar desde código fuente necesitas JDK 21 o superior y Maven 3.9.6 o superior.
 3. Descarga el artefacto `SourceChat` de una ejecución exitosa del workflow de preproducción y copia el JAR en `plugins/`.
 4. Inicia el servidor y espera a que SourceChat genere `plugins/SourceChat/`.
