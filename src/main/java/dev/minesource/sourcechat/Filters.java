@@ -67,7 +67,7 @@ final class Filters {
                String action, double points) {
     }
 
-    private record Threshold(double points, List<String> actions) {
+    record Threshold(double points, List<String> actions) {
     }
 
     record CommandGroup(String id, String permission, int priority, String inherits, String mode,
@@ -1425,6 +1425,15 @@ final class Filters {
         return Math.max(0.0, points - elapsed / 60_000.0 * decayPerMinute);
     }
 
+    static int thresholdLevel(double points, List<Threshold> thresholds) {
+        if (!Double.isFinite(points) || points <= 0.0 || thresholds == null) return 0;
+        int level = 0;
+        for (int i = 0; i < thresholds.size(); i++) {
+            if (points >= thresholds.get(i).points()) level = i + 1;
+        }
+        return level;
+    }
+
     /** Suma puntos y devuelve las acciones del umbral recién alcanzado (o null). */
     private List<String> addPoints(UUID id, double add) {
         AtomicReference<List<String>> actions = new AtomicReference<>();
@@ -1432,13 +1441,12 @@ final class Filters {
             PState state = existing == null ? new PState() : existing;
             synchronized (state) {
                 long now = System.currentTimeMillis();
-                state.points = current(state, now) + add;
+                double previousPoints = current(state, now);
+                int previousLevel = thresholdLevel(previousPoints, thresholds);
+                state.points = previousPoints + add;
                 state.last = now;
-                int level = 0;
-                for (int i = 0; i < thresholds.size(); i++) {
-                    if (state.points >= thresholds.get(i).points()) level = i + 1;
-                }
-                if (level > state.level) actions.set(thresholds.get(level - 1).actions());
+                int level = thresholdLevel(state.points, thresholds);
+                if (level > previousLevel) actions.set(thresholds.get(level - 1).actions());
                 state.level = level;
             }
             return state;
