@@ -51,6 +51,12 @@ Antes de permitir que entren jugadores:
 
 La configuración de demostración incluye textos, direcciones y datos ficticios. **No abras el servidor al público con los ejemplos sin personalizar.**
 
+## 4.5 Funciones administrativas transferidas a SourceAdmin
+
+Desde SourceChat 4.2.0, las funciones administrativas globales pertenecen a SourceAdmin. Si necesitas `/helpop`, `/staffchat`, `/mute` o `/unmute`, instala también SourceAdmin 1.1.0-rc.1. SourceChat conserva `/chatmute` y `/chatunmute` para silencios locales del chat.
+
+El mute global de SourceAdmin también bloquea los mensajes privados, conversaciones, correo y anuncios públicos de SourceChat. Los antiguos canales `admin` y `staff` se ignoran, pero sus archivos no se borran. Antes de actualizar, sigue la [guía de migración](MIGRACION-SOURCEADMIN.md).
+
 ## 5. Integraciones opcionales
 
 ### LuckPerms
