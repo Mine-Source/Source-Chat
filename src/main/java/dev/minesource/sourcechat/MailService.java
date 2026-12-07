@@ -386,7 +386,7 @@ final class MailService implements TabExecutor, Listener {
         Long last = lastSend.get(senderId);
         if (last != null && now - last < cooldown) return false;
         Profile recipientProfile = plugin.profiles().get(recipientId);
-        if (recipientProfile.ignored.contains(senderId) || !recipientProfile.messages) return false;
+        if (!canReceive(recipientProfile.messages, recipientProfile.ignored.contains(senderId), false)) return false;
         String safeSubject = bounded(subject, 64);
         String safeBody = bounded(body, maxBody());
         if (safeSubject.isBlank() || safeBody.isBlank() || body == null || body.length() > maxBody()) return false;
@@ -467,9 +467,8 @@ final class MailService implements TabExecutor, Listener {
             return true;
         }
         Profile recipientProfile = plugin.profiles().get(target.id());
-        if (!recipientProfile.messages
-                || (recipientProfile.ignored.contains(plugin.profiles().id(sender))
-                && !sender.hasPermission("sourcechat.mail.bypass-ignore"))) {
+        if (!canReceive(recipientProfile.messages, recipientProfile.ignored.contains(plugin.profiles().id(sender)),
+                sender.hasPermission("sourcechat.mail.bypass-ignore"))) {
             tell(sender, "mail-target-rejects");
             return true;
         }
@@ -684,6 +683,10 @@ final class MailService implements TabExecutor, Listener {
             messages.set(index, old);
             player.sendMessage(Component.text("§cNo se pudo actualizar el estado del correo."));
         }
+    }
+
+    static boolean canReceive(boolean messagesEnabled, boolean ignoresSender, boolean bypassIgnore) {
+        return messagesEnabled && (!ignoresSender || bypassIgnore);
     }
 
     static boolean canDelete(boolean isRecipient) {
