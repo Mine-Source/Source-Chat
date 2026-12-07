@@ -28,7 +28,7 @@ final class Menus {
     static final Set<String> CHALLENGES_IDS = Set.of("daily", "weekly", "info", "back");
     private static final Set<String> ADMIN_IDS = Set.of("module-namesync", "module-games",
             "module-announcements", "module-discord", "module-tokens", "module-mentions", "module-joinquit", "module-filters", "module-mail",
-            "lock", "slow", "clear", "spy", "gamestart", "gamestop", "broadcast", "reload", "back", "close");
+            "filter-gui", "lock", "slow", "clear", "spy", "gamestart", "gamestop", "broadcast", "reload", "back", "close");
     private static final int[] LANG_SLOTS = {10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25};
 
     private static final String[] MODULES = {"namesync", "games", "announcements", "discord", "tokens", "mentions", "joinquit", "filters", "mail"};
@@ -457,6 +457,10 @@ final class Menus {
                 }, Placeholder.parsed("state", st().raw(p, on ? "menu-on" : "menu-off")));
             }
 
+            put(g, p, "admin", "filter-gui", 23, btn(p, Material.HOPPER, "menu-admin-filter-gui"), c -> {
+                if (plugin.filters() == null) disabled(p);
+                else plugin.filters().openAdminGui(p);
+            });
             put(g, p, "admin", "lock", 28, btn(p, Material.IRON_DOOR, "menu-admin-lock").glow(state.locked), c -> {
                 state.locked = !state.locked;
                 Bukkit.broadcast(st().msg(state.locked ? "lock-on" : "lock-off", Placeholder.unparsed("player", p.getName())));
