@@ -61,8 +61,8 @@ items:
   section-info:
     slot: 4
     material: KNOWLEDGE_BOOK
-    name: "<gradient:#8B5CF6:#22D3EE><bold>INFORMACIÓN DEL SERVIDOR</bold></gradient>"
-    lore: ["<gray>Enlaces y datos de la comunidad", "<dark_gray>Personaliza los ejemplos antes de publicar"]
+    name: "lang:menu-info-section-title"
+    lore: "lang:menu-info-section-lore"
   discord:
     slot: 11
     material: PAPER
