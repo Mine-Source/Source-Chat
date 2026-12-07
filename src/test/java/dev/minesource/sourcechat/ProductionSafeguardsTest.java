@@ -128,4 +128,10 @@ class ProductionSafeguardsTest {
         assertTrue(ChatLog.canAccess(true, true));
     }
 
+    @Test
+    void deletingRestrictedMessagesDoesNotLeakTheirTextIntoActionLogs() {
+        assertEquals("public text", ChatLog.auditText(false, "public text"));
+        assertEquals("[contenido omitido: canal restringido]", ChatLog.auditText(true, "private text"));
+    }
+
 }
