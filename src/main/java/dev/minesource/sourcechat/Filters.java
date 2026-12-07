@@ -971,6 +971,15 @@ final class Filters {
         return b.contains("${") || b.contains("%24%7b") || b.contains("jndi:");
     }
 
+    void filterCommandTree(Player player, java.util.Collection<String> commands) {
+        if (player == null || commands == null || commands.isEmpty()) return;
+        CommandPolicy policy = commandPolicy(player);
+        commands.removeIf(command -> {
+            String root = commandRoot(command);
+            return shouldHideTab(policy.hideBlocked(), commandDenied(policy, root), policy.hidden(), root);
+        });
+    }
+
     boolean hideTabCommandName(Player player, String buffer) {
         String bare = commandRoot(buffer);
         CommandPolicy policy = commandPolicy(player);
