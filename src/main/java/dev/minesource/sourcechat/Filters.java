@@ -983,9 +983,9 @@ final class Filters {
                         Act.BLOCK, "", policy.points(), policy.message(), policy.alert(), policy.commands(),
                         Set.of(), "", List.of(), false);
                 hit(p, r, "/" + bare, "block", false, null);
-                commandFeedback(p, policy);
+                commandFeedback(p, policy, bare);
                 return policy.message().isBlank() ? plugin.settings().msg(p, "filter-cmd-blocked")
-                        : Text.MM.deserialize(policy.message());
+                        : Text.MM.deserialize(policy.message(), Placeholder.unparsed("player", p.getName()), Placeholder.unparsed("command", bare));
             }
             if (!p.hasPermission("sourcechat.bypass.filter")) {
                 Verdict v = evaluate(p, message, List.of("security"), false, null);
@@ -1046,7 +1046,7 @@ final class Filters {
         }
     }
 
-    private void commandFeedback(Player player, CommandPolicy policy) {
+    private void commandFeedback(Player player, CommandPolicy policy, String command) {
         try {
             if (policy.sound() != null) {
                 player.playSound(net.kyori.adventure.sound.Sound.sound(policy.sound(),
@@ -1054,9 +1054,9 @@ final class Filters {
             }
             if (!policy.title().isBlank() || !policy.subtitle().isBlank()) {
                 Component title = policy.title().isBlank() ? Component.empty()
-                        : Text.MM.deserialize(policy.title(), Placeholder.unparsed("player", player.getName()));
+                        : Text.MM.deserialize(policy.title(), Placeholder.unparsed("player", player.getName()), Placeholder.unparsed("command", command));
                 Component subtitle = policy.subtitle().isBlank() ? Component.empty()
-                        : Text.MM.deserialize(policy.subtitle(), Placeholder.unparsed("player", player.getName()));
+                        : Text.MM.deserialize(policy.subtitle(), Placeholder.unparsed("player", player.getName()), Placeholder.unparsed("command", command));
                 player.showTitle(Title.title(title, subtitle));
             }
         } catch (RuntimeException ex) {
