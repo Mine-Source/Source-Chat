@@ -466,13 +466,10 @@ final class MailService implements TabExecutor, Listener {
             sender.sendMessage(plugin.settings().muted(sender, plugin.profiles().of(sender)));
             return true;
         }
-        if (plugin.profiles().of(sender).ignored.contains(target.id())) {
-            tell(sender, "mail-you-ignore-target");
-            return true;
-        }
         Profile recipientProfile = plugin.profiles().get(target.id());
-        if ((recipientProfile.ignored.contains(plugin.profiles().id(sender)) || !recipientProfile.messages)
-                && !sender.hasPermission("sourcechat.mail.bypass-ignore")) {
+        if (!recipientProfile.messages
+                || (recipientProfile.ignored.contains(plugin.profiles().id(sender))
+                && !sender.hasPermission("sourcechat.mail.bypass-ignore"))) {
             tell(sender, "mail-target-rejects");
             return true;
         }
