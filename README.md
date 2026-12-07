@@ -66,7 +66,7 @@ Un **plugin** es un programa que se añade a tu servidor de Minecraft para darle
 | **Idiomas** | Español e inglés incluidos; cada jugador elige el suyo. |
 | **Menús** | Todo se puede manejar con menús, y **todos los menús los puedes rediseñar** desde archivos. |
 
-**No necesita otros plugins.** Si instalas **PlaceholderAPI** (para variables) o **Vault** (para economía compartida con otros plugins), Source Chat los aprovecha, pero son opcionales.
+**No necesita otros plugins para el chat.** PlaceholderAPI (variables) y Vault (puente a la economía externa de tu servidor, por ejemplo SourceEconomy) son opcionales. SourceChat no mantiene una cartera ni crea una economía interna.
 
 **Idea clave de diseño:** *todo* se configura con archivos de texto. Nunca hace falta tocar código. Si algo está mal escrito, el plugin **no se rompe**: avisa en la consola y usa el valor de fábrica.
 
@@ -1089,7 +1089,7 @@ rewards:
 ```
 **Fórmula:** monedas finales = `coins` × multiplicador de dificultad × bonus de racha × booster × `reward-multiplier` del juego.
 
-- Las recompensas de ChatGames, PartyGames y desafíos se entregan mediante `rewards.payout-command` (no dependen de Vault). `/pay` y el saldo de `/coins` usan `economy.provider`: Vault si está disponible o la economía interna de SourceChat.
+- Las recompensas de ChatGames, PartyGames y desafíos se entregan mediante `rewards.payout-command` (puedes conectarlas a SourceEconomy). Los comandos `/pay`, `/coins` y la administración de saldos son solo un puente Vault; si no hay proveedor Vault, fallan de forma segura. SourceChat no guarda saldos propios.
 - **Racha:** ganar varios juegos seguidos aumenta la recompensa (`streak.bonus-per-win`: +10 % por victoria seguida; tope `max-bonus`; si pasan `window-minutes` sin ganar, vuelve a 1).
 - **Desafíos diarios y semanales:** se consultan desde Games Hub → Desafíos. La GUI muestra progreso, barra visual, monedas, puntos, estado y cuenta atrás del reinicio. Al completar el objetivo se cobra automáticamente; si el comando de economía no se acepta, el jugador puede reintentar desde el menú. El diario se reinicia cada día y el semanal cada lunes (zona horaria del servidor). Valores de fábrica: 3 victorias → 100 monedas + 5 puntos al día; 15 victorias → 600 monedas + 25 puntos por semana. Se configuran en `chatgames/games.yml` → `challenges`.
 - **Booster:** `/chatgame booster <jugador|all> <multiplicador 1-10> <duración>` (ej. `2 1h`).
@@ -1248,7 +1248,7 @@ Permisos: `sourcechat.nick` (todos), `sourcechat.nick.others`, `sourcechat.nick.
 | `/pay <jugador> <cantidad>` | Enviar monedas |
 | `/sourcechat coins <give\|take\|set\|balance> <jugador> [cantidad]` | Administrar (admin) |
 
-`economy.provider`: `auto` (usa **Vault** si existe; si no, monedas internas), `internal` o `vault`. `economy.symbol` es el símbolo que se muestra (`⛁`).
+`economy.provider`: `auto` (usa Vault si existe), `vault` (exige Vault) o `disabled` (desactiva el puente). No existe modo `internal`: SourceChat nunca crea ni mantiene saldos. `economy.symbol` es el símbolo visual (`⛁`).
 
 ---
 
