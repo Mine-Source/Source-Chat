@@ -76,7 +76,7 @@ final class Eco {
             try {
                 return Math.max(0L, ((Number) balance.invoke(vault, p)).longValue());
             } catch (Throwable ex) {
-                plugin.getLogger().warning("Vault falló al consultar el saldo; no se mezclará con la moneda interna: " + ex.getMessage());
+                plugin.getLogger().warning("Vault falló al consultar el saldo: " + ex.getMessage());
                 return 0L;
             }
         }
@@ -92,7 +92,7 @@ final class Eco {
                 Object res = withdraw.invoke(vault, p, (double) amount);
                 return (Boolean) res.getClass().getMethod("transactionSuccess").invoke(res);
             } catch (Throwable ex) {
-                plugin.getLogger().warning("Vault falló al cobrar; operación cancelada sin usar la moneda interna: " + ex.getMessage());
+                plugin.getLogger().warning("Vault falló al cobrar; operación cancelada: " + ex.getMessage());
                 return false;
             }
         }
@@ -115,7 +115,7 @@ final class Eco {
         return false;
     }
 
-    /** Fija el saldo de la economía activa (admin), sin escribir en la moneda interna si Vault está activo. */
+    /** Fija el saldo de la economía activa (admin), sin mantener saldos locales. */
     boolean set(OfflinePlayer p, long amount) {
         long target = Math.max(0L, amount);
         if (vault()) {
