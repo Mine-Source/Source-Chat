@@ -15,6 +15,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -32,6 +33,7 @@ final class Discord {
     private final BlockingQueue<String> queue = new LinkedBlockingQueue<>(300);
     private final BlockingQueue<String> embeds = new LinkedBlockingQueue<>(60);
     private final AtomicBoolean busy = new AtomicBoolean();
+    private volatile long retryAfterNanos;
     private BukkitTask task;
     private URI uri;
     private String username = "Source Chat";
@@ -188,18 +190,24 @@ final class Discord {
     }
 
     private void drain() {
-        if (!busy.compareAndSet(false, true)) return;
+        if (System.nanoTime() < retryAfterNanos || !busy.compareAndSet(false, true)) return;
         try {
             List<String> batch = new ArrayList<>();
             queue.drainTo(batch, 15);
             if (!batch.isEmpty()) {
                 String content = String.join("\n", batch);
-                post(base() + ",\"content\":" + quote(cut(content, 1900)) + ",\"allowed_mentions\":{\"parse\":[]}}");
+                if (!post(base() + ",\"content\":" + quote(cut(content, 1900)) + ",\"allowed_mentions\":{\"parse\":[]}}")) {
+                    requeue(batch);
+                    return;
+                }
             }
             for (int i = 0; i < 3; i++) {
                 String e = embeds.poll();
                 if (e == null) break;
-                post(base() + ",\"embeds\":[" + e + "],\"allowed_mentions\":{\"parse\":[]}}");
+                if (!post(base() + ",\"embeds\":[" + e + "],\"allowed_mentions\":{\"parse\":[]}}")) {
+                    if (!embeds.offer(e)) plugin.getLogger().warning("Se descartó una alerta de Discord porque la cola de reintento está llena.");
+                    break;
+                }
             }
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
@@ -208,18 +216,47 @@ final class Discord {
         }
     }
 
-    private void post(String json) throws InterruptedException {
+    private void requeue(List<String> batch) {
+        int dropped = 0;
+        for (String message : batch) if (!queue.offer(message)) dropped++;
+        if (dropped > 0) plugin.getLogger().warning("Discord: se descartaron " + dropped + " mensajes al reintentar; la cola está llena.");
+    }
+
+    private boolean post(String json) throws InterruptedException {
         try {
             HttpRequest req = HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(8))
                     .header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString(json)).build();
             HttpResponse<Void> res = http.send(req, HttpResponse.BodyHandlers.discarding());
-            if (res.statusCode() >= 300 && res.statusCode() != 429) {
-                plugin.getLogger().warning("Discord respondió HTTP " + res.statusCode());
+            int status = res.statusCode();
+            if (status == 429) {
+                retryAfterNanos = System.nanoTime() + retryDelayNanos(res.headers().firstValue("Retry-After").orElse(null));
+                return false;
             }
+            if (status >= 500) {
+                retryAfterNanos = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
+                plugin.getLogger().warning("Discord respondió HTTP " + status + "; se reintentará.");
+                return false;
+            }
+            if (status >= 300) plugin.getLogger().warning("Discord respondió HTTP " + status);
+            return true;
         } catch (IOException ex) {
+            retryAfterNanos = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
             // sin URL ni detalles: el mensaje de la excepción podría contener el webhook
-            plugin.getLogger().warning("No se pudo enviar a Discord (" + ex.getClass().getSimpleName() + ").");
+            plugin.getLogger().warning("No se pudo enviar a Discord (" + ex.getClass().getSimpleName() + "); se reintentará.");
+            return false;
+        }
+    }
+
+    static long retryDelayNanos(String retryAfter) {
+        if (retryAfter == null || retryAfter.isBlank()) return TimeUnit.SECONDS.toNanos(2);
+        try {
+            double seconds = Double.parseDouble(retryAfter.trim());
+            if (!Double.isFinite(seconds)) return TimeUnit.SECONDS.toNanos(2);
+            long boundedSeconds = (long) Math.ceil(Math.max(1.0, Math.min(60.0, seconds)));
+            return TimeUnit.SECONDS.toNanos(boundedSeconds);
+        } catch (NumberFormatException ex) {
+            return TimeUnit.SECONDS.toNanos(2);
         }
     }
 
