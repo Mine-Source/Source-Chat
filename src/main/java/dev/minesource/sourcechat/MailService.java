@@ -348,7 +348,7 @@ final class MailService implements TabExecutor, Listener {
             online.playSound(online.getLocation(), "block.note_block.pling", 0.7f, 1.4f);
         }
         org.bukkit.Bukkit.getPluginManager().callEvent(new SourceMailReceivedEvent(
-                senderId, senderName, recipientId, recipientName, safeSubject));
+                senderId, senderName, recipientId, recipientName, safeSubject, false));
         return true;
     }
 
@@ -510,7 +510,7 @@ final class MailService implements TabExecutor, Listener {
         }
         lastSend.put(senderId, now);
         org.bukkit.Bukkit.getPluginManager().callEvent(new SourceMailReceivedEvent(
-                senderId, sender.getName(), target.id(), target.name(), safeSubject));
+                senderId, sender.getName(), target.id(), target.name(), safeSubject, originalItem != null));
         tell(sender, "mail-sent", Placeholder.unparsed("player", target.name()));
         if (target.online() != null) {
             tell(target.online(), "mail-new", Placeholder.unparsed("player", sender.getName()));
