@@ -152,6 +152,8 @@ class ProductionSafeguardsTest {
         assertEquals(200, MailService.boundedLimit(Integer.MAX_VALUE, 5, 200));
         assertTrue(MailService.canDelete(true));
         assertFalse(MailService.canDelete(false));
+        assertEquals(1024, MailService.boundedAttachmentLimit(-1));
+        assertEquals(65536, MailService.boundedAttachmentLimit(Integer.MAX_VALUE));
     }
 
     @Test
