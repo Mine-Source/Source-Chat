@@ -9,6 +9,13 @@ import static org.junit.jupiter.api.Assertions.*;
 class ProductionSafeguardsTest {
 
     @Test
+    void moderationLogMemoryLimitIsBounded() {
+        assertEquals(50, ModLog.boundedMemory(0));
+        assertEquals(300, ModLog.boundedMemory(300));
+        assertEquals(5000, ModLog.boundedMemory(Integer.MAX_VALUE));
+    }
+
+    @Test
     void profileStorePrunesOnlyTransientDefaultProfiles() {
         java.util.UUID emptyId = java.util.UUID.randomUUID();
         java.util.UUID conversationId = java.util.UUID.randomUUID();
