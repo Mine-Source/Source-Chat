@@ -223,7 +223,7 @@ class FiltersRegexTest {
 
     @Test
     void regexGuardEnforcesSliceBoundsAndSharedBudgetForToString() {
-        int[] budget = {4};
+        int[] budget = {3};
         Filters.Guard guard = new Filters.Guard("abcdef", budget);
         CharSequence slice = guard.subSequence(1, 4);
         assertEquals("bcd", slice.toString());
