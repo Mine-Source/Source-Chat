@@ -289,6 +289,10 @@ final class MailService implements TabExecutor, Listener {
         return Math.max(min, Math.min(max, value));
     }
 
+    private boolean enabled() {
+        return plugin.getConfig().getBoolean("mail.enabled", true) && plugin.settings().module("mail");
+    }
+
     private int maxPerPlayer() {
         return boundedLimit(plugin.getConfig().getInt("mail.max-per-player", 50), 5, 200);
     }
@@ -371,7 +375,7 @@ final class MailService implements TabExecutor, Listener {
     boolean sendFromApi(UUID senderId, String senderName, UUID recipientId, String recipientName,
                         String subject, String body) {
         if (!org.bukkit.Bukkit.isPrimaryThread()) throw new IllegalStateException("SourceMail API must be called on the server thread");
-        if (!plugin.getConfig().getBoolean("mail.enabled", true) || !storageHealthy) return false;
+        if (!enabled() || !storageHealthy) return false;
         if (senderId == null || recipientId == null || senderId.equals(recipientId)
                 || !validPlayerName(senderName) || !validPlayerName(recipientName)) return false;
         long now = System.nanoTime();
