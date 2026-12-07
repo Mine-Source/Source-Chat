@@ -656,18 +656,24 @@ final class Filters {
 
         @Override
         public char charAt(int i) {
-            if (--budget[0] < 0) throw new IllegalStateException("regex budget exceeded");
+            if (i < 0 || i >= length()) throw new IndexOutOfBoundsException("index: " + i);
+            if (--budget[0] < 0) throw new IllegalStateException("regex access budget exceeded");
             return s.charAt(from + i);
         }
 
         @Override
         public CharSequence subSequence(int a, int b) {
+            if (a < 0 || b < a || b > length()) {
+                throw new IndexOutOfBoundsException("range: " + a + ".." + b);
+            }
             return new Guard(s, budget, from + a, from + b);
         }
 
         @Override
         public String toString() {
-            return s.subSequence(from, to).toString();
+            StringBuilder result = new StringBuilder(length());
+            for (int i = 0; i < length(); i++) result.append(charAt(i));
+            return result.toString();
         }
     }
 
