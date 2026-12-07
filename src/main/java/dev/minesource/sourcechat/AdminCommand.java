@@ -390,7 +390,7 @@ final class AdminCommand implements TabExecutor {
         boolean adm = s.hasPermission("sourcechat.admin");
         if (a.length == 1) {
             out.addAll(List.of("menu", "help", "lang", "notify"));
-            if (s.hasPermission("sourcechat.mod")) out.add("filter");
+            if (s.hasPermission("sourcechat.mod") || s.hasPermission("sourcechat.filter.list") || adm) out.add("filter");
             if (s.hasPermission("sourcechat.mod")) out.add("admin");
             if (s.hasPermission("sourcechat.delete")) out.add("delmsg");
             if (s.hasPermission("sourcechat.logs")) out.addAll(List.of("chatlog", "actions"));
