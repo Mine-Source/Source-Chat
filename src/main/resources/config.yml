@@ -21,6 +21,7 @@ modules:
   joinquit: true        # anuncios públicos de entrada, primera entrada y salida
   motd: true            # bienvenida privada al jugador
   filters: true         # antispam, publicidad, ofensas, clientes y reglas propias (filters/)
+  mail: true            # correo offline, bandejas y adjuntos transaccionales
 
 # ── SourceMail ─────────────────────────────────────────────────────────
 mail:
