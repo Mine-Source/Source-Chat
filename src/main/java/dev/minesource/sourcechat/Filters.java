@@ -161,6 +161,7 @@ final class Filters {
     private static final int FILTER_LOG_QUEUE_CAPACITY = 2048;
     private static final int FILTER_LOG_BATCH_SIZE = 256;
     private final Object filterLogWriteLock = new Object();
+    private final Object filterLogDrainLock = new Object();
     private final BlockingQueue<String> filterLogQueue = new ArrayBlockingQueue<>(FILTER_LOG_QUEUE_CAPACITY);
     private final AtomicBoolean filterLogDrainQueued = new AtomicBoolean();
     private final AtomicLong filterLogDropped = new AtomicLong();
@@ -192,7 +193,7 @@ final class Filters {
         if (listener != null) org.bukkit.event.HandlerList.unregisterAll(listener);
         listener = null;
         saveHistory();
-        drainFilterLogQueue();
+        drainFilterLogQueueFully();
         points.clear();
         rates.clear();
         lastAnvilSpy.clear();
@@ -1452,25 +1453,44 @@ final class Filters {
         }
     }
 
+    static List<String> pollFilterLogBatch(BlockingQueue<String> queue, int maxEntries) {
+        List<String> batch = new ArrayList<>(Math.max(0, maxEntries));
+        if (queue == null || maxEntries <= 0) return batch;
+        for (int i = 0; i < maxEntries; i++) {
+            String line = queue.poll();
+            if (line == null) break;
+            batch.add(line);
+        }
+        return batch;
+    }
+
     private void drainFilterLogQueue() {
         try {
-            List<String> batch = new ArrayList<>(FILTER_LOG_BATCH_SIZE);
-            String line;
-            while ((line = filterLogQueue.poll()) != null) {
-                batch.add(line);
-                if (batch.size() >= FILTER_LOG_BATCH_SIZE) {
-                    writeFilterLogBatch(batch);
-                    batch.clear();
-                }
+            synchronized (filterLogDrainLock) {
+                List<String> batch = pollFilterLogBatch(filterLogQueue, FILTER_LOG_BATCH_SIZE);
+                if (!batch.isEmpty()) writeFilterLogBatch(batch);
+                reportDroppedFilterLogs();
             }
-            if (!batch.isEmpty()) writeFilterLogBatch(batch);
-            long dropped = filterLogDropped.getAndSet(0L);
-            if (dropped > 0L) plugin.getLogger().warning("SourceChat: no se pudieron conservar " + dropped
-                    + " registros de filtros (cola llena o fallo de escritura).");
         } finally {
             filterLogDrainQueued.set(false);
             if (!stopping && !filterLogQueue.isEmpty()) scheduleFilterLogDrain();
         }
+    }
+
+    private void drainFilterLogQueueFully() {
+        synchronized (filterLogDrainLock) {
+            List<String> batch;
+            while (!(batch = pollFilterLogBatch(filterLogQueue, FILTER_LOG_BATCH_SIZE)).isEmpty()) {
+                writeFilterLogBatch(batch);
+            }
+            reportDroppedFilterLogs();
+        }
+    }
+
+    private void reportDroppedFilterLogs() {
+        long dropped = filterLogDropped.getAndSet(0L);
+        if (dropped > 0L) plugin.getLogger().warning("SourceChat: no se pudieron conservar " + dropped
+                + " registros de filtros (cola llena o fallo de escritura).");
     }
 
     private void writeFilterLogBatch(List<String> batch) {
