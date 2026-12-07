@@ -821,7 +821,7 @@ SourceChat ya no modifica el mensaje que aparece antes de entrar al servidor. El
 
 ### 12.7 Comandos propios: `/discord`, `/ayuda` con libro, `/web`... sin programar
 
-La carpeta `commands/` crea comandos nuevos. Vienen de ejemplo `discord.yml` (`/discord` y `/web`), `ayuda.yml` (`/ayuda`, abre un **libro**) e `info.yml` (`/info`). Un archivo puede tener varios comandos.
+La carpeta `commands/` crea comandos nuevos. Vienen de ejemplo `discord.yml` (`/discord` y `/web`), `ayuda.yml` (`/ayuda`, abre un **libro**) e `info.yml` (`/info`). Si otro plugin ya registra uno de esos nombres, SourceChat respeta al propietario existente y el comando propio queda disponible con namespace, por ejemplo `/sourcechat:ayuda` o `/sourcechat:info`. No reemplaces comandos de WorldEdit, Essentials u otros plugins.
 
 ```yaml
 commands:
@@ -905,7 +905,7 @@ Menús incluidos:
 | `lang.yml` | Selector de idioma con banderas |
 | `games.yml` | Games Hub (minijuegos) |
 | `admin.yml` | Panel de administración |
-| `info.yml` | Información |
+| `info.yml` | Información (abre con `/sourcechat menu info`; no reclama `/info`) |
 
 Ver lista cargada: `/sourcechat menus`. Abrir uno: `/sourcechat menu <nombre>`.
 
@@ -1387,7 +1387,7 @@ Y al revés: en los textos de Source Chat puedes usar variables de **otros** plu
 | `/helpop <mensaje>` | | Pedir ayuda al staff |
 | `/channel <id>` | `/ch` | Cambiar de canal |
 | `/rules [página]` | `/reglas` | Reglas del servidor |
-| `/discord` `/web` `/ayuda` `/info` | | Comandos propios de ejemplo (carpeta `commands/`, puedes crear los tuyos) |
+| `/discord` `/web` `/ayuda` `/info` | | Comandos propios de ejemplo (carpeta `commands/`); si hay conflicto, usa `/sourcechat:<nombre>` |
 | `/ping [jugador]` | | Tu ping o el de otro (`sourcechat.ping.others`) |
 | `/players` | `/online` `/plist` | Jugadores en línea |
 | `/staff` | `/stafflist` | Staff en línea |
