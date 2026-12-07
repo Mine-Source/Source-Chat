@@ -919,6 +919,7 @@ final class Filters {
                         Act.BLOCK, "", policy.points(), policy.message(), policy.alert(), policy.commands(),
                         Set.of(), "", List.of(), false);
                 hit(p, r, "/" + bare, "block", false, null);
+                commandFeedback(p, policy);
                 return policy.message().isBlank() ? plugin.settings().msg(p, "filter-cmd-blocked")
                         : Text.MM.deserialize(policy.message());
             }
@@ -974,6 +975,25 @@ final class Filters {
                     Placeholder.unparsed("type", type),
                     Placeholder.unparsed("player", source.getName()),
                     Placeholder.unparsed("content", safe)));
+        }
+    }
+
+    private void commandFeedback(Player player, CommandPolicy policy) {
+        try {
+            if (policy.sound() != null) {
+                player.playSound(player.getLocation(), policy.sound(), 1.0f, 1.0f);
+            }
+            if (!policy.title().isBlank() || !policy.subtitle().isBlank()) {
+                Component title = policy.title().isBlank() ? Component.empty()
+                        : Text.MM.deserialize(policy.title(), Placeholder.unparsed("player", player.getName()));
+                Component subtitle = policy.subtitle().isBlank() ? Component.empty()
+                        : Text.MM.deserialize(policy.subtitle(), Placeholder.unparsed("player", player.getName()));
+                player.showTitle(Title.title(title, subtitle));
+            }
+        } catch (RuntimeException ex) {
+            if (warned.add("command-feedback")) {
+                plugin.getLogger().warning("No se pudo mostrar el feedback de un command-group: " + ex.getMessage());
+            }
         }
     }
 
