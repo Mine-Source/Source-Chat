@@ -44,6 +44,20 @@ class ConfigurationSafetyTest {
     }
 
     @Test
+    void bundledLanguageCorpusHasBroadCoverage() throws Exception {
+        int total = 0;
+        for (String language : java.util.List.of("es", "en", "fr", "de", "pt", "ru")) {
+            try (InputStream stream = getClass().getResourceAsStream("/filters/languages/" + language + ".yml")) {
+                assertNotNull(stream);
+                YamlConfiguration pack = YamlConfiguration.loadConfiguration(
+                        new InputStreamReader(stream, StandardCharsets.UTF_8));
+                total += pack.getStringList("words").size();
+            }
+        }
+        assertTrue(total >= 200, "language corpus should retain broad curated coverage");
+    }
+
+    @Test
     void everyBundledOffenseWordCompilesAndMatchesItsNormalizedForm() throws Exception {
         for (String language : java.util.List.of("es", "en", "fr", "de", "pt", "ru")) {
             try (InputStream stream = getClass().getResourceAsStream("/filters/languages/" + language + ".yml")) {
