@@ -262,6 +262,24 @@ En `config.yml`, sección `modules:`. Cada módulo se puede apagar por completo;
 
 **Desde el juego:** `/sourcechat module <nombre> on|off|toggle` o el panel `/sourcechat admin`. El panel separa visualmente el estado de los módulos de las herramientas de moderación. Para modificar Regex, condiciones avanzadas, grupos de comandos y acciones de filtros, edita los archivos YAML correspondientes; el panel no pretende sustituir esos controles avanzados.
 
+Ejemplo de configuración completa de módulos locales:
+```yaml
+modules:
+  namesync: true
+  games: true
+  announcements: true
+  discord: false # activar solo después de configurar webhook/bot real
+  tokens: true
+  mentions: true
+  joinquit: true
+  motd: true
+  filters: true
+  mail: true
+  chatbots: true
+```
+
+Los menús de `menus/` se conservan al actualizar para no destruir personalizaciones. En una instalación existente, haz una copia de esa carpeta y compara/traslada los nuevos archivos de menú del JAR; no se sobrescriben automáticamente.
+
 ---
 
 ## 8. El chat: formatos, canales y mensajes privados
@@ -1603,6 +1621,22 @@ Para que sepas qué esperar:
 ## Bots de preguntas frecuentes
 
 El archivo `chat-bots.yml` permite definir respuestas automáticas privadas. Activa `enabled: true` y configura cada entrada de `triggers:` con `match`, `mode` (`exact`, `contains` o `starts-with`), `response`, `permission` opcional y `cooldown-seconds`. Las coincidencias son literales, no expresiones regulares, para mantener un coste predecible. Las respuestas admiten MiniMessage y el placeholder `<player>`. La configuración de demostración viene activada: `enabled: true` en `chat-bots.yml` y `modules.chatbots: true` en `config.yml`. Incluye ejemplos ficticios de ayuda, reglas, minijuegos, correo y contacto con el staff. Las respuestas son privadas, usan coincidencias literales (no Regex), tienen cooldown por jugador y no ejecutan comandos. Personaliza las respuestas antes de abrir el servidor al público. Para apagar todo el subsistema, usa `/sourcechat module chatbots off`; para apagar un trigger concreto, cambia su `enabled` a `false`.
+
+Ejemplo mínimo de un trigger propio:
+```yaml
+enabled: true
+triggers:
+  web:
+    enabled: true
+    mode: contains
+    match: ["web", "pagina", "página"]
+    permission: ""
+    cooldown-seconds: 20
+    response:
+      - "<aqua>Web</aqua> <gray>Configura aquí la dirección real de tu comunidad."
+```
+
+No uses respuestas que prometan enlaces, horarios, recompensas o servicios que el servidor no ofrezca. Mantén `mode` en `exact`, `contains` o `starts-with`; son coincidencias literales deliberadamente, no expresiones regulares.
 
 ## Protección de comandos
 
