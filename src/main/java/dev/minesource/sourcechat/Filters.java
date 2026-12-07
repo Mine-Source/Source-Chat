@@ -133,6 +133,9 @@ final class Filters {
     private volatile int regexBudgetBase = 100_000;
     private volatile int regexBudgetPerChar = 1_000;
     private volatile int rateMax = 6;
+    private volatile boolean adaptiveSpam = true;
+    private volatile double adaptivePointsPerStep = 5.0;
+    private volatile int adaptiveMaxReduction = 3;
     private volatile long rateWindowMs = 8_000;
     private volatile int cmdMax = 8;
     private volatile long cmdWindowMs = 5_000;
