@@ -36,8 +36,11 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ConcurrentLinkedDeque;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -46,8 +49,8 @@ import java.util.regex.PatternSyntaxException;
 /**
  * Protección del chat por módulos (filters/*.yml): security, client, advertisement, offense y user.
  * Reglas YAML con regex validadas (anti-ReDoS), puntos de infracción con escalado, alertas a staff e historial.
- * Todo el análisis es CPU puro y seguro desde el hilo asíncrono del chat; los efectos (alertas, comandos,
- * castigos) se ejecutan siempre en el hilo principal.
+ * El análisis de reglas usa texto y regex con presupuesto acotado. Las entradas que consultan jugador/mundo
+ * exigen el hilo principal; los efectos (alertas, comandos y castigos) también se ejecutan allí.
  */
 final class Filters {
 
@@ -155,11 +158,18 @@ final class Filters {
     private record AnvilCache(String text, String world, int permissionMask, Verdict verdict) {}
     private final Map<UUID, AnvilCache> anvilChecks = new ConcurrentHashMap<>();
     private final Object historyWriteLock = new Object();
+    private static final int FILTER_LOG_QUEUE_CAPACITY = 2048;
+    private static final int FILTER_LOG_BATCH_SIZE = 256;
     private final Object filterLogWriteLock = new Object();
+    private final Object filterLogDrainLock = new Object();
+    private final BlockingQueue<String> filterLogQueue = new ArrayBlockingQueue<>(FILTER_LOG_QUEUE_CAPACITY);
+    private final AtomicBoolean filterLogDrainQueued = new AtomicBoolean();
+    private final AtomicLong filterLogDropped = new AtomicLong();
     private final AtomicBoolean historyDirty = new AtomicBoolean();
     private final AtomicBoolean historySaveQueued = new AtomicBoolean();
     private BukkitTask cleaner;
     private FilterListener listener;
+    private volatile boolean stopping;
 
     Filters(SourceChat plugin) {
         this.plugin = plugin;
@@ -168,6 +178,7 @@ final class Filters {
     }
 
     void start() {
+        stopping = false;
         load();
         loadHistory();
         listener = new FilterListener(plugin, this);
@@ -176,11 +187,13 @@ final class Filters {
     }
 
     void stop() {
+        stopping = true;
         if (cleaner != null) cleaner.cancel();
         cleaner = null;
         if (listener != null) org.bukkit.event.HandlerList.unregisterAll(listener);
         listener = null;
         saveHistory();
+        drainFilterLogQueueFully();
         points.clear();
         rates.clear();
         lastAnvilSpy.clear();
@@ -1413,22 +1426,88 @@ final class Filters {
         queueHistorySave();
         recent.addLast(inf);
         while (recent.size() > 500) recent.pollFirst();
-        if (logToFile && plugin.isEnabled()) {
+        if (logToFile && plugin.isEnabled() && !stopping) {
             String line = String.format(Locale.ROOT, "%tF %<tT | %s | %s/%s | %s | pts=%.1f | %s%n", inf.time(), inf.player(),
                     inf.module(), inf.rule(), inf.action(), inf.points(), inf.content().replaceAll("[\\r\\n]+", " "));
-            Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
-                try {
-                    synchronized (filterLogWriteLock) {
-                        Files.createDirectories(logFile.toPath().getParent());
-                        Files.writeString(logFile.toPath(), line, StandardCharsets.UTF_8,
-                                StandardOpenOption.CREATE, StandardOpenOption.APPEND);
-                    }
-                } catch (IOException ex) {
-                    if (warned.add("filter-log")) {
-                        plugin.getLogger().warning("No se pudo escribir logs/filters.log: " + ex.getMessage());
-                    }
-                }
-            });
+            if (!offerFilterLogLine(filterLogQueue, line)) {
+                filterLogDropped.incrementAndGet();
+                return;
+            }
+            scheduleFilterLogDrain();
+        }
+    }
+
+    static boolean offerFilterLogLine(BlockingQueue<String> queue, String line) {
+        return queue != null && line != null && queue.offer(line);
+    }
+
+    private void scheduleFilterLogDrain() {
+        if (stopping || !plugin.isEnabled() || !filterLogDrainQueued.compareAndSet(false, true)) return;
+        try {
+            Bukkit.getScheduler().runTaskAsynchronously(plugin, this::drainFilterLogQueue);
+        } catch (RuntimeException ex) {
+            filterLogDrainQueued.set(false);
+            if (warned.add("filter-log-schedule")) {
+                plugin.getLogger().warning("No se pudo programar la escritura agrupada de logs/filters.log: " + ex.getMessage());
+            }
+        }
+    }
+
+    static List<String> pollFilterLogBatch(BlockingQueue<String> queue, int maxEntries) {
+        List<String> batch = new ArrayList<>(Math.max(0, maxEntries));
+        if (queue == null || maxEntries <= 0) return batch;
+        for (int i = 0; i < maxEntries; i++) {
+            String line = queue.poll();
+            if (line == null) break;
+            batch.add(line);
+        }
+        return batch;
+    }
+
+    private void drainFilterLogQueue() {
+        try {
+            synchronized (filterLogDrainLock) {
+                List<String> batch = pollFilterLogBatch(filterLogQueue, FILTER_LOG_BATCH_SIZE);
+                if (!batch.isEmpty()) writeFilterLogBatch(batch);
+                reportDroppedFilterLogs();
+            }
+        } finally {
+            filterLogDrainQueued.set(false);
+            if (!stopping && !filterLogQueue.isEmpty()) scheduleFilterLogDrain();
+        }
+    }
+
+    private void drainFilterLogQueueFully() {
+        synchronized (filterLogDrainLock) {
+            List<String> batch;
+            while (!(batch = pollFilterLogBatch(filterLogQueue, FILTER_LOG_BATCH_SIZE)).isEmpty()) {
+                writeFilterLogBatch(batch);
+            }
+            reportDroppedFilterLogs();
+        }
+    }
+
+    private void reportDroppedFilterLogs() {
+        long dropped = filterLogDropped.getAndSet(0L);
+        if (dropped > 0L) plugin.getLogger().warning("SourceChat: no se pudieron conservar " + dropped
+                + " registros de filtros (cola llena o fallo de escritura).");
+    }
+
+    private void writeFilterLogBatch(List<String> batch) {
+        if (batch.isEmpty()) return;
+        StringBuilder content = new StringBuilder();
+        for (String line : batch) content.append(line);
+        try {
+            synchronized (filterLogWriteLock) {
+                Files.createDirectories(logFile.toPath().getParent());
+                Files.writeString(logFile.toPath(), content, StandardCharsets.UTF_8,
+                        StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+            }
+        } catch (IOException ex) {
+            filterLogDropped.addAndGet(batch.size());
+            if (warned.add("filter-log")) {
+                plugin.getLogger().warning("No se pudo escribir logs/filters.log: " + ex.getMessage());
+            }
         }
     }
 
