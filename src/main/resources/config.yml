@@ -33,7 +33,7 @@ identity:
 
 # ── Economía ──────────────────────────────────────────────────────────
 economy:
-  provider: auto        # auto (Vault si existe, si no interna) · internal · vault
+  provider: auto        # auto (usa Vault si existe) · vault · disabled (sin economía local)
   symbol: "⛁"
 
 # ── Chat ──────────────────────────────────────────────────────────────
