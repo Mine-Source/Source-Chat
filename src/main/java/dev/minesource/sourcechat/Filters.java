@@ -1196,7 +1196,11 @@ final class Filters {
     }
 
     boolean spyIgnored(String message) {
-        return spyIgnore.contains(commandRoot(message));
+        return isCommandSpyIgnored(spyIgnore, message);
+    }
+
+    static boolean isCommandSpyIgnored(Set<String> ignoredCommands, String message) {
+        return ignoredCommands != null && ignoredCommands.contains(commandRoot(message));
     }
 
     static String commandRoot(String message) {
