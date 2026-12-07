@@ -141,4 +141,15 @@ class ProductionSafeguardsTest {
         assertEquals(5000, ChatLog.boundedLogSize(Integer.MAX_VALUE));
     }
 
+    @Test
+    void sourceMailRejectsInvalidNamesAndClampsResourceLimits() {
+        assertTrue(MailService.validPlayerName("Steve_123"));
+        assertFalse(MailService.validPlayerName("ab"));
+        assertFalse(MailService.validPlayerName("bad name"));
+        assertFalse(MailService.validPlayerName("name.with.dot"));
+        assertEquals(5, MailService.boundedLimit(-10, 5, 200));
+        assertEquals(50, MailService.boundedLimit(50, 5, 200));
+        assertEquals(200, MailService.boundedLimit(Integer.MAX_VALUE, 5, 200));
+    }
+
 }
