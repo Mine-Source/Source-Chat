@@ -12,15 +12,11 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
-import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 
-/** Sociales: /msg, /reply, /ignore, /togglemsg, /helpop. */
+/** Sociales: /msg, /reply, /ignore, /togglemsg y /conv. */
 final class Commands implements TabExecutor {
 
     private final SourceChat plugin;
-    private final Map<UUID, Long> helpopLast = new ConcurrentHashMap<>();
 
     Commands(SourceChat plugin) {
         this.plugin = plugin;
@@ -33,7 +29,6 @@ final class Commands implements TabExecutor {
             case "reply" -> reply(s, a);
             case "ignore" -> ignore(s, a);
             case "togglemsg" -> toggleMsg(s);
-            case "helpop" -> helpop(s, a);
             case "conv" -> conv(s, a);
             default -> false;
         };
@@ -207,73 +202,6 @@ final class Commands implements TabExecutor {
         plugin.profiles().touch();
         s.sendMessage(st.msg(s, pr.messages ? "togglemsg-on" : "togglemsg-off"));
         return true;
-    }
-
-    // ---------------------------------------------------------------- /helpop
-
-    private boolean helpop(CommandSender s, String[] a) {
-        Settings st = plugin.settings();
-        if (!s.hasPermission("sourcechat.helpop")) {
-            s.sendMessage(st.msg(s, "no-permission"));
-            return true;
-        }
-        String message = String.join(" ", a).trim();
-        if (message.isEmpty()) {
-            s.sendMessage(st.msg(s, "usage-helpop"));
-            return true;
-        }
-        int maxLength = Math.max(1, Math.min(1000, plugin.getConfig().getInt("helpop.max-length", 256)));
-        if (message.length() > maxLength) {
-            s.sendMessage(st.msg(s, "helpop-too-long", Placeholder.unparsed("max", String.valueOf(maxLength))));
-            return true;
-        }
-
-        List<Player> receivers = new ArrayList<>();
-        for (Player online : Bukkit.getOnlinePlayers()) {
-            if (online.hasPermission("sourcechat.helpop.receive")
-                    && !(s instanceof Player sender && online.getUniqueId().equals(sender.getUniqueId()))) {
-                receivers.add(online);
-            }
-        }
-        if (receivers.isEmpty()) {
-            s.sendMessage(st.msg(s, "helpop-nostaff"));
-            return true;
-        }
-
-        long waitNanos = Math.max(0L, Math.min(3600L,
-                plugin.getConfig().getLong("helpop.cooldown-seconds", 30))) * 1_000_000_000L;
-        long now = System.nanoTime();
-        if (waitNanos > 0) helpopLast.entrySet().removeIf(entry -> now - entry.getValue() >= waitNanos);
-        else helpopLast.clear();
-        if (s instanceof Player p && !p.hasPermission("sourcechat.helpop.bypass")) {
-            Long last = helpopLast.get(p.getUniqueId());
-            long remainingNanos = last == null ? 0L : helpopRemainingNanos(last, now, waitNanos);
-            if (remainingNanos > 0) {
-                long remaining = (remainingNanos + 999_999_999L) / 1_000_000_000L;
-                s.sendMessage(st.msg(s, "helpop-cooldown", Placeholder.unparsed("seconds", String.valueOf(remaining))));
-                return true;
-            }
-        }
-
-        Component body = Text.user(s, message);
-        for (Player receiver : receivers) {
-            receiver.sendMessage(st.fmt(receiver, "helpop-format",
-                    Placeholder.unparsed("player", s.getName()),
-                    Placeholder.component("message", body)));
-            receiver.playSound(receiver.getLocation(), "block.note_block.pling", 1f, 1.5f);
-        }
-        if (s instanceof Player p && !p.hasPermission("sourcechat.helpop.bypass") && waitNanos > 0) {
-            helpopLast.put(p.getUniqueId(), now);
-        }
-        s.sendMessage(st.msg(s, "helpop-sent"));
-        return true;
-    }
-
-    static long helpopRemainingNanos(long last, long now, long cooldown) {
-        if (cooldown <= 0) return 0L;
-        long elapsed = now - last;
-        if (elapsed <= 0L) return cooldown;
-        return elapsed >= cooldown ? 0L : cooldown - elapsed;
     }
 
     // ---------------------------------------------------------------- tab
