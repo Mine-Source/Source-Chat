@@ -291,7 +291,7 @@ final class MailService implements TabExecutor, Listener {
     }
 
     private boolean enabled() {
-        return plugin.getConfig().getBoolean("mail.enabled", true) && plugin.settings().module("mail");
+        return plugin.settings().module("mail");
     }
 
     private int maxPerPlayer() {
