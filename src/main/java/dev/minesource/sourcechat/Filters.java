@@ -1718,6 +1718,8 @@ final class Filters {
             return;
         }
         Gui gui = new Gui(player, Text.MM.deserialize(plugin.settings().raw(player, "filter-gui-title")), 3, g -> {
+            g.set(4, Items.of(Material.SHIELD, Text.MM.deserialize(plugin.settings().raw(player, "filter-gui-title")),
+                    plugin.settings().lines(player, "filter-gui-module-help")), null);
             for (int i = 0; i < MODULES.size(); i++) {
                 String module = MODULES.get(i);
                 boolean active = enabled(module);
@@ -1750,7 +1752,8 @@ final class Filters {
             }
             g.set(22, Items.of(Material.BARRIER, Text.MM.deserialize(plugin.settings().raw(player, "filter-gui-close")), List.of()),
                     click -> player.closeInventory());
-        });
+        }).background(Material.BLACK_STAINED_GLASS_PANE).border(Material.PURPLE_STAINED_GLASS_PANE)
+                .openSound("ui.button.click 0.7 1.0");
         gui.open();
     }
 
@@ -1802,7 +1805,8 @@ final class Filters {
                     Placeholder.unparsed("page", String.valueOf(current + 1)), Placeholder.unparsed("pages", String.valueOf(pages))), List.of()), null);
             g.set(53, Items.of(Material.ARROW, Text.MM.deserialize(plugin.settings().raw(player, "filter-gui-next")), List.of()),
                     click -> openRulesGui(player, module, current + 1));
-        });
+        }).background(Material.BLACK_STAINED_GLASS_PANE).border(Material.PURPLE_STAINED_GLASS_PANE)
+                .openSound("ui.button.click 0.7 1.0");
         gui.open();
     }
 
