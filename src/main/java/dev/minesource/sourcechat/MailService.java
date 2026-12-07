@@ -197,6 +197,8 @@ final class MailService implements TabExecutor {
         }
         long now = System.nanoTime();
         long cooldown = cooldownNanos();
+        long retention = Math.max(cooldown, 60_000_000_000L);
+        lastSend.entrySet().removeIf(entry -> now - entry.getValue() >= retention);
         Long last = lastSend.get(plugin.profiles().id(sender));
         if (!sender.hasPermission("sourcechat.mail.bypass-cooldown") && last != null && now - last < cooldown) {
             long remain = Math.max(1L, (cooldown - (now - last) + 999_999_999L) / 1_000_000_000L);
@@ -327,8 +329,7 @@ final class MailService implements TabExecutor {
             player.sendMessage(Component.text("§cEse correo no existe.")); return;
         }
         Mail mail = messages.get(index);
-        UUID owner = mail.recipientId().equals(plugin.profiles().id(player)) ? mail.recipientId()
-                : mail.senderId().equals(plugin.profiles().id(player)) ? mail.senderId() : null;
+        UUID owner = mail.recipientId().equals(plugin.profiles().id(player)) ? mail.recipientId() : null;
         if (owner == null) {
             player.sendMessage(Component.text("§cNo puedes borrar ese correo.")); return;
         }
@@ -348,7 +349,7 @@ final class MailService implements TabExecutor {
                     List.of(Component.text("Para: " + mail.recipient()), Component.text(java.time.Instant.ofEpochMilli(mail.createdAt()).toString()))), null);
             g.set(13, Items.of(Material.WRITTEN_BOOK, Component.text(mail.subject()),
                     List.of(Component.text(mail.body()))), null);
-            g.set(16, Items.of(Material.BARRIER, Component.text("Eliminar correo"), List.of(Component.text("No se puede deshacer"))),
+            if (!sent) g.set(16, Items.of(Material.BARRIER, Component.text("Eliminar correo"), List.of(Component.text("No se puede deshacer"))),
                     click -> delete(player, mail.id().toString()));
             g.set(22, Items.of(Material.ARROW, Component.text("Volver"), List.of()),
                     click -> openList(player, sent, 0));
