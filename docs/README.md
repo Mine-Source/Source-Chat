@@ -1,6 +1,6 @@
 # Centro de documentación de SourceChat
 
-**Guías de usuario y administración para SourceChat 4.1.1 · Paper 1.21.11 · Java 21**
+**Guías de usuario y administración para SourceChat 4.2.0-rc.1 · Paper 1.21.11 · Java 21**
 
 Esta documentación está dirigida a propietarios y administradores de servidores. No necesitas programar: cada guía indica dónde se configura una función, qué significa cada ajuste importante, muestra ejemplos y advierte qué debes comprobar antes de producción.
 
