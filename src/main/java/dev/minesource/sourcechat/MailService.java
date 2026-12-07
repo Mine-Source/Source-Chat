@@ -62,6 +62,18 @@ final class MailService implements TabExecutor, Listener {
         load();
     }
 
+    void reloadStorage() {
+        messages.clear();
+        attachments.clear();
+        attachmentStates.clear();
+        lastSend.clear();
+        storageHealthy = true;
+        load();
+        if (storageHealthy) {
+            for (Player player : org.bukkit.Bukkit.getOnlinePlayers()) recoverPendingTransactions(player);
+        }
+    }
+
     private void load() {
         if (!Files.exists(file)) return;
         try {
@@ -562,15 +574,9 @@ final class MailService implements TabExecutor, Listener {
                 attachmentStates.put(mail.id(), "committed");
                 save();
             } catch (RuntimeException ex) {
-                if (!removed) {
-                    removeMarker(sender, mail.id());
-                    sender.getInventory().setItemInMainHand(originalItem);
-                    sender.saveData();
-                    attachments.remove(mail.id());
-                    attachmentStates.remove(mail.id());
-                    messages.remove(mail);
-                }
-                tell(sender, removed ? "mail-attachment-pending" : "mail-save-failed");
+                // Never guess whether playerdata or mail.yml reached disk. Keep the marker/state
+                // for deterministic recovery on join/reload rather than risking a duplicate item.
+                tell(sender, "mail-attachment-pending");
                 return true;
             }
         }
