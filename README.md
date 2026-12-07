@@ -1,5 +1,7 @@
 # Source Chat — La guía completa (wiki)
 
+Antes de probar en un servidor, sigue la [lista de verificación de preproducción](PREPRODUCTION_CHECKLIST.md).
+
 **Plugin de chat para servidores de Minecraft, por Mine Source.**
 Versión 4.0 · Para **Paper 1.21.11** · Java 21 · Funciona en servidores premium y no premium (cracked).
 
