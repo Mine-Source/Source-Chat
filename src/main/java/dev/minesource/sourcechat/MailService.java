@@ -296,6 +296,11 @@ final class MailService implements TabExecutor, Listener {
         return clean.length() > max ? clean.substring(0, max) : clean;
     }
 
+    static boolean validContent(String subject, String body, int maxBodyLength) {
+        return subject != null && !subject.isBlank() && subject.length() <= 64
+                && body != null && !body.isBlank() && maxBodyLength >= 1 && body.length() <= maxBodyLength;
+    }
+
     static boolean validPlayerName(String name) {
         return name != null && name.matches("[A-Za-z0-9_]{3,16}");
     }
@@ -488,7 +493,7 @@ final class MailService implements TabExecutor, Listener {
         }
         String safeSubject = bounded(subject, 64);
         String safeBody = bounded(body, maxBody());
-        if (safeSubject.isBlank() || subject == null || subject.length() > 64 || safeBody.isBlank() || body == null || body.length() > maxBody()) {
+        if (!validContent(safeSubject, safeBody, maxBody()) || subject.length() > 64 || body.length() > maxBody()) {
             tell(sender, "mail-invalid-content", Placeholder.unparsed("max", String.valueOf(maxBody())));
             return true;
         }
