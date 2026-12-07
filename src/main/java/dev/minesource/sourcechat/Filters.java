@@ -733,13 +733,23 @@ final class Filters {
     private static boolean allowed(Rule r, String matched) {
         if (r.allow().isEmpty()) return false;
         String m = matched.toLowerCase(Locale.ROOT).replaceAll("\\s+", "");
-        for (String w : r.allow()) {
-            if (r.host()) {
-                String h = m.replaceFirst("^[a-z]+://", "").replaceFirst("^www\\.", "");
-                int slash = h.indexOf('/');
-                if (slash >= 0) h = h.substring(0, slash);
-                if (h.equals(w) || h.endsWith("." + w)) return true;
-            } else if (m.contains(w)) {
+        if (r.host()) return hostAllowed(m, r.allow());
+        for (String w : r.allow()) if (m.contains(w)) return true;
+        return false;
+    }
+
+    static boolean hostAllowed(String matched, Set<String> allow) {
+        if (matched == null || allow == null || allow.isEmpty()) return false;
+        String full = matched.toLowerCase(Locale.ROOT).replaceAll("\\s+", "")
+                .replaceFirst("^[a-z]+://", "").replaceFirst("^www\\.", "");
+        int slash = full.indexOf('/');
+        String host = slash >= 0 ? full.substring(0, slash) : full;
+        for (String raw : allow) {
+            String whitelist = raw.toLowerCase(Locale.ROOT).replaceFirst("^[a-z]+://", "").replaceFirst("^www\\.", "");
+            if (whitelist.contains("/")) {
+                if (full.equals(whitelist) || full.startsWith(whitelist + "/")
+                        || full.startsWith(whitelist + "?") || full.startsWith(whitelist + "#")) return true;
+            } else if (host.equals(whitelist) || host.endsWith("." + whitelist)) {
                 return true;
             }
         }
