@@ -169,6 +169,7 @@ final class MailService implements TabExecutor, Listener {
 
     @EventHandler
     public void onJoin(PlayerJoinEvent event) {
+        if (!storageHealthy) return;
         Player player = event.getPlayer();
         recoverPendingTransactions(player);
         long unreadCount = unread(plugin.profiles().id(player));
@@ -177,7 +178,7 @@ final class MailService implements TabExecutor, Listener {
 
     /** Resolves interrupted sender escrow/recipient claims before the player can interact. */
     private void recoverPendingTransactions(Player player) {
-        if (attachmentStates.isEmpty()) return;
+        if (!storageHealthy || attachmentStates.isEmpty()) return;
         boolean changed = false;
         for (var entry : new HashMap<>(attachmentStates).entrySet()) {
             UUID transactionId = entry.getKey();
@@ -256,7 +257,7 @@ final class MailService implements TabExecutor, Listener {
         who.sendMessage(plugin.settings().msg(who, key, tags));
     }
 
-    private static String bounded(String value, int max) {
+    static String bounded(String value, int max) {
         if (value == null) return "";
         String clean = value.replaceAll("[\\p{Cntrl}&&[^\\n\\t]]", "").trim();
         return clean.length() > max ? clean.substring(0, max) : clean;
@@ -458,6 +459,10 @@ final class MailService implements TabExecutor, Listener {
                 tell(sender, "mail-attachment-empty");
                 return true;
             }
+            if (heldItem.hasItemMeta() && heldItem.getItemMeta().getPersistentDataContainer().has(transactionMarker, PersistentDataType.STRING)) {
+                tell(sender, "mail-attachment-changed");
+                return true;
+            }
             originalItem = heldItem.clone();
             byte[] serialized;
             try {
@@ -533,6 +538,10 @@ final class MailService implements TabExecutor, Listener {
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!plugin.getConfig().getBoolean("mail.enabled", true)) {
             tell(sender, "mail-disabled");
+            return true;
+        }
+        if (!storageHealthy) {
+            tell(sender, "mail-storage-disabled");
             return true;
         }
         if (!(sender instanceof Player player)) {
