@@ -38,10 +38,12 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -83,6 +85,7 @@ final class Pics {
     }
 
     private static final int MAX_FRAMES = 60;
+    private static final int IMAGE_QUEUE_CAPACITY = 128;
     private static final Set<String> EXT = Set.of("png", "jpg", "jpeg", "gif", "bmp");
     private static final Pattern SKIN_URL = Pattern.compile("\"url\"\\s*:\\s*\"([^\"]{1,300})\"");
     private static final Pattern FILE_NAME = Pattern.compile("[A-Za-z0-9._ -]{1,64}");
@@ -90,13 +93,19 @@ final class Pics {
     private final SourceChat plugin;
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(4))
             .followRedirects(HttpClient.Redirect.NEVER).build();
-    private final ExecutorService pool = Executors.newFixedThreadPool(2, r -> {
-        Thread t = new Thread(r, "SourceChat-Images");
-        t.setDaemon(true);
-        return t;
-    });
+    private final ThreadPoolExecutor pool = newImageExecutor();
+    private final AtomicBoolean warnedQueueFull = new AtomicBoolean();
     private final Map<String, Rendered> cache = new ConcurrentHashMap<>();
     private final Map<String, CompletableFuture<Rendered>> inflight = new ConcurrentHashMap<>();
+
+    static ThreadPoolExecutor newImageExecutor() {
+        return new ThreadPoolExecutor(2, 2, 0L, TimeUnit.MILLISECONDS,
+                new ArrayBlockingQueue<>(IMAGE_QUEUE_CAPACITY), task -> {
+                    Thread thread = new Thread(task, "SourceChat-Images");
+                    thread.setDaemon(true);
+                    return thread;
+                }, new ThreadPoolExecutor.AbortPolicy());
+    }
 
     Pics(SourceChat plugin) {
         this.plugin = plugin;
@@ -107,8 +116,9 @@ final class Pics {
     }
 
     void clear() {
-        cache.clear();
+        inflight.values().forEach(future -> future.cancel(true));
         inflight.clear();
+        cache.clear();
     }
 
     void shutdown() {
@@ -166,10 +176,19 @@ final class Pics {
             return;
         }
         final String name = p == null ? "" : p.getName();
-        CompletableFuture<Rendered> f = inflight.computeIfAbsent(key, k -> CompletableFuture.supplyAsync(() -> load(s, name, skin), pool));
+        final CompletableFuture<Rendered> f;
+        try {
+            f = inflight.computeIfAbsent(key, k -> CompletableFuture.supplyAsync(() -> load(s, name, skin), pool));
+        } catch (RejectedExecutionException ex) {
+            if (warnedQueueFull.compareAndSet(false, true)) {
+                plugin.getLogger().warning("SourceChat: cola de imágenes llena; se omiten imágenes temporalmente para proteger el servidor.");
+            }
+            cb.accept(null);
+            return;
+        }
         long timeout = Math.max(500, plugin.getConfig().getLong("images.timeout-ms", 4000));
         f.orTimeout(timeout, TimeUnit.MILLISECONDS).whenComplete((res, err) -> {
-            inflight.remove(key);
+            inflight.remove(key, f);
             if (cache.size() > 256) cache.clear();
             // Un fallo se recuerda solo 60 s para no insistir en cada entrada.
             cache.put(key, new Rendered(System.currentTimeMillis() - (res == null || err != null ? ttl - 60_000L : 0),
