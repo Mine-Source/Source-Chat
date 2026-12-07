@@ -286,6 +286,9 @@ final class Filters {
         alternatingMinCycles = boundedInt(u.getInt("alternating.min-cycles", 2), 2, 4);
         alternatingMaxPatternLength = boundedInt(u.getInt("alternating.max-pattern-length", 3), 2, 3);
         rateMax = boundedInt(u.getInt("rate.max-messages", 6), 1, 30);
+        adaptiveSpam = u.getBoolean("adaptive.enabled", true);
+        adaptivePointsPerStep = boundedDouble(u.getDouble("adaptive.points-per-step", 5.0), 5.0, 0.5, 1000.0);
+        adaptiveMaxReduction = boundedInt(u.getInt("adaptive.max-limit-reduction", 3), 0, 10);
         rateWindowMs = boundedInt(u.getInt("rate.interval-seconds", 8), 1, 300) * 1000L;
         cmdMax = boundedInt(u.getInt("commands.max", 8), 1, 30);
         cmdWindowMs = boundedInt(u.getInt("commands.interval-seconds", 5), 1, 300) * 1000L;
@@ -899,6 +902,23 @@ final class Filters {
 
     // ------------------------------------------------------------ módulo user (comportamiento)
 
+    static int adaptiveLimit(int baseLimit, double currentPoints, double pointsPerStep, int maxReduction) {
+        int base = Math.max(1, baseLimit);
+        if (!Double.isFinite(currentPoints) || currentPoints <= 0.0
+                || !Double.isFinite(pointsPerStep) || pointsPerStep <= 0.0 || maxReduction <= 0) return base;
+        int reduction = (int) Math.min(maxReduction, Math.floor(currentPoints / pointsPerStep));
+        return Math.max(1, base - reduction);
+    }
+
+    private int adaptiveLimit(UUID playerId, long now, int baseLimit) {
+        if (!adaptiveSpam) return baseLimit;
+        PState state = points.get(playerId);
+        if (state == null) return baseLimit;
+        synchronized (state) {
+            return adaptiveLimit(baseLimit, current(state, now), adaptivePointsPerStep, adaptiveMaxReduction);
+        }
+    }
+
     private double userPoints(String rule) {
         return userRulePoints.getOrDefault(rule, userPts);
     }
@@ -916,13 +936,13 @@ final class Filters {
                 Rate state = rates.get(playerId);
                 if (state == null) state = new Rate();
                 synchronized (state) {
-                    violation.set(userViolation(state, now, text, norm, false));
+                    violation.set(userViolation(state, now, playerId, text, norm, false));
                 }
             } else {
                 rates.compute(playerId, (id, existing) -> {
                     Rate state = existing == null ? new Rate() : existing;
                     synchronized (state) {
-                        violation.set(userViolation(state, now, text, norm, true));
+                        violation.set(userViolation(state, now, playerId, text, norm, true));
                     }
                     return state;
                 });
@@ -936,12 +956,12 @@ final class Filters {
         return new Verdict(true, text, plugin.settings().msg(p, "filter-user-" + rule));
     }
 
-    private String userViolation(Rate state, long now, String text, String norm, boolean record) {
+    private String userViolation(Rate state, long now, UUID playerId, String text, String norm, boolean record) {
         while (!state.times.isEmpty() && now - state.times.peekFirst() > rateWindowMs) state.times.pollFirst();
         while (!state.recent.isEmpty() && now - state.recent.peekFirst().time() > simWindowMs) state.recent.pollFirst();
         while (!state.sequence.isEmpty() && now - state.sequence.peekFirst().time() > simWindowMs) state.sequence.pollFirst();
         String rule = null;
-        if (state.times.size() >= rateMax) {
+        if (state.times.size() >= adaptiveLimit(playerId, now, rateMax)) {
             rule = "rate";
         } else if (text.length() >= symMin && symbolPercent(text) >= symPercent) {
             rule = "symbols";
@@ -1065,7 +1085,7 @@ final class Filters {
                 Rate state = existing == null ? new Rate() : existing;
                 synchronized (state) {
                     while (!state.cmds.isEmpty() && now - state.cmds.peekFirst() > cmdWindowMs) state.cmds.pollFirst();
-                    boolean spam = state.cmds.size() >= cmdMax;
+                    boolean spam = state.cmds.size() >= adaptiveLimit(id, now, cmdMax);
                     if (!spam) state.cmds.addLast(now);
                     spamResult.set(spam);
                 }
