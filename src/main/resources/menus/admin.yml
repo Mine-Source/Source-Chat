@@ -47,6 +47,8 @@
 #  Si añades un botón con un id nuevo, será un botón tuyo y necesita "actions" para hacer algo.
 # ═══════════════════════════════════════════════════════════════════════════════
 
+# Los botones aquí corresponden únicamente a funciones que implementa SourceChat.
+# Cosméticos y sus ajustes pertenecen a SourceCosmetics; no se muestran como controles vacíos.
 # Los botones de módulos solo los puede usar quien tenga sourcechat.admin (se comprueba al hacer click).
 title: "lang:menu-admin-title"
 type: CHEST
@@ -54,7 +56,6 @@ rows: 6
 background: BLACK_STAINED_GLASS_PANE
 
 items:
-  module-cosmetics:     { slot: 10 }
   module-namesync:      { slot: 11 }
   module-games:         { slot: 12 }
   module-announcements: { slot: 13 }
@@ -64,7 +65,6 @@ items:
   module-joinquit:      { slot: 19 }
   module-filters:       { slot: 20 }
   module-mail:          { slot: 17 }
-  module-motd:          { slot: 21 }
   filter-gui:  { slot: 23 }
   lock:        { slot: 28 }
   slow:        { slot: 29 }
@@ -73,13 +73,6 @@ items:
   gamestart:   { slot: 32 }
   gamestop:    { slot: 33 }
   broadcast:   { slot: 34 }
-  quick-prefix:    { slot: 37 }
-  quick-tag:       { slot: 38 }
-  quick-namecolor: { slot: 39 }
-  quick-chatcolor: { slot: 40 }
-  quick-joinmsg:   { slot: 41 }
-  quick-quitmsg:   { slot: 42 }
-  quick-jointitle: { slot: 43 }
   reload: { slot: 49 }
   back:   { slot: 45 }
   close:  { slot: 53 }
