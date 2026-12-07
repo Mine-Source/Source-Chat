@@ -200,6 +200,12 @@ permissions:
   sourcechat.logs:
     default: op
     description: Ver /sourcechat chatlog y /sourcechat actions
+  sourcechat.logs.restricted:
+    default: op
+    description: Consultar mensajes de canales restringidos en /sourcechat chatlog
+  sourcechat.delete.restricted:
+    default: op
+    description: Eliminar mensajes de canales restringidos mediante /sourcechat delmsg
   sourcechat.format.vip:
     default: false
     description: Usa el formato de chat VIP (formats/vip.yml)
