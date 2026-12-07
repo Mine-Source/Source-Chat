@@ -240,11 +240,11 @@ final class Commands implements TabExecutor {
             return true;
         }
 
+        long waitNanos = Math.max(0L, Math.min(3600L,
+                plugin.getConfig().getLong("helpop.cooldown-seconds", 30))) * 1_000_000_000L;
+        long now = System.nanoTime();
+        if (waitNanos > 0) helpopLast.entrySet().removeIf(entry -> now - entry.getValue() >= waitNanos);
         if (s instanceof Player p && !p.hasPermission("sourcechat.helpop.bypass")) {
-            long waitNanos = Math.max(0L, Math.min(3600L,
-                    plugin.getConfig().getLong("helpop.cooldown-seconds", 30))) * 1_000_000_000L;
-            long now = System.nanoTime();
-            if (waitNanos > 0) helpopLast.entrySet().removeIf(entry -> now - entry.getValue() >= waitNanos);
             Long last = helpopLast.get(p.getUniqueId());
             long remainingNanos = last == null ? 0L : helpopRemainingNanos(last, now, waitNanos);
             if (remainingNanos > 0) {
@@ -261,8 +261,8 @@ final class Commands implements TabExecutor {
                     Placeholder.component("message", body)));
             receiver.playSound(receiver.getLocation(), "block.note_block.pling", 1f, 1.5f);
         }
-        if (s instanceof Player p && !p.hasPermission("sourcechat.helpop.bypass")) {
-            helpopLast.put(p.getUniqueId(), System.nanoTime());
+        if (s instanceof Player p && !p.hasPermission("sourcechat.helpop.bypass") && waitNanos > 0) {
+            helpopLast.put(p.getUniqueId(), now);
         }
         s.sendMessage(st.msg(s, "helpop-sent"));
         return true;
