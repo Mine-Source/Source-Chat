@@ -375,7 +375,7 @@ final class MenuFile {
     boolean openCustom(Player p, String name) {
         Def d = menus.get(name.toLowerCase(Locale.ROOT));
         if (d == null) return false;
-        if (!menuPermissionAllows(d.permission(), d.permission() == null || d.permission() == null || d.permission().isBlank() || p.hasPermission(d.permission()))) {
+        if (!menuPermissionAllows(d.permission(), d.permission() == null || d.permission().isBlank() || p.hasPermission(d.permission()))) {
             denyClick(p);
             return true;
         }
