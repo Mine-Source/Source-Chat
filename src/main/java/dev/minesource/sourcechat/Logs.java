@@ -182,7 +182,8 @@ final class Logs implements Listener {
         if (d > 0) plugin.getLogger().warning("Logs: se descartaron " + d + " líneas por exceso de actividad.");
     }
 
-    private void write(Line l) {
+    // stop() puede tener que drenar la cola tras el timeout del join; serializa ese drenaje con el writer.
+    private synchronized void write(Line l) {
         if (!KINDS.contains(l.kind())) return;
         File f = new File(dir, l.kind() + "-" + l.date() + ".log");
         try {
