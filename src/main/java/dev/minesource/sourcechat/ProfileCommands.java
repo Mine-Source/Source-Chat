@@ -106,6 +106,10 @@ final class ProfileCommands implements TabExecutor {
 
     private void coins(CommandSender s, String[] a) {
         Settings st = plugin.settings();
+        if (!plugin.eco().available()) {
+            s.sendMessage(st.msg(s, "economy-error"));
+            return;
+        }
         if (a.length == 0) {
             Player p = player(s);
             if (p != null) {
@@ -126,6 +130,10 @@ final class ProfileCommands implements TabExecutor {
         Player p = player(s);
         if (p == null) return;
         Settings st = plugin.settings();
+        if (!plugin.eco().available()) {
+            p.sendMessage(st.msg(p, "economy-error"));
+            return;
+        }
         if (a.length < 2) {
             p.sendMessage(st.msg(p, "pay-usage"));
             return;
