@@ -38,7 +38,7 @@ final class Logs implements Listener {
     private static final PlainTextComponentSerializer PLAIN = PlainTextComponentSerializer.plainText();
     private static final Set<String> KINDS = Set.of("chat", "commands", "signs");
     private static final Set<String> SENSITIVE_COMMANDS = Set.of("login", "l", "register", "reg",
-            "changepassword", "passwd", "unregister", "2fa", "msg", "m", "w", "tell", "whisper", "reply", "r", "conv");
+            "changepassword", "passwd", "unregister", "2fa", "msg", "m", "w", "tell", "whisper", "reply", "r", "conv", "mail", "correo", "mailbox");
 
     private record Line(String kind, String date, String text) {
     }
