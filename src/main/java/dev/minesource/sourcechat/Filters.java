@@ -324,6 +324,8 @@ final class Filters {
         on = Map.copyOf(en);
         rules = Map.copyOf(rl);
         warned.clear();
+        lastAnvilSpy.clear();
+        anvilChecks.clear();
         if (plugin.isEnabled()) {
             Bukkit.getScheduler().runTask(plugin, () -> {
                 if (!plugin.isEnabled()) return;
