@@ -56,8 +56,22 @@ final class CustomCommands implements Listener {
     }
 
     /** Comandos que nunca se pueden reemplazar con override (evita dejar el servidor sin control por un error). */
-    private static final Set<String> PROTECTED = Set.of("stop", "op", "deop", "reload", "restart", "sourcechat", "schat", "nchat", "nc",
-            "ban", "ban-ip", "pardon", "kick", "whitelist", "save-all", "save-off", "plugins", "pl", "version", "ver", "execute");
+    // Never let configurable aliases replace server controls, SourceChat command handlers, or ecosystem-owned entry points.
+    private static final Set<String> PROTECTED = Set.of(
+            "stop", "op", "deop", "reload", "restart", "ban", "ban-ip", "pardon", "kick", "whitelist",
+            "save-all", "save-off", "plugins", "pl", "version", "ver", "execute",
+            "sourcechat", "schat", "nchat", "nc",
+            "msg", "m", "w", "tell", "whisper", "reply", "r", "ignore", "unignore", "togglemsg", "tm",
+            "helpop", "mail", "correo", "mailbox", "channel", "ch", "staffchat", "sc",
+            "mute", "unmute", "channelmute", "cmute", "channelunmute", "cunmute", "clearchat", "cc",
+            "lockchat", "slowmode", "chatspy", "spy", "broadcast", "bc", "announce", "ann", "anuncio",
+            "chatgame", "cg", "nick", "nickname", "realname", "coins", "pay", "lang", "idioma",
+            "language", "rules", "reglas", "ping", "players", "online", "plist", "staff", "stafflist",
+            "discord", "ayuda", "info");
+
+    static boolean isProtectedCommand(String name) {
+        return name != null && PROTECTED.contains(name.toLowerCase(Locale.ROOT));
+    }
     private static final Set<String> KEYS = Set.of("enabled", "aliases", "description", "permission", "cooldown", "message", "actionbar",
             "title", "sound", "book", "run", "override");
     private static final int MAX_RUN = 10;
@@ -138,11 +152,11 @@ final class CustomCommands implements Listener {
                     continue;
                 }
                 if (d.override()) {
-                    if (PROTECTED.contains(d.name())) {
+                    if (isProtectedCommand(d.name())) {
                         warn.add("commands/" + fn + ": '/" + d.name() + "' está protegido y no se puede reemplazar (override ignorado).");
                     } else {
                         map.getKnownCommands().remove(d.name());
-                        for (String a : d.aliases()) if (!PROTECTED.contains(a)) map.getKnownCommands().remove(a);
+                        for (String a : d.aliases()) if (!isProtectedCommand(a)) map.getKnownCommands().remove(a);
                     }
                 } else if (map.getCommand(d.name()) != null) {
                     warn.add("commands/" + fn + ": '/" + d.name() + "' ya existe en el servidor; se registra como /sourcechat:" + d.name()
