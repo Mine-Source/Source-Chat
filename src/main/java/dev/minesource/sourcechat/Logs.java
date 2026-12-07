@@ -52,6 +52,7 @@ final class Logs implements Listener {
     private volatile boolean running;
 
     private volatile boolean chat;
+    private volatile boolean chatRestricted;
     private volatile boolean commands;
     private volatile boolean signs;
     private volatile Set<String> excluded = Set.of();
@@ -67,6 +68,7 @@ final class Logs implements Listener {
         var c = plugin.getConfig();
         boolean on = c.getBoolean("logs.enabled", true);
         chat = on && c.getBoolean("logs.chat", true);
+        chatRestricted = on && c.getBoolean("logs.chat-restricted", false);
         commands = on && c.getBoolean("logs.commands", true);
         signs = on && c.getBoolean("logs.signs", true);
         keepDays = Math.max(0, c.getInt("logs.keep-days", 30));
@@ -113,8 +115,12 @@ final class Logs implements Listener {
 
     // ------------------------------------------------------------ API
 
-    void chat(Player p, String channel, String text) {
-        if (!chat) return;
+    static boolean shouldLogChat(boolean enabled, boolean includeRestricted, boolean restricted) {
+        return enabled && (!restricted || includeRestricted);
+    }
+
+    void chat(Player p, String channel, String text, boolean restricted) {
+        if (!shouldLogChat(chat, chatRestricted, restricted)) return;
         add("chat", p.getWorld().getName() + " | " + channel + " | " + p.getName() + " | " + text);
     }
 
