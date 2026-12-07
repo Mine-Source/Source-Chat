@@ -37,8 +37,13 @@ final class Logs implements Listener {
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm:ss");
     private static final PlainTextComponentSerializer PLAIN = PlainTextComponentSerializer.plainText();
     private static final Set<String> KINDS = Set.of("chat", "commands", "signs");
-    private static final Set<String> SENSITIVE_COMMANDS = Set.of("login", "l", "register", "reg",
-            "changepassword", "passwd", "unregister", "2fa", "msg", "m", "w", "tell", "whisper", "reply", "r", "conv", "mail", "correo", "mailbox");
+    // Never persist commands that commonly carry credentials, recovery tokens, private messages or mail bodies.
+    // Namespaced aliases are normalized by isExcludedCommand() before this set is checked.
+    private static final Set<String> SENSITIVE_COMMANDS = Set.of(
+            "login", "l", "log", "logout", "register", "reg", "unregister",
+            "auth", "authme", "password", "changepassword", "changepass", "setpassword", "resetpassword", "passwd", "pass",
+            "premium", "cracked", "2fa", "totp", "otp", "pin", "captcha", "verify", "verification", "recovery", "recover",
+            "email", "msg", "m", "w", "tell", "whisper", "reply", "r", "conv", "mail", "correo", "mailbox");
 
     private record Line(String kind, String date, String text) {
     }
