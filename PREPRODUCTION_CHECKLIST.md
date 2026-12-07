@@ -38,6 +38,7 @@
 ## 4. Command Guard
 
 - [ ] Probar grupos default, VIP y staff con LuckPerms.
+- [ ] Probar un comando personalizado con `override: true`, recargar SourceChat y confirmar que el comando original se restaura; verificar que los comandos protegidos de SourceChat y del ecosistema nunca se reemplazan.
 - [ ] Probar prioridad, herencia, grupos inexistentes y ciclos.
 - [ ] Probar reglas exactas y comodines de prefijo.
 - [ ] Probar comandos vanilla, aliases y namespaces como `minecraft:op`.
@@ -68,7 +69,7 @@
 - [ ] Probar recarga y apagado mientras hay escrituras pendientes.
 - [ ] Probar varios jugadores enviando chat/comandos simultáneamente.
 - [ ] Confirmar que no hay excepciones de concurrencia ni pérdida de historial.
-- [ ] Probar YAML inválido, Regex inválida, idioma desconocido y sonido mal formado; el plugin debe fallar de forma segura y explicar el problema.
+- [ ] Probar YAML inválido en `data.yml` e `infractions.yml`: los archivos dañados deben conservarse sin sobrescritura; perfiles deben impedir escrituras y el historial de filtros debe desactivar solo su persistencia. Probar también Regex inválida, idioma desconocido y sonido mal formado.
 - [ ] Probar Regex personalizadas con entradas adversariales largas; recordar que el límite de accesos no es un timeout de CPU.
 
 ## 6.5 Discord
@@ -88,7 +89,7 @@
 - [ ] Probar jugador que ignora al remitente, remitente silenciado, cooldown y permisos bypass.
 - [ ] Probar límites de longitud, bandeja llena, límite global y YAML con mensajes dañados.
 - [ ] Simular fallo de escritura/renombrado de mail.yml: no confirmar envío ni perder el mensaje anterior; confirmar que el servicio pasa a modo seguro.
-- [ ] Probar API desde un plugin de integración y confirmar que las mutaciones fuera del hilo principal se rechazan.
+- [ ] Probar API desde un plugin de integración y confirmar que todas las llamadas (mutaciones y consultas de bandeja/no leídos) fuera del hilo principal se rechazan.
 - [ ] Verificar SourceMailReceivedEvent solo después de persistencia satisfactoria.
 - [ ] Confirmar que `/mail`, `/correo` y `/mailbox` no filtran asunto/cuerpo a CommandSpy, archivos de comandos ni Discord.
 - [ ] Probar módulo SourceMail desde `/sourcechat` → administración → módulos; al desactivarlo no debe aceptar comandos ni llamadas API.
