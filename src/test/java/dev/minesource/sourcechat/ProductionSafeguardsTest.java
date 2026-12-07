@@ -9,6 +9,20 @@ import static org.junit.jupiter.api.Assertions.*;
 class ProductionSafeguardsTest {
 
     @Test
+    void malformedProfileAndInfractionYamlIsRejectedInsteadOfLoadedAsEmptyData() throws Exception {
+        java.nio.file.Path malformed = java.nio.file.Files.createTempFile("sourcechat-corrupt", ".yml");
+        try {
+            java.nio.file.Files.writeString(malformed, "players: [\\n");
+            assertThrows(org.bukkit.configuration.InvalidConfigurationException.class,
+                    () -> ProfileStore.loadYaml(malformed.toFile()));
+            assertThrows(org.bukkit.configuration.InvalidConfigurationException.class,
+                    () -> Filters.loadHistoryYaml(malformed.toFile()));
+        } finally {
+            java.nio.file.Files.deleteIfExists(malformed);
+        }
+    }
+
+    @Test
     void customCommandOverridesRestorePreviousHandlersWithoutOverwritingNewOwners() {
         org.bukkit.command.Command original = new org.bukkit.command.Command("original") {
             @Override
