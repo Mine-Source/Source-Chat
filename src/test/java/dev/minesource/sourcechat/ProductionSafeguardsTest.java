@@ -63,6 +63,17 @@ class ProductionSafeguardsTest {
     }
 
     @Test
+    void imageWorkerQueueIsBounded() {
+        java.util.concurrent.ThreadPoolExecutor pool = Pics.newImageExecutor();
+        try {
+            assertInstanceOf(java.util.concurrent.ArrayBlockingQueue.class, pool.getQueue());
+            assertEquals(128, pool.getQueue().remainingCapacity());
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
     void invalidLinkAndUnicodeRegexUseSafeDefaultPatterns() {
         assertTrue(Settings.linkPatternOrFallback(null).matcher("example.com").find());
         assertTrue(Settings.linkPatternOrFallback(null).matcher("https://example.org").find());
