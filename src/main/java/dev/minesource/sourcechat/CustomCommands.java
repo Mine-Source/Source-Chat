@@ -54,6 +54,7 @@ final class CustomCommands implements Listener {
     private final Map<Command, Map<String, Command>> displacedCommands = new IdentityHashMap<>();
     private final Map<UUID, Long> cooldowns = new ConcurrentHashMap<>();
     private final Set<UUID> running = ConcurrentHashMap.newKeySet();
+    private boolean warnedConsolePermission;
 
     CustomCommands(SourceChat plugin) {
         this.plugin = plugin;
@@ -66,7 +67,7 @@ final class CustomCommands implements Listener {
             "save-all", "save-off", "plugins", "pl", "version", "ver", "execute",
             "sourcechat", "schat", "nchat", "nc",
             "msg", "m", "w", "tell", "whisper", "reply", "r", "ignore", "unignore", "togglemsg", "tm",
-            "helpop", "mail", "correo", "mailbox", "channel", "ch", "staffchat", "sc",
+            "helpop", "mail", "correo", "mailbox", "channel", "ch", "staffchat", "sc", "conv",
             "mute", "unmute", "channelmute", "cmute", "channelunmute", "cunmute", "clearchat", "cc",
             "lockchat", "slowmode", "chatspy", "spy", "broadcast", "bc", "announce", "ann", "anuncio",
             "chatgame", "cg", "nick", "nickname", "realname", "coins", "pay", "lang", "idioma",
@@ -75,6 +76,10 @@ final class CustomCommands implements Listener {
 
     static boolean isProtectedCommand(String name) {
         return name != null && PROTECTED.contains(name.toLowerCase(Locale.ROOT));
+    }
+
+    static boolean canRunConsoleAction(boolean allowConsole, String permission) {
+        return allowConsole && permission != null && !permission.isBlank();
     }
     private static final Set<String> KEYS = Set.of("enabled", "aliases", "description", "permission", "cooldown", "message", "actionbar",
             "title", "sound", "book", "run", "override");
@@ -363,8 +368,13 @@ final class CustomCommands implements Listener {
                 for (String a : d.run()) {
                     String line = a.trim();
                     if (line.regionMatches(true, 0, "[console]", 0, 9)) {
-                        if (!allowConsole) {
-                            plugin.getLogger().warning("commands: acción [console] bloqueada (custom-commands.allow-console-actions: false).");
+                        if (!canRunConsoleAction(allowConsole, d.permission())) {
+                            if (!allowConsole) {
+                                plugin.getLogger().warning("commands: acción [console] bloqueada (custom-commands.allow-console-actions: false).");
+                            } else if (!warnedConsolePermission) {
+                                warnedConsolePermission = true;
+                                plugin.getLogger().warning("commands: acción [console] bloqueada; define un permiso no vacío en el comando para evitar ejecución privilegiada pública.");
+                            }
                             continue;
                         }
                         String cmd = line.substring(9).trim().replace("%player%", p.getName());

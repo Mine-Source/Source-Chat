@@ -259,6 +259,10 @@ final class ProfileStore {
         return removed.get();
     }
 
+    static boolean shouldRetryWrite(long snapshotVersion, long currentRevision) {
+        return snapshotVersion == currentRevision;
+    }
+
     /** Serializa en el hilo principal y escribe en un hilo asíncrono. */
     void flush() {
         if (loadFailed) return;
@@ -266,7 +270,12 @@ final class ProfileStore {
         if (dirty.compareAndSet(true, false)) {
             long version = revision.get();
             String data = serialize();
-            plugin.getServer().getScheduler().runTaskAsynchronously(plugin, () -> write(data, version));
+            try {
+                plugin.getServer().getScheduler().runTaskAsynchronously(plugin, () -> write(data, version));
+            } catch (RuntimeException ex) {
+                if (shouldRetryWrite(version, revision.get())) dirty.set(true);
+                plugin.getLogger().warning("No se pudo programar el guardado de data.yml; se reintentará: " + ex.getMessage());
+            }
         }
     }
 
@@ -355,7 +364,8 @@ final class ProfileStore {
                     Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING);
                 }
             } catch (IOException ex) {
-                plugin.getLogger().warning("No se pudo guardar data.yml: " + ex.getMessage());
+                if (shouldRetryWrite(version, revision.get())) dirty.set(true);
+                plugin.getLogger().warning("No se pudo guardar data.yml; se reintentará en el próximo ciclo: " + ex.getMessage());
             }
         }
     }
