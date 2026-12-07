@@ -78,6 +78,16 @@ class ConfigurationSafetyTest {
     }
 
     @Test
+    void defaultTldCatalogueIsPackagedAndBroad() throws Exception {
+        try (InputStream stream = getClass().getResourceAsStream("/filters/default-tlds.yml")) {
+            assertNotNull(stream);
+            YamlConfiguration config = YamlConfiguration.loadConfiguration(
+                    new InputStreamReader(stream, StandardCharsets.UTF_8));
+            assertTrue(config.getStringList("tlds").size() >= 80);
+        }
+    }
+
+    @Test
     void userConfigDefinesBoundedAntiSpamSeverityWeights() throws Exception {
         try (InputStream stream = getClass().getResourceAsStream("/filters/user.yml")) {
             assertNotNull(stream, "user.yml must be packaged");
