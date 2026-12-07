@@ -26,6 +26,8 @@ class ConfigurationSafetyTest {
             assertEquals("vip", config.getString("command-groups.staff.inherits"));
             assertEquals("sourcechat.commands.vip", config.getString("command-groups.vip.permission"));
             assertTrue(config.getStringList("command-groups.staff.unblocked-commands").contains("plugins"));
+            assertNotNull(org.bukkit.Sound.valueOf(config.getString("command-groups.vip.sound")));
+            assertFalse(config.getString("command-groups.vip.title").isBlank());
         }
     }
 
