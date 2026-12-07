@@ -28,6 +28,11 @@ public final class SourceMailAPI {
         return service.sendAttachmentFromApi(sender, recipientName, subject, body, item);
     }
 
+    /** Claims a message attachment for its recipient; requires an online player and the server thread. */
+    public boolean claimAttachment(Player recipient, UUID mailId) {
+        return service.claimAttachmentFromApi(recipient, mailId);
+    }
+
     /** Number of unread messages for the recipient. */
     public long unreadCount(UUID recipientId) {
         return service.unreadCount(recipientId);
