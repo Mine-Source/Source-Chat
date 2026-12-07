@@ -395,6 +395,7 @@ final class Filters {
                     plugin.getLogger().warning(file + " · máximo 500 reglas personalizadas; las restantes se ignoran.");
                     break;
                 }
+                acceptedRules++;
                 ConfigurationSection x = sec.getConfigurationSection(id);
                 if (x == null || !x.getBoolean("enabled", true)) continue;
                 String rx = x.getString("regex", "");
@@ -411,7 +412,6 @@ final class Filters {
                         java.util.Objects.requireNonNullElse(x.getString("message", ""), ""), x.getBoolean("alert", true),
                         safeStrings(x.getStringList("commands")), Set.copyOf(worlds),
                         java.util.Objects.requireNonNullElse(x.getString("except-permission", ""), ""), List.copyOf(allow), false));
-                acceptedRules++;
             }
         }
         return List.copyOf(out);
