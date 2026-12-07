@@ -1386,8 +1386,7 @@ final class Filters {
         if (!histFile.exists()) return;
         YamlConfiguration y = YamlConfiguration.loadConfiguration(histFile);
         ConfigurationSection s = y.getConfigurationSection("players");
-        if (s == null) return;
-        for (String k : s.getKeys(false)) {
+        if (s != null) for (String k : s.getKeys(false)) {
             UUID id;
             try {
                 id = UUID.fromString(k);
@@ -1411,6 +1410,34 @@ final class Filters {
         }
         long now = System.currentTimeMillis();
         pruneHistory(now);
+        ConfigurationSection pointSnapshots = y.getConfigurationSection("points");
+        if (pointSnapshots != null) {
+            for (String key : pointSnapshots.getKeys(false)) {
+                try {
+                    UUID id = UUID.fromString(key);
+                    ConfigurationSection snapshot = pointSnapshots.getConfigurationSection(key);
+                    if (snapshot == null) continue;
+                    double savedPoints = snapshot.getDouble("value", Double.NaN);
+                    long savedAt = snapshot.getLong("time", 0L);
+                    if (!Double.isFinite(savedPoints) || savedPoints < 0.0 || savedAt <= 0L) continue;
+                    long elapsed = Math.max(0L, now - Math.min(savedAt, now));
+                    double restored = Math.max(0.0, savedPoints - elapsed / 60_000.0 * decay);
+                    if (restored <= 0.01) {
+                        points.remove(id);
+                        continue;
+                    }
+                    PState state = new PState();
+                    state.points = restored;
+                    state.last = now;
+                    for (int i = 0; i < thresholds.size(); i++) {
+                        if (restored >= thresholds.get(i).points()) state.level = i + 1;
+                    }
+                    points.put(id, state);
+                } catch (RuntimeException ignored) {
+                    // snapshot corrupto: se usa la reconstrucción del historial
+                }
+            }
+        }
         for (Map.Entry<UUID, Deque<Inf>> entry : history.entrySet()) {
             List<Long> times = new ArrayList<>();
             List<Double> values = new ArrayList<>();
@@ -1472,6 +1499,16 @@ final class Filters {
     private void saveHistory() {
         synchronized (historyWriteLock) {
         YamlConfiguration y = new YamlConfiguration();
+        for (Map.Entry<UUID, PState> entry : points.entrySet()) {
+            PState state = entry.getValue();
+            synchronized (state) {
+                double value = current(state, System.currentTimeMillis());
+                if (value > 0.01) {
+                    y.set("points." + entry.getKey() + ".value", value);
+                    y.set("points." + entry.getKey() + ".time", System.currentTimeMillis());
+                }
+            }
+        }
         for (Map.Entry<UUID, Deque<Inf>> e : history.entrySet()) {
             List<Map<String, Object>> l = new ArrayList<>();
             for (Inf i : e.getValue()) {
