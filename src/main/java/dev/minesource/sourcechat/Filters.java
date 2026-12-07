@@ -377,8 +377,14 @@ final class Filters {
             }
             case "advertisement" -> {
                 add(out, builtin(y, mod, file, "ip", "(?<![0-9])\\d{1,3}(?:\\.\\d{1,3}){3}(?::\\d{1,5})?(?![0-9])", View.ADS, Act.BLOCK, 4, true));
+                Set<String> tldSet = new LinkedHashSet<>();
+                if (y.getBoolean("use-default-tlds", true)) {
+                    YamlConfiguration defaults = Cfg.load(plugin, "filters/default-tlds.yml");
+                    tldSet.addAll(safeStrings(defaults.getStringList("tlds")));
+                }
+                tldSet.addAll(safeStrings(y.getStringList("tlds")));
                 StringBuilder tlds = new StringBuilder();
-                for (String t : y.getStringList("tlds")) {
+                for (String t : tldSet) {
                     if (!t.matches("[a-zA-Z]{2,12}")) continue;
                     if (tlds.length() > 0) tlds.append('|');
                     tlds.append(t.toLowerCase(Locale.ROOT));
