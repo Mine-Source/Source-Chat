@@ -72,6 +72,10 @@ final class ChatLog {
         return !restricted || includeRestricted;
     }
 
+    static String auditText(boolean restricted, String text) {
+        return restricted ? "[contenido omitido: canal restringido]" : text;
+    }
+
     /** Últimos mensajes (los más recientes al final), de un jugador o de todos. */
     List<Entry> last(int n, String player, boolean includeRestricted) {
         List<Entry> out = new ArrayList<>();
@@ -114,7 +118,7 @@ final class ChatLog {
             }
         }
         if (!viaSignature && !mode.equals("signature")) resend(target);
-        plugin.modlog().record(by, "delete-message", target.name(), target.text());
+        plugin.modlog().record(by, "delete-message", target.name(), auditText(target.restricted(), target.text()));
         for (Player st : Bukkit.getOnlinePlayers()) {
             if (st.hasPermission("sourcechat.delete")) {
                 st.sendMessage(plugin.settings().msg(st, "delete-done", Placeholder.unparsed("player", target.name()),
