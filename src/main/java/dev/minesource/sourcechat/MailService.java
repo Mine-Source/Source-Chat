@@ -346,8 +346,11 @@ final class MailService implements TabExecutor, Listener {
         yaml.set("messages", rows);
         Path tmp = file.resolveSibling("mail.yml.tmp");
         try {
+            String serialized = yaml.saveToString();
+            if (serialized.getBytes(StandardCharsets.UTF_8).length > 16L * 1024L * 1024L)
+                throw new IOException("mail.yml superaría el límite seguro de 16 MiB");
             Files.createDirectories(file.getParent());
-            Files.writeString(tmp, yaml.saveToString(), StandardCharsets.UTF_8);
+            Files.writeString(tmp, serialized, StandardCharsets.UTF_8);
             try {
                 Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
             } catch (java.nio.file.AtomicMoveNotSupportedException ex) {
