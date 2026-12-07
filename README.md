@@ -1248,7 +1248,7 @@ Permisos: `sourcechat.nick` (todos), `sourcechat.nick.others`, `sourcechat.nick.
 | `/pay <jugador> <cantidad>` | Enviar monedas |
 | `/sourcechat coins <give\|take\|set\|balance> <jugador> [cantidad]` | Administrar (admin) |
 
-`economy.provider`: `auto` (usa Vault si existe), `vault` (exige Vault) o `disabled` (desactiva el puente). No existe modo `internal`: SourceChat nunca crea ni mantiene saldos. `economy.symbol` es el símbolo visual (`⛁`).
+`economy.provider`: `auto` (usa Vault si existe), `vault` (exige Vault) o `disabled` (desactiva el puente). No existe modo `internal`: SourceChat nunca crea ni mantiene saldos. `economy.symbol` es el símbolo visual (`⛁`). Si una instalación anterior tenía saldos de la cartera interna, se conservan en `legacy-internal-coins.yml` para revisión manual; nunca se acreditan automáticamente en Vault.
 
 ---
 
