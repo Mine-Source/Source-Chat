@@ -109,6 +109,16 @@ final class MailService implements TabExecutor, Listener {
         }
     }
 
+    static String recoveryOutcome(String state, boolean markerFound) {
+        return switch (state) {
+            case "prepared" -> "abort";
+            case "marked" -> markerFound ? "abort" : "committed";
+            case "claim-prepared", "claim-added" -> markerFound ? "claimed" : "committed";
+            case "claimed" -> "clean";
+            default -> "invalid";
+        };
+    }
+
     private ItemStack marked(ItemStack source, UUID transactionId) {
         ItemStack copy = source.clone();
         var meta = copy.getItemMeta();
@@ -178,44 +188,25 @@ final class MailService implements TabExecutor, Listener {
             if (senderTransaction && !mail.senderId().equals(playerId)) continue;
             if (!senderTransaction && !mail.recipientId().equals(playerId)) continue;
             boolean marker = hasMarker(player, transactionId);
-            switch (state) {
-                case "prepared" -> {
+            String outcome = recoveryOutcome(state, marker);
+            switch (outcome) {
+                case "abort" -> {
                     if (marker) removeMarker(player, transactionId);
                     attachments.remove(transactionId);
                     attachmentStates.remove(transactionId);
                     changed = true;
                 }
-                case "marked" -> {
-                    if (marker) {
-                        removeMarker(player, transactionId);
-                        attachments.remove(transactionId);
-                        attachmentStates.remove(transactionId);
-                    } else {
-                        attachmentStates.put(transactionId, "committed");
-                    }
-                    changed = true;
-                }
-                case "claim-prepared" -> {
-                    if (marker) {
-                        removeMarker(player, transactionId);
-                        attachments.remove(transactionId);
-                        attachmentStates.put(transactionId, "claimed");
-                    } else {
-                        attachmentStates.put(transactionId, "committed");
-                    }
-                    changed = true;
-                }
-                case "claim-added" -> {
-                    if (marker) {
-                        removeMarker(player, transactionId);
-                        attachments.remove(transactionId);
-                        attachmentStates.put(transactionId, "claimed");
-                    } else {
-                        attachmentStates.put(transactionId, "committed");
-                    }
+                case "committed" -> {
+                    attachmentStates.put(transactionId, "committed");
                     changed = true;
                 }
                 case "claimed" -> {
+                    if (marker) removeMarker(player, transactionId);
+                    attachments.remove(transactionId);
+                    attachmentStates.put(transactionId, "claimed");
+                    changed = true;
+                }
+                case "clean" -> {
                     if (marker) {
                         removeMarker(player, transactionId);
                         changed = true;
@@ -694,9 +685,9 @@ final class MailService implements TabExecutor, Listener {
             g.set(13, Items.of(Material.WRITTEN_BOOK, Component.text(mail.subject()),
                     List.of(Component.text(mail.body()))), null);
             ItemStack attachment = attachment(mail.id());
-            if (attachment != null && !sent) {
+            if (attachment != null) {
                 g.set(15, attachment, null);
-                g.set(16, Items.of(Material.HOPPER, Component.text("Recoger adjunto"), List.of()),
+                if (!sent) g.set(16, Items.of(Material.HOPPER, Component.text("Recoger adjunto"), List.of()),
                         click -> claimAttachment(player, mail));
             } else if (!sent) {
                 g.set(16, Items.of(Material.BARRIER, Component.text("Eliminar correo"), List.of(Component.text("No se puede deshacer"))),
