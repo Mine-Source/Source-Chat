@@ -51,8 +51,15 @@ title: "lang:menu-games-title"
 type: CHEST
 rows: 5
 background: BLACK_STAINED_GLASS_PANE
+border: PURPLE_STAINED_GLASS_PANE
+open-sound: "ui.button.click 0.7 1.0"
 
 items:
+  section-games:
+    slot: 4
+    material: FIREWORK_ROCKET
+    name: "<gradient:#8B5CF6:#22D3EE><bold>CENTRO DE MINIJUEGOS</bold></gradient>"
+    lore: ["<gray>Configura el tipo y dificultad", "<dark_gray>Consulta recompensas, desafíos y clasificación"]
   start:                  # inicia la partida con el tipo y la dificultad elegidos
     slot: 10
   kind:                   # click izquierdo / derecho: cambia el tipo de juego
