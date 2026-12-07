@@ -35,10 +35,10 @@ final class Settings {
     }
 
     private static final Pattern SAFE_LINK_FALLBACK = Pattern.compile(
-            "(?:https?://|www\.)\S+|\b[a-z0-9-]{2,}\.(?:com|net|org|gg|io|xyz|es|mx|ar|co|tk|ml)\b",
+            "(?:https?://|www\\.)\\S+|\\b[a-z0-9-]{2,}\\.(?:com|net|org|gg|io|xyz|es|mx|ar|co|tk|ml)\\b",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     private static final Pattern SAFE_UNICODE_FALLBACK = Pattern.compile(
-            "[\p{L}\p{M}\p{N}\p{P}\p{Z}\p{Sc}\p{Sm}]",
+            "[\\p{L}\\p{M}\\p{N}\\p{P}\\p{Z}\\p{Sc}\\p{Sm}]",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 
     static Pattern linkPatternOrFallback(Pattern configured) {
