@@ -437,7 +437,7 @@ final class MailService implements TabExecutor {
             }
             g.set(45, Items.of(Material.ARROW, Component.text("Anterior"), List.of()), click -> openList(player, sent, current - 1));
             g.set(49, Items.of(Material.PAPER, Component.text("Página " + (current + 1) + "/" + pages),
-                    List.of(Component.text("No leídos: " + unread(plugin.profiles().id(player)))), null);
+                    List.of(Component.text("No leídos: " + unread(plugin.profiles().id(player))))), null);
             g.set(53, Items.of(Material.ARROW, Component.text("Siguiente"), List.of()), click -> openList(player, sent, current + 1));
             g.set(48, Items.of(Material.BARREL, Component.text("Bandeja"), List.of()), click -> openList(player, false, 0));
             g.set(50, Items.of(Material.HOPPER, Component.text("Enviados"), List.of()), click -> openList(player, true, 0));
