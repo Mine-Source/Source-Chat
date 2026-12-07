@@ -55,16 +55,16 @@ final class DiscordGateway implements WebSocket.Listener {
 
     static final class SlidingWindowLimiter {
         private final int maxEvents;
-        private final long windowMillis;
+        private final long windowNanos;
         private final Deque<Long> events = new ArrayDeque<>();
 
-        SlidingWindowLimiter(int maxEvents, long windowMillis) {
+        SlidingWindowLimiter(int maxEvents, long windowNanos) {
             this.maxEvents = Math.max(1, maxEvents);
-            this.windowMillis = Math.max(1L, windowMillis);
+            this.windowNanos = Math.max(1L, windowNanos);
         }
 
         synchronized boolean allow(long now) {
-            while (!events.isEmpty() && now - events.peekFirst() >= windowMillis) events.removeFirst();
+            while (!events.isEmpty() && now - events.peekFirst() >= windowNanos) events.removeFirst();
             if (events.size() >= maxEvents) return false;
             events.addLast(now);
             return true;
