@@ -1,6 +1,8 @@
 package dev.minesource.sourcechat;
 
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
+import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import org.bukkit.Material;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
@@ -75,6 +77,10 @@ final class MailService implements TabExecutor {
             storageHealthy = false;
             plugin.getLogger().severe("SourceMail no puede leer mail.yml; el correo se desactiva para evitar sobrescribir datos: " + ex.getMessage());
         }
+    }
+
+    private void tell(CommandSender who, String key, TagResolver... tags) {
+        who.sendMessage(plugin.settings().msg(who, key, tags));
     }
 
     private static String bounded(String value, int max) {
@@ -158,16 +164,16 @@ final class MailService implements TabExecutor {
 
     private boolean send(Player sender, String targetName, String subject, String body) {
         if (!storageHealthy) {
-            sender.sendMessage(Component.text("§cEl correo está temporalmente desactivado por un error de almacenamiento."));
+            tell(sender, "mail-storage-disabled");
             return true;
         }
         if (!validPlayerName(targetName) || targetName.equalsIgnoreCase(sender.getName())) {
-            sender.sendMessage(Component.text("§cDestinatario inválido."));
+            tell(sender, "mail-invalid-recipient");
             return true;
         }
         ProfileStore.Target target = plugin.profiles().target(targetName);
         if (target == null) {
-            sender.sendMessage(Component.text("§cEse jugador no existe en los datos conocidos del servidor."));
+            tell(sender, "mail-unknown-recipient");
             return true;
         }
         if (plugin.profiles().of(sender).muted() && plugin.getConfig().getBoolean("mail.block-muted-senders", true)) {
@@ -175,18 +181,18 @@ final class MailService implements TabExecutor {
             return true;
         }
         if (plugin.profiles().of(sender).ignored.contains(target.id())) {
-            sender.sendMessage(Component.text("§cNo puedes enviar correo a un jugador que tienes ignorado."));
+            tell(sender, "mail-you-ignore-target");
             return true;
         }
         if (target.online() != null && plugin.profiles().of(target.online()).ignored.contains(plugin.profiles().id(sender))
                 && !sender.hasPermission("sourcechat.mail.bypass-ignore")) {
-            sender.sendMessage(Component.text("§cEse jugador no acepta tus mensajes."));
+            tell(sender, "mail-target-rejects");
             return true;
         }
         String safeSubject = bounded(subject, 64);
         String safeBody = bounded(body, maxBody());
         if (safeSubject.isBlank() || safeBody.isBlank() || body.length() > maxBody()) {
-            sender.sendMessage(Component.text("§cAsunto y mensaje son obligatorios; el mensaje admite hasta " + maxBody() + " caracteres."));
+            tell(sender, "mail-invalid-content", Placeholder.unparsed("max", String.valueOf(maxBody())));
             return true;
         }
         long now = System.nanoTime();
@@ -194,17 +200,17 @@ final class MailService implements TabExecutor {
         Long last = lastSend.get(plugin.profiles().id(sender));
         if (!sender.hasPermission("sourcechat.mail.bypass-cooldown") && last != null && now - last < cooldown) {
             long remain = Math.max(1L, (cooldown - (now - last) + 999_999_999L) / 1_000_000_000L);
-            sender.sendMessage(Component.text("§cEspera " + remain + "s antes de enviar otro correo."));
+            tell(sender, "mail-cooldown", Placeholder.unparsed("seconds", String.valueOf(remain)));
             return true;
         }
         UUID senderId = plugin.profiles().id(sender);
         long received = messages.stream().filter(m -> m.recipientId().equals(target.id())).count();
         if (received >= maxPerPlayer()) {
-            sender.sendMessage(Component.text("§cLa bandeja de ese jugador está llena."));
+            tell(sender, "mail-inbox-full");
             return true;
         }
         if (messages.size() >= maxMessagesTotal()) {
-            sender.sendMessage(Component.text("§cEl buzón del servidor alcanzó su capacidad. Avisa al staff."));
+            tell(sender, "mail-server-full");
             return true;
         }
         Mail mail = new Mail(UUID.randomUUID(), senderId, sender.getName(), target.id(), target.name(),
@@ -214,13 +220,13 @@ final class MailService implements TabExecutor {
             save();
         } catch (IllegalStateException ex) {
             messages.remove(mail);
-            sender.sendMessage(Component.text("§cNo se pudo guardar el correo; no se envió."));
+            tell(sender, "mail-save-failed");
             return true;
         }
         lastSend.put(senderId, now);
-        sender.sendMessage(Component.text("§aCorreo enviado a " + target.name() + "."));
+        tell(sender, "mail-sent", Placeholder.unparsed("player", target.name()));
         if (target.online() != null) {
-            target.online().sendMessage(Component.text("§bTienes correo nuevo de " + sender.getName() + ". Usa /mail inbox."));
+            tell(target.online(), "mail-new", Placeholder.unparsed("player", sender.getName()));
             target.online().playSound(target.online().getLocation(), "block.note_block.pling", 0.7f, 1.4f);
         }
         return true;
@@ -229,11 +235,11 @@ final class MailService implements TabExecutor {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!plugin.getConfig().getBoolean("mail.enabled", true)) {
-            sender.sendMessage(Component.text("§cSourceMail está desactivado."));
+            tell(sender, "mail-disabled");
             return true;
         }
         if (!(sender instanceof Player player)) {
-            sender.sendMessage(Component.text("Solo jugadores pueden usar SourceMail."));
+            sender.sendMessage(plugin.settings().msg(sender, "mail-only-players"));
             return true;
         }
         if (!player.hasPermission("sourcechat.mail.use")) {
@@ -354,7 +360,7 @@ final class MailService implements TabExecutor {
         List<Mail> list = sent ? outbox(plugin.profiles().id(player)) : inbox(plugin.profiles().id(player));
         int pages = Math.max(1, (list.size() + 20) / 21);
         int current = boundedLimit(page, 0, pages - 1);
-        Gui gui = new Gui(player, Component.text(sent ? "Correo enviado" : "Bandeja de entrada"), 6, g -> {
+        Gui gui = new Gui(player, Text.MM.deserialize(plugin.settings().raw(player, sent ? "mail-outbox-title" : "mail-inbox-title")), 6, g -> {
             int start = current * 21;
             for (int slot = 0; slot < 21 && start + slot < list.size(); slot++) {
                 Mail mail = list.get(start + slot);
