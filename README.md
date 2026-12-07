@@ -449,7 +449,7 @@ Cada archivo es un **módulo de filtro**. Se activa con `enabled: true`.
 
 #### AntiSpam configurable
 
-El módulo `user.yml` combina límite por ventana temporal, similitud, longitud, exceso de símbolos y detección de ciclos alternados como `A-B-A-B` y `A-B-C-A-B-C`. Cada categoría admite un peso distinto en `points-by-rule:`; los límites se validan al cargar. Los mensajes bloqueados tienen textos ES/EN propios.
+El módulo `user.yml` combina límite por ventana temporal, similitud, longitud, exceso de símbolos y detección de ciclos alternados como `A-B-A-B` y `A-B-C-A-B-C`. Cada categoría admite un peso distinto en `points-by-rule:`; los límites se validan al cargar. El modo adaptativo reduce gradualmente los límites de chat y comandos según los puntos acumulados y los restaura a medida que esos puntos decaen. Los mensajes bloqueados tienen textos ES/EN propios.
 
 #### Protección de Regex
 
