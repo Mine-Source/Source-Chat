@@ -81,7 +81,7 @@ jobs:
             echo "Paper 1.21.11 did not finish startup within 6 minutes."
             exit 1
           fi
-          grep -q 'Enabling SourceChat v4.0.0' server.log
+          grep -q 'Enabling SourceChat v4.1.0' server.log
           printf 'sourcechat info\n' >&3
           sleep 2
           grep -q 'Módulos activos:' server.log
@@ -96,7 +96,7 @@ jobs:
             exit 1
           fi
           grep -q 'Done (' server.log
-          echo "SourceChat 4.0.0 enabled, info command and reload completed on Paper ${PAPER_VERSION} build ${BUILD_ID}."
+          echo "SourceChat 4.1.0 enabled, info command and reload completed on Paper ${PAPER_VERSION} build ${BUILD_ID}."
 
       - name: Upload JAR
         uses: actions/upload-artifact@v6
