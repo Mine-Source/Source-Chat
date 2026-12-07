@@ -792,7 +792,14 @@ final class Filters {
         return trace;
     }
 
+    private static void requireMainThread(String operation) {
+        if (!Bukkit.isPrimaryThread()) {
+            throw new IllegalStateException(operation + " must run on the server main thread");
+        }
+    }
+
     private Verdict evaluate(Player p, String text, List<String> mods, boolean dry, List<String> trace) {
+        requireMainThread("Filter evaluation");
         String cur = text;
         EnumMap<View, String> normalizedViews = new EnumMap<>(View.class);
         int[] regexBudget = {regexBudgetBase + Math.min(text.length(), 512) * regexBudgetPerChar};
@@ -990,6 +997,7 @@ final class Filters {
 
     /** @return null si el comando puede ejecutarse; si no, el mensaje a mostrar. */
     Component checkCommand(Player p, String message) {
+        requireMainThread("Command filtering");
         String bare = commandRoot(message);
         if (enabled("security")) {
             CommandPolicy policy = commandPolicy(p);
@@ -1037,6 +1045,7 @@ final class Filters {
     }
 
     void spyContent(String type, Player source, String content) {
+        requireMainThread("Content SocialSpy");
         if (!contentSpyEnabled || source == null || !plugin.isEnabled()) return;
         if (!contentSpyIgnorePermission.isBlank() && source.hasPermission(contentSpyIgnorePermission)) return;
         String safe = content == null ? "" : content.replaceAll("[\\r\\n]+", " ");
@@ -1102,6 +1111,7 @@ final class Filters {
     }
 
     void filterCommandTree(Player player, java.util.Collection<String> commands) {
+        requireMainThread("Command tree filtering");
         if (player == null || commands == null || commands.isEmpty()) return;
         CommandPolicy policy = commandPolicy(player);
         commands.removeIf(command -> {
@@ -1111,12 +1121,14 @@ final class Filters {
     }
 
     boolean hideTabCommandName(Player player, String buffer) {
+        requireMainThread("Tab completion filtering");
         String bare = commandRoot(buffer);
         CommandPolicy policy = commandPolicy(player);
         return shouldHideTab(policy.hideBlocked(), commandDenied(policy, bare), policy.hidden(), bare);
     }
 
     private CommandPolicy commandPolicy(Player player) {
+        requireMainThread("Command policy resolution");
         Set<String> blocked = new HashSet<>(blockedCommands);
         Set<String> allowed = new HashSet<>(allowedCommands);
         Set<String> hidden = new HashSet<>(hiddenTabCommands);
