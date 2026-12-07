@@ -125,7 +125,6 @@ final class ProfileStore {
                 }
                 p.lang = c.getString("lang");
                 p.nick = c.getString("nick");
-                p.coins = Math.max(0L, c.getLong("coins", 0L));
                 p.wins = Math.max(0, c.getInt("wins", 0));
                 p.points = Math.max(0L, c.getLong("points", 0L));
                 p.streak = Math.max(0, c.getInt("streak", 0));
@@ -223,7 +222,6 @@ final class ProfileStore {
             }
             if (p.lang != null) y.set(b + "lang", p.lang);
             if (p.nick != null) y.set(b + "nick", p.nick);
-            if (p.coins != 0) y.set(b + "coins", p.coins);
             if (p.wins != 0) y.set(b + "wins", p.wins);
             if (p.points != 0) y.set(b + "points", p.points);
             if (p.streak != 0) y.set(b + "streak", p.streak);
