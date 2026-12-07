@@ -24,6 +24,9 @@ commands:
     aliases: [tm]
   helpop:
     description: Pide ayuda al staff
+  mail:
+    description: Buzón de correo privado de SourceChat
+    aliases: [correo, mailbox]
   channel:
     description: Cambia de canal de chat
     aliases: [ch]
@@ -86,6 +89,15 @@ commands:
     aliases: [stafflist]
 
 permissions:
+  sourcechat.mail.use:
+    default: true
+    description: Usar el buzón SourceMail
+  sourcechat.mail.bypass-ignore:
+    default: op
+    description: Enviar correo aunque el destinatario ignore al remitente
+  sourcechat.mail.bypass-cooldown:
+    default: op
+    description: Ignorar el cooldown de envío de correo
   sourcechat.use:
     default: true
   sourcechat.admin:
