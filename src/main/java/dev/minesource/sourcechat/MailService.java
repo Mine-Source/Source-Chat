@@ -240,7 +240,7 @@ final class MailService implements TabExecutor, Listener {
                                 mail.senderId(), mail.sender(), mail.recipientId(), mail.recipient(),
                                 mail.subject(), true));
                         Player recipient = org.bukkit.Bukkit.getPlayer(mail.recipientId());
-                        if (recipient != null) tell(recipient, "mail-new", Placeholder.unparsed("player", mail.sender()));
+                        if (enabled() && recipient != null) tell(recipient, "mail-new", Placeholder.unparsed("player", mail.sender()));
                     }
                 }
                 case "claimed" -> {
