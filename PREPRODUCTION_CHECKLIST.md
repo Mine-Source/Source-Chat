@@ -62,6 +62,7 @@
 - [ ] Probar varios jugadores enviando chat/comandos simultáneamente.
 - [ ] Confirmar que no hay excepciones de concurrencia ni pérdida de historial.
 - [ ] Probar YAML inválido, Regex inválida, idioma desconocido y sonido mal formado; el plugin debe fallar de forma segura y explicar el problema.
+- [ ] Probar Regex personalizadas con entradas adversariales largas; recordar que el límite de accesos no es un timeout de CPU.
 
 ## 7. Rendimiento y aceptación
 
