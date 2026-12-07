@@ -16,6 +16,7 @@ import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.scheduler.BukkitTask;
 
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
@@ -25,6 +26,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.function.ToLongFunction;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /** Tokens interactivos del chat: [item], [inv], [ender], [pos]. */
@@ -37,6 +39,12 @@ final class TokenService {
     }
 
     private record Data(ItemStack hand, ItemStack[] inv, ItemStack[] ender, Location loc) {
+    }
+
+    record Needs(boolean item, boolean inv, boolean ender, boolean pos) {
+        boolean any() {
+            return item || inv || ender || pos;
+        }
     }
 
     private final SourceChat plugin;
@@ -81,30 +89,60 @@ final class TokenService {
                 return msg;
             }
         }
-        if (!TOKEN.matcher(plain).find()) return msg;
-        Data d = capture(p);
+        Needs needs = needs(plain);
+        if (!needs.any()) return msg;
+        boolean allowItem = needs.item() && p.hasPermission("sourcechat.token.item");
+        boolean allowInv = needs.inv() && p.hasPermission("sourcechat.token.inv");
+        boolean allowEnder = needs.ender() && p.hasPermission("sourcechat.token.ender");
+        boolean allowPos = needs.pos() && p.hasPermission("sourcechat.token.pos");
+        if (!allowItem && !allowInv && !allowEnder && !allowPos) return msg;
 
+        Data d = capture(p, allowItem, allowInv, allowEnder, allowPos);
         Settings s = plugin.settings();
+        String playerName = p.getName();
+        Map<String, Component> rendered = new HashMap<>();
         return msg.replaceText(TextReplacementConfig.builder().match(TOKEN).replacement((mr, b) -> {
-            String t = mr.group(1).toLowerCase(Locale.ROOT);
-            if (!p.hasPermission("sourcechat.token." + t)) return b;
-            return switch (t) {
-                case "item" -> item(d.hand());
-                case "inv" -> view(s.fmt("token-inv", Placeholder.unparsed("player", p.getName())),
-                        s.fmt("view-title-inv", Placeholder.unparsed("player", p.getName())), d.inv(), true);
-                case "ender" -> view(s.fmt("token-ender", Placeholder.unparsed("player", p.getName())),
-                        s.fmt("view-title-ender", Placeholder.unparsed("player", p.getName())), d.ender(), false);
-                default -> pos(s, d.loc());
+            String token = mr.group(1).toLowerCase(Locale.ROOT);
+            boolean allowed = switch (token) {
+                case "item" -> allowItem;
+                case "inv" -> allowInv;
+                case "ender" -> allowEnder;
+                case "pos" -> allowPos;
+                default -> false;
             };
+            if (!allowed) return b;
+            return rendered.computeIfAbsent(token, key -> switch (key) {
+                case "item" -> item(d.hand());
+                case "inv" -> view(s.fmt("token-inv", Placeholder.unparsed("player", playerName)),
+                        s.fmt("view-title-inv", Placeholder.unparsed("player", playerName)), d.inv(), true);
+                case "ender" -> view(s.fmt("token-ender", Placeholder.unparsed("player", playerName)),
+                        s.fmt("view-title-ender", Placeholder.unparsed("player", playerName)), d.ender(), false);
+                default -> pos(s, d.loc());
+            });
         }).build());
     }
 
-    private static Data capture(Player p) {
+    static Needs needs(String plain) {
+        boolean item = false, inv = false, ender = false, pos = false;
+        Matcher matcher = TOKEN.matcher(plain == null ? "" : plain);
+        while (matcher.find()) {
+            switch (matcher.group(1).toLowerCase(Locale.ROOT)) {
+                case "item" -> item = true;
+                case "inv" -> inv = true;
+                case "ender" -> ender = true;
+                case "pos" -> pos = true;
+                default -> { }
+            }
+        }
+        return new Needs(item, inv, ender, pos);
+    }
+
+    private static Data capture(Player p, boolean hand, boolean inv, boolean ender, boolean pos) {
         return new Data(
-                p.getInventory().getItemInMainHand().clone(),
-                copy(p.getInventory().getContents()),
-                copy(p.getEnderChest().getContents()),
-                p.getLocation());
+                hand ? p.getInventory().getItemInMainHand().clone() : null,
+                inv ? copy(p.getInventory().getContents()) : null,
+                ender ? copy(p.getEnderChest().getContents()) : null,
+                pos ? p.getLocation() : null);
     }
 
     private Component item(ItemStack stack) {
