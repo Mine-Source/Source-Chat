@@ -2,7 +2,9 @@ package dev.minesource.sourcechat;
 
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
+import net.kyori.adventure.title.Title;
 import org.bukkit.Bukkit;
+import org.bukkit.Sound;
 import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -1020,6 +1022,9 @@ final class Filters {
         double pointsValue = 5.0;
         List<String> commands = List.of();
         boolean alert = true;
+        Sound sound = null;
+        String title = "";
+        String subtitle = "";
 
         Set<String> grantedGroupPermissions = new HashSet<>();
         for (CommandGroup candidate : commandGroups.values()) {
@@ -1035,7 +1040,7 @@ final class Filters {
                 plugin.getLogger().warning("filters/security.yml · herencia de command-groups inválida; se usa la política global.");
             }
             return new CommandPolicy(commandMode, Set.copyOf(blockedCommands), Set.copyOf(allowedCommands),
-                    Set.copyOf(hiddenTabCommands), hideBlockedTab, "", 5.0, List.of(), true);
+                    Set.copyOf(hiddenTabCommands), hideBlockedTab, "", 5.0, List.of(), true, null, "", "");
         }
 
         for (int i = chain.size() - 1; i >= 0; i--) {
@@ -1052,9 +1057,12 @@ final class Filters {
             if (group.points() >= 0.0) pointsValue = group.points();
             if (!group.commands().isEmpty()) commands = group.commands();
             if (group.alert() != null) alert = group.alert();
+            if (group.sound() != null) sound = group.sound();
+            if (!group.title().isBlank()) title = group.title();
+            if (!group.subtitle().isBlank()) subtitle = group.subtitle();
         }
         return new CommandPolicy(mode, Set.copyOf(blocked), Set.copyOf(allowed), Set.copyOf(hidden),
-                hide, message, pointsValue, commands, alert);
+                hide, message, pointsValue, commands, alert, sound, title, subtitle);
     }
 
     static CommandGroup selectCommandGroup(Map<String, CommandGroup> groups, Set<String> grantedPermissions) {
