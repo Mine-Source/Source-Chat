@@ -252,13 +252,20 @@ final class MenuFile {
                 if (!validAction(a)) plugin.getLogger().warning(at + ": acción desconocida '" + a + "' (se ignorará).");
             }
         }
+        List<String> conditions = list(i, "conditions");
+        for (String condition : conditions) {
+            if (!validCondition(condition)) {
+                plugin.getLogger().warning(at + ": condición inválida '" + condition
+                        + "'; el botón quedará oculto por seguridad hasta corregirla.");
+            }
+        }
         return new Item(id, slots, i.contains("enabled") ? i.getBoolean("enabled", true) : null, m,
                 Math.max(1, Math.min(64, i.getInt("amount", 1))),
                 i.contains("name") ? i.getString("name", "") : null,
                 i.isList("lore") || i.isString("lore") ? list(i, "lore") : null,
                 i.getInt("model-data", 0), i.contains("glow") ? i.getBoolean("glow", false) : null,
                 i.getString("head", ""), i.getBoolean("flag", false), i.getString("view-permission", ""),
-                i.getString("click-permission", ""), list(i, "conditions"), i.getString("sound", ""),
+                i.getString("click-permission", ""), conditions, i.getString("sound", ""),
                 list(i, "actions"), list(i, "left-actions"), list(i, "right-actions"));
     }
 
@@ -485,8 +492,38 @@ final class MenuFile {
 
     // ------------------------------------------------------------ condiciones y acciones
 
+    /** Configuración desconocida o mal formada nunca debe conceder visibilidad/ejecución. */
+    static boolean validCondition(String raw) {
+        if (raw == null || raw.isBlank() || raw.length() > 192) return false;
+        String condition = raw.trim();
+        if (condition.startsWith("!")) condition = condition.substring(1);
+        int separator = condition.indexOf(':');
+        if (separator <= 0 || separator == condition.length() - 1) return false;
+        String key = condition.substring(0, separator).toLowerCase(Locale.ROOT);
+        String value = condition.substring(separator + 1).trim();
+        if (value.isEmpty()) return false;
+        return switch (key) {
+            case "permission" -> value.matches("[A-Za-z0-9_*.-]{1,128}");
+            case "module" -> Set.of("namesync", "games", "announcements", "discord", "tokens",
+                    "mentions", "joinquit", "filters", "mail", "motd", "chatbots", "cosmetics")
+                    .contains(value.toLowerCase(Locale.ROOT));
+            case "world" -> value.length() <= 128 && value.matches("[A-Za-z0-9_ .-]+");
+            case "pref" -> Set.of("mentions", "sounds", "messages", "chat").contains(value.toLowerCase(Locale.ROOT));
+            case "coins", "wins" -> {
+                try {
+                    double number = Double.parseDouble(value.replace(',', '.'));
+                    yield Double.isFinite(number) && number >= 0.0;
+                } catch (NumberFormatException ex) {
+                    yield false;
+                }
+            }
+            default -> false;
+        };
+    }
+
     private boolean conds(Player p, List<String> conds) {
         for (String c : conds) {
+            if (!validCondition(c)) return false;
             boolean neg = c.startsWith("!");
             String x = neg ? c.substring(1) : c;
             int i = x.indexOf(':');
@@ -499,7 +536,7 @@ final class MenuFile {
                 case "pref" -> pref(plugin.profiles().of(p), v);
                 case "coins" -> plugin.eco().balance(p) >= num(v);
                 case "wins" -> plugin.profiles().of(p).wins >= num(v);
-                default -> true;
+                default -> false;
             };
             if (ok == neg) return false;
         }
