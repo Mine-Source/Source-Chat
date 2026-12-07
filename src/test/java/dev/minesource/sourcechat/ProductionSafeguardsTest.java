@@ -9,6 +9,16 @@ import static org.junit.jupiter.api.Assertions.*;
 class ProductionSafeguardsTest {
 
     @Test
+    void customCommandsCannotOverrideSourceChatOrEcosystemCommandRoots() {
+        for (String root : java.util.List.of("msg", "mail", "mute", "sourcechat", "chatspy",
+                "discord", "ayuda", "info", "pay", "staffchat", "execute", "stop")) {
+            assertTrue(CustomCommands.isProtectedCommand(root), root);
+        }
+        assertTrue(CustomCommands.isProtectedCommand("MSG"));
+        assertFalse(CustomCommands.isProtectedCommand("welcome"));
+    }
+
+    @Test
     void sourceMailApiReadMethodsRejectAsyncThreadAccess() {
         MailService.requireApiReadThread(true);
         assertThrows(IllegalStateException.class, () -> MailService.requireApiReadThread(false));
