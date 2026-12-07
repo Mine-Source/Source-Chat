@@ -8,8 +8,8 @@ import java.lang.reflect.Method;
 import java.util.Locale;
 
 /**
- * Economía. Moneda interna por defecto (sin dependencias). Si hay un plugin de economía compatible con
- * Vault y economy.provider es auto o vault, se usa su saldo (acceso por reflexión: sin compilar contra Vault).
+ * Puente opcional a Vault. SourceChat no mantiene saldos propios ni crea una segunda economía.
+ * Los pagos solo funcionan cuando existe un proveedor Vault registrado.
  */
 final class Eco {
 
@@ -25,7 +25,7 @@ final class Eco {
 
     static String normalizeProvider(String raw) {
         String value = raw == null ? "auto" : raw.trim().toLowerCase(Locale.ROOT);
-        return value.equals("auto") || value.equals("vault") || value.equals("internal") ? value : "invalid";
+        return value.equals("auto") || value.equals("vault") || value.equals("disabled") ? value : "invalid";
     }
 
     private String provider() {
@@ -35,7 +35,7 @@ final class Eco {
         if (!invalidProviderLogged) {
             invalidProviderLogged = true;
             plugin.getLogger().severe("economy.provider inválido ('" + raw
-                    + "'). La economía queda bloqueada para evitar mezclar saldos; usa auto, vault o internal.");
+                    + "'). La economía queda bloqueada para evitar mezclar saldos; usa auto, vault o disabled.");
         }
         return value;
     }
@@ -43,7 +43,7 @@ final class Eco {
     /** Intenta enlazar Vault de forma perezosa (los proveedores se registran después de cargar los plugins). */
     private boolean vault() {
         String configured = provider();
-        if (configured.equals("internal") || configured.equals("invalid")) return false;
+        if (configured.equals("disabled") || configured.equals("invalid")) return false;
         if (vault != null) return true;
         if (tried && !Bukkit.getPluginManager().isPluginEnabled("Vault")) return false;
         tried = true;
@@ -66,9 +66,9 @@ final class Eco {
     String providerName() {
         if (vault()) return "Vault";
         String configured = provider();
-        if (configured.equals("vault")) return "Vault (no disponible)";
+        if (configured.equals("disabled")) return "desactivada";
         if (configured.equals("invalid")) return "desactivada (configuración inválida)";
-        return "internal";
+        return "Vault (no disponible)";
     }
 
     long balance(OfflinePlayer p) {
@@ -80,8 +80,7 @@ final class Eco {
                 return 0L;
             }
         }
-        if (provider().equals("vault") || provider().equals("invalid")) return 0L;
-        return plugin.profiles().of(p).coins;
+        return 0L;
     }
 
     /** Cobra; false si no alcanza el saldo. */
@@ -97,14 +96,7 @@ final class Eco {
                 return false;
             }
         }
-        if (provider().equals("vault") || provider().equals("invalid")) return false;
-        Profile pr = plugin.profiles().of(p);
-        synchronized (pr) {
-            if (pr.coins < amount) return false;
-            pr.coins -= amount;
-        }
-        plugin.profiles().touch();
-        return true;
+        return false;
     }
 
     boolean deposit(OfflinePlayer p, long amount) {
@@ -120,15 +112,7 @@ final class Eco {
                 return false;
             }
         }
-        if (provider().equals("vault") || provider().equals("invalid")) return false;
-        Profile pr = plugin.profiles().of(p);
-        synchronized (pr) {
-            // Evita que un depósito válido desborde el saldo interno y lo convierta en negativo.
-            if (pr.coins > Long.MAX_VALUE - amount) return false;
-            pr.coins += amount;
-        }
-        plugin.profiles().touch();
-        return true;
+        return false;
     }
 
     /** Fija el saldo de la economía activa (admin), sin escribir en la moneda interna si Vault está activo. */
@@ -154,13 +138,7 @@ final class Eco {
                 return false;
             }
         }
-        if (provider().equals("vault") || provider().equals("invalid")) return false;
-        Profile pr = plugin.profiles().of(p);
-        synchronized (pr) {
-            pr.coins = target;
-        }
-        plugin.profiles().touch();
-        return true;
+        return false;
     }
 
     String fmt(long amount) {
