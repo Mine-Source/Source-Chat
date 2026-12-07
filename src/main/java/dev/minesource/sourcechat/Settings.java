@@ -278,6 +278,11 @@ final class Settings {
                 Math.max(0, x.getInt("cooldown", 0)));
     }
 
+    /** Staff-only channels are owned by SourceAdmin; ignore stale config/files left by older SourceChat versions. */
+    static boolean isReservedStaffChannel(String id) {
+        return id != null && (id.equalsIgnoreCase("admin") || id.equalsIgnoreCase("staff"));
+    }
+
     private void loadChannels(FileConfiguration c) {
         Map<String, Channel> map = new LinkedHashMap<>();
         ConfigurationSection cs = c.getConfigurationSection("channels.list");
@@ -286,6 +291,11 @@ final class Settings {
                 ConfigurationSection x = cs.getConfigurationSection(id);
                 if (x == null) continue;
                 String key = id.toLowerCase(Locale.ROOT);
+                if (isReservedStaffChannel(key)) {
+                    plugin.getLogger().warning("Ignoring legacy staff channel '" + key
+                            + "' from config.yml; staff communication is now managed by SourceAdmin.");
+                    continue;
+                }
                 map.put(key, channelOf(key, x));
             }
         }
@@ -295,6 +305,11 @@ final class Settings {
             java.util.Arrays.sort(files);
             for (File f : files) {
                 String key = f.getName().substring(0, f.getName().length() - 4).toLowerCase(Locale.ROOT);
+                if (isReservedStaffChannel(key)) {
+                    plugin.getLogger().warning("Ignoring legacy staff channel file channels/" + f.getName()
+                            + "; the file is preserved, but staff communication is now managed by SourceAdmin.");
+                    continue;
+                }
                 if (!key.matches("[a-z0-9_-]{1,24}")) {
                     plugin.getLogger().warning("channels/" + f.getName() + ": el id del canal solo puede tener letras, números, - y _.");
                     continue;
