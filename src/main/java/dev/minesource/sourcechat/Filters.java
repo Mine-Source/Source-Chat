@@ -768,6 +768,14 @@ final class Filters {
 
     // ------------------------------------------------------------ API pública
 
+    boolean hasChatWork(Player player) {
+        if (player == null) return false;
+        for (String module : MODULES) {
+            if (enabled(module) && !player.hasPermission("sourcechat.bypass.filter." + module)) return true;
+        }
+        return false;
+    }
+
     boolean hasContentWork(Player source) {
         if (source == null) return false;
         if (contentSpyEnabled && (contentSpyIgnorePermission.isBlank()
