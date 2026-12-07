@@ -68,12 +68,16 @@ final class ChatLog {
         return null;
     }
 
+    static boolean canAccess(boolean restricted, boolean includeRestricted) {
+        return !restricted || includeRestricted;
+    }
+
     /** Últimos mensajes (los más recientes al final), de un jugador o de todos. */
     List<Entry> last(int n, String player, boolean includeRestricted) {
         List<Entry> out = new ArrayList<>();
         synchronized (ring) {
             for (Entry e : ring) {
-                if (deleted.contains(e.id()) || (e.restricted() && !includeRestricted)) continue;
+                if (deleted.contains(e.id()) || !canAccess(e.restricted(), includeRestricted)) continue;
                 if (player == null || e.name().equalsIgnoreCase(player)) out.add(e);
             }
         }
@@ -92,7 +96,7 @@ final class ChatLog {
         synchronized (ring) {
             target = null;
             for (Entry e : ring) if (e.id() == id) target = e;
-            if (target == null || (target.restricted() && !includeRestricted) || !deleted.add(id)) return false;
+            if (target == null || !canAccess(target.restricted(), includeRestricted) || !deleted.add(id)) return false;
         }
         String mode = plugin.getConfig().getString("chat.delete.mode", "auto").toLowerCase(Locale.ROOT);
         boolean viaSignature = false;
