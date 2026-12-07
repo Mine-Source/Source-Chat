@@ -47,6 +47,14 @@ class ProductionSafeguardsTest {
     }
 
     @Test
+    void antibotTrackingRequiresEnabledModuleAndNoPriorVerificationOrBypass() {
+        assertTrue(Extras.shouldMarkUnverified(true, false, false));
+        assertFalse(Extras.shouldMarkUnverified(false, false, false));
+        assertFalse(Extras.shouldMarkUnverified(true, true, false));
+        assertFalse(Extras.shouldMarkUnverified(true, false, true));
+    }
+
+    @Test
     void tokenCleanerRunsOnlyWhenModuleIsEnabledAndHasNoActiveTask() {
         assertTrue(TokenService.shouldStartCleaner(true, false));
         assertFalse(TokenService.shouldStartCleaner(false, false));

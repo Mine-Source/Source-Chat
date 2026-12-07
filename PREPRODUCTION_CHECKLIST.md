@@ -20,6 +20,8 @@
 - [ ] Confirmar que no se requiere Vault ni PlaceholderAPI para arrancar si no están instalados.
 - [ ] Con PlaceholderAPI instalado, probar `/papi reload` y después reiniciar/recargar SourceChat: `%sourcechat_*%` debe seguir resolviendo y no debe quedar una expansión duplicada ni una instancia antigua del plugin.
 - [ ] Confirmar que los módulos desactivados no registran listeners ni ejecutan trabajo innecesario.
+- [ ] Recargar config con jugadores conectados y alternar anti-bot/newbie: los jugadores ya verificados no deben volver a bloquearse por un reload, los nuevos deben recibir su baseline y desactivar newbie debe limpiar sus temporizadores.
+- [ ] Forzar un fallo de inicialización/procesamiento del módulo tokens: solo tokens debe desactivarse y el mensaje normal debe continuar sin romper el evento de chat.
 
 ## 3. Pruebas funcionales de filtros
 

@@ -201,7 +201,13 @@ public final class SourceChat extends JavaPlugin {
 
     private void startModules() {
         stopModules();
-        if (settings.module("tokens")) tokens.start();
+        if (settings.module("tokens")) {
+            try {
+                tokens.start();
+            } catch (Throwable t) {
+                failModule("tokens", t);
+            }
+        }
         if (settings.module("games")) {
             try {
                 games = new GameManager(this);
@@ -301,6 +307,9 @@ public final class SourceChat extends JavaPlugin {
             case "filters" -> {
                 if (filters != null) filters.stop();
                 filters = null;
+            }
+            case "tokens" -> {
+                if (tokens != null) tokens.stop();
             }
             case "motd" -> motd = null;
             case "joinquit" -> joinQuit = null;
