@@ -767,7 +767,7 @@ final class Filters {
         return Boolean.TRUE.equals(on.get(module));
     }
 
-    /** Analiza un mensaje de chat (todos los módulos activos). Hilo asíncrono permitido. */
+    /** Analiza un mensaje de chat (todos los módulos activos). Debe ejecutarse en el hilo principal. */
     Verdict checkChat(Player p, String text) {
         return evaluate(p, text, MODULES, false, null);
     }
