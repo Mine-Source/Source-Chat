@@ -191,10 +191,10 @@ final class AdminCommand implements TabExecutor {
         try {
             id = Long.parseLong(a[1]);
         } catch (NumberFormatException ex) {
-            ChatLog.Entry last = log.lastOf(a[1]);
+            ChatLog.Entry last = log.lastOf(a[1], s.hasPermission("sourcechat.delete.restricted"));
             if (last != null) id = last.id();
         }
-        if (id < 0 || !log.delete(id, s.getName())) {
+        if (id < 0 || !log.delete(id, s.getName(), s.hasPermission("sourcechat.delete.restricted"))) {
             s.sendMessage(st.msg(s, "delete-missing"));
         }
     }
@@ -215,7 +215,7 @@ final class AdminCommand implements TabExecutor {
                 who = a[i];
             }
         }
-        List<ChatLog.Entry> l = plugin.chatLog().last(n, who);
+        List<ChatLog.Entry> l = plugin.chatLog().last(n, who, s.hasPermission("sourcechat.logs.restricted"));
         if (l.isEmpty()) {
             s.sendMessage(st.msg(s, "log-empty"));
             return;
