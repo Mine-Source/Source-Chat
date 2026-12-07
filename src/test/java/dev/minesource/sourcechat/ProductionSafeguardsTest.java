@@ -48,6 +48,7 @@ class ProductionSafeguardsTest {
                 null, null, 0, null, "", false, "", "", java.util.List.of(), "", java.util.List.of("[command] spawn"), java.util.List.of(), java.util.List.of())));
         assertFalse(MenuFile.menuPermissionAllows("sourcechat.menu.admin", false));
         assertTrue(MenuFile.menuPermissionAllows("", false));
+        assertTrue(MenuFile.menuPermissionAllows(null, false));
     }
 
     @Test
