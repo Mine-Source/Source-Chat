@@ -139,7 +139,7 @@ final class FilterListener implements Listener {
     public void onCommandSend(PlayerCommandSendEvent e) {
         Player player = e.getPlayer();
         if (player.hasPermission("sourcechat.bypass.tab")) return;
-        e.getCommands().removeIf(command -> filters.hideTabCommandName(player, command));
+        filters.filterCommandTree(player, e.getCommands());
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
