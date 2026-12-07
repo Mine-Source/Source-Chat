@@ -54,8 +54,15 @@ title: "lang:menu-admin-title"
 type: CHEST
 rows: 6
 background: BLACK_STAINED_GLASS_PANE
+border: PURPLE_STAINED_GLASS_PANE
+open-sound: "ui.button.click 0.7 1.0"
 
 items:
+  section-modules:
+    slot: 4
+    material: BOOK
+    name: "<gradient:#8B5CF6:#22D3EE><bold>MÓDULOS</bold></gradient>"
+    lore: ["<gray>Estado de cada subsistema", "<dark_gray>Verde = activo · Gris = apagado"]
   module-namesync:      { slot: 11 }
   module-games:         { slot: 12 }
   module-announcements: { slot: 13 }
@@ -65,6 +72,13 @@ items:
   module-joinquit:      { slot: 19 }
   module-filters:       { slot: 20 }
   module-mail:          { slot: 17 }
+  module-motd:          { slot: 18 }
+  module-chatbots:      { slot: 21 }
+  section-tools:
+    slot: 26
+    material: SHIELD
+    name: "<gold><bold>HERRAMIENTAS DE STAFF</bold></gold>"
+    lore: ["<gray>Moderación y control del chat"]
   filter-gui:  { slot: 23 }
   lock:        { slot: 28 }
   slow:        { slot: 29 }
