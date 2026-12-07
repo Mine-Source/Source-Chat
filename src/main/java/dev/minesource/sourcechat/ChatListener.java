@@ -185,7 +185,7 @@ final class ChatListener implements Listener {
         // 3) Filtros.
         if (!bypassFilter) {
             Filters fl = plugin.filters();
-            if (fl != null) {
+            if (fl != null && fl.hasChatWork(p)) {
                 Filters.Verdict fv = null;
                 try {
                     fv = fl.checkChat(p, plain);
