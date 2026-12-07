@@ -11,6 +11,21 @@ Esta guía está escrita para personas que **nunca han configurado un plugin**. 
 escribiendo en archivos de texto o con menús dentro del juego. Si es tu primera vez, lee las secciones 1 a 5 en orden y después
 usa el resto como consulta.
 
+## Guía para administradores y propietarios de servidores
+
+¿Vas a instalar SourceChat en un servidor real? Empieza por la **[documentación de producción](docs/README.md)**. Está organizada por tareas y explica la instalación, configuración, módulos, menús, permisos, actualizaciones y solución de problemas con ejemplos.
+
+- [Instalación y preparación para producción](docs/INSTALACION-PRODUCCION.md)
+- [Configuración general con ejemplos](docs/CONFIGURACION.md)
+- [Guía de todos los módulos](docs/MODULOS.md)
+- [Menús, botones y permisos](docs/MENUS-Y-PERMISOS.md)
+- [Operación, actualizaciones y soporte](docs/OPERACION-Y-SOPORTE.md)
+- [Pruebas obligatorias de preproducción](PREPRODUCTION_CHECKLIST.md)
+
+**Ruta recomendada:** instalación → configuración → módulos que utilizarás → permisos → pruebas de staging. No publiques la configuración de demostración sin personalizarla.
+
+---
+
 ---
 
 ## Perfil de demostración incluido
