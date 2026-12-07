@@ -146,6 +146,8 @@ final class Filters {
     private final Set<String> warned = ConcurrentHashMap.newKeySet();
     private final Map<UUID, String> lastAnvilSpy = new ConcurrentHashMap<>();
     private final Object historyWriteLock = new Object();
+    private final AtomicBoolean historyDirty = new AtomicBoolean();
+    private final AtomicBoolean historySaveQueued = new AtomicBoolean();
     private BukkitTask cleaner;
     private FilterListener listener;
 
@@ -1211,10 +1213,29 @@ final class Filters {
         });
     }
 
+    private void queueHistorySave() {
+        historyDirty.set(true);
+        if (!plugin.isEnabled() || !historySaveQueued.compareAndSet(false, true)) return;
+        try {
+            Bukkit.getScheduler().runTaskLaterAsynchronously(plugin, () -> {
+                try {
+                    while (historyDirty.getAndSet(false)) saveHistory();
+                } finally {
+                    historySaveQueued.set(false);
+                    if (historyDirty.get() && plugin.isEnabled()) queueHistorySave();
+                }
+            }, 20L);
+        } catch (RuntimeException ex) {
+            historySaveQueued.set(false);
+            plugin.getLogger().warning("No se pudo programar el guardado del historial: " + ex.getMessage());
+        }
+    }
+
     private void record(Inf inf) {
         Deque<Inf> h = history.computeIfAbsent(inf.id(), k -> new ConcurrentLinkedDeque<>());
         h.addLast(inf);
         while (h.size() > historyMax) h.pollFirst();
+        queueHistorySave();
         recent.addLast(inf);
         while (recent.size() > 500) recent.pollFirst();
         if (logToFile && plugin.isEnabled()) {
