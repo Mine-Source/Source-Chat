@@ -136,7 +136,7 @@ final class MailService implements TabExecutor, Listener {
                         if (!List.of("prepared", "marked", "committed", "claim-prepared", "claim-added").contains(status))
                             throw new IllegalArgumentException("estado de adjunto inválido");
                         attachments.put(id, encoded);
-                    } else if (!status.isBlank() && !status.equals("claimed")) {
+                    } else if (!status.isBlank() && !status.equals("claimed") && !status.equals("aborted")) {
                         throw new IllegalArgumentException("transacción de adjunto sin objeto serializado");
                     }
                     if (!status.isBlank()) attachmentStates.put(id, status);
@@ -166,9 +166,13 @@ final class MailService implements TabExecutor, Listener {
             case "prepared" -> "abort";
             case "marked" -> markerFound ? "abort" : "committed";
             case "claim-prepared", "claim-added" -> markerFound ? "claimed" : "committed";
-            case "claimed" -> "clean";
+            case "claimed", "aborted" -> "clean";
             default -> "invalid";
         };
+    }
+
+    static boolean terminalAttachmentState(String state) {
+        return "claimed".equals(state) || "aborted".equals(state);
     }
 
     private ItemStack marked(ItemStack source, UUID transactionId) {
@@ -261,6 +265,30 @@ final class MailService implements TabExecutor, Listener {
         }
     }
 
+    private java.util.Set<UUID> orphanMarkerIds(Player player) {
+        java.util.Set<UUID> orphaned = new java.util.HashSet<>();
+        for (ItemStack item : player.getInventory().getContents()) {
+            String raw = markerValue(item);
+            if (raw == null) continue;
+            try {
+                UUID id = UUID.fromString(raw);
+                if (!attachmentStates.containsKey(id)) orphaned.add(id);
+            } catch (IllegalArgumentException ignored) {
+                // Un marcador inválido no corresponde a una transacción recuperable.
+            }
+        }
+        String offhand = markerValue(player.getInventory().getItemInOffHand());
+        if (offhand != null) {
+            try {
+                UUID id = UUID.fromString(offhand);
+                if (!attachmentStates.containsKey(id)) orphaned.add(id);
+            } catch (IllegalArgumentException ignored) {
+                // Un marcador inválido no corresponde a una transacción recuperable.
+            }
+        }
+        return orphaned;
+    }
+
     private boolean hasMarker(Player player, UUID transactionId) {
         for (ItemStack item : player.getInventory().getContents()) {
             if (item == null || !item.hasItemMeta()) continue;
@@ -309,52 +337,65 @@ final class MailService implements TabExecutor, Listener {
 
     /** Resolves interrupted sender escrow/recipient claims before the player can interact. */
     private void recoverPendingTransactions(Player player) {
-        if (!storageHealthy || attachmentStates.isEmpty()) return;
+        if (!storageHealthy) return;
+        java.util.Set<UUID> orphanMarkers = orphanMarkerIds(player);
+        if (!orphanMarkers.isEmpty()) {
+            for (UUID transactionId : orphanMarkers) removeMarker(player, transactionId);
+            try {
+                player.saveData();
+            } catch (RuntimeException ex) {
+                plugin.getLogger().warning("SourceMail no pudo guardar la limpieza de marcadores huérfanos: " + ex.getMessage());
+            }
+        }
+        if (attachmentStates.isEmpty()) return;
         boolean changed = false;
+        java.util.Set<UUID> terminalToClear = new java.util.HashSet<>();
+        List<Mail> committedNotifications = new ArrayList<>();
         for (var entry : new HashMap<>(attachmentStates).entrySet()) {
             UUID transactionId = entry.getKey();
             Mail mail = messages.stream().filter(m -> m.id().equals(transactionId)).findFirst().orElse(null);
             if (mail == null) {
-                attachments.remove(transactionId);
-                attachmentStates.remove(transactionId);
-                changed = true;
+                // No descartar el estado mientras otro jugador pueda conservar el marcador.
+                if (hasMarker(player, transactionId)) {
+                    attachments.remove(transactionId);
+                    terminalToClear.add(transactionId);
+                }
                 continue;
             }
             String state = entry.getValue();
             UUID playerId = plugin.profiles().id(player);
-            boolean senderTransaction = state.equals("prepared") || state.equals("marked");
+            boolean senderTransaction = state.equals("prepared") || state.equals("marked") || state.equals("aborted");
             if (senderTransaction && !mail.senderId().equals(playerId)) continue;
             if (!senderTransaction && !mail.recipientId().equals(playerId)) continue;
             boolean marker = hasMarker(player, transactionId);
             String outcome = recoveryOutcome(state, marker);
             switch (outcome) {
                 case "abort" -> {
-                    if (marker) removeMarker(player, transactionId);
                     attachments.remove(transactionId);
-                    attachmentStates.remove(transactionId);
+                    if (marker) {
+                        // Persistir el estado terminal antes de quitar el marcador del playerdata.
+                        attachmentStates.put(transactionId, "aborted");
+                        terminalToClear.add(transactionId);
+                    } else {
+                        attachmentStates.remove(transactionId);
+                    }
                     changed = true;
                 }
                 case "committed" -> {
                     attachmentStates.put(transactionId, "committed");
                     changed = true;
-                    if (state.equals("marked")) {
-                        org.bukkit.Bukkit.getPluginManager().callEvent(new SourceMailReceivedEvent(
-                                mail.senderId(), mail.sender(), mail.recipientId(), mail.recipient(),
-                                mail.subject(), true));
-                        Player recipient = org.bukkit.Bukkit.getPlayer(mail.recipientId());
-                        if (enabled() && recipient != null) tell(recipient, "mail-new", Placeholder.unparsed("player", mail.sender()));
-                    }
+                    if (state.equals("marked")) committedNotifications.add(mail);
                 }
                 case "claimed" -> {
-                    if (marker) removeMarker(player, transactionId);
                     attachments.remove(transactionId);
                     attachmentStates.put(transactionId, "claimed");
+                    terminalToClear.add(transactionId);
                     changed = true;
                 }
                 case "clean" -> {
-                    if (marker) {
-                        removeMarker(player, transactionId);
-                        changed = true;
+                    if (terminalAttachmentState(state)) {
+                        attachments.remove(transactionId);
+                        terminalToClear.add(transactionId);
                     }
                 }
                 default -> {
@@ -363,10 +404,36 @@ final class MailService implements TabExecutor, Listener {
                 }
             }
         }
+        // Primero se confirma mail.yml. Si falla, los marcadores permanecen y la recuperación se puede repetir.
         if (changed) {
-            player.saveData();
-            try { save(); } catch (IllegalStateException ex) {
-                plugin.getLogger().severe("SourceMail no pudo guardar la recuperación de adjuntos; el servicio queda bloqueado.");
+            try {
+                save();
+            } catch (IllegalStateException ex) {
+                plugin.getLogger().severe("SourceMail no pudo guardar la recuperación de adjuntos; los marcadores se conservan para reintentar.");
+                return;
+            }
+        }
+        // Los eventos públicos se emiten solo después de que mail.yml confirmó la transacción.
+        for (Mail mail : committedNotifications) {
+            org.bukkit.Bukkit.getPluginManager().callEvent(new SourceMailReceivedEvent(
+                    mail.senderId(), mail.sender(), mail.recipientId(), mail.recipient(),
+                    mail.subject(), true));
+            Player recipient = org.bukkit.Bukkit.getPlayer(mail.recipientId());
+            if (enabled() && recipient != null) tell(recipient, "mail-new", Placeholder.unparsed("player", mail.sender()));
+        }
+        if (!terminalToClear.isEmpty()) {
+            for (UUID transactionId : terminalToClear) removeMarker(player, transactionId);
+            try {
+                player.saveData();
+            } catch (RuntimeException ex) {
+                plugin.getLogger().severe("SourceMail no pudo guardar la limpieza de marcadores; el estado terminal se conserva para reintentar: " + ex.getMessage());
+                return;
+            }
+            for (UUID transactionId : terminalToClear) attachmentStates.remove(transactionId);
+            try {
+                save();
+            } catch (IllegalStateException ex) {
+                plugin.getLogger().severe("SourceMail no pudo cerrar los estados terminales; se limpiarán en la próxima recuperación.");
             }
         }
     }
@@ -880,6 +947,10 @@ final class MailService implements TabExecutor, Listener {
             tell(player, "mail-attachment-must-claim");
             return;
         }
+        if (terminalAttachmentState(attachmentStates.get(mail.id()))) {
+            tell(player, "mail-attachment-pending");
+            return;
+        }
         String oldState = attachmentStates.remove(mail.id());
         messages.remove(index);
         try { save(); } catch (IllegalStateException ex) {
@@ -955,6 +1026,8 @@ final class MailService implements TabExecutor, Listener {
             save();
             removeMarker(player, mail.id());
             player.saveData();
+            attachmentStates.remove(mail.id());
+            save();
             tell(player, "mail-attachment-claimed");
             return true;
         } catch (RuntimeException ex) {
