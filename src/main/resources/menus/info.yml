@@ -55,7 +55,7 @@ rows: 3
 background: GRAY_STAINED_GLASS_PANE
 border: PURPLE_STAINED_GLASS_PANE
 open-sound: "ui.button.click 0.7 1.0"
-open-command: [info]    # también se abre con /info
+open-command: []       # no registra /info: puede pertenecer a WorldEdit u otro plugin; abre con /sourcechat menu info
 
 items:
   section-info:
