@@ -75,18 +75,18 @@ items:
   module-motd:          { slot: 18 }
   module-chatbots:      { slot: 21 }
   section-tools:
-    slot: 26
+    slot: 31
     material: SHIELD
     name: "<gold><bold>HERRAMIENTAS DE STAFF</bold></gold>"
     lore: ["<gray>Moderación y control del chat"]
-  filter-gui:  { slot: 23 }
-  lock:        { slot: 28 }
-  slow:        { slot: 29 }
-  clear:       { slot: 30 }
-  spy:         { slot: 31 }
-  gamestart:   { slot: 32 }
-  gamestop:    { slot: 33 }
-  broadcast:   { slot: 34 }
+  filter-gui:  { slot: 28 }
+  lock:        { slot: 29 }
+  slow:        { slot: 30 }
+  clear:       { slot: 32 }
+  spy:         { slot: 33 }
+  gamestart:   { slot: 34 }
+  gamestop:    { slot: 37 }
+  broadcast:   { slot: 38 }
   reload: { slot: 49 }
   back:   { slot: 45 }
   close:  { slot: 53 }
