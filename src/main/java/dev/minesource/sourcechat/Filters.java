@@ -405,7 +405,7 @@ final class Filters {
                     tlds.append(t.toLowerCase(Locale.ROOT));
                 }
                 if (tlds.length() > 0) {
-                    add(out, builtin(y, mod, file, "domain", "(?<![a-z0-9-])(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+(?:" + tlds + ")(?![a-z0-9])(?:/\\S*)?", View.ADS, Act.BLOCK, 4, true));
+                    add(out, builtin(y, mod, file, "domain", "(?<![a-z0-9_-])(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+(?:" + tlds + ")(?![a-z0-9_])(?:/\\S*)?", View.ADS, Act.BLOCK, 4, true));
                 }
             }
             case "offense" -> {
@@ -584,7 +584,7 @@ final class Filters {
 
     private static final Pattern DOT_BRACKET = Pattern.compile("[(\\[{]\\s*(?:dot|punto)\\s*[)\\]}]");
     static final Pattern IPV4_ENDPOINT = Pattern.compile(
-            "(?<![a-z0-9])\\d{1,3}(?:\\.\\d{1,3}){3}(?::\\d{1,5})?(?![a-z0-9])",
+            "(?<![a-z0-9_])\\d{1,3}(?:\\.\\d{1,3}){3}(?::\\d{1,5})?(?![a-z0-9_])",
             Pattern.CASE_INSENSITIVE);
     private static final Pattern DOT_WORD = Pattern.compile(
             "(?<=[a-z0-9])\\s+(?:dot|punto)\\s+(?=[a-z]{2,12}\\b)");
