@@ -63,6 +63,10 @@ final class Eco {
         }
     }
 
+    boolean available() {
+        return vault();
+    }
+
     String providerName() {
         if (vault()) return "Vault";
         String configured = provider();
