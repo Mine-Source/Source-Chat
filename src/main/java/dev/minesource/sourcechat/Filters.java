@@ -322,10 +322,14 @@ final class Filters {
     private Key parseCommandSound(String raw, String groupId) {
         if (raw == null || raw.isBlank()) return null;
         NamespacedKey namespacedKey = NamespacedKey.fromString(raw.trim().toLowerCase(Locale.ROOT));
-        if (namespacedKey == null || Registry.SOUND_EVENT.get(namespacedKey) == null) {
-            plugin.getLogger().warning("filters/security.yml · grupo '" + groupId + "': sonido desconocido '" + raw
-                    + "'; usa una clave namespaced válida, por ejemplo minecraft:block.note_block.bass.");
+        if (namespacedKey == null) {
+            plugin.getLogger().warning("filters/security.yml · grupo '" + groupId + "': clave de sonido inválida '" + raw
+                    + "'; usa una clave namespaced como minecraft:block.note_block.bass.");
             return null;
+        }
+        if (Registry.SOUND_EVENT.get(namespacedKey) == null) {
+            plugin.getLogger().fine("filters/security.yml · sonido '" + namespacedKey
+                    + "' no registrado por el servidor; se permite para resource packs personalizados.");
         }
         return Key.key(namespacedKey.toString());
     }
