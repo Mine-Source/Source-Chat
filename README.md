@@ -505,11 +505,11 @@ Por seguridad, las expresiones regulares demasiado largas o peligrosas se rechaz
 
 ### 10.3 Registros (logs)
 
-Todo se guarda en `plugins/SourceChat/logs/`, sin ralentizar el servidor (un hilo aparte escribe en disco):
+Los registros se escriben en `plugins/SourceChat/logs/` desde un hilo aparte. Por privacidad, los canales restringidos no se guardan en `chat-*.log` salvo que actives explícitamente `logs.chat-restricted: true`:
 
 | Archivo | Qué guarda |
 |---|---|
-| `chat-AAAA-MM-DD.log` | Todo lo que se escribe en el chat: hora, mundo, canal, jugador y mensaje |
+| `chat-AAAA-MM-DD.log` | Mensajes de canales públicos: hora, mundo, canal, jugador y mensaje. Los canales restringidos se excluyen por defecto (`logs.chat-restricted: false`) |
 | `commands-AAAA-MM-DD.log` | Todos los comandos que ejecutan los jugadores |
 | `signs-AAAA-MM-DD.log` | Texto de los carteles, con jugador y coordenadas |
 | `filters.log` | Publicidad, insultos, spam, etc. detectados por los filtros (con la regla) |
