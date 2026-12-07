@@ -1410,6 +1410,7 @@ final class Filters {
         }
         long now = System.currentTimeMillis();
         pruneHistory(now);
+        Set<UUID> snapshotIds = new HashSet<>();
         ConfigurationSection pointSnapshots = y.getConfigurationSection("points");
         if (pointSnapshots != null) {
             for (String key : pointSnapshots.getKeys(false)) {
@@ -1420,6 +1421,7 @@ final class Filters {
                     double savedPoints = snapshot.getDouble("value", Double.NaN);
                     long savedAt = snapshot.getLong("time", 0L);
                     if (!Double.isFinite(savedPoints) || savedPoints < 0.0 || savedAt <= 0L) continue;
+                    snapshotIds.add(id);
                     long elapsed = Math.max(0L, now - Math.min(savedAt, now));
                     double restored = Math.max(0.0, savedPoints - elapsed / 60_000.0 * decay);
                     if (restored <= 0.01) {
@@ -1439,6 +1441,7 @@ final class Filters {
             }
         }
         for (Map.Entry<UUID, Deque<Inf>> entry : history.entrySet()) {
+            if (snapshotIds.contains(entry.getKey())) continue;
             List<Long> times = new ArrayList<>();
             List<Double> values = new ArrayList<>();
             for (Inf infraction : entry.getValue()) {
