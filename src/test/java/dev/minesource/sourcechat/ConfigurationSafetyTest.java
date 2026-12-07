@@ -97,6 +97,9 @@ class ConfigurationSafetyTest {
 
             assertEquals(2.0, config.getDouble("points-by-rule.alternating"), 0.0001);
             assertEquals(2.0, config.getDouble("points-by-rule.command-spam"), 0.0001);
+            assertTrue(config.getBoolean("adaptive.enabled"));
+            assertEquals(5.0, config.getDouble("adaptive.points-per-step"), 0.0001);
+            assertEquals(3, config.getInt("adaptive.max-limit-reduction"));
         }
     }
 }
