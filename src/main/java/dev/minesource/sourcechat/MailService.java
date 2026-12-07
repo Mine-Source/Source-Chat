@@ -78,6 +78,7 @@ final class MailService implements TabExecutor, Listener {
                 return;
             }
             var root = yaml.getMapList("messages");
+            long totalAttachmentBytes = 0L;
             for (var row : root) {
                 try {
                     UUID id = UUID.fromString(String.valueOf(row.get("id")));
@@ -97,6 +98,9 @@ final class MailService implements TabExecutor, Listener {
                         if (encoded.length() > 90_000) throw new IllegalArgumentException("adjunto supera el límite almacenado");
                         byte[] bytes = Base64.getDecoder().decode(encoded);
                         if (bytes.length > 65_536) throw new IllegalArgumentException("adjunto supera 64 KiB");
+                        totalAttachmentBytes += bytes.length;
+                        if (totalAttachmentBytes > maxTotalAttachmentBytes())
+                            throw new IllegalArgumentException("el buzón supera mail.max-total-attachment-bytes");
                         ItemStack.deserializeBytes(bytes);
                         if (!List.of("prepared", "marked", "committed", "claim-prepared", "claim-added").contains(status))
                             throw new IllegalArgumentException("estado de adjunto inválido");
@@ -297,6 +301,23 @@ final class MailService implements TabExecutor, Listener {
         return boundedLimit(configured, 1024, 65_536);
     }
 
+    static int boundedTotalAttachmentBytes(int configured) {
+        return boundedLimit(configured, 65_536, 8_388_608);
+    }
+
+    private int maxTotalAttachmentBytes() {
+        return boundedTotalAttachmentBytes(plugin.getConfig().getInt("mail.max-total-attachment-bytes", 4_194_304));
+    }
+
+    private long storedAttachmentBytes() {
+        long total = 0L;
+        for (String encoded : attachments.values()) {
+            try { total += Base64.getDecoder().decode(encoded).length; }
+            catch (IllegalArgumentException ex) { return Long.MAX_VALUE; }
+        }
+        return total;
+    }
+
     private long cooldownNanos() {
         return boundedLimit(plugin.getConfig().getInt("mail.cooldown-seconds", 10), 0, 3600) * 1_000_000_000L;
     }
@@ -490,6 +511,10 @@ final class MailService implements TabExecutor, Listener {
             int attachmentLimit = boundedAttachmentLimit(plugin.getConfig().getInt("mail.max-attachment-bytes", 65536));
             if (serialized.length > attachmentLimit) {
                 tell(sender, "mail-attachment-too-large");
+                return true;
+            }
+            if (storedAttachmentBytes() + serialized.length > maxTotalAttachmentBytes()) {
+                tell(sender, "mail-attachment-storage-full");
                 return true;
             }
             if (!sender.getInventory().getItemInMainHand().isSimilar(originalItem)
