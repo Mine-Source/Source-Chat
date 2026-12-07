@@ -10,7 +10,7 @@ class ProductionSafeguardsTest {
 
     @Test
     void legacyChatRegexMatchingUsesSharedBudgetAndFailsClosed() {
-        java.util.regex.Pattern safe = java.util.regex.Pattern.compile("https?://\\\\S+");
+        java.util.regex.Pattern safe = java.util.regex.Pattern.compile("https?://\\S+");
         assertEquals(java.util.List.of("https://example.org"),
                 Settings.findAllWithinBudget(safe, "visit https://example.org", new int[]{10_000}));
 

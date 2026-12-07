@@ -211,8 +211,10 @@ final class Settings {
         List<String> matches = new ArrayList<>();
         try {
             Matcher matcher = pattern.matcher(new Filters.Guard(input, budget));
-            while (matcher.find() && matches.size() < 16) {
-                if (matcher.end() > matcher.start()) matches.add(matcher.group());
+            while (matcher.find()) {
+                if (matcher.end() <= matcher.start()) continue;
+                if (matches.size() >= 16) return null;
+                matches.add(matcher.group());
             }
             return List.copyOf(matches);
         } catch (IllegalStateException | StackOverflowError ex) {
