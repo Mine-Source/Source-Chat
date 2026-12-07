@@ -50,6 +50,15 @@ class FiltersRegexTest {
     }
 
     @Test
+    void advertisementWhitelistSupportsSpecificInvitePathsWithoutAllowingWholeDomains() {
+        assertTrue(Filters.hostAllowed("discord.com/invite/abc123", Set.of("discord.com/invite/abc123")));
+        assertTrue(Filters.hostAllowed("discord.com/invite/abc123/extra", Set.of("discord.com/invite/abc123")));
+        assertFalse(Filters.hostAllowed("discord.com/invite/abc1234", Set.of("discord.com/invite/abc123")));
+        assertFalse(Filters.hostAllowed("discord.gg/other", Set.of("discord.com/invite/abc123")));
+        assertTrue(Filters.hostAllowed("m.youtube.com/watch?v=abc", Set.of("youtube.com")));
+    }
+
+    @Test
     void advertisementNormalizationHandlesDotWordsBracketsSpacesAndInvisibleCharacters() {
         assertEquals("play.example.com", Filters.ads("play punto example punto com"));
         assertEquals("play.example.com", Filters.ads("play (dot) example . com"));
