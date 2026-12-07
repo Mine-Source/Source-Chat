@@ -113,7 +113,7 @@ final class Discord {
     /** Mensaje de chat hacia Discord. Seguro desde cualquier hilo. */
     void send(String player, String text) {
         if (task == null || !events.contains("chat")) return;
-        queue.offer(chatFormat.replace("{player}", escape(player)).replace("{message}", text));
+        queue.offer(chatFormat.replace("{player}", escape(player)).replace("{message}", escape(text)));
     }
 
     /** Evento (entrada/salida, etc.). */
@@ -164,8 +164,21 @@ final class Discord {
         return s.length() > max ? s.substring(0, max) : s;
     }
 
-    private static String escape(String s) {
-        return s.replace("_", "\\_").replace("*", "\\*");
+    static String escape(String s) {
+        if (s == null || s.isEmpty()) return "";
+        StringBuilder out = new StringBuilder(Math.min(s.length() * 2, 1024));
+        String markdown = "\\\\`*_{}[]()#+-.!|>~";
+        for (int i = 0; i < s.length(); i++) {
+            char ch = s.charAt(i);
+            if (ch == '\\n' || ch == '\\r') {
+                out.append(' ');
+            } else {
+                if (markdown.indexOf(ch) >= 0) out.append('\\\\');
+                out.append(ch);
+            }
+            if (out.length() >= 1024) break;
+        }
+        return out.toString();
     }
 
     private String base() {
