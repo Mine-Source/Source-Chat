@@ -61,8 +61,8 @@ items:
   section-main:
     slot: 4
     material: COMPASS
-    name: "<gradient:#8B5CF6:#22D3EE><bold>CENTRO DE JUGADOR</bold></gradient>"
-    lore: ["<gray>Accesos, personalización y servicios", "<dark_gray>Selecciona una sección para continuar"]
+    name: "<gradient:#8B5CF6:#22D3EE><bold>HOLA, <player></bold></gradient>"
+    lore: ["<gray>Jugadores conectados: <white><online>", "<gray>Saldo: <gold><coins>", "<dark_gray>Accesos, preferencias y servicios"]
   shop:
     slot: 10
     material: ENDER_CHEST
