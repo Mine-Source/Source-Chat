@@ -86,7 +86,7 @@ final class MailService implements TabExecutor {
                 storageHealthy = false;
                 plugin.getLogger().severe("mail.yml contiene más mensajes que mail.max-total; aumenta el límite para conservarlos. SourceMail queda en solo lectura.");
             }
-        } catch (RuntimeException ex) {
+        } catch (IOException | RuntimeException ex) {
             storageHealthy = false;
             plugin.getLogger().severe("SourceMail no puede leer mail.yml; el correo se desactiva para evitar sobrescribir datos: " + ex.getMessage());
         }
