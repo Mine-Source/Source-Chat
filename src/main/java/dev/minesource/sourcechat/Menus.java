@@ -121,7 +121,7 @@ final class Menus {
         if (!mf().visible(p, e)) return;
         ItemStack it = mf().render(p, e, look, extra);
         Consumer<ClickType> wrapped = act == null ? null : c -> {
-            if (mf().allowClick(p, e)) act.accept(c);
+            if (mf().allowClick(p, menu, e)) act.accept(c);
         };
         int[] slots = e.slots().length > 0 ? e.slots() : new int[]{defSlot};
         for (int s : slots) g.set(s, it.clone(), wrapped);

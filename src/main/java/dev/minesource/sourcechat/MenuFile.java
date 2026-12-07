@@ -78,6 +78,7 @@ final class MenuFile {
     private volatile Map<String, Def> menus = Map.of();
     private volatile Map<String, String> commands = Map.of();
     private volatile boolean allowConsole;
+    private boolean warnedConsolePermission;
     private volatile Map<String, String> texts = Map.of();
     private volatile Map<String, Material> materials = Map.of();
 
@@ -112,6 +113,37 @@ final class MenuFile {
 
     List<String> names() {
         return new ArrayList<>(menus.keySet());
+    }
+
+    static boolean menuPermissionAllows(String permission, boolean hasPermission) {
+        return permission == null || permission.isBlank() || hasPermission;
+    }
+
+    static boolean canRunConsoleAction(boolean enabled, String clickPermission) {
+        return enabled && clickPermission != null && !clickPermission.isBlank();
+    }
+
+    static boolean hasConsoleAction(Item item) {
+        if (item == null) return false;
+        for (String action : item.any()) if (isConsoleAction(action)) return true;
+        for (String action : item.left()) if (isConsoleAction(action)) return true;
+        for (String action : item.right()) if (isConsoleAction(action)) return true;
+        return false;
+    }
+
+    private static boolean isConsoleAction(String action) {
+        return action != null && action.trim().regionMatches(true, 0, "[console]", 0, 9);
+    }
+
+    private void warnConsoleActionBlocked() {
+        if (warnedConsolePermission) return;
+        warnedConsolePermission = true;
+        plugin.getLogger().warning("menús: acción [console] bloqueada; requiere allow-console-actions: true y click-permission no vacío.");
+    }
+
+    private void denyClick(Player p) {
+        plugin.sounds().play(p, "error");
+        p.sendMessage(plugin.settings().msg(p, "no-permission"));
     }
 
     /** Menú que se abre con un comando definido en open-command (null si no hay). */
@@ -343,9 +375,8 @@ final class MenuFile {
     boolean openCustom(Player p, String name) {
         Def d = menus.get(name.toLowerCase(Locale.ROOT));
         if (d == null) return false;
-        if (!d.permission().isEmpty() && !p.hasPermission(d.permission())) {
-            plugin.sounds().play(p, "error");
-            p.sendMessage(plugin.settings().msg(p, "no-permission"));
+        if (!menuPermissionAllows(d.permission(), d.permission() == null || d.permission().isBlank() || p.hasPermission(d.permission()))) {
+            denyClick(p);
             return true;
         }
         try {
@@ -363,9 +394,8 @@ final class MenuFile {
         String n = name.toLowerCase(Locale.ROOT);
         Menus m = plugin.menus();
         Def d = menus.get(n);
-        if (d != null && !d.permission().isEmpty() && !p.hasPermission(d.permission())) {
-            plugin.sounds().play(p, "error");
-            p.sendMessage(plugin.settings().msg(p, "no-permission"));
+        if (d != null && !menuPermissionAllows(d.permission(), d.permission().isBlank() || p.hasPermission(d.permission()))) {
+            denyClick(p);
             return;
         }
         switch (n) {
@@ -486,7 +516,13 @@ final class MenuFile {
             Look base = it.flag() ? Look.ready(plugin.menus().flag(p, plugin.lang().of(p), true, "menu-hub-lang"))
                     : Look.of(it.material() != null ? it.material() : Material.STONE, Component.empty(), List.of());
             ItemStack st = render(p, it, base);
-            for (int s : it.slots()) g.set(s, st.clone(), clickable ? c -> run(p, it, c, g) : null);
+            for (int s : it.slots()) g.set(s, st.clone(), clickable ? c -> {
+                if (!menuPermissionAllows(d.permission(), d.permission().isBlank() || p.hasPermission(d.permission()))) {
+                    denyClick(p);
+                    return;
+                }
+                run(p, it, c, g);
+            } : null);
         }
     }
 
@@ -566,8 +602,12 @@ final class MenuFile {
         if (!it.viewPerm().isEmpty() && !p.hasPermission(it.viewPerm())) return;
         if (!conds(p, it.conditions())) return;
         if (!it.clickPerm().isEmpty() && !p.hasPermission(it.clickPerm())) {
-            plugin.sounds().play(p, "error");
-            p.sendMessage(plugin.settings().msg(p, "no-permission"));
+            denyClick(p);
+            return;
+        }
+        if (hasConsoleAction(it) && !canRunConsoleAction(allowConsole, it.clickPerm())) {
+            warnConsoleActionBlocked();
+            denyClick(p);
             return;
         }
         if (!it.sound().isEmpty()) Sounds.raw(p, it.sound());
@@ -577,12 +617,18 @@ final class MenuFile {
     }
 
     /** Comprobación de clic para un botón integrado con ajustes del archivo (permiso/condiciones/sonido). false = bloqueado. */
-    boolean allowClick(Player p, Item it) {
+    boolean allowClick(Player p, String menu, Item it) {
+        Def d = menus.get(menu.toLowerCase(Locale.ROOT));
+        if (d != null && !menuPermissionAllows(d.permission(), d.permission().isBlank() || p.hasPermission(d.permission()))) return false;
         if (!it.viewPerm().isEmpty() && !p.hasPermission(it.viewPerm())) return false;
         if (!conds(p, it.conditions())) return false;
         if (!it.clickPerm().isEmpty() && !p.hasPermission(it.clickPerm())) {
-            plugin.sounds().play(p, "error");
-            p.sendMessage(plugin.settings().msg(p, "no-permission"));
+            denyClick(p);
+            return false;
+        }
+        if (hasConsoleAction(it) && !canRunConsoleAction(allowConsole, it.clickPerm())) {
+            warnConsoleActionBlocked();
+            denyClick(p);
             return false;
         }
         if (!it.sound().isEmpty()) Sounds.raw(p, it.sound());
