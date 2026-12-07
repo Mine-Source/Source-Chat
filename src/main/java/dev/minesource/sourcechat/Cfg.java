@@ -17,7 +17,7 @@ import java.util.logging.Level;
 
 /** Carga y migración segura de YAML. Los mapas configurables se migran completos, nunca clave por clave. */
 final class Cfg {
-    static final int VERSION = 12;
+    static final int VERSION = 13;
     private static final Set<String> USER_MAPS = Set.of(
             "channels.list", "custom-placeholders", "emojis", "games.trivia", "chat.formats",
             "world-chat.groups", "joinquit.profiles", "motd.profiles");
