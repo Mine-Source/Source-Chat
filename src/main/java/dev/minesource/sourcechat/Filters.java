@@ -804,6 +804,11 @@ final class Filters {
 
     private Verdict evaluate(Player p, String text, List<String> mods, boolean dry, List<String> trace) {
         requireMainThread("Filter evaluation");
+        if (text == null) return null;
+        boolean userBypassed = !dry && p.hasPermission("sourcechat.bypass.filter.user");
+        if (mods.contains("user") && enabled("user") && !userBypassed && text.length() > maxLen) {
+            return user(p, text, dry, trace);
+        }
         String cur = text;
         EnumMap<View, String> normalizedViews = new EnumMap<>(View.class);
         int[] regexBudget = {regexBudgetBase + Math.min(text.length(), 512) * regexBudgetPerChar};
@@ -874,11 +879,11 @@ final class Filters {
 
     private Verdict user(Player p, String text, boolean dry, List<String> trace) {
         long now = System.currentTimeMillis();
-        String norm = fold(text, false).replaceAll("[^\\p{L}\\p{N}]", "");
         String rule;
         if (text.length() > maxLen) {
             rule = "length";
         } else {
+            String norm = fold(text, false).replaceAll("[^\\p{L}\\p{N}]", "");
             UUID playerId = p.getUniqueId();
             AtomicReference<String> violation = new AtomicReference<>();
             if (dry) {
