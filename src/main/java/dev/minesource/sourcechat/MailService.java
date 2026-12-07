@@ -228,6 +228,10 @@ final class MailService implements TabExecutor {
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        if (!plugin.getConfig().getBoolean("mail.enabled", true)) {
+            sender.sendMessage(Component.text("§cSourceMail está desactivado."));
+            return true;
+        }
         if (!(sender instanceof Player player)) {
             sender.sendMessage(Component.text("Solo jugadores pueden usar SourceMail."));
             return true;
@@ -281,9 +285,25 @@ final class MailService implements TabExecutor {
         Mail old = messages.get(index);
         if (!old.read()) {
             messages.set(index, old.withRead(true));
-            save();
+            try { save(); } catch (IllegalStateException ex) {
+                messages.set(index, old);
+                player.sendMessage(Component.text("§cNo se pudo actualizar el estado del correo."));
+                return;
+            }
         }
         showDetail(player, messages.get(index), false);
+    }
+
+    private void markRead(Player player, UUID id) {
+        int index = indexOf(id);
+        if (index < 0) return;
+        Mail old = messages.get(index);
+        if (old.read()) return;
+        messages.set(index, old.withRead(true));
+        try { save(); } catch (IllegalStateException ex) {
+            messages.set(index, old);
+            player.sendMessage(Component.text("§cNo se pudo actualizar el estado del correo."));
+        }
     }
 
     private int indexOf(UUID id) {
@@ -313,7 +333,7 @@ final class MailService implements TabExecutor {
             return;
         }
         player.sendMessage(Component.text("§aCorreo eliminado."));
-        openList(player, false, 0);
+        openList(player, mail.senderId().equals(plugin.profiles().id(player)), 0);
     }
 
     private void showDetail(Player player, Mail mail, boolean sent) {
@@ -346,13 +366,7 @@ final class MailService implements TabExecutor {
                                 Component.text(java.time.Instant.ofEpochMilli(mail.createdAt()).toString()),
                                 Component.text("Click para abrir")));
                 g.set(slot + 10, icon, click -> {
-                    if (!sent) {
-                        int idx = indexOf(mail.id());
-                        if (idx >= 0 && !messages.get(idx).read()) {
-                            messages.set(idx, messages.get(idx).withRead(true));
-                            save();
-                        }
-                    }
+                    if (!sent) markRead(player, mail.id());
                     showDetail(player, mail, sent);
                 });
             }
