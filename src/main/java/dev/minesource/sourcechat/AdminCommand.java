@@ -69,8 +69,8 @@ final class AdminCommand implements TabExecutor {
             }
             case "reload" -> {
                 if (!admin(s)) return true;
-                plugin.reloadAll();
-                s.sendMessage(plugin.settings().msg(s, "reloaded"));
+                if (plugin.reloadAll()) s.sendMessage(plugin.settings().msg(s, "reloaded"));
+                else s.sendMessage(plugin.settings().msg(s, "reload-invalid-config"));
             }
             case "module" -> {
                 if (admin(s)) module(s, a);

@@ -9,6 +9,18 @@ import static org.junit.jupiter.api.Assertions.*;
 class ProductionSafeguardsTest {
 
     @Test
+    void malformedMainConfigYamlIsRejectedWithoutFallbackToDefaults() throws Exception {
+        java.nio.file.Path malformed = java.nio.file.Files.createTempFile("sourcechat-config-corrupt", ".yml");
+        try {
+            java.nio.file.Files.writeString(malformed, "modules: [\\n");
+            assertThrows(org.bukkit.configuration.InvalidConfigurationException.class,
+                    () -> Cfg.loadMainConfig(malformed.toFile()));
+        } finally {
+            java.nio.file.Files.deleteIfExists(malformed);
+        }
+    }
+
+    @Test
     void moderationLogMemoryLimitIsBounded() {
         assertEquals(50, ModLog.boundedMemory(0));
         assertEquals(300, ModLog.boundedMemory(300));
