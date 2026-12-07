@@ -38,6 +38,7 @@ final class Discord {
     private final AtomicBoolean busy = new AtomicBoolean();
     private final AtomicLong dropped = new AtomicLong();
     private volatile long retryAfterNanos;
+    private volatile boolean retryScheduled;
     private BukkitTask task;
     private URI uri;
     private String username = "Source Chat";
@@ -194,7 +195,7 @@ final class Discord {
     }
 
     private void drain() {
-        if (System.nanoTime() < retryAfterNanos || !busy.compareAndSet(false, true)) return;
+        if ((retryScheduled && System.nanoTime() - retryAfterNanos < 0L) || !busy.compareAndSet(false, true)) return;
         try {
             List<String> batch = drainBatch();
             if (!batch.isEmpty()) {
@@ -257,10 +258,12 @@ final class Discord {
             int status = res.statusCode();
             if (status == 429) {
                 retryAfterNanos = System.nanoTime() + retryDelayNanos(res.headers().firstValue("Retry-After").orElse(null));
+                retryScheduled = true;
                 return false;
             }
             if (status >= 500) {
                 retryAfterNanos = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
+                retryScheduled = true;
                 plugin.getLogger().warning("Discord respondió HTTP " + status + "; se reintentará.");
                 return false;
             }
@@ -268,6 +271,7 @@ final class Discord {
             return true;
         } catch (IOException ex) {
             retryAfterNanos = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
+            retryScheduled = true;
             // sin URL ni detalles: el mensaje de la excepción podría contener el webhook
             plugin.getLogger().warning("No se pudo enviar a Discord (" + ex.getClass().getSimpleName() + "); se reintentará.");
             return false;
