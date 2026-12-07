@@ -4,7 +4,14 @@ title: "lang:menu-challenges-title"
 type: CHEST
 rows: 3
 background: BLACK_STAINED_GLASS_PANE
+border: PURPLE_STAINED_GLASS_PANE
+open-sound: "ui.button.click 0.7 1.0"
 items:
+  section-challenges:
+    slot: 4
+    material: WRITABLE_BOOK
+    name: "<gradient:#8B5CF6:#22D3EE><bold>PROGRESO Y OBJETIVOS</bold></gradient>"
+    lore: ["<gray>Revisa progreso, recompensas y reinicios", "<dark_gray>Reclama al completar el objetivo"]
   daily:
     slot: 11
     material: CLOCK
