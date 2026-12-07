@@ -54,7 +54,10 @@ final class AdminCommand implements TabExecutor {
             }
             case "filter", "filters" -> {
                 if (plugin.filters() == null) s.sendMessage(st.msg(s, "module-disabled"));
-                else plugin.filters().command(s, Arrays.copyOfRange(a, 1, a.length));
+                else if (a.length > 1 && a[1].equalsIgnoreCase("gui")) {
+                    if (s instanceof Player p) plugin.filters().openAdminGui(p);
+                    else s.sendMessage(st.msg(s, "only-players"));
+                } else plugin.filters().command(s, Arrays.copyOfRange(a, 1, a.length));
             }
             case "notify" -> {
                 if (!(s instanceof Player p)) s.sendMessage(st.msg(s, "only-players"));
