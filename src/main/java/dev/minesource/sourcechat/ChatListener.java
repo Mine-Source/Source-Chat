@@ -366,11 +366,12 @@ final class ChatListener implements Listener {
         final SignedMessage.Signature signature = e.signedMessage().signature();
         final Set<UUID> viewerIds = new java.util.HashSet<>();
         for (Audience a : e.viewers()) if (a instanceof Player vp) viewerIds.add(vp.getUniqueId());
+        // La visibilidad se conserva en el historial para exigir permiso específico al consultarlo/borrarlo.
+        final boolean restricted = ch.radius() >= 0 || ch.worldOnly() || !ch.permission().isEmpty() || s.worldChatFor(ch.id());
         plugin.chatLog().add(new ChatLog.Entry(messageId, System.currentTimeMillis(), p.getUniqueId(), p.getName(), ch.id(),
-                text, line, viewerIds, signature));
+                text, line, viewerIds, signature, restricted));
 
         // Los canales restringidos no se escriben en logs locales salvo opt-in explícito.
-        final boolean restricted = ch.radius() >= 0 || ch.worldOnly() || !ch.permission().isEmpty() || s.worldChatFor(ch.id());
         Logs lg = plugin.logs();
         if (lg != null) lg.chat(p, ch.id(), text, restricted);
 
