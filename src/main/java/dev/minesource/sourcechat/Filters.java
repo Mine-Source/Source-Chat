@@ -574,7 +574,7 @@ final class Filters {
     private static final Pattern DOT_SPACES = Pattern.compile("\\s+\\.\\s+|\\s+\\.(?=\\S)");
 
     /** Vista para publicidad: sin acentos/ceros anchos, "(dot)" -> ".", espacios alrededor de puntos eliminados. */
-    private static String ads(String s) {
+    static String ads(String s) {
         StringBuilder sb = new StringBuilder(s.length());
         for (int i = 0; i < s.length(); i++) {
             char c = fold1(s.charAt(i), false);
