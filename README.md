@@ -1595,6 +1595,10 @@ El archivo `chat-bots.yml` permite definir respuestas automáticas privadas. Act
 En `filters/security.yml`, `command-mode: blocklist` conserva el comportamiento habitual. Con `command-mode: allowlist`, solo se ejecutan los comandos incluidos en `allowed-commands`; el permiso `sourcechat.bypass.commands` permite al personal autorizado saltarse esta restricción. `hide-blocked-tab-completions: true` oculta también las sugerencias de comandos bloqueados. La lista se compara por nombre base, por lo que también cubre variantes con namespace como `/minecraft:op`.
 
 
+## Panel gráfico de filtros
+
+Abre `/sourcechat filter gui` o entra desde el panel de administración. El panel permite activar/desactivar los cinco módulos de filtros y abrir cada módulo para activar/desactivar reglas integradas y personalizadas. El click izquierdo abre reglas; el derecho alterna el módulo. Los cambios se guardan en `filters/*.yml` y se recargan inmediatamente. Los grupos de comandos, expresiones y acciones complejas siguen editándose en YAML para evitar que una GUI simplifique o altere reglas avanzadas.
+
 ## SourceMail — correo offline
 
 SourceMail se activa desde el panel `/sourcechat` → administración → módulos (`SourceMail`). Ofrece buzón de entrada y enviados con GUI, mensajes para jugadores desconectados, lectura, eliminación por el destinatario, límites por buzón y globales, cooldown y persistencia en `mail.yml`. Los cambios se guardan mediante archivo temporal y reemplazo atómico; si la lectura o escritura falla, el módulo bloquea nuevas operaciones para evitar sobrescribir el buzón. Los destinatarios offline deben existir en la caché del servidor (modo UUID) o usar la identidad configurada para servidores no premium.
