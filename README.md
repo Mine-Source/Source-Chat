@@ -53,7 +53,7 @@ Los cosméticos y la economía no se gestionan como sistemas propios de SourceCh
 ## Instalación rápida
 
 1. Para preproducción, descarga el artefacto de una ejecución exitosa de [GitHub Actions](https://github.com/Mine-Source/Source-Chat/actions/workflows/build.yml); para una versión estable, usa [Releases](https://github.com/Mine-Source/Source-Chat/releases).
-2. Comprueba que el servidor utiliza Paper 1.21.11 y Java 21.
+2. Comprueba que el servidor utiliza Paper 1.21.11 y Java 21. Para compilar desde código fuente necesitas JDK 21 o superior y Maven 3.9.6 o superior.
 3. Descarga el artefacto `SourceChat` de una ejecución exitosa del workflow de preproducción y copia el JAR en `plugins/`.
 4. Inicia el servidor y espera a que SourceChat genere `plugins/SourceChat/`.
 5. Revisa los archivos de configuración y cambia los textos, enlaces, reglas, recompensas y datos de demostración.
