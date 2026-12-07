@@ -167,6 +167,12 @@ final class MailService implements TabExecutor {
         if (!plugin.getConfig().getBoolean("mail.enabled", true) || !storageHealthy) return false;
         if (senderId == null || recipientId == null || senderId.equals(recipientId)
                 || !validPlayerName(senderName) || !validPlayerName(recipientName)) return false;
+        long now = System.nanoTime();
+        long cooldown = cooldownNanos();
+        Long last = lastSend.get(senderId);
+        if (last != null && now - last < cooldown) return false;
+        Profile recipientProfile = plugin.profiles().get(recipientId);
+        if (recipientProfile.ignored.contains(senderId) || !recipientProfile.messages) return false;
         String safeSubject = bounded(subject, 64);
         String safeBody = bounded(body, maxBody());
         if (safeSubject.isBlank() || safeBody.isBlank() || body == null || body.length() > maxBody()) return false;
@@ -181,6 +187,7 @@ final class MailService implements TabExecutor {
             messages.remove(mail);
             return false;
         }
+        lastSend.put(senderId, now);
         org.bukkit.entity.Player online = org.bukkit.Bukkit.getPlayer(recipientId);
         if (online != null) {
             tell(online, "mail-new", Placeholder.unparsed("player", senderName));
@@ -236,7 +243,8 @@ final class MailService implements TabExecutor {
             tell(sender, "mail-you-ignore-target");
             return true;
         }
-        if (target.online() != null && plugin.profiles().of(target.online()).ignored.contains(plugin.profiles().id(sender))
+        Profile recipientProfile = plugin.profiles().get(target.id());
+        if ((recipientProfile.ignored.contains(plugin.profiles().id(sender)) || !recipientProfile.messages)
                 && !sender.hasPermission("sourcechat.mail.bypass-ignore")) {
             tell(sender, "mail-target-rejects");
             return true;
