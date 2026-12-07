@@ -480,8 +480,8 @@ final class MailService implements TabExecutor, Listener {
                 attachmentStates.put(mail.id(), "marked");
                 save();
                 sender.getInventory().setItemInMainHand(null);
-                sender.saveData();
                 removed = true;
+                sender.saveData();
                 attachmentStates.put(mail.id(), "committed");
                 save();
             } catch (RuntimeException ex) {
@@ -621,14 +621,72 @@ final class MailService implements TabExecutor, Listener {
         openList(player, mail.senderId().equals(plugin.profiles().id(player)), 0);
     }
 
+    private void claimAttachment(Player player, Mail mail) {
+        if (!mail.recipientId().equals(plugin.profiles().id(player))) {
+            tell(player, "mail-attachment-not-yours");
+            return;
+        }
+        ItemStack item = attachment(mail.id());
+        if (item == null) {
+            tell(player, "mail-attachment-unavailable");
+            return;
+        }
+        if (player.getInventory().firstEmpty() < 0) {
+            tell(player, "mail-attachment-inventory-full");
+            return;
+        }
+        ItemStack tagged;
+        try {
+            tagged = marked(item, mail.id());
+        } catch (RuntimeException ex) {
+            tell(player, "mail-attachment-unavailable");
+            return;
+        }
+        attachmentStates.put(mail.id(), "claim-prepared");
+        try {
+            save();
+        } catch (IllegalStateException ex) {
+            attachmentStates.put(mail.id(), "committed");
+            tell(player, "mail-save-failed");
+            return;
+        }
+        java.util.Map<Integer, ItemStack> leftovers = player.getInventory().addItem(tagged);
+        if (!leftovers.isEmpty()) {
+            attachmentStates.put(mail.id(), "committed");
+            try { save(); } catch (IllegalStateException ignored) { }
+            tell(player, "mail-attachment-inventory-full");
+            return;
+        }
+        player.saveData();
+        attachmentStates.put(mail.id(), "claim-added");
+        try {
+            save();
+            attachments.remove(mail.id());
+            attachmentStates.put(mail.id(), "claimed");
+            save();
+            removeMarker(player, mail.id());
+            player.saveData();
+            tell(player, "mail-attachment-claimed");
+        } catch (IllegalStateException ex) {
+            tell(player, "mail-attachment-pending");
+        }
+    }
+
     private void showDetail(Player player, Mail mail, boolean sent) {
         Gui gui = new Gui(player, Component.text("Correo · " + mail.subject()), 3, g -> {
             g.set(10, Items.of(Material.PLAYER_HEAD, Component.text("De: " + mail.sender()),
                     List.of(Component.text("Para: " + mail.recipient()), Component.text(java.time.Instant.ofEpochMilli(mail.createdAt()).toString()))), null);
             g.set(13, Items.of(Material.WRITTEN_BOOK, Component.text(mail.subject()),
                     List.of(Component.text(mail.body()))), null);
-            if (!sent) g.set(16, Items.of(Material.BARRIER, Component.text("Eliminar correo"), List.of(Component.text("No se puede deshacer"))),
-                    click -> delete(player, mail.id().toString()));
+            ItemStack attachment = attachment(mail.id());
+            if (attachment != null && !sent) {
+                g.set(15, attachment, null);
+                g.set(16, Items.of(Material.HOPPER, Component.text("Recoger adjunto"), List.of()),
+                        click -> claimAttachment(player, mail));
+            } else if (!sent) {
+                g.set(16, Items.of(Material.BARRIER, Component.text("Eliminar correo"), List.of(Component.text("No se puede deshacer"))),
+                        click -> delete(player, mail.id().toString()));
+            }
             g.set(22, Items.of(Material.ARROW, Component.text("Volver"), List.of()),
                     click -> openList(player, sent, 0));
         });
