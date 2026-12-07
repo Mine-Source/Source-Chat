@@ -36,7 +36,7 @@ La documentación está organizada por tareas. Si es tu primera instalación, si
 
 - Formatos de chat configurables y mensajes interactivos.
 - Canales y mensajería privada.
-- Moderación, filtros y protección contra spam.
+- Moderación local del sistema de chat, filtros y protección contra spam.
 - Anuncios programados y mensajes de entrada/salida.
 - Minijuegos y funciones sociales en el chat.
 - Menciones, emojis y respuestas automáticas.
@@ -46,11 +46,13 @@ La documentación está organizada por tareas. Si es tu primera instalación, si
 - Menús configurables y mensajes en español e inglés.
 - Integración opcional con Vault y PlaceholderAPI.
 
+**Límite con SourceAdmin:** las sanciones globales (`/ban`, `/mute`, etc.), HelpOP, reportes y el chat privado de staff pertenecen a SourceAdmin. SourceChat conserva moderación local del sistema de chat (`/chatmute`, `/chatunmute`), silencios por canal y filtros; no registra `/mute`, `/unmute`, `/helpop` ni `/staffchat`. Los archivos o entradas antiguas de canales `admin`/`staff` se ignoran al actualizar y se conservan para que puedas revisarlos.
+
 Los cosméticos y la economía no se gestionan como sistemas propios de SourceChat: los cosméticos corresponden a **SourceCosmetics** y la economía se integra mediante Vault con el proveedor instalado.
 
 ## Instalación rápida
 
-1. Descarga el JAR desde [Releases](https://github.com/Mine-Source/Source-Chat/releases).
+1. Para preproducción, descarga el artefacto de una ejecución exitosa de [GitHub Actions](https://github.com/Mine-Source/Source-Chat/actions/workflows/build.yml); para una versión estable, usa [Releases](https://github.com/Mine-Source/Source-Chat/releases).
 2. Comprueba que el servidor utiliza Paper 1.21.11 y Java 21.
 3. Descarga el artefacto `SourceChat` de una ejecución exitosa del workflow de preproducción y copia el JAR en `plugins/`.
 4. Inicia el servidor y espera a que SourceChat genere `plugins/SourceChat/`.
