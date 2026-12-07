@@ -1063,7 +1063,7 @@ final class Filters {
         double pointsValue = 5.0;
         List<String> commands = List.of();
         boolean alert = true;
-        Sound sound = null;
+        Key sound = null;
         String title = "";
         String subtitle = "";
 
