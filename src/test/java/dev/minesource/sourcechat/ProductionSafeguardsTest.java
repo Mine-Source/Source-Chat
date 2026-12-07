@@ -56,4 +56,18 @@ class ProductionSafeguardsTest {
         assertTrue(limiter.allow(11_000_000_000L));
         assertTrue(limiter.allow(11_100_000_000L));
     }
+    @Test
+    void privateMessageCommandsAreNeverWrittenToCommandLogsOrDiscord() {
+        var configured = java.util.Set.of("login", "register");
+
+        assertTrue(Logs.isExcludedCommand(configured, "/msg Steve private text"));
+        assertTrue(Logs.isExcludedCommand(configured, "/minecraft:msg Steve private text"));
+        assertTrue(Logs.isExcludedCommand(configured, "/w Steve private text"));
+        assertTrue(Logs.isExcludedCommand(configured, "/r private reply"));
+        assertTrue(Logs.isExcludedCommand(configured, "/conv Steve"));
+        assertTrue(Logs.isExcludedCommand(configured, "/login secret"));
+        assertFalse(Logs.isExcludedCommand(configured, "/home"));
+        assertFalse(Logs.isExcludedCommand(configured, "/message Steve public command"));
+    }
+
 }
