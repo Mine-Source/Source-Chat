@@ -1429,7 +1429,7 @@ final class Filters {
         double total = 0.0;
         long last = 0L;
         for (int index : order) {
-            long time = eventTimes.get(index);
+            long time = Math.min(eventTimes.get(index), now);
             double points = additions.get(index);
             if (time <= 0L || !Double.isFinite(points) || points <= 0.0) continue;
             if (last > 0L) {
