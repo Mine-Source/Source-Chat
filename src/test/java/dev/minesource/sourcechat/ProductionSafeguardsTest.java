@@ -154,4 +154,25 @@ class ProductionSafeguardsTest {
         assertFalse(MailService.canDelete(false));
     }
 
+    @Test
+    void sourceMailEscrowRecoveryIsDeterministicAcrossCrashWindows() {
+        assertEquals("abort", MailService.recoveryOutcome("prepared", false));
+        assertEquals("abort", MailService.recoveryOutcome("prepared", true));
+        assertEquals("abort", MailService.recoveryOutcome("marked", true));
+        assertEquals("committed", MailService.recoveryOutcome("marked", false));
+        assertEquals("committed", MailService.recoveryOutcome("claim-prepared", false));
+        assertEquals("claimed", MailService.recoveryOutcome("claim-prepared", true));
+        assertEquals("committed", MailService.recoveryOutcome("claim-added", false));
+        assertEquals("claimed", MailService.recoveryOutcome("claim-added", true));
+        assertEquals("clean", MailService.recoveryOutcome("claimed", true));
+        assertEquals("invalid", MailService.recoveryOutcome("unknown", false));
+    }
+
+    @Test
+    void sourceMailSanitizesControlCharactersAndBoundsStoredText() {
+        assertEquals("hello\nworld", MailService.bounded("hello\u0000\nworld", 20));
+        assertEquals("abc", MailService.bounded("abcdef", 3));
+        assertEquals("", MailService.bounded(null, 20));
+    }
+
 }
