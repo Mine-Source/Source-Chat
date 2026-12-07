@@ -4,7 +4,7 @@ history-size: 100       # infracciones guardadas por jugador (se limita automát
 history-retention-days: 90  # días que se conserva el historial (0 = sin caducidad; máximo 3650)
 log-to-file: true       # registro en plugins/SourceChat/logs/filters.log
 
-# Se ejecutan las acciones del umbral que se acaba de alcanzar (una vez por umbral).
+# Se ejecutan las acciones del umbral recién cruzado. Si los puntos decaen por debajo y el jugador vuelve a cruzarlo, las acciones pueden repetirse.
 # Acciones: warn | mute:<duración> (10m, 1h30m, perm) | kick | command:<comando de consola con %player%>
 thresholds:
   - points: 6
