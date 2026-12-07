@@ -29,7 +29,7 @@ final class Names {
 
     static final LegacyComponentSerializer LEGACY = LegacyComponentSerializer.builder().character('&').hexColors().build();
 
-    private static final Pattern SAFE_NICK_PATTERN = Pattern.compile("^[\\\\p{L}\\\\p{N}_ ]+$");
+    private static final Pattern SAFE_NICK_PATTERN = Pattern.compile("^[\\p{L}\\p{N}_ ]+$");
     private final SourceChat plugin;
     private boolean applied;
 
