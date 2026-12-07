@@ -58,8 +58,8 @@ items:
   section-preferences:
     slot: 4
     material: COMPARATOR
-    name: "<gradient:#8B5CF6:#22D3EE><bold>TUS PREFERENCIAS</bold></gradient>"
-    lore: ["<gray>Los cambios se guardan en tu perfil", "<dark_gray>Vuelve a pulsar para alternar cada opción"]
+    name: "lang:menu-prefs-section-title"
+    lore: "lang:menu-prefs-section-lore"
   mentions:               # activa o desactiva el aviso cuando te mencionan
     slot: 10
     # material: BELL
