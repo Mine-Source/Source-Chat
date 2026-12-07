@@ -34,11 +34,14 @@ jobs:
         run: |
           set -Eeuo pipefail
           PAPER_VERSION="1.21.11"
-          BUILD="$(curl -fsSL "https://api.papermc.io/v2/projects/paper/versions/${PAPER_VERSION}/builds" | jq -r '.builds | map(select(.channel == "default")) | last | .build')"
-          test -n "${BUILD}" && test "${BUILD}" != "null"
-          curl -fL --retry 3 --retry-delay 2 \
-            "https://api.papermc.io/v2/projects/paper/versions/${PAPER_VERSION}/builds/${BUILD}/downloads/paper-${PAPER_VERSION}-${BUILD}.jar" \
-            -o paper.jar
+          USER_AGENT="Mine-Source-SourceChat-CI/1.0 (https://github.com/Mine-Source/Source-Chat)"
+          BUILDS_JSON="$(curl -fsSL -H "User-Agent: ${USER_AGENT}" "https://fill.papermc.io/v3/projects/paper/versions/${PAPER_VERSION}/builds")"
+          BUILD_ID="$(jq -r 'first(.[] | select(.channel == "STABLE")) | .id // empty' <<< "${BUILDS_JSON}")"
+          PAPER_URL="$(jq -r 'first(.[] | select(.channel == "STABLE")) | .downloads."server:default".url // empty' <<< "${BUILDS_JSON}")"
+          PAPER_SHA256="$(jq -r 'first(.[] | select(.channel == "STABLE")) | .downloads."server:default".checksums.sha256 // empty' <<< "${BUILDS_JSON}")"
+          test -n "${BUILD_ID}" && test -n "${PAPER_URL}" && test -n "${PAPER_SHA256}"
+          curl -fL --retry 3 --retry-delay 2 -H "User-Agent: ${USER_AGENT}" "${PAPER_URL}" -o paper.jar
+          echo "${PAPER_SHA256}  paper.jar" | sha256sum --check -
 
           mkdir -p smoke/plugins
           cp target/SourceChat-*.jar smoke/plugins/
