@@ -557,7 +557,7 @@ logs:
   signs: true
   keep-days: 30         # borra los registros diarios con más días (0 = nunca)
   max-file-mb: 20       # filters.log y actions.log pasan a .old.log al llegar a este tamaño
-  excluded-commands: [login, l, register, reg, changepassword, passwd, unregister, auth, authme, password, setpassword, resetpassword, premium, cracked, 2fa, totp, otp, pin, captcha, verify, recovery, email, msg, m, w, tell, whisper, reply, r, conv, mail, correo]
+  excluded-commands: [login, l, log, logout, register, reg, unregister, auth, authme, nlogin, loginsecurity, librelogin, xauth, advancedlogin, fastlogin, loginplugin, password, changepassword, changepass, changepw, setpassword, setpw, resetpassword, resetpw, passwd, pass, pw, premium, cracked, 2fa, totp, otp, pin, captcha, verify, verification, recovery, recover, email, changeemail, setemail, verifyemail, emailverify, msg, m, w, tell, whisper, reply, r, conv, mail, correo, mailbox]
 ```
 
 `excluded-commands` permite ampliar los comandos que nunca se guardan. SourceChat también excluye de forma permanente comandos conocidos de autenticación, cambio/recuperación de contraseña, MFA, verificación por correo y mensajería privada; esa protección no se puede desactivar desde YAML. Añade los comandos específicos de tu plugin de autenticación si utiliza otros nombres.
