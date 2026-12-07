@@ -21,8 +21,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import java.util.regex.PatternSyntaxException;
 
 /** Valores de config cacheados (lectura rápida y segura desde el hilo asíncrono del chat) + textos traducidos. */
 final class Settings {
@@ -105,8 +105,10 @@ final class Settings {
         formats = List.copyOf(fs);
 
         List<Pattern> ps = new ArrayList<>();
-        for (String s : c.getStringList("chat.blocked-words")) {
-            Pattern pt = compile(s, "chat.blocked-words");
+        List<String> blockedWords = c.getStringList("chat.blocked-words");
+        if (blockedWords.size() > 100) plugin.getLogger().warning("chat.blocked-words: máximo 100 expresiones; las restantes se ignoran.");
+        for (String expression : blockedWords.stream().limit(100).toList()) {
+            Pattern pt = compile(expression, "chat.blocked-words");
             if (pt != null) ps.add(pt);
         }
         blocked = List.copyOf(ps);
@@ -199,10 +201,33 @@ final class Settings {
     boolean mentionPartial() { return mentionPartial; }
 
     private Pattern compile(String regex, String where) {
+        return Filters.Rx.compile(regex, true, why ->
+                plugin.getLogger().warning("Regex inválido o inseguro en " + where + ": " + why));
+    }
+
+    /** Returns null when the shared character-access budget is exhausted; callers must fail closed. */
+    static List<String> findAllWithinBudget(Pattern pattern, String input, int[] budget) {
+        if (pattern == null || input == null || budget == null) return List.of();
+        List<String> matches = new ArrayList<>();
         try {
-            return Pattern.compile(regex, Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
-        } catch (PatternSyntaxException ex) {
-            plugin.getLogger().warning("Regex inválido en " + where + ": " + regex);
+            Matcher matcher = pattern.matcher(new Filters.Guard(input, budget));
+            while (matcher.find()) {
+                if (matcher.end() <= matcher.start()) continue;
+                if (matches.size() >= 16) return null;
+                matches.add(matcher.group());
+            }
+            return List.copyOf(matches);
+        } catch (IllegalStateException | StackOverflowError ex) {
+            return null;
+        }
+    }
+
+    /** Returns null when the shared character-access budget is exhausted; callers must fail closed. */
+    static Boolean matchesWithinBudget(Pattern pattern, String input, int[] budget) {
+        if (pattern == null || input == null || budget == null) return false;
+        try {
+            return pattern.matcher(new Filters.Guard(input, budget)).matches();
+        } catch (IllegalStateException | StackOverflowError ex) {
             return null;
         }
     }
