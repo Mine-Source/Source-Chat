@@ -73,6 +73,7 @@ class FiltersRegexTest {
         assertTrue(Filters.IPV4_ENDPOINT.matcher("server: 192.168.1.10:25565").find());
         assertFalse(Filters.IPV4_ENDPOINT.matcher("version192.168.1.10").find());
         assertFalse(Filters.IPV4_ENDPOINT.matcher("192.168.1.10beta").find());
+        assertFalse(Filters.IPV4_ENDPOINT.matcher("_192.168.1.10_").find());
     }
 
     @Test
