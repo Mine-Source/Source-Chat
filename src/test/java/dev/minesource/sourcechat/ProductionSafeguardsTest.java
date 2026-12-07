@@ -9,6 +9,12 @@ import static org.junit.jupiter.api.Assertions.*;
 class ProductionSafeguardsTest {
 
     @Test
+    void sourceMailApiReadMethodsRejectAsyncThreadAccess() {
+        MailService.requireApiReadThread(true);
+        assertThrows(IllegalStateException.class, () -> MailService.requireApiReadThread(false));
+    }
+
+    @Test
     void invalidEconomyProviderFailsClosedInsteadOfFallingBackToInternalWallet() {
         assertEquals("auto", Eco.normalizeProvider(null));
         assertEquals("disabled", Eco.normalizeProvider(" DISABLED "));
