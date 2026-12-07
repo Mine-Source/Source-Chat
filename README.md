@@ -459,6 +459,7 @@ Además de `blocklist` y `allowlist`, `security.yml` admite `command-groups` por
 La ocultación de TAB es una medida de presentación, no un control de acceso: el bloqueo de ejecución y los permisos deben proteger los comandos sensibles.
 
 El filtro de publicidad combina los TLDs mantenidos en `filters/default-tlds.yml` con los valores de `filters/advertisement.yml`; usa `use-default-tlds: false` si quieres controlar la lista completamente.
+La whitelist admite dominios completos o rutas concretas: por ejemplo `discord.com/invite/TU_CODIGO` permite tu invitación sin abrir todas las invitaciones de Discord. Los dominios de invitación no están permitidos por defecto en una instalación nueva.
 
 #### SocialSpy con controles de privacidad
 
