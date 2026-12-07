@@ -12,6 +12,17 @@ import static org.junit.jupiter.api.Assertions.*;
 class FiltersRegexTest {
 
     @Test
+    void filterLogQueueIsBoundedAndRejectsOverflowWithoutBlocking() {
+        var queue = new java.util.concurrent.ArrayBlockingQueue<String>(2);
+        assertTrue(Filters.offerFilterLogLine(queue, "first"));
+        assertTrue(Filters.offerFilterLogLine(queue, "second"));
+        assertFalse(Filters.offerFilterLogLine(queue, "third"));
+        assertEquals(2, queue.size());
+        assertEquals("first", queue.poll());
+        assertTrue(Filters.offerFilterLogLine(queue, "third"));
+    }
+
+    @Test
     void detectsTwoMessageAlternatingSpamCycle() {
         assertTrue(Filters.alternatingSpam(java.util.List.of("alpha", "beta", "alpha"), "beta", 3, 2));
     }
