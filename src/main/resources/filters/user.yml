@@ -27,6 +27,11 @@ alternating:
 rate:
   max-messages: 6       # límite de mensajes por intervalo
   interval-seconds: 8
+# Reduce gradualmente el límite a jugadores reincidentes; los puntos decaen con el tiempo.
+adaptive:
+  enabled: true
+  points-per-step: 5.0
+  max-limit-reduction: 3
 commands:
   max: 8                # límite de comandos por intervalo (spam de comandos)
   interval-seconds: 5
