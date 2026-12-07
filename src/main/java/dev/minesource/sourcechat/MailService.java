@@ -713,10 +713,10 @@ final class MailService implements TabExecutor, Listener {
             tell(player, "mail-attachment-inventory-full");
             return;
         }
-        player.getInventory().setItem(freeSlot, tagged);
-        player.saveData();
-        attachmentStates.put(mail.id(), "claim-added");
         try {
+            player.getInventory().setItem(freeSlot, tagged);
+            player.saveData();
+            attachmentStates.put(mail.id(), "claim-added");
             save();
             attachments.remove(mail.id());
             attachmentStates.put(mail.id(), "claimed");
@@ -724,7 +724,7 @@ final class MailService implements TabExecutor, Listener {
             removeMarker(player, mail.id());
             player.saveData();
             tell(player, "mail-attachment-claimed");
-        } catch (IllegalStateException ex) {
+        } catch (RuntimeException ex) {
             tell(player, "mail-attachment-pending");
         }
     }
