@@ -455,7 +455,7 @@ Todas las reglas Regex personalizadas se validan al cargar y comparten un presup
 
 #### Bloqueo avanzado de comandos
 
-Además de `blocklist` y `allowlist`, `security.yml` admite `command-groups` por permiso y prioridad. Los grupos heredan políticas, pueden añadir excepciones, ocultar o volver a mostrar sugerencias TAB, personalizar el mensaje, sonido, título/subtítulo, puntos, alertas y comandos de consola. Los sonidos usan claves namespaced de Adventure, por ejemplo `minecraft:block.note_block.bass`. La herencia está limitada y los ciclos o padres inexistentes hacen que se use la política global segura. `hide-tab-commands` oculta sugerencias sin impedir ejecutar el comando.
+Además de `blocklist` y `allowlist`, `security.yml` admite `command-groups` por permiso y prioridad. Los grupos heredan políticas, admiten nombres exactos y comodines de prefijo (`plugin.*`, `admin*`), pueden añadir excepciones, ocultar o volver a mostrar sugerencias TAB, personalizar el mensaje, sonido, título/subtítulo, puntos, alertas y comandos de consola. Los sonidos usan claves namespaced de Adventure, por ejemplo `minecraft:block.note_block.bass`. La herencia está limitada y los ciclos o padres inexistentes hacen que se use la política global segura. `hide-tab-commands` oculta sugerencias sin impedir ejecutar el comando.
 La ocultación de TAB es una medida de presentación, no un control de acceso: el bloqueo de ejecución y los permisos deben proteger los comandos sensibles.
 
 #### SocialSpy con controles de privacidad
