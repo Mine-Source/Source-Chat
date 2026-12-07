@@ -121,4 +121,11 @@ class ProductionSafeguardsTest {
         assertFalse(Logs.shouldLogChat(false, true, false));
     }
 
+    @Test
+    void restrictedChatHistoryRequiresDedicatedViewOrDeletePermission() {
+        assertTrue(ChatLog.canAccess(false, false));
+        assertFalse(ChatLog.canAccess(true, false));
+        assertTrue(ChatLog.canAccess(true, true));
+    }
+
 }
