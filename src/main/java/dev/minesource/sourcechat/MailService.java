@@ -65,7 +65,9 @@ final class MailService implements TabExecutor, Listener {
     private void load() {
         if (!Files.exists(file)) return;
         try {
-            if (Files.size(file) > 16L * 1024L * 1024L) {
+            long fileSize = Files.size(file);
+            if (fileSize == 0L) return;
+            if (fileSize > 16L * 1024L * 1024L) {
                 storageHealthy = false;
                 plugin.getLogger().severe("mail.yml supera 16 MiB; SourceMail se desactiva para evitar consumo excesivo de memoria.");
                 return;
