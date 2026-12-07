@@ -348,6 +348,8 @@ final class MailService implements TabExecutor, Listener {
                 || !validPlayerName(senderName) || !validPlayerName(recipientName)) return false;
         long now = System.nanoTime();
         long cooldown = cooldownNanos();
+        long retention = Math.max(cooldown, 60_000_000_000L);
+        lastSend.entrySet().removeIf(entry -> now - entry.getValue() >= retention);
         Long last = lastSend.get(senderId);
         if (last != null && now - last < cooldown) return false;
         Profile recipientProfile = plugin.profiles().get(recipientId);
@@ -752,6 +754,8 @@ final class MailService implements TabExecutor, Listener {
                 g.set(15, attachment, null);
                 if (!sent) g.set(16, Items.of(Material.HOPPER, Component.text("Recoger adjunto"), List.of()),
                         click -> claimAttachment(player, mail));
+            } else if (attachments.containsKey(mail.id()) && !sent) {
+                g.set(16, Items.of(Material.CLOCK, Component.text("Adjunto pendiente de recuperación"), List.of()), null);
             } else if (!sent) {
                 g.set(16, Items.of(Material.BARRIER, Component.text("Eliminar correo"), List.of(Component.text("No se puede deshacer"))),
                         click -> delete(player, mail.id().toString()));
