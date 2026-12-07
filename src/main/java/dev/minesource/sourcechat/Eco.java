@@ -16,7 +16,7 @@ final class Eco {
     private final SourceChat plugin;
     private Object vault;
     private Method has, balance, withdraw, deposit;
-    private boolean tried;
+    private Class<?> economyClass;
     private boolean invalidProviderLogged;
 
     Eco(SourceChat plugin) {
@@ -40,25 +40,44 @@ final class Eco {
         return value;
     }
 
-    /** Intenta enlazar Vault de forma perezosa (los proveedores se registran después de cargar los plugins). */
+    static boolean isCurrentProvider(Object cached, Object registered) {
+        return cached != null && cached == registered;
+    }
+
+    private void clearProvider() {
+        vault = null;
+        has = balance = withdraw = deposit = null;
+    }
+
+    /** Revalida el servicio registrado para no conservar proveedores Vault descargados o sustituidos. */
     private boolean vault() {
         String configured = provider();
         if (configured.equals("disabled") || configured.equals("invalid")) return false;
-        if (vault != null) return true;
-        if (tried && !Bukkit.getPluginManager().isPluginEnabled("Vault")) return false;
-        tried = true;
+        if (!Bukkit.getPluginManager().isPluginEnabled("Vault")) {
+            clearProvider();
+            return false;
+        }
         try {
-            Class<?> eco = Class.forName("net.milkbowl.vault.economy.Economy");
-            RegisteredServiceProvider<?> rsp = Bukkit.getServicesManager().getRegistration(eco);
-            if (rsp == null) return false;
-            Object prov = rsp.getProvider();
-            has = eco.getMethod("has", OfflinePlayer.class, double.class);
-            balance = eco.getMethod("getBalance", OfflinePlayer.class);
-            withdraw = eco.getMethod("withdrawPlayer", OfflinePlayer.class, double.class);
-            deposit = eco.getMethod("depositPlayer", OfflinePlayer.class, double.class);
-            vault = prov;
+            if (economyClass == null) economyClass = Class.forName("net.milkbowl.vault.economy.Economy");
+            RegisteredServiceProvider<?> rsp = Bukkit.getServicesManager().getRegistration(economyClass);
+            if (rsp == null) {
+                clearProvider();
+                return false;
+            }
+            Object registered = rsp.getProvider();
+            if (isCurrentProvider(vault, registered)) return true;
+            Method nextHas = economyClass.getMethod("has", OfflinePlayer.class, double.class);
+            Method nextBalance = economyClass.getMethod("getBalance", OfflinePlayer.class);
+            Method nextWithdraw = economyClass.getMethod("withdrawPlayer", OfflinePlayer.class, double.class);
+            Method nextDeposit = economyClass.getMethod("depositPlayer", OfflinePlayer.class, double.class);
+            vault = registered;
+            has = nextHas;
+            balance = nextBalance;
+            withdraw = nextWithdraw;
+            deposit = nextDeposit;
             return true;
         } catch (Throwable ex) {
+            clearProvider();
             return false;
         }
     }

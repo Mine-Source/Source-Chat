@@ -27,6 +27,16 @@ class ProductionSafeguardsTest {
     }
 
     @Test
+    void vaultBridgeDetectsProviderReplacementAndUnregistration() {
+        Object first = new Object();
+        Object replacement = new Object();
+        assertTrue(Eco.isCurrentProvider(first, first));
+        assertFalse(Eco.isCurrentProvider(first, replacement));
+        assertFalse(Eco.isCurrentProvider(first, null));
+        assertFalse(Eco.isCurrentProvider(null, replacement));
+    }
+
+    @Test
     void customCommandConsoleActionsRequireAnExplicitPermission() {
         assertFalse(CustomCommands.canRunConsoleAction(true, ""));
         assertFalse(CustomCommands.canRunConsoleAction(true, "   "));
