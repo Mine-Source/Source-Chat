@@ -557,10 +557,10 @@ logs:
   signs: true
   keep-days: 30         # borra los registros diarios con más días (0 = nunca)
   max-file-mb: 20       # filters.log y actions.log pasan a .old.log al llegar a este tamaño
-  excluded-commands: [login, l, register, reg, changepassword, passwd, unregister, 2fa]
+  excluded-commands: [login, l, register, reg, changepassword, passwd, unregister, auth, authme, password, setpassword, resetpassword, premium, cracked, 2fa, totp, otp, pin, captcha, verify, recovery, email, msg, m, w, tell, whisper, reply, r, conv, mail, correo]
 ```
 
-`excluded-commands` es la lista de comandos que **nunca** se guardan (contraseñas). Añade los que quieras, por ejemplo `msg`, `tell`, `r` si no quieres guardar los privados.
+`excluded-commands` permite ampliar los comandos que nunca se guardan. SourceChat también excluye de forma permanente comandos conocidos de autenticación, cambio/recuperación de contraseña, MFA, verificación por correo y mensajería privada; esa protección no se puede desactivar desde YAML. Añade los comandos específicos de tu plugin de autenticación si utiliza otros nombres.
 
 ### 10.4 Anti-bot y recién llegados
 
@@ -1330,7 +1330,7 @@ Apagado de fábrica (`modules.discord: false`).
    ```
 3. `/sourcechat reload`.
 
-Opciones: `username`, `avatar-url`, `chat-format` (`**{player}** › {message}`), `events` (`chat`, `alerts` = moderación/seguridad, `joins`), `channels` (canales del juego que se envían), y `embed:` para las alertas (color, título, pie, miniatura, campos con `{online}` `{max}` `{server}`). `discord.command-logs.enabled: true` envía los comandos de jugadores al webhook (puedes apagarlo con `false`); respeta `logs.excluded-commands` y excluye siempre comandos de autenticación y mensajería privada (`/login`, `/register`, `/msg`, `/reply`, `/conv` y alias) para no registrar contraseñas ni conversaciones privadas. Las alertas de filtros ya se envían como avisos al personal y quedan registradas en `logs/filters.log`.
+Opciones: `username`, `avatar-url`, `chat-format` (`**{player}** › {message}`), `events` (`chat`, `alerts` = moderación/seguridad, `joins`), `channels` (canales del juego que se envían), y `embed:` para las alertas (color, título, pie, miniatura, campos con `{online}` `{max}` `{server}`). `discord.command-logs.enabled: true` envía los comandos de jugadores al webhook (puedes apagarlo con `false`); respeta `logs.excluded-commands` y excluye siempre comandos de autenticación, cambio/recuperación de credenciales, MFA, verificación y mensajería privada (`/login`, `/register`, `/authme:login`, `/totp`, `/resetpassword`, `/msg`, `/reply`, `/conv` y alias) para no registrar contraseñas, códigos, tokens ni conversaciones privadas. Las alertas de filtros ya se envían como avisos al personal y quedan registradas en `logs/filters.log`.
 
 ### 20.2 De Discord al juego (bot, opcional)
 
