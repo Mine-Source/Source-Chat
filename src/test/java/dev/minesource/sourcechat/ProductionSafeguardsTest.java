@@ -99,4 +99,18 @@ class ProductionSafeguardsTest {
         assertEquals(java.util.concurrent.TimeUnit.SECONDS.toNanos(2), Discord.retryDelayNanos(null));
     }
 
+    @Test
+    void legacyInternalBalancesAreBackedUpWithoutAutomaticVaultCredit() {
+        var data = new org.bukkit.configuration.file.YamlConfiguration();
+        data.set("players.11111111-1111-1111-1111-111111111111.name", "Steve");
+        data.set("players.11111111-1111-1111-1111-111111111111.coins", 250L);
+        data.set("players.22222222-2222-2222-2222-222222222222.name", "Alex");
+        data.set("players.22222222-2222-2222-2222-222222222222.coins", -10L);
+
+        var backup = ProfileStore.legacyCoinsSnapshot(data.getConfigurationSection("players"));
+        assertEquals("Steve", backup.getString("balances.11111111-1111-1111-1111-111111111111.name"));
+        assertEquals(250L, backup.getLong("balances.11111111-1111-1111-1111-111111111111.amount"));
+        assertFalse(backup.contains("balances.22222222-2222-2222-2222-222222222222"));
+    }
+
 }
