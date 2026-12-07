@@ -824,8 +824,11 @@ final class MailService implements TabExecutor, Listener {
                 });
             }
             g.set(45, Items.of(Material.ARROW, label(player, "mail-prev-button"), List.of()), click -> openList(player, sent, current - 1));
-            g.set(49, Items.of(Material.PAPER, label(player, "mail-page-label", Placeholder.unparsed("page", String.valueOf(current + 1)), Placeholder.unparsed("pages", String.valueOf(pages))),
-                    List.of(label(player, "mail-unread-count", Placeholder.unparsed("count", String.valueOf(unread(plugin.profiles().id(player)))))),), null);
+            g.set(49,
+                    Items.of(Material.PAPER,
+                            label(player, "mail-page-label", Placeholder.unparsed("page", String.valueOf(current + 1)), Placeholder.unparsed("pages", String.valueOf(pages))),
+                            List.of(label(player, "mail-unread-count", Placeholder.unparsed("count", String.valueOf(unread(plugin.profiles().id(player))))))),
+                    null);
             g.set(53, Items.of(Material.ARROW, label(player, "mail-next-button"), List.of()), click -> openList(player, sent, current + 1));
             g.set(48, Items.of(Material.BARREL, label(player, "mail-inbox-button"), List.of()), click -> openList(player, false, 0));
             g.set(50, Items.of(Material.HOPPER, label(player, "mail-outbox-button"), List.of()), click -> openList(player, true, 0));
