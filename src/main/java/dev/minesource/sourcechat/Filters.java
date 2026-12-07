@@ -65,11 +65,11 @@ final class Filters {
 
     record CommandGroup(String id, String permission, int priority, String inherits, String mode,
                                 Set<String> blocked, Set<String> unblocked, Set<String> allowed, Set<String> denied,
-                                Set<String> hidden, Set<String> unhidden, Boolean hideBlocked, String message, double points, List<String> commands, Boolean alert) {
+                                Set<String> hidden, Set<String> unhidden, Boolean hideBlocked, String message, double points, List<String> commands, Boolean alert, Sound sound, String title, String subtitle) {
     }
 
     private record CommandPolicy(String mode, Set<String> blocked, Set<String> allowed, Set<String> hidden,
-                                 boolean hideBlocked, String message, double points, List<String> commands, boolean alert) {
+                                 boolean hideBlocked, String message, double points, List<String> commands, boolean alert, Sound sound, String title, String subtitle) {
     }
 
     private static final class PState {
@@ -240,7 +240,12 @@ final class Filters {
                                 Math.min(512, java.util.Objects.requireNonNullElse(group.getString("message", ""), "").length())),
                         group.contains("points") ? boundedDouble(group.getDouble("points", 5.0), 5.0, 0.0, 100.0) : -1.0,
                         safeStrings(group.getStringList("commands")).stream().filter(command -> command.length() <= 256).limit(8).toList(),
-                        group.contains("alert") ? group.getBoolean("alert") : null));
+                        group.contains("alert") ? group.getBoolean("alert") : null,
+                        parseCommandSound(group.getString("sound", ""), id),
+                        java.util.Objects.requireNonNullElse(group.getString("title", ""), "").substring(0,
+                                Math.min(256, java.util.Objects.requireNonNullElse(group.getString("title", ""), "").length())),
+                        java.util.Objects.requireNonNullElse(group.getString("subtitle", ""), "").substring(0,
+                                Math.min(256, java.util.Objects.requireNonNullElse(group.getString("subtitle", ""), "").length()))));
             }
         }
         commandGroups = Map.copyOf(groups);
@@ -306,6 +311,16 @@ final class Filters {
                 if (!plugin.isEnabled()) return;
                 for (Player online : Bukkit.getOnlinePlayers()) online.updateCommands();
             });
+        }
+    }
+
+    private Sound parseCommandSound(String raw, String groupId) {
+        if (raw == null || raw.isBlank()) return null;
+        try {
+            return Sound.valueOf(raw.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException ex) {
+            plugin.getLogger().warning("filters/security.yml · grupo '" + groupId + "': sonido inválido '" + raw + "'; se ignora.");
+            return null;
         }
     }
 
