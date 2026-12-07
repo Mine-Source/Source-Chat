@@ -22,6 +22,7 @@ import java.nio.file.StandardOpenOption;
 import java.text.Normalizer;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Deque;
 import java.util.EnumMap;
 import java.util.HashMap;
@@ -739,7 +740,7 @@ final class Filters {
         return false;
     }
 
-    static boolean hostAllowed(String matched, Set<String> allow) {
+    static boolean hostAllowed(String matched, Collection<String> allow) {
         if (matched == null || allow == null || allow.isEmpty()) return false;
         String full = matched.toLowerCase(Locale.ROOT).replaceAll("\\s+", "")
                 .replaceFirst("^[a-z]+://", "").replaceFirst("^www\\.", "");
