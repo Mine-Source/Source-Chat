@@ -9,6 +9,7 @@ import org.bukkit.NamespacedKey;
 import org.bukkit.Registry;
 import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.Material;
@@ -16,8 +17,8 @@ import org.bukkit.event.inventory.ClickType;
 import org.bukkit.scheduler.BukkitTask;
 
 import java.io.File;
-import java.io.InputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.StandardOpenOption;
@@ -165,6 +166,7 @@ final class Filters {
     private final BlockingQueue<String> filterLogQueue = new ArrayBlockingQueue<>(FILTER_LOG_QUEUE_CAPACITY);
     private final AtomicBoolean filterLogDrainQueued = new AtomicBoolean();
     private final AtomicLong filterLogDropped = new AtomicLong();
+    private volatile boolean historyStorageHealthy = true;
     private final AtomicBoolean historyDirty = new AtomicBoolean();
     private final AtomicBoolean historySaveQueued = new AtomicBoolean();
     private BukkitTask cleaner;
@@ -1599,9 +1601,31 @@ final class Filters {
 
     // ------------------------------------------------------------ persistencia del historial
 
+    static YamlConfiguration loadHistoryYaml(File source) throws IOException, InvalidConfigurationException {
+        YamlConfiguration yaml = new YamlConfiguration();
+        yaml.load(source);
+        return yaml;
+    }
+
     private void loadHistory() {
         if (!histFile.exists()) return;
-        YamlConfiguration y = YamlConfiguration.loadConfiguration(histFile);
+        YamlConfiguration y;
+        try {
+            y = loadHistoryYaml(histFile);
+        } catch (IOException | InvalidConfigurationException ex) {
+            historyStorageHealthy = false;
+            plugin.getLogger().severe("infractions.yml está dañado o no se puede leer; se conserva sin sobrescribir y se desactiva su persistencia: " + ex.getMessage());
+            return;
+        }
+        Object playersNode = y.get("players");
+        Object pointsNode = y.get("points");
+        if ((playersNode != null && !(playersNode instanceof ConfigurationSection))
+                || (pointsNode != null && !(pointsNode instanceof ConfigurationSection))
+                || (playersNode == null && pointsNode == null && !y.getKeys(false).isEmpty())) {
+            historyStorageHealthy = false;
+            plugin.getLogger().severe("infractions.yml tiene una estructura inesperada; se conserva sin sobrescribir y se desactiva su persistencia.");
+            return;
+        }
         ConfigurationSection s = y.getConfigurationSection("players");
         if (s != null) for (String k : s.getKeys(false)) {
             UUID id;
@@ -1726,6 +1750,7 @@ final class Filters {
     }
 
     private void saveHistory() {
+        if (!historyStorageHealthy) return;
         synchronized (historyWriteLock) {
         YamlConfiguration y = new YamlConfiguration();
         long snapshotTime = System.currentTimeMillis();

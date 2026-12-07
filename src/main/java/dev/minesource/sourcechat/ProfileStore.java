@@ -3,9 +3,11 @@ package dev.minesource.sourcechat;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 
+import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -133,11 +135,29 @@ final class ProfileStore {
         return legacy;
     }
 
+    static YamlConfiguration loadYaml(File source) throws IOException, InvalidConfigurationException {
+        YamlConfiguration yaml = new YamlConfiguration();
+        yaml.load(source);
+        return yaml;
+    }
+
     void load() {
         if (!Files.exists(file)) return;
-        YamlConfiguration y = YamlConfiguration.loadConfiguration(file.toFile());
+        YamlConfiguration y;
+        try {
+            y = loadYaml(file.toFile());
+        } catch (IOException | InvalidConfigurationException ex) {
+            loadFailed = true;
+            plugin.getLogger().severe("data.yml está dañado o no se puede leer; se conserva sin sobrescribir y se desactivan las escrituras: " + ex.getMessage());
+            throw new IllegalStateException("No se pudo cargar data.yml de forma segura.", ex);
+        }
         ConfigurationSection root = y.getConfigurationSection("players");
-        if (root == null) return;
+        if (root == null) {
+            if (y.getKeys(false).isEmpty()) return;
+            loadFailed = true;
+            plugin.getLogger().severe("data.yml no contiene una sección players válida; se conserva sin sobrescribir.");
+            throw new IllegalStateException("data.yml tiene una estructura inesperada; se canceló la carga para proteger los perfiles.");
+        }
         if (!backupLegacyCoins(root)) {
             loadFailed = true;
             throw new IllegalStateException("No se pudo respaldar la cartera local anterior; data.yml se conserva sin modificaciones.");
