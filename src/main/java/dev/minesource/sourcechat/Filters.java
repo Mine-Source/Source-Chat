@@ -184,14 +184,16 @@ final class Filters {
                 return current(currentState, now) <= 0.01 ? null : currentState;
             }
         }));
-        rates.entrySet().removeIf(e -> {
-            Rate r = e.getValue();
-            synchronized (r) {
-                return (r.times.isEmpty() || now - r.times.peekLast() > 120_000)
-                        && (r.cmds.isEmpty() || now - r.cmds.peekLast() > 120_000)
-                        && (r.recent.isEmpty() || now - r.recent.peekLast().time() > Math.max(120_000L, simWindowMs));
+        rates.forEach((id, observed) -> rates.computeIfPresent(id, (key, currentState) -> {
+            if (currentState != observed) return currentState;
+            synchronized (currentState) {
+                boolean stale = (currentState.times.isEmpty() || now - currentState.times.peekLast() > 120_000)
+                        && (currentState.cmds.isEmpty() || now - currentState.cmds.peekLast() > 120_000)
+                        && (currentState.recent.isEmpty()
+                        || now - currentState.recent.peekLast().time() > Math.max(120_000L, simWindowMs));
+                return stale ? null : currentState;
             }
-        });
+        }));
         pruneHistory(System.currentTimeMillis());
         saveHistory();
     }
