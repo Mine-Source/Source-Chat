@@ -209,7 +209,13 @@ final class Filters {
         Map<String, CommandGroup> groups = new HashMap<>();
         ConfigurationSection groupSection = sec.getConfigurationSection("command-groups");
         if (groupSection != null) {
+            int groupCount = 0;
             for (String rawId : groupSection.getKeys(false)) {
+                if (groupCount >= 100) {
+                    plugin.getLogger().warning("filters/security.yml · máximo 100 command-groups; los restantes se ignoran.");
+                    break;
+                }
+                groupCount++;
                 ConfigurationSection group = groupSection.getConfigurationSection(rawId);
                 if (group == null) continue;
                 String id = rawId.toLowerCase(Locale.ROOT);
@@ -224,14 +230,17 @@ final class Filters {
                         java.util.Objects.requireNonNullElse(group.getString("permission", ""), "").trim(),
                         boundedInt(group.getInt("priority", 0), -10_000, 10_000),
                         java.util.Objects.requireNonNullElse(group.getString("inherits", "default"), "default").toLowerCase(Locale.ROOT),
-                        mode, lower(group.getStringList("blocked-commands")),
-                        lower(group.getStringList("unblocked-commands")),
-                        lower(group.getStringList("allowed-commands")),
-                        lower(group.getStringList("denied-commands")),
-                        lower(group.getStringList("hide-tab-commands")), lower(group.getStringList("show-tab-commands")), hide,
-                        java.util.Objects.requireNonNullElse(group.getString("message", ""), ""),
+                        mode, lower(group.getStringList("blocked-commands").stream().limit(1000).toList()),
+                        lower(group.getStringList("unblocked-commands").stream().limit(1000).toList()),
+                        lower(group.getStringList("allowed-commands").stream().limit(1000).toList()),
+                        lower(group.getStringList("denied-commands").stream().limit(1000).toList()),
+                        lower(group.getStringList("hide-tab-commands").stream().limit(1000).toList()),
+                        lower(group.getStringList("show-tab-commands").stream().limit(1000).toList()), hide,
+                        java.util.Objects.requireNonNullElse(group.getString("message", ""), "").substring(0,
+                                Math.min(512, java.util.Objects.requireNonNullElse(group.getString("message", ""), "").length())),
                         group.contains("points") ? boundedDouble(group.getDouble("points", 5.0), 5.0, 0.0, 100.0) : -1.0,
-                        safeStrings(group.getStringList("commands")), group.contains("alert") ? group.getBoolean("alert") : null));
+                        safeStrings(group.getStringList("commands")).stream().filter(command -> command.length() <= 256).limit(8).toList(),
+                        group.contains("alert") ? group.getBoolean("alert") : null));
             }
         }
         commandGroups = Map.copyOf(groups);
