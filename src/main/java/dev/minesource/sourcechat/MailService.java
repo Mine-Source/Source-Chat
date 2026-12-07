@@ -92,11 +92,19 @@ final class MailService implements TabExecutor, Listener {
                     messages.add(new Mail(id, from, sender, to, recipient, subject, body, created, read));
                             Object attachment = row.get("attachment");
                     Object state = row.get("attachment-state");
+                    String status = state instanceof String value ? value : "";
                     if (attachment instanceof String encoded && !encoded.isBlank()) {
                         if (encoded.length() > 90_000) throw new IllegalArgumentException("adjunto supera el límite almacenado");
+                        byte[] bytes = Base64.getDecoder().decode(encoded);
+                        if (bytes.length > 65_536) throw new IllegalArgumentException("adjunto supera 64 KiB");
+                        ItemStack.deserializeBytes(bytes);
+                        if (!List.of("prepared", "marked", "committed", "claim-prepared", "claim-added").contains(status))
+                            throw new IllegalArgumentException("estado de adjunto inválido");
                         attachments.put(id, encoded);
+                    } else if (!status.isBlank() && !status.equals("claimed")) {
+                        throw new IllegalArgumentException("transacción de adjunto sin objeto serializado");
                     }
-                    if (state instanceof String status && !status.isBlank()) attachmentStates.put(id, status);
+                    if (!status.isBlank()) attachmentStates.put(id, status);
                 } catch (RuntimeException ex) {
                     storageHealthy = false;
                     plugin.getLogger().severe("Mensaje dañado en mail.yml; SourceMail queda en solo lectura para preservar el buzón: " + ex.getMessage());
@@ -283,6 +291,10 @@ final class MailService implements TabExecutor, Listener {
 
     private int maxBody() {
         return boundedLimit(plugin.getConfig().getInt("mail.max-body-length", 500), 50, 1000);
+    }
+
+    static int boundedAttachmentLimit(int configured) {
+        return boundedLimit(configured, 1024, 65_536);
     }
 
     private long cooldownNanos() {
@@ -473,7 +485,7 @@ final class MailService implements TabExecutor, Listener {
                 tell(sender, "mail-attachment-unavailable");
                 return true;
             }
-            int attachmentLimit = boundedLimit(plugin.getConfig().getInt("mail.max-attachment-bytes", 65536), 1024, 65536);
+            int attachmentLimit = boundedAttachmentLimit(plugin.getConfig().getInt("mail.max-attachment-bytes", 65536));
             if (serialized.length > attachmentLimit) {
                 tell(sender, "mail-attachment-too-large");
                 return true;
