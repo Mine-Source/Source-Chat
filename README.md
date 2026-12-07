@@ -406,7 +406,7 @@ custom-placeholders:
 
 ### 9.5 Borrar mensajes
 
-El staff con `sourcechat.delete` ve un botón **[✖]** al final de cada mensaje; con un clic se borra para todos. También: `/sourcechat delmsg <id|jugador>`. Modo configurable en `chat.delete.mode` (`auto`, `resend`, `signature`; déjalo en `auto`).
+El staff con `sourcechat.delete` ve un botón **[✖]** al final de los mensajes que puede moderar; con un clic se borra para todos. Los mensajes de canales restringidos requieren además `sourcechat.delete.restricted`. También: `/sourcechat delmsg <id|jugador>`. Modo configurable en `chat.delete.mode` (`auto`, `resend`, `signature`; déjalo en `auto`).
 
 ---
 
@@ -425,7 +425,7 @@ El staff con `sourcechat.delete` ve un botón **[✖]** al final de cada mensaje
 | `/slowmode <segundos\|off>` | Modo lento global |
 | `/broadcast <mensaje>` (`/bc`) | Aviso a todo el servidor |
 | `/chatspy` | Espiar canales y privados |
-| `/sourcechat chatlog [jugador] [n]` | Últimos mensajes con su id |
+| `/sourcechat chatlog [jugador] [n]` | Últimos mensajes con su id; los canales restringidos requieren `sourcechat.logs.restricted` |
 | `/sourcechat actions` | Registro de acciones de moderación (también en `logs/actions.log`) |
 
 Permiso para todo esto: `sourcechat.mod`. Los permisos `sourcechat.bypass.*` permiten saltarse filtros, bloqueo, etc.
@@ -1412,7 +1412,9 @@ Asígnalos con tu plugin de permisos (LuckPerms, por ejemplo). Los que dicen "to
 | `sourcechat.announce` | OP | `/announce` |
 | `sourcechat.helpop` · `.helpop.receive` | todos · OP | Pedir ayuda · recibir pedidos |
 | `sourcechat.delete` | OP | Botón [✖] y `/sourcechat delmsg` |
-| `sourcechat.logs` | OP | `chatlog` y `actions` |
+| `sourcechat.logs` | OP | `chatlog` público y `actions` |
+| `sourcechat.logs.restricted` | OP | Consultar canales restringidos en `chatlog` |
+| `sourcechat.delete.restricted` | OP | Eliminar mensajes de canales restringidos |
 | `sourcechat.alerts` | OP | Ver alertas de filtros |
 | `sourcechat.minimessage` | OP | Usar colores/degradados al escribir |
 | `sourcechat.emoji` | todos | Usar `:emoji:` |
