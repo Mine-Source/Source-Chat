@@ -403,7 +403,7 @@ final class MailService implements TabExecutor, Listener {
         if (!canReceive(recipientProfile.messages, recipientProfile.ignored.contains(senderId), false)) return false;
         String safeSubject = bounded(subject, 64);
         String safeBody = bounded(body, maxBody());
-        if (safeSubject.isBlank() || safeBody.isBlank() || body == null || body.length() > maxBody()) return false;
+        if (safeSubject.isBlank() || subject == null || subject.length() > 64 || safeBody.isBlank() || body == null || body.length() > maxBody()) return false;
         if (messages.stream().filter(m -> m.recipientId().equals(recipientId)).count() >= maxPerPlayer()
                 || messages.size() >= maxMessagesTotal()) return false;
         Mail mail = new Mail(UUID.randomUUID(), senderId, senderName, recipientId, recipientName,
