@@ -77,4 +77,17 @@ class ProductionSafeguardsTest {
         assertEquals("", Discord.escape(null));
     }
 
+    @Test
+    void helpopCooldownSurvivesReconnectAndExpiresOnlyAfterMonotonicWindow() {
+        long cooldown = java.util.concurrent.TimeUnit.SECONDS.toNanos(30);
+        long last = 10_000_000_000L;
+
+        assertEquals(cooldown, Commands.helpopRemainingNanos(last, last, cooldown));
+        assertEquals(java.util.concurrent.TimeUnit.SECONDS.toNanos(15),
+                Commands.helpopRemainingNanos(last, last + java.util.concurrent.TimeUnit.SECONDS.toNanos(15), cooldown));
+        assertEquals(0L, Commands.helpopRemainingNanos(last, last + cooldown, cooldown));
+        assertEquals(0L, Commands.helpopRemainingNanos(last, last, 0L));
+        assertEquals(cooldown, Commands.helpopRemainingNanos(last, last - 1L, cooldown));
+    }
+
 }
