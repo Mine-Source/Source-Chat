@@ -23,6 +23,19 @@ class FiltersRegexTest {
     }
 
     @Test
+    void filterLogDrainBatchIsBoundedAndLeavesRemainingEntriesQueued() {
+        var queue = new java.util.concurrent.ArrayBlockingQueue<String>(4);
+        queue.addAll(java.util.List.of("one", "two", "three", "four"));
+
+        var first = Filters.pollFilterLogBatch(queue, 2);
+
+        assertEquals(java.util.List.of("one", "two"), first);
+        assertEquals(2, queue.size());
+        assertEquals(java.util.List.of("three", "four"), Filters.pollFilterLogBatch(queue, 2));
+        assertTrue(queue.isEmpty());
+    }
+
+    @Test
     void detectsTwoMessageAlternatingSpamCycle() {
         assertTrue(Filters.alternatingSpam(java.util.List.of("alpha", "beta", "alpha"), "beta", 3, 2));
     }
