@@ -88,6 +88,17 @@ class FiltersRegexTest {
     }
 
     @Test
+    void adaptiveSpamThresholdsDecreaseGraduallyAndNeverReachZero() {
+        assertEquals(6, Filters.adaptiveLimit(6, 0.0, 5.0, 3));
+        assertEquals(6, Filters.adaptiveLimit(6, 4.99, 5.0, 3));
+        assertEquals(5, Filters.adaptiveLimit(6, 5.0, 5.0, 3));
+        assertEquals(4, Filters.adaptiveLimit(6, 10.0, 5.0, 3));
+        assertEquals(3, Filters.adaptiveLimit(6, 100.0, 5.0, 3));
+        assertEquals(1, Filters.adaptiveLimit(2, 100.0, 5.0, 3));
+        assertEquals(6, Filters.adaptiveLimit(6, Double.NaN, 5.0, 3));
+    }
+
+    @Test
     void restoresPersistedPointSnapshotsWithSafeClockAndValueValidation() {
         assertEquals(8.0, Filters.restorePointSnapshot(10.0, 1_000L, 121_000L, 1.0), 0.0001);
         assertEquals(10.0, Filters.restorePointSnapshot(10.0, 121_000L, 1_000L, 1.0), 0.0001);
