@@ -823,7 +823,7 @@ final class MailService implements TabExecutor, Listener {
                 ItemStack icon = Items.of(unread ? Material.WRITABLE_BOOK : Material.BOOK,
                         label(player, unread ? "mail-unread-subject" : "mail-read-subject", Placeholder.unparsed("subject", mail.subject())),
                         List.of(label(player, sent ? "mail-to-label" : "mail-from-label", Placeholder.unparsed("player", sent ? mail.recipient() : mail.sender())),
-                                label(player, "mail-id-label", Placeholder.unparsed("id", mail.id().toString().substring(0, 8))),
+                                label(player, "mail-id-label", Placeholder.unparsed("id", mail.id().toString())),
                                 Component.text(java.time.Instant.ofEpochMilli(mail.createdAt()).toString()),
                                 label(player, "mail-open-hint")));
                 g.set(slot + 10, icon, click -> {
