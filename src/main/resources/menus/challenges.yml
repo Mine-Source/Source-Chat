@@ -10,8 +10,8 @@ items:
   section-challenges:
     slot: 4
     material: WRITABLE_BOOK
-    name: "<gradient:#8B5CF6:#22D3EE><bold>PROGRESO Y OBJETIVOS</bold></gradient>"
-    lore: ["<gray>Revisa progreso, recompensas y reinicios", "<dark_gray>Reclama al completar el objetivo"]
+    name: "lang:menu-challenges-section-title"
+    lore: "lang:menu-challenges-section-lore"
   daily:
     slot: 11
     material: CLOCK
