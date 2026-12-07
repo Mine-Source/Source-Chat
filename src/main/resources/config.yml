@@ -25,7 +25,6 @@ modules:
 
 # ── SourceMail ─────────────────────────────────────────────────────────
 mail:
-  enabled: true
   max-per-player: 50       # máximo de correos recibidos y pendientes por destinatario
   max-total: 5000         # límite global para proteger almacenamiento
   max-body-length: 500     # 50–1000 caracteres
