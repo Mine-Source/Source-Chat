@@ -1029,7 +1029,8 @@ final class Filters {
     Component checkCommand(Player p, String message) {
         requireMainThread("Command filtering");
         if (message == null) return null;
-        if (message.length() > maxCommandLength && !p.hasPermission("sourcechat.bypass.commands")) {
+        if ((enabled("security") || enabled("user")) && message.length() > maxCommandLength
+                && !p.hasPermission("sourcechat.bypass.commands")) {
             Rule oversized = new Rule("security", "filters/security.yml", "command-length", null, View.RAW,
                     Act.BLOCK, "", 1.0, "", false, List.of(), Set.of(), "", List.of(), false);
             hit(p, oversized, message, "block", false, null);
