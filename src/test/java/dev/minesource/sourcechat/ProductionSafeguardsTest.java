@@ -150,6 +150,8 @@ class ProductionSafeguardsTest {
         assertEquals(5, MailService.boundedLimit(-10, 5, 200));
         assertEquals(50, MailService.boundedLimit(50, 5, 200));
         assertEquals(200, MailService.boundedLimit(Integer.MAX_VALUE, 5, 200));
+        assertTrue(MailService.canDelete(true));
+        assertFalse(MailService.canDelete(false));
     }
 
 }
