@@ -591,3 +591,6 @@ mail-delete-forbidden: "<red>You cannot delete that mail."
 mail-delete-save-failed: "<red>Could not delete that mail."
 mail-deleted: "<green>Mail deleted."
 filter-gui-prev: "<aqua>Previous page"
+
+module-chatbots: "<aqua><bold>Chat assistants"
+module-chatbots-desc: "Private answers to common questions from chat-bots.yml."
