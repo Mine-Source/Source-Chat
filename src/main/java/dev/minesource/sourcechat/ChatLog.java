@@ -46,7 +46,7 @@ final class ChatLog {
     void add(Entry e) {
         synchronized (ring) {
             ring.addLast(e);
-            int max = Math.max(30, plugin.getConfig().getInt("chat.log-size", 300));
+            int max = boundedLogSize(plugin.getConfig().getInt("chat.log-size", 300));
             while (ring.size() > max) {
                 Entry old = ring.removeFirst();
                 deleted.remove(old.id());
@@ -66,6 +66,10 @@ final class ChatLog {
             for (Entry e : ring) if (e.id() == id) return e;
         }
         return null;
+    }
+
+    static int boundedLogSize(int configured) {
+        return Math.max(30, Math.min(5000, configured));
     }
 
     static boolean canAccess(boolean restricted, boolean includeRestricted) {
