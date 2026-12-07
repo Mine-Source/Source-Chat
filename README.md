@@ -1045,7 +1045,7 @@ items:
 
 ### Frecuencia y recompensas automáticas
 
-- De fábrica, aparece un minijuego de chat cada **5 minutos** (`chatgames/games.yml` → `interval-seconds: 300`), si hay al menos 2 jugadores.
+- De fábrica, aparece un minijuego de chat cada **5 minutos** (`chatgames/games.yml` → `interval-seconds: 300`), también con un solo jugador en el perfil de demostración.
 - La votación dura 15 segundos. Puedes apagarla en `vote.enabled`.
 - Las recompensas monetarias se entregan mediante `rewards.payout-command`, ejecutado desde consola. Por defecto usa Source-Economy: `eco give %player% %amount% coins` (usa el id de moneda `coins` de fábrica).
 - Para otra economía, cambia ese comando. Placeholders disponibles: `%player%`, `%amount%` y `%reason%`. SourceChat no necesita Vault para pagar los premios.
@@ -1090,7 +1090,7 @@ Además hay **fiestas de chat** para el staff: `/chatgame party hotpotato` (pata
 
 ```yaml
 interval-seconds: 300        # cada cuánto sale un juego solo (mínimo 30)
-min-players: 2               # jugadores en línea necesarios
+min-players: 1               # jugadores en línea necesarios (perfil de demostración)
 answer-seconds: 30           # tiempo de respuesta general
 default-difficulty: normal   # easy | normal | hard
 hub-cooldown-seconds: 120    # espera entre partidas lanzadas desde el menú
