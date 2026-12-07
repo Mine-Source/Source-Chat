@@ -1414,8 +1414,15 @@ final class Filters {
 
     private double current(PState s, long now) {
         synchronized (s) {
-            return Math.max(0, s.points - (now - s.last) / 60_000.0 * decay);
+            return decayedPoints(s.points, s.last, now, decay);
         }
+    }
+
+    static double decayedPoints(double points, long last, long now, double decayPerMinute) {
+        if (!Double.isFinite(points) || points <= 0.0) return 0.0;
+        if (!Double.isFinite(decayPerMinute) || decayPerMinute < 0.0) return points;
+        long elapsed = now >= last ? now - last : 0L;
+        return Math.max(0.0, points - elapsed / 60_000.0 * decayPerMinute);
     }
 
     /** Suma puntos y devuelve las acciones del umbral recién alcanzado (o null). */
