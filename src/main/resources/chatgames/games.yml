@@ -25,7 +25,7 @@
 
 # ── Frecuencia ────────────────────────────────────────────────────────────────
 interval-seconds: 300        # Cada cuántos segundos sale un juego solo (300 = cada 5 minutos). Mínimo 30.
-min-players: 2               # Jugadores en línea necesarios para que salga uno solo.
+min-players: 1               # Perfil de demostración: los minijuegos también aparecen con un solo jugador.
 answer-seconds: 30           # Tiempo para responder si no se dice otra cosa (ver "difficulties" y "kinds").
 default-difficulty: normal   # easy | normal | hard: la dificultad de los juegos automáticos.
 hub-cooldown-seconds: 120    # Espera entre partidas iniciadas desde el menú Games Hub (los admins no esperan).
