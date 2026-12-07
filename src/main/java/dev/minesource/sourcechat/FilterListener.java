@@ -135,7 +135,7 @@ final class FilterListener implements Listener {
         if (name == null || name.isBlank()) return;
         filters.spyContent("anvil", p, name);
         if (p.hasPermission("sourcechat.bypass.filter")) return;
-        Filters.Verdict v = filters.checkContent(p, name);
+        Filters.Verdict v = filters.checkAnvilContent(p, name);
         if (v.blocked() || !v.text().equals(name)) e.setResult(null);
     }
 
