@@ -49,7 +49,7 @@ final class DiscordGateway implements WebSocket.Listener {
     private volatile WebSocket ws;
     private volatile long seq = -1;
     private volatile int backoff = 5;
-    private ScheduledFuture<?> heartbeat;
+    private volatile ScheduledFuture<?> heartbeat;
     private volatile boolean heartbeatPending;
     private final SlidingWindowLimiter inboundLimiter = new SlidingWindowLimiter(5, TimeUnit.SECONDS.toNanos(10));
 
