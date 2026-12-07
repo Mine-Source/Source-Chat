@@ -102,6 +102,7 @@ Un **plugin** es un programa que se añade a tu servidor de Minecraft para darle
 - Reemplaza el `.jar` y reinicia. Los archivos que ya existen **nunca se pisan**: tus cambios están a salvo.
 - Los archivos nuevos que traiga la versión se crean solos.
 - `config.yml` recibe las opciones nuevas automáticamente (por eso tiene `config-version`; **no lo cambies**).
+- Los archivos existentes de `menus/`, `announcements/`, `chatgames/` y `chat-bots.yml` **no se sobrescriben** para proteger tus ajustes. Si quieres adoptar el nuevo diseño y el perfil de demostración, haz copia de seguridad de esos archivos y copia desde el JAR los nuevos recursos de fábrica que quieras usar. `config.yml` sí migra a schema 14 y añade `modules.chatbots: true` sin borrar tus opciones.
 - Si actualizas desde la 3.0: los minijuegos ahora se configuran en `chatgames/games.yml` (manda sobre el bloque `games:` antiguo de `config.yml`) y los menús en `menus/*.yml` (manda sobre `menu.yml`). Si tenías valores personalizados, pásalos a los archivos nuevos.
 
 **Compilar tú mismo (opcional, para quien use GitHub)**
