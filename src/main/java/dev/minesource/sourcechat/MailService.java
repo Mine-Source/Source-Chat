@@ -1,0 +1,379 @@
+package dev.minesource.sourcechat;
+
+import net.kyori.adventure.text.Component;
+import org.bukkit.Material;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabExecutor;
+import org.bukkit.entity.Player;
+import org.bukkit.event.inventory.ClickType;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.file.YamlConfiguration;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
+
+/**
+ * SourceMail: persistent offline mailbox. All state transitions are serialized on the
+ * server thread and committed by atomic file replacement before success is reported.
+ * Messages are plain text; arbitrary item attachments are deliberately not accepted.
+ */
+final class MailService implements TabExecutor {
+    private record Mail(UUID id, UUID senderId, String sender, UUID recipientId, String recipient,
+                        String subject, String body, long createdAt, boolean read) {
+        Mail withRead(boolean value) {
+            return new Mail(id, senderId, sender, recipientId, recipient, subject, body, createdAt, value);
+        }
+    }
+
+    private final SourceChat plugin;
+    private final Path file;
+    private final List<Mail> messages = new ArrayList<>();
+    private final java.util.Map<UUID, Long> lastSend = new java.util.HashMap<>();
+    private boolean storageHealthy = true;
+
+    MailService(SourceChat plugin) {
+        this.plugin = plugin;
+        this.file = plugin.getDataFolder().toPath().resolve("mail.yml");
+        load();
+    }
+
+    private void load() {
+        if (!Files.exists(file)) return;
+        try {
+            YamlConfiguration yaml = YamlConfiguration.loadConfiguration(file.toFile());
+            var root = yaml.getMapList("messages");
+            for (var row : root) {
+                try {
+                    UUID id = UUID.fromString(String.valueOf(row.get("id")));
+                    UUID from = UUID.fromString(String.valueOf(row.get("sender-id")));
+                    UUID to = UUID.fromString(String.valueOf(row.get("recipient-id")));
+                    String sender = bounded(String.valueOf(row.get("sender")), 16);
+                    String recipient = bounded(String.valueOf(row.get("recipient")), 16);
+                    String subject = bounded(String.valueOf(row.get("subject")), 64);
+                    String body = bounded(String.valueOf(row.get("body")), 500);
+                    long created = Math.max(0L, Long.parseLong(String.valueOf(row.get("created-at"))));
+                    boolean read = Boolean.parseBoolean(String.valueOf(row.get("read")));
+                    messages.add(new Mail(id, from, sender, to, recipient, subject, body, created, read));
+                } catch (RuntimeException ex) {
+                    plugin.getLogger().warning("Se omitió un mensaje dañado de mail.yml: " + ex.getMessage());
+                }
+            }
+            messages.sort(Comparator.comparingLong(Mail::createdAt));
+            int cap = maxMessagesTotal();
+            if (messages.size() > cap) messages.subList(0, messages.size() - cap).clear();
+        } catch (RuntimeException ex) {
+            storageHealthy = false;
+            plugin.getLogger().severe("SourceMail no puede leer mail.yml; el correo se desactiva para evitar sobrescribir datos: " + ex.getMessage());
+        }
+    }
+
+    private static String bounded(String value, int max) {
+        if (value == null) return "";
+        String clean = value.replaceAll("[\\p{Cntrl}&&[^\\n\\t]]", "").trim();
+        return clean.length() > max ? clean.substring(0, max) : clean;
+    }
+
+    static boolean validPlayerName(String name) {
+        return name != null && name.matches("[A-Za-z0-9_]{3,16}");
+    }
+
+    static int boundedLimit(int value, int min, int max) {
+        return Math.max(min, Math.min(max, value));
+    }
+
+    private int maxPerPlayer() {
+        return boundedLimit(plugin.getConfig().getInt("mail.max-per-player", 50), 5, 200);
+    }
+
+    private int maxMessagesTotal() {
+        return boundedLimit(plugin.getConfig().getInt("mail.max-total", 10000), 100, 50000);
+    }
+
+    private int maxBody() {
+        return boundedLimit(plugin.getConfig().getInt("mail.max-body-length", 500), 50, 1000);
+    }
+
+    private long cooldownNanos() {
+        return boundedLimit(plugin.getConfig().getInt("mail.cooldown-seconds", 10), 0, 3600) * 1_000_000_000L;
+    }
+
+    private void save() {
+        if (!storageHealthy) throw new IllegalStateException("Almacenamiento de SourceMail no disponible");
+        YamlConfiguration yaml = new YamlConfiguration();
+        List<java.util.Map<String, Object>> rows = new ArrayList<>();
+        for (Mail m : messages) {
+            java.util.Map<String, Object> row = new java.util.LinkedHashMap<>();
+            row.put("id", m.id().toString());
+            row.put("sender-id", m.senderId().toString());
+            row.put("sender", m.sender());
+            row.put("recipient-id", m.recipientId().toString());
+            row.put("recipient", m.recipient());
+            row.put("subject", m.subject());
+            row.put("body", m.body());
+            row.put("created-at", m.createdAt());
+            row.put("read", m.read());
+            rows.add(row);
+        }
+        yaml.set("messages", rows);
+        Path tmp = file.resolveSibling("mail.yml.tmp");
+        try {
+            Files.createDirectories(file.getParent());
+            Files.writeString(tmp, yaml.saveToString(), StandardCharsets.UTF_8);
+            try {
+                Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            } catch (java.nio.file.AtomicMoveNotSupportedException ex) {
+                Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING);
+            }
+        } catch (IOException ex) {
+            storageHealthy = false;
+            try { Files.deleteIfExists(tmp); } catch (IOException ignored) { }
+            plugin.getLogger().severe("SourceMail no pudo guardar mail.yml; se bloquean nuevas operaciones: " + ex.getMessage());
+            throw new IllegalStateException("No se pudo guardar el correo. Se desactivaron las operaciones para proteger los datos.");
+        }
+    }
+
+    private List<Mail> inbox(UUID id) {
+        return messages.stream().filter(m -> m.recipientId().equals(id))
+                .sorted(Comparator.comparingLong(Mail::createdAt).reversed()).toList();
+    }
+
+    private List<Mail> outbox(UUID id) {
+        return messages.stream().filter(m -> m.senderId().equals(id))
+                .sorted(Comparator.comparingLong(Mail::createdAt).reversed()).toList();
+    }
+
+    private long unread(UUID id) {
+        return messages.stream().filter(m -> m.recipientId().equals(id) && !m.read()).count();
+    }
+
+    private boolean send(Player sender, String targetName, String subject, String body) {
+        if (!storageHealthy) {
+            sender.sendMessage(Component.text("§cEl correo está temporalmente desactivado por un error de almacenamiento."));
+            return true;
+        }
+        if (!validPlayerName(targetName) || targetName.equalsIgnoreCase(sender.getName())) {
+            sender.sendMessage(Component.text("§cDestinatario inválido."));
+            return true;
+        }
+        ProfileStore.Target target = plugin.profiles().target(targetName);
+        if (target == null) {
+            sender.sendMessage(Component.text("§cEse jugador no existe en los datos conocidos del servidor."));
+            return true;
+        }
+        if (plugin.profiles().of(sender).muted() && plugin.getConfig().getBoolean("mail.block-muted-senders", true)) {
+            sender.sendMessage(plugin.settings().muted(sender, plugin.profiles().of(sender)));
+            return true;
+        }
+        if (plugin.profiles().of(sender).ignored.contains(target.id())) {
+            sender.sendMessage(Component.text("§cNo puedes enviar correo a un jugador que tienes ignorado."));
+            return true;
+        }
+        if (target.online() != null && plugin.profiles().of(target.online()).ignored.contains(plugin.profiles().id(sender))
+                && !sender.hasPermission("sourcechat.mail.bypass-ignore")) {
+            sender.sendMessage(Component.text("§cEse jugador no acepta tus mensajes."));
+            return true;
+        }
+        String safeSubject = bounded(subject, 64);
+        String safeBody = bounded(body, maxBody());
+        if (safeSubject.isBlank() || safeBody.isBlank() || body.length() > maxBody()) {
+            sender.sendMessage(Component.text("§cAsunto y mensaje son obligatorios; el mensaje admite hasta " + maxBody() + " caracteres."));
+            return true;
+        }
+        long now = System.nanoTime();
+        long cooldown = cooldownNanos();
+        Long last = lastSend.get(plugin.profiles().id(sender));
+        if (!sender.hasPermission("sourcechat.mail.bypass-cooldown") && last != null && now - last < cooldown) {
+            long remain = Math.max(1L, (cooldown - (now - last) + 999_999_999L) / 1_000_000_000L);
+            sender.sendMessage(Component.text("§cEspera " + remain + "s antes de enviar otro correo."));
+            return true;
+        }
+        UUID senderId = plugin.profiles().id(sender);
+        long received = messages.stream().filter(m -> m.recipientId().equals(target.id())).count();
+        if (received >= maxPerPlayer()) {
+            sender.sendMessage(Component.text("§cLa bandeja de ese jugador está llena."));
+            return true;
+        }
+        if (messages.size() >= maxMessagesTotal()) {
+            sender.sendMessage(Component.text("§cEl buzón del servidor alcanzó su capacidad. Avisa al staff."));
+            return true;
+        }
+        Mail mail = new Mail(UUID.randomUUID(), senderId, sender.getName(), target.id(), target.name(),
+                safeSubject, safeBody, System.currentTimeMillis(), false);
+        messages.add(mail);
+        try {
+            save();
+        } catch (IllegalStateException ex) {
+            messages.remove(mail);
+            sender.sendMessage(Component.text("§cNo se pudo guardar el correo; no se envió."));
+            return true;
+        }
+        lastSend.put(senderId, now);
+        sender.sendMessage(Component.text("§aCorreo enviado a " + target.name() + "."));
+        if (target.online() != null) {
+            target.online().sendMessage(Component.text("§bTienes correo nuevo de " + sender.getName() + ". Usa /mail inbox."));
+            target.online().playSound(target.online().getLocation(), "block.note_block.pling", 0.7f, 1.4f);
+        }
+        return true;
+    }
+
+    @Override
+    public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        if (!(sender instanceof Player player)) {
+            sender.sendMessage(Component.text("Solo jugadores pueden usar SourceMail."));
+            return true;
+        }
+        if (!player.hasPermission("sourcechat.mail.use")) {
+            player.sendMessage(plugin.settings().msg(player, "no-permission"));
+            return true;
+        }
+        if (args.length == 0 || args[0].equalsIgnoreCase("inbox")) {
+            openList(player, false, 0);
+            return true;
+        }
+        switch (args[0].toLowerCase(Locale.ROOT)) {
+            case "outbox", "sent" -> openList(player, true, 0);
+            case "send" -> {
+                if (args.length < 4) {
+                    player.sendMessage(Component.text("§eUso: /mail send <jugador> <asunto> | <mensaje>"));
+                    return true;
+                }
+                String joined = String.join(" ", java.util.Arrays.copyOfRange(args, 2, args.length));
+                int sep = joined.indexOf('|');
+                if (sep < 1 || sep == joined.length() - 1) {
+                    player.sendMessage(Component.text("§eSepara el asunto y el mensaje con |. Ejemplo: /mail send Steve Hola | Nos vemos."));
+                    return true;
+                }
+                return send(player, args[1], joined.substring(0, sep).trim(), joined.substring(sep + 1).trim());
+            }
+            case "read" -> {
+                if (args.length < 2) player.sendMessage(Component.text("§eUso: /mail read <id>"));
+                else read(player, args[1]);
+            }
+            case "delete" -> {
+                if (args.length < 2) player.sendMessage(Component.text("§eUso: /mail delete <id>"));
+                else delete(player, args[1]);
+            }
+            case "help" -> player.sendMessage(Component.text("§e/mail inbox · /mail outbox · /mail send <jugador> <asunto> | <mensaje> · /mail read <id> · /mail delete <id>"));
+            default -> player.sendMessage(Component.text("§eUsa /mail help."));
+        }
+        return true;
+    }
+
+    private void read(Player player, String rawId) {
+        UUID id;
+        try { id = UUID.fromString(rawId); } catch (IllegalArgumentException ex) {
+            player.sendMessage(Component.text("§cID de correo inválido.")); return;
+        }
+        int index = indexOf(id);
+        if (index < 0 || !messages.get(index).recipientId().equals(plugin.profiles().id(player))) {
+            player.sendMessage(Component.text("§cEse correo no existe en tu bandeja.")); return;
+        }
+        Mail old = messages.get(index);
+        if (!old.read()) {
+            messages.set(index, old.withRead(true));
+            save();
+        }
+        showDetail(player, messages.get(index), false);
+    }
+
+    private int indexOf(UUID id) {
+        for (int i = 0; i < messages.size(); i++) if (messages.get(i).id().equals(id)) return i;
+        return -1;
+    }
+
+    private void delete(Player player, String rawId) {
+        UUID id;
+        try { id = UUID.fromString(rawId); } catch (IllegalArgumentException ex) {
+            player.sendMessage(Component.text("§cID de correo inválido.")); return;
+        }
+        int index = indexOf(id);
+        if (index < 0) {
+            player.sendMessage(Component.text("§cEse correo no existe.")); return;
+        }
+        Mail mail = messages.get(index);
+        UUID owner = mail.recipientId().equals(plugin.profiles().id(player)) ? mail.recipientId()
+                : mail.senderId().equals(plugin.profiles().id(player)) ? mail.senderId() : null;
+        if (owner == null) {
+            player.sendMessage(Component.text("§cNo puedes borrar ese correo.")); return;
+        }
+        messages.remove(index);
+        try { save(); } catch (IllegalStateException ex) {
+            messages.add(index, mail);
+            player.sendMessage(Component.text("§cNo se pudo borrar el correo."));
+            return;
+        }
+        player.sendMessage(Component.text("§aCorreo eliminado."));
+        openList(player, false, 0);
+    }
+
+    private void showDetail(Player player, Mail mail, boolean sent) {
+        Gui gui = new Gui(player, Component.text("Correo · " + mail.subject()), 3, g -> {
+            g.set(10, Items.of(Material.PLAYER_HEAD, Component.text("De: " + mail.sender()),
+                    List.of(Component.text("Para: " + mail.recipient()), Component.text(java.time.Instant.ofEpochMilli(mail.createdAt()).toString()))), null);
+            g.set(13, Items.of(Material.WRITTEN_BOOK, Component.text(mail.subject()),
+                    List.of(Component.text(mail.body()))), null);
+            g.set(16, Items.of(Material.BARRIER, Component.text("Eliminar correo"), List.of(Component.text("No se puede deshacer"))),
+                    click -> delete(player, mail.id().toString()));
+            g.set(22, Items.of(Material.ARROW, Component.text("Volver"), List.of()),
+                    click -> openList(player, sent, 0));
+        });
+        gui.open();
+    }
+
+    private void openList(Player player, boolean sent, int page) {
+        List<Mail> list = sent ? outbox(plugin.profiles().id(player)) : inbox(plugin.profiles().id(player));
+        int pages = Math.max(1, (list.size() + 20) / 21);
+        int current = boundedLimit(page, 0, pages - 1);
+        Gui gui = new Gui(player, Component.text(sent ? "Correo enviado" : "Bandeja de entrada"), 6, g -> {
+            int start = current * 21;
+            for (int slot = 0; slot < 21 && start + slot < list.size(); slot++) {
+                Mail mail = list.get(start + slot);
+                boolean unread = !mail.read() && !sent;
+                ItemStack icon = Items.of(unread ? Material.WRITABLE_BOOK : Material.BOOK,
+                        Component.text((unread ? "§b● " : "§f") + mail.subject()),
+                        List.of(Component.text((sent ? "Para: " : "De: ") + (sent ? mail.recipient() : mail.sender())),
+                                Component.text("ID: " + mail.id().toString().substring(0, 8)),
+                                Component.text(java.time.Instant.ofEpochMilli(mail.createdAt()).toString()),
+                                Component.text("Click para abrir")));
+                g.set(slot + 10, icon, click -> {
+                    if (!sent) {
+                        int idx = indexOf(mail.id());
+                        if (idx >= 0 && !messages.get(idx).read()) {
+                            messages.set(idx, messages.get(idx).withRead(true));
+                            save();
+                        }
+                    }
+                    showDetail(player, mail, sent);
+                });
+            }
+            g.set(45, Items.of(Material.ARROW, Component.text("Anterior"), List.of()), click -> openList(player, sent, current - 1));
+            g.set(49, Items.of(Material.PAPER, Component.text("Página " + (current + 1) + "/" + pages),
+                    List.of(Component.text("No leídos: " + unread(plugin.profiles().id(player)))), null);
+            g.set(53, Items.of(Material.ARROW, Component.text("Siguiente"), List.of()), click -> openList(player, sent, current + 1));
+            g.set(48, Items.of(Material.BARREL, Component.text("Bandeja"), List.of()), click -> openList(player, false, 0));
+            g.set(50, Items.of(Material.HOPPER, Component.text("Enviados"), List.of()), click -> openList(player, true, 0));
+        });
+        gui.open();
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        if (args.length == 1) return List.of("inbox", "outbox", "send", "read", "delete", "help").stream()
+                .filter(s -> s.startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
+        if (args.length == 2 && args[0].equalsIgnoreCase("send")) {
+            return org.bukkit.Bukkit.getOnlinePlayers().stream().map(Player::getName)
+                    .filter(n -> n.toLowerCase(Locale.ROOT).startsWith(args[1].toLowerCase(Locale.ROOT))).toList();
+        }
+        return List.of();
+    }
+}
