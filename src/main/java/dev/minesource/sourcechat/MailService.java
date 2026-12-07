@@ -71,9 +71,10 @@ final class MailService implements TabExecutor, Listener {
                 return;
             }
             YamlConfiguration yaml = YamlConfiguration.loadConfiguration(file.toFile());
-            if (Files.size(file) > 0 && !yaml.contains("messages")) {
+            Object rawMessages = yaml.get("messages");
+            if (!(rawMessages instanceof List<?>)) {
                 storageHealthy = false;
-                plugin.getLogger().severe("mail.yml no contiene la sección messages; SourceMail se desactiva para no sobrescribir datos posiblemente dañados.");
+                plugin.getLogger().severe("mail.yml no contiene una lista messages válida; SourceMail se desactiva para no sobrescribir datos posiblemente dañados.");
                 return;
             }
             var root = yaml.getMapList("messages");
@@ -97,7 +98,8 @@ final class MailService implements TabExecutor, Listener {
                     }
                     if (state instanceof String status && !status.isBlank()) attachmentStates.put(id, status);
                 } catch (RuntimeException ex) {
-                    plugin.getLogger().warning("Se omitió un mensaje dañado de mail.yml: " + ex.getMessage());
+                    storageHealthy = false;
+                    plugin.getLogger().severe("Mensaje dañado en mail.yml; SourceMail queda en solo lectura para preservar el buzón: " + ex.getMessage());
                 }
             }
             messages.sort(Comparator.comparingLong(Mail::createdAt));
