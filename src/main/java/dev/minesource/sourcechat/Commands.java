@@ -240,13 +240,16 @@ final class Commands implements TabExecutor {
             return true;
         }
 
+        long waitNanos = Math.max(0L, Math.min(3600L,
+                plugin.getConfig().getLong("helpop.cooldown-seconds", 30))) * 1_000_000_000L;
+        long now = System.nanoTime();
+        if (waitNanos > 0) helpopLast.entrySet().removeIf(entry -> now - entry.getValue() >= waitNanos);
+        else helpopLast.clear();
         if (s instanceof Player p && !p.hasPermission("sourcechat.helpop.bypass")) {
-            long waitNanos = Math.max(0L, Math.min(3600L,
-                    plugin.getConfig().getLong("helpop.cooldown-seconds", 30))) * 1_000_000_000L;
-            long now = System.nanoTime();
             Long last = helpopLast.get(p.getUniqueId());
-            if (last != null && now - last < waitNanos) {
-                long remaining = (waitNanos - (now - last) + 999_999_999L) / 1_000_000_000L;
+            long remainingNanos = last == null ? 0L : helpopRemainingNanos(last, now, waitNanos);
+            if (remainingNanos > 0) {
+                long remaining = (remainingNanos + 999_999_999L) / 1_000_000_000L;
                 s.sendMessage(st.msg(s, "helpop-cooldown", Placeholder.unparsed("seconds", String.valueOf(remaining))));
                 return true;
             }
@@ -259,15 +262,18 @@ final class Commands implements TabExecutor {
                     Placeholder.component("message", body)));
             receiver.playSound(receiver.getLocation(), "block.note_block.pling", 1f, 1.5f);
         }
-        if (s instanceof Player p && !p.hasPermission("sourcechat.helpop.bypass")) {
-            helpopLast.put(p.getUniqueId(), System.nanoTime());
+        if (s instanceof Player p && !p.hasPermission("sourcechat.helpop.bypass") && waitNanos > 0) {
+            helpopLast.put(p.getUniqueId(), now);
         }
         s.sendMessage(st.msg(s, "helpop-sent"));
         return true;
     }
 
-    void forgetHelpop(UUID playerId) {
-        helpopLast.remove(playerId);
+    static long helpopRemainingNanos(long last, long now, long cooldown) {
+        if (cooldown <= 0) return 0L;
+        long elapsed = now - last;
+        if (elapsed <= 0L) return cooldown;
+        return elapsed >= cooldown ? 0L : cooldown - elapsed;
     }
 
     // ---------------------------------------------------------------- tab

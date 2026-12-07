@@ -24,6 +24,9 @@ commands:
     aliases: [tm]
   helpop:
     description: Pide ayuda al staff
+  mail:
+    description: Buzón de correo privado de SourceChat
+    aliases: [correo, mailbox]
   channel:
     description: Cambia de canal de chat
     aliases: [ch]
@@ -86,6 +89,18 @@ commands:
     aliases: [stafflist]
 
 permissions:
+  sourcechat.mail.use:
+    default: true
+    description: Usar el buzón SourceMail
+  sourcechat.mail.attach:
+    default: true
+    description: Adjuntar el objeto de la mano a un correo
+  sourcechat.mail.bypass-ignore:
+    default: op
+    description: Enviar correo aunque el destinatario ignore al remitente
+  sourcechat.mail.bypass-cooldown:
+    default: op
+    description: Ignorar el cooldown de envío de correo
   sourcechat.use:
     default: true
   sourcechat.admin:
@@ -148,9 +163,24 @@ permissions:
   sourcechat.bypass.commands:
     default: op
     description: Ignorar bloqueo y spam de comandos
+  sourcechat.bypass.tab:
+    default: op
+    description: Ver sugerencias de comandos ocultos en TAB
+  sourcechat.commands.vip:
+    default: false
+    description: Grupo de comandos VIP configurable en filters/security.yml
+  sourcechat.commands.staff:
+    default: false
+    description: Grupo de comandos Staff configurable en filters/security.yml
   sourcechat.spy.commands:
     default: op
     description: Espiar comandos de jugadores
+  sourcechat.spy.content:
+    default: op
+    description: Espiar texto de carteles, libros y yunques
+  sourcechat.spy.content.bypass:
+    default: false
+    description: Excluir el contenido de este jugador del SocialSpy
   sourcechat.bypass.filter.user:
     default: op
     description: Ignorar el modulo de filtros user
@@ -185,6 +215,12 @@ permissions:
   sourcechat.logs:
     default: op
     description: Ver /sourcechat chatlog y /sourcechat actions
+  sourcechat.logs.restricted:
+    default: op
+    description: Consultar mensajes de canales restringidos en /sourcechat chatlog
+  sourcechat.delete.restricted:
+    default: op
+    description: Eliminar mensajes de canales restringidos mediante /sourcechat delmsg
   sourcechat.format.vip:
     default: false
     description: Usa el formato de chat VIP (formats/vip.yml)

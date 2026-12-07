@@ -47,14 +47,22 @@
 #  Si añades un botón con un id nuevo, será un botón tuyo y necesita "actions" para hacer algo.
 # ═══════════════════════════════════════════════════════════════════════════════
 
+# Los botones aquí corresponden únicamente a funciones que implementa SourceChat.
+# Cosméticos y sus ajustes pertenecen a SourceCosmetics; no se muestran como controles vacíos.
 # Los botones de módulos solo los puede usar quien tenga sourcechat.admin (se comprueba al hacer click).
 title: "lang:menu-admin-title"
 type: CHEST
 rows: 6
 background: BLACK_STAINED_GLASS_PANE
+border: PURPLE_STAINED_GLASS_PANE
+open-sound: "ui.button.click 0.7 1.0"
 
 items:
-  module-cosmetics:     { slot: 10 }
+  section-modules:
+    slot: 4
+    material: BOOK
+    name: "lang:menu-admin-section-modules"
+    lore: "lang:menu-admin-section-modules-desc"
   module-namesync:      { slot: 11 }
   module-games:         { slot: 12 }
   module-announcements: { slot: 13 }
@@ -63,21 +71,22 @@ items:
   module-mentions:      { slot: 16 }
   module-joinquit:      { slot: 19 }
   module-filters:       { slot: 20 }
-  module-motd:          { slot: 21 }
-  lock:        { slot: 28 }
-  slow:        { slot: 29 }
-  clear:       { slot: 30 }
-  spy:         { slot: 31 }
-  gamestart:   { slot: 32 }
-  gamestop:    { slot: 33 }
-  broadcast:   { slot: 34 }
-  quick-prefix:    { slot: 37 }
-  quick-tag:       { slot: 38 }
-  quick-namecolor: { slot: 39 }
-  quick-chatcolor: { slot: 40 }
-  quick-joinmsg:   { slot: 41 }
-  quick-quitmsg:   { slot: 42 }
-  quick-jointitle: { slot: 43 }
+  module-mail:          { slot: 17 }
+  module-motd:          { slot: 18 }
+  module-chatbots:      { slot: 21 }
+  section-tools:
+    slot: 31
+    material: SHIELD
+    name: "lang:menu-admin-section-tools"
+    lore: "lang:menu-admin-section-tools-desc"
+  filter-gui:  { slot: 28 }
+  lock:        { slot: 29 }
+  slow:        { slot: 30 }
+  clear:       { slot: 32 }
+  spy:         { slot: 33 }
+  gamestart:   { slot: 34 }
+  gamestop:    { slot: 37 }
+  broadcast:   { slot: 38 }
   reload: { slot: 49 }
   back:   { slot: 45 }
   close:  { slot: 53 }

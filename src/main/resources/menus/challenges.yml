@@ -4,7 +4,14 @@ title: "lang:menu-challenges-title"
 type: CHEST
 rows: 3
 background: BLACK_STAINED_GLASS_PANE
+border: PURPLE_STAINED_GLASS_PANE
+open-sound: "ui.button.click 0.7 1.0"
 items:
+  section-challenges:
+    slot: 4
+    material: WRITABLE_BOOK
+    name: "lang:menu-challenges-section-title"
+    lore: "lang:menu-challenges-section-lore"
   daily:
     slot: 11
     material: CLOCK

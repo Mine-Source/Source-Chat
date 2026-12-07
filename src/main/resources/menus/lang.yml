@@ -51,8 +51,15 @@ title: "lang:menu-lang-title"
 type: CHEST
 rows: 4
 background: BLACK_STAINED_GLASS_PANE
+border: PURPLE_STAINED_GLASS_PANE
+open-sound: "ui.button.click 0.7 1.0"
 
 items:
+  section-language:
+    slot: 4
+    material: BOOK
+    name: "lang:menu-lang-section-title"
+    lore: "lang:menu-lang-section-lore"
   flags:                  # aquí se colocan las banderas, una por cada archivo de lang/ (en orden)
     slots: [10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25]
   back:

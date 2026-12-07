@@ -51,8 +51,15 @@ title: "lang:menu-prefs-title"
 type: CHEST
 rows: 3
 background: BLACK_STAINED_GLASS_PANE
+border: PURPLE_STAINED_GLASS_PANE
+open-sound: "ui.button.click 0.7 1.0"
 
 items:
+  section-preferences:
+    slot: 4
+    material: COMPARATOR
+    name: "lang:menu-prefs-section-title"
+    lore: "lang:menu-prefs-section-lore"
   mentions:               # activa o desactiva el aviso cuando te mencionan
     slot: 10
     # material: BELL

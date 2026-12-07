@@ -38,7 +38,7 @@ final class Logs implements Listener {
     private static final PlainTextComponentSerializer PLAIN = PlainTextComponentSerializer.plainText();
     private static final Set<String> KINDS = Set.of("chat", "commands", "signs");
     private static final Set<String> SENSITIVE_COMMANDS = Set.of("login", "l", "register", "reg",
-            "changepassword", "passwd", "unregister", "2fa");
+            "changepassword", "passwd", "unregister", "2fa", "msg", "m", "w", "tell", "whisper", "reply", "r", "conv", "mail", "correo", "mailbox");
 
     private record Line(String kind, String date, String text) {
     }
@@ -52,6 +52,7 @@ final class Logs implements Listener {
     private volatile boolean running;
 
     private volatile boolean chat;
+    private volatile boolean chatRestricted;
     private volatile boolean commands;
     private volatile boolean signs;
     private volatile Set<String> excluded = Set.of();
@@ -67,6 +68,7 @@ final class Logs implements Listener {
         var c = plugin.getConfig();
         boolean on = c.getBoolean("logs.enabled", true);
         chat = on && c.getBoolean("logs.chat", true);
+        chatRestricted = on && c.getBoolean("logs.chat-restricted", false);
         commands = on && c.getBoolean("logs.commands", true);
         signs = on && c.getBoolean("logs.signs", true);
         keepDays = Math.max(0, c.getInt("logs.keep-days", 30));
@@ -113,9 +115,23 @@ final class Logs implements Listener {
 
     // ------------------------------------------------------------ API
 
-    void chat(Player p, String channel, String text) {
-        if (!chat) return;
+    static boolean shouldLogChat(boolean enabled, boolean includeRestricted, boolean restricted) {
+        return enabled && (!restricted || includeRestricted);
+    }
+
+    void chat(Player p, String channel, String text, boolean restricted) {
+        if (!shouldLogChat(chat, chatRestricted, restricted)) return;
         add("chat", p.getWorld().getName() + " | " + channel + " | " + p.getName() + " | " + text);
+    }
+
+    static boolean isExcludedCommand(Set<String> excludedCommands, String message) {
+        if (message == null || message.isBlank()) return false;
+        String base = message.startsWith("/") ? message.substring(1) : message;
+        String first = base.split("\\s+", 2)[0].toLowerCase(Locale.ROOT);
+        int colon = first.indexOf(':');
+        String bare = colon >= 0 ? first.substring(colon + 1) : first;
+        return SENSITIVE_COMMANDS.contains(bare)
+                || (excludedCommands != null && (excludedCommands.contains(bare) || excludedCommands.contains(first)));
     }
 
     // ------------------------------------------------------------ eventos
@@ -123,12 +139,7 @@ final class Logs implements Listener {
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onCommand(PlayerCommandPreprocessEvent e) {
         String msg = e.getMessage();
-        String base = msg.startsWith("/") ? msg.substring(1) : msg;
-        String first = base.split("\\s+", 2)[0].toLowerCase(Locale.ROOT);
-        int colon = first.indexOf(':');
-        String bare = colon >= 0 ? first.substring(colon + 1) : first;
-        // La misma lista excluye contraseñas tanto del archivo como de las alertas de Discord.
-        if (excluded.contains(bare) || excluded.contains(first)) return;
+        if (isExcludedCommand(excluded, msg)) return;
         Player p = e.getPlayer();
         Discord dc = plugin.discord();
         if (dc != null) dc.event("commands", p.getName() + " ejecutó: "
@@ -177,7 +188,8 @@ final class Logs implements Listener {
         if (d > 0) plugin.getLogger().warning("Logs: se descartaron " + d + " líneas por exceso de actividad.");
     }
 
-    private void write(Line l) {
+    // stop() puede tener que drenar la cola tras el timeout del join; serializa ese drenaje con el writer.
+    private synchronized void write(Line l) {
         if (!KINDS.contains(l.kind())) return;
         File f = new File(dir, l.kind() + "-" + l.date() + ".log");
         try {

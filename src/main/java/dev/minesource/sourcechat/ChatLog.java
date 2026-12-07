@@ -26,7 +26,7 @@ import java.util.concurrent.atomic.AtomicLong;
 final class ChatLog {
 
     record Entry(long id, long time, UUID sender, String name, String channel, String text, Component line,
-                 Set<UUID> viewers, SignedMessage.Signature signature) {
+                 Set<UUID> viewers, SignedMessage.Signature signature, boolean restricted) {
     }
 
     private final SourceChat plugin;
@@ -46,7 +46,7 @@ final class ChatLog {
     void add(Entry e) {
         synchronized (ring) {
             ring.addLast(e);
-            int max = Math.max(30, plugin.getConfig().getInt("chat.log-size", 300));
+            int max = boundedLogSize(plugin.getConfig().getInt("chat.log-size", 300));
             while (ring.size() > max) {
                 Entry old = ring.removeFirst();
                 deleted.remove(old.id());
@@ -68,12 +68,28 @@ final class ChatLog {
         return null;
     }
 
+    static int boundedLogSize(int configured) {
+        return Math.max(30, Math.min(5000, configured));
+    }
+
+    static boolean canAccess(boolean restricted, boolean includeRestricted) {
+        return !restricted || includeRestricted;
+    }
+
+    static boolean canShowDeleteButton(boolean restricted, boolean canDelete, boolean canDeleteRestricted) {
+        return canDelete && (!restricted || canDeleteRestricted);
+    }
+
+    static String auditText(boolean restricted, String text) {
+        return restricted ? "[contenido omitido: canal restringido]" : text;
+    }
+
     /** Últimos mensajes (los más recientes al final), de un jugador o de todos. */
-    List<Entry> last(int n, String player) {
+    List<Entry> last(int n, String player, boolean includeRestricted) {
         List<Entry> out = new ArrayList<>();
         synchronized (ring) {
             for (Entry e : ring) {
-                if (deleted.contains(e.id())) continue;
+                if (deleted.contains(e.id()) || !canAccess(e.restricted(), includeRestricted)) continue;
                 if (player == null || e.name().equalsIgnoreCase(player)) out.add(e);
             }
         }
@@ -81,18 +97,18 @@ final class ChatLog {
         return new ArrayList<>(out.subList(from, out.size()));
     }
 
-    Entry lastOf(String player) {
-        List<Entry> l = last(1, player);
+    Entry lastOf(String player, boolean includeRestricted) {
+        List<Entry> l = last(1, player, includeRestricted);
         return l.isEmpty() ? null : l.get(0);
     }
 
     /** Elimina un mensaje para todos. Hilo principal. Devuelve false si ya no existe. */
-    boolean delete(long id, String by) {
+    boolean delete(long id, String by, boolean includeRestricted) {
         Entry target;
         synchronized (ring) {
             target = null;
             for (Entry e : ring) if (e.id() == id) target = e;
-            if (target == null || !deleted.add(id)) return false;
+            if (target == null || !canAccess(target.restricted(), includeRestricted) || !deleted.add(id)) return false;
         }
         String mode = plugin.getConfig().getString("chat.delete.mode", "auto").toLowerCase(Locale.ROOT);
         boolean viaSignature = false;
@@ -110,7 +126,7 @@ final class ChatLog {
             }
         }
         if (!viaSignature && !mode.equals("signature")) resend(target);
-        plugin.modlog().record(by, "delete-message", target.name(), target.text());
+        plugin.modlog().record(by, "delete-message", target.name(), auditText(target.restricted(), target.text()));
         for (Player st : Bukkit.getOnlinePlayers()) {
             if (st.hasPermission("sourcechat.delete")) {
                 st.sendMessage(plugin.settings().msg(st, "delete-done", Placeholder.unparsed("player", target.name()),
@@ -135,6 +151,7 @@ final class ChatLog {
             if (v == null) continue;
             v.sendMessage(blanks);
             boolean staff = v.hasPermission("sourcechat.delete");
+            boolean restrictedDelete = v.hasPermission("sourcechat.delete.restricted");
             for (int i = from; i < hist.size(); i++) {
                 Entry e = hist.get(i);
                 if (!e.viewers().contains(u)) continue;
@@ -143,7 +160,8 @@ final class ChatLog {
                     gone = deleted.contains(e.id());
                 }
                 if (gone) continue;
-                v.sendMessage(staff ? e.line().append(button(e.id(), v)) : e.line());
+                boolean showDelete = canShowDeleteButton(e.restricted(), staff, restrictedDelete);
+                v.sendMessage(showDelete ? e.line().append(button(e.id(), v)) : e.line());
             }
         }
     }

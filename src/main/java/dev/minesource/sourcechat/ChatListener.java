@@ -161,6 +161,7 @@ final class ChatListener implements Listener {
             if (!picked.canUse(p)) picked = s.channel(null);
         }
         final Channel ch = picked;
+        final boolean restricted = ch.radius() >= 0 || ch.worldOnly() || !ch.permission().isEmpty() || s.worldChatFor(ch.id());
 
         // 2c) Silencio por canal y enfriamiento propio del canal.
         long chMute = me.channelMutedUntil(ch.id());
@@ -185,7 +186,7 @@ final class ChatListener implements Listener {
         // 3) Filtros.
         if (!bypassFilter) {
             Filters fl = plugin.filters();
-            if (fl != null) {
+            if (fl != null && fl.hasChatWork(p)) {
                 Filters.Verdict fv = null;
                 try {
                     fv = fl.checkChat(p, plain);
@@ -366,15 +367,16 @@ final class ChatListener implements Listener {
         final SignedMessage.Signature signature = e.signedMessage().signature();
         final Set<UUID> viewerIds = new java.util.HashSet<>();
         for (Audience a : e.viewers()) if (a instanceof Player vp) viewerIds.add(vp.getUniqueId());
+        // La visibilidad se conserva en el historial para exigir permiso específico al consultarlo/borrarlo.
         plugin.chatLog().add(new ChatLog.Entry(messageId, System.currentTimeMillis(), p.getUniqueId(), p.getName(), ch.id(),
-                text, line, viewerIds, signature));
+                text, line, viewerIds, signature, restricted));
 
+        // Los canales restringidos no se escriben en logs locales salvo opt-in explícito.
         Logs lg = plugin.logs();
-        if (lg != null) lg.chat(p, ch.id(), text);
+        if (lg != null) lg.chat(p, ch.id(), text, restricted);
 
         // 10) Espías (solo en canales restringidos), menciones y Discord.
         final Set<Audience> viewers = e.viewers();
-        final boolean restricted = ch.radius() >= 0 || ch.worldOnly() || !ch.permission().isEmpty() || s.worldChatFor(ch.id());
         final List<Player> spies = new ArrayList<>();
         if (restricted) {
             for (UUID u : plugin.state().spies) {
@@ -521,6 +523,8 @@ final class ChatListener implements Listener {
         }
         plugin.state().spies.remove(e.getPlayer().getUniqueId());
         plugin.state().cmdSpies.remove(e.getPlayer().getUniqueId());
+        plugin.state().contentSpies.remove(e.getPlayer().getUniqueId());
+        if (plugin.filters() != null) plugin.filters().clearContentSpyCache(e.getPlayer().getUniqueId());
         plugin.prompts().clear(e.getPlayer().getUniqueId());
         if (plugin.chatBots() != null) plugin.chatBots().forget(e.getPlayer().getUniqueId());
     }

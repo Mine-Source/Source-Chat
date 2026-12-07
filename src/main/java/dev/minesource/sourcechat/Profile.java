@@ -21,7 +21,6 @@ final class Profile {
     volatile String lang;
     /** Apodo en formato MiniMessage restringido (null = sin apodo). */
     volatile String nick;
-    volatile long coins;
     volatile int wins;
     /** Progresión de minijuegos. */
     volatile long points;
@@ -74,7 +73,7 @@ final class Profile {
 
     boolean isDefault() {
         return mentions && sounds && messages && chat && ignored.isEmpty() && channel == null && !muted()
-                && lang == null && nick == null && coins == 0 && wins == 0 && points == 0
+                && lang == null && nick == null && wins == 0 && points == 0
                 && streak == 0 && bestStreak == 0 && lastWin == 0
                 && dailyKey.isEmpty() && dailyWins == 0 && !dailyClaimed
                 && weeklyKey.isEmpty() && weeklyWins == 0 && !weeklyClaimed

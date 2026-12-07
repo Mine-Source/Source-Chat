@@ -2,12 +2,170 @@ package dev.minesource.sourcechat;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.Set;
+
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class FiltersRegexTest {
+
+    @Test
+    void detectsTwoMessageAlternatingSpamCycle() {
+        assertTrue(Filters.alternatingSpam(java.util.List.of("alpha", "beta", "alpha"), "beta", 3, 2));
+    }
+
+    @Test
+    void detectsThreeMessageAlternatingSpamCycle() {
+        assertTrue(Filters.alternatingSpam(java.util.List.of("alpha", "beta", "gamma", "alpha", "beta"), "gamma", 3, 2));
+    }
+
+    @Test
+    void detectsMaximumConfiguredThreeMessageCycleAfterFourCycles() {
+        assertTrue(Filters.alternatingSpam(
+                java.util.List.of("alpha", "beta", "gamma", "alpha", "beta", "gamma",
+                        "alpha", "beta", "gamma", "alpha", "beta"),
+                "gamma", 3, 4));
+    }
+
+    @Test
+    void doesNotFlagNaturalConversationOrSingleRepeatedMessageAsAlternation() {
+        assertFalse(Filters.alternatingSpam(java.util.List.of("alpha", "beta", "alpha"), "gamma", 3, 2));
+        assertFalse(Filters.alternatingSpam(java.util.List.of("alpha", "alpha", "alpha"), "alpha", 3, 2));
+    }
+
+    @Test
+    void clampsAlternatingPatternLimitsAndRequiresFullCycles() {
+        assertFalse(Filters.alternatingSpam(java.util.List.of("alpha", "beta"), "alpha", 99, 2));
+        assertTrue(Filters.alternatingSpam(java.util.List.of("alpha", "beta", "alpha", "beta", "alpha", "beta", "alpha"), "beta", 99, 99));
+    }
+
+    @Test
+    void regexGuardSharesOneCpuBudgetAcrossSubsequences() {
+        int[] budget = {2};
+        Filters.Guard guard = new Filters.Guard("abcdef", budget);
+        assertEquals('a', guard.charAt(0));
+        CharSequence slice = guard.subSequence(1, 4);
+        assertEquals('b', slice.charAt(0));
+        assertThrows(IllegalStateException.class, () -> slice.charAt(1));
+    }
+
+    @Test
+    void advertisementWhitelistSupportsSpecificInvitePathsWithoutAllowingWholeDomains() {
+        assertTrue(Filters.hostAllowed("discord.com/invite/abc123", Set.of("discord.com/invite/abc123")));
+        assertTrue(Filters.hostAllowed("discord.com/invite/abc123.", Set.of("discord.com/invite/abc123")));
+        assertTrue(Filters.hostAllowed("discord.com/invite/abc123/extra", Set.of("discord.com/invite/abc123")));
+        assertFalse(Filters.hostAllowed("discord.com/invite/abc1234", Set.of("discord.com/invite/abc123")));
+        assertFalse(Filters.hostAllowed("discord.gg/other", Set.of("discord.com/invite/abc123")));
+        assertTrue(Filters.hostAllowed("m.youtube.com/watch?v=abc", Set.of("youtube.com")));
+    }
+
+    @Test
+    void advertisementNormalizationHandlesDotWordsBracketsSpacesAndInvisibleCharacters() {
+        assertEquals("play.example.com", Filters.ads("play punto example punto com"));
+        assertEquals("play.example.com", Filters.ads("play (dot) example . com"));
+        assertEquals("play.example.com", Filters.ads("play\u200B.example.com"));
+    }
+
+    @Test
+    void ipv4DetectorRequiresStandaloneAddressTokens() {
+        assertTrue(Filters.IPV4_ENDPOINT.matcher("server: 192.168.1.10:25565").find());
+        assertFalse(Filters.IPV4_ENDPOINT.matcher("version192.168.1.10").find());
+        assertFalse(Filters.IPV4_ENDPOINT.matcher("192.168.1.10beta").find());
+        assertFalse(Filters.IPV4_ENDPOINT.matcher("_192.168.1.10_").find());
+    }
+
+    @Test
+    void validatesIpv4AdvertisementEndpointsWithoutFalsePositives() {
+        assertTrue(Filters.validIpv4Endpoint("192.168.1.10"));
+        assertTrue(Filters.validIpv4Endpoint("255.255.255.255:65535"));
+        assertFalse(Filters.validIpv4Endpoint("999.168.1.10"));
+        assertFalse(Filters.validIpv4Endpoint("192.168.1.10:65536"));
+        assertFalse(Filters.validIpv4Endpoint("192.168.1.10:0"));
+        assertFalse(Filters.validIpv4Endpoint("192.168.1"));
+        assertFalse(Filters.validIpv4Endpoint("192.168.1.10:abc"));
+    }
+
+    @Test
+    void adaptiveSpamThresholdsDecreaseGraduallyAndNeverReachZero() {
+        assertEquals(6, Filters.adaptiveLimit(6, 0.0, 5.0, 3));
+        assertEquals(6, Filters.adaptiveLimit(6, 4.99, 5.0, 3));
+        assertEquals(5, Filters.adaptiveLimit(6, 5.0, 5.0, 3));
+        assertEquals(4, Filters.adaptiveLimit(6, 10.0, 5.0, 3));
+        assertEquals(3, Filters.adaptiveLimit(6, 100.0, 5.0, 3));
+        assertEquals(1, Filters.adaptiveLimit(2, 100.0, 5.0, 3));
+        assertEquals(6, Filters.adaptiveLimit(6, Double.NaN, 5.0, 3));
+    }
+
+    @Test
+    void restoresPersistedPointSnapshotsWithSafeClockAndValueValidation() {
+        assertEquals(8.0, Filters.restorePointSnapshot(10.0, 1_000L, 121_000L, 1.0), 0.0001);
+        assertEquals(10.0, Filters.restorePointSnapshot(10.0, 121_000L, 1_000L, 1.0), 0.0001);
+        assertEquals(0.0, Filters.restorePointSnapshot(Double.NaN, 1_000L, 1_000L, 1.0), 0.0001);
+        assertEquals(0.0, Filters.restorePointSnapshot(-1.0, 1_000L, 1_000L, 1.0), 0.0001);
+    }
+
+    @Test
+    void rebuildsPersistedInfractionPointsWithDecayBetweenViolations() {
+        assertEquals(8.0, Filters.rebuildPoints(java.util.List.of(1_000L), java.util.List.of(10.0), 121_000L, 1.0), 0.0001);
+        assertEquals(10.0, Filters.rebuildPoints(java.util.List.of(1_000L, 61_000L),
+                java.util.List.of(10.0, 2.0), 121_000L, 1.0), 0.0001);
+        assertEquals(0.0, Filters.rebuildPoints(java.util.List.of(1_000L),
+                java.util.List.of(1.0), 121_000L, 1.0), 0.0001);
+        assertEquals(0.0, Filters.rebuildPoints(java.util.List.of(1_000L),
+                java.util.List.of(Double.NaN), 1_000L, 1.0), 0.0001);
+    }
+
+    @Test
+    void offenseWordPatternsSupportUnicodeLanguagesWithoutMatchingInsideOtherWords() {
+        String russian = Filters.wordRegex("блядь");
+        assertNotNull(russian);
+        var russianPattern = java.util.regex.Pattern.compile(
+                "(?<![\\p{L}\\p{N}])(?:" + russian + ")(?![\\p{L}\\p{N}])",
+                java.util.regex.Pattern.CASE_INSENSITIVE | java.util.regex.Pattern.UNICODE_CASE);
+        assertTrue(russianPattern.matcher("БЛЯДЬ").find());
+        assertTrue(russianPattern.matcher("б л я д ь").find());
+
+        String spanish = Filters.wordRegex("puta");
+        var spanishPattern = java.util.regex.Pattern.compile(
+                "(?<![\\p{L}\\p{N}])(?:" + spanish + ")(?:e?s)?(?![\\p{L}\\p{N}])",
+                java.util.regex.Pattern.CASE_INSENSITIVE | java.util.regex.Pattern.UNICODE_CASE);
+        assertTrue(spanishPattern.matcher("PUTAAA").find());
+        assertFalse(spanishPattern.matcher("disputa").find(), spanishPattern.pattern());
+    }
+
+    @Test
+    void multilingualWordBoundariesAvoidBlockingBenignWordsContainingProfanityFragments() {
+        assertFalse(matchesOffenseWord("puta", "disputa"));
+        assertFalse(matchesOffenseWord("asshole", "assistant"));
+        assertFalse(matchesOffenseWord("arsch", "Arschitekt"));
+        assertFalse(matchesOffenseWord("con", "conseil"));
+        assertFalse(matchesOffenseWord("fuck", "firetruck"));
+    }
+
+    private static boolean matchesOffenseWord(String word, String input) {
+        String regex = Filters.wordRegex(word);
+        var pattern = java.util.regex.Pattern.compile(
+                "(?<![\\p{L}\\p{N}])(?:" + regex + ")(?:e?s)?(?![\\p{L}\\p{N}])",
+                java.util.regex.Pattern.CASE_INSENSITIVE | java.util.regex.Pattern.UNICODE_CASE);
+        return pattern.matcher(Filters.fold(input, true)).find();
+    }
+
+    @Test
+    void offenseNormalizationCatchesCommonLeetspeakHomoglyphsAndInvisibleSeparators() {
+        assertEquals("idiota", Filters.fold("1d10t4", true));
+        assertEquals("bitch", Filters.fold("bιtch", false));
+        assertEquals("bad", Filters.fold("bаd", false));
+
+        String word = Filters.wordRegex("fuck");
+        var pattern = java.util.regex.Pattern.compile(
+                "(?<![\\p{L}\\p{N}])(?:" + word + ")(?![\\p{L}\\p{N}])",
+                java.util.regex.Pattern.CASE_INSENSITIVE | java.util.regex.Pattern.UNICODE_CASE);
+        assertTrue(pattern.matcher("f.u.c.k").find());
+        assertTrue(pattern.matcher("fuuuck").find());
+        assertTrue(pattern.matcher("f\u200Buck").find());
+    }
 
     @Test
     void rejectsNullAndBlankRegexWithoutCrashingConfigurationLoad() {
@@ -61,5 +219,46 @@ class FiltersRegexTest {
 
         assertNull(Filters.Rx.compile("(a|aa)+$", true, warning::set));
         assertNotNull(warning.get());
+    }
+
+    @Test
+    void regexGuardEnforcesSliceBoundsAndSharedBudgetForToString() {
+        int[] budget = {3};
+        Filters.Guard guard = new Filters.Guard("abcdef", budget);
+        CharSequence slice = guard.subSequence(1, 4);
+        assertEquals("bcd", slice.toString());
+        assertThrows(IndexOutOfBoundsException.class, () -> slice.charAt(3));
+        assertThrows(IndexOutOfBoundsException.class, () -> slice.charAt(-1));
+        assertThrows(IndexOutOfBoundsException.class, () -> slice.subSequence(0, 4));
+        assertThrows(IllegalStateException.class, () -> guard.charAt(0));
+    }
+
+    @Test
+    void regexGuardRejectsInvalidSubsequenceRanges() {
+        Filters.Guard guard = new Filters.Guard("abc", new int[]{10});
+        assertThrows(IndexOutOfBoundsException.class, () -> guard.subSequence(-1, 1));
+        assertThrows(IndexOutOfBoundsException.class, () -> guard.subSequence(2, 1));
+        assertThrows(IndexOutOfBoundsException.class, () -> guard.subSequence(0, 4));
+    }
+
+    @Test
+    void clockRollbackNeverInflatesInfractionPoints() {
+        assertEquals(10.0, Filters.decayedPoints(10.0, 2_000L, 1_000L, 1.0), 0.0001);
+        assertEquals(8.0, Filters.decayedPoints(10.0, 1_000L, 121_000L, 1.0), 0.0001);
+        assertEquals(0.0, Filters.decayedPoints(Double.NaN, 1_000L, 121_000L, 1.0), 0.0001);
+        assertEquals(10.0, Filters.decayedPoints(10.0, 1_000L, 121_000L, Double.NaN), 0.0001);
+    }
+
+    @Test
+    void punishmentThresholdsCanTriggerAgainAfterPointsDecayBelowThem() {
+        var thresholds = java.util.List.of(
+                new Filters.Threshold(5.0, java.util.List.of("warn")),
+                new Filters.Threshold(10.0, java.util.List.of("mute:1m")),
+                new Filters.Threshold(15.0, java.util.List.of("kick")));
+        assertEquals(2, Filters.thresholdLevel(10.0, thresholds));
+        assertEquals(0, Filters.thresholdLevel(0.0, thresholds));
+        assertEquals(1, Filters.thresholdLevel(7.0, thresholds));
+        assertEquals(2, Filters.thresholdLevel(12.0, thresholds));
+        assertEquals(0, Filters.thresholdLevel(Double.NaN, thresholds));
     }
 }

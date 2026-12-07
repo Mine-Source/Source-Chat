@@ -470,10 +470,15 @@ final class MenuFile {
             // para que actualizar el JAR quite el botón sin exigir editar manualmente menus/hub.yml.
             if (d.name().equalsIgnoreCase("hub") && it.id().equalsIgnoreCase("coins")) continue;
             if (known.contains(it.id()) || it.slots().length == 0 || !visible(p, it)) continue;
+            boolean clickable = !it.any().isEmpty() || !it.left().isEmpty() || !it.right().isEmpty();
+            boolean hasAppearance = it.material() != null || it.name() != null || it.lore() != null
+                    || !it.head().isBlank() || it.flag() || it.glow() != null || it.model() > 0;
+            // Un item sin aspecto ni acciones suele ser una entrada obsoleta/incompleta del YAML.
+            // No mostrar una piedra STONE vacía que parezca un botón funcional.
+            if (!clickable && !hasAppearance) continue;
             Look base = it.flag() ? Look.ready(plugin.menus().flag(p, plugin.lang().of(p), true, "menu-hub-lang"))
                     : Look.of(it.material() != null ? it.material() : Material.STONE, Component.empty(), List.of());
             ItemStack st = render(p, it, base);
-            boolean clickable = !it.any().isEmpty() || !it.left().isEmpty() || !it.right().isEmpty();
             for (int s : it.slots()) g.set(s, st.clone(), clickable ? c -> run(p, it, c, g) : null);
         }
     }

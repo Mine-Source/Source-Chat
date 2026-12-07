@@ -1,7 +1,15 @@
 # Filtro USER: comportamiento del jugador (anti-spam multicapa). Los mensajes bloqueados suman puntos.
+# Las ventanas de rate-limit usan reloj monotónico para no alterarse por cambios de hora del sistema.
 # El cooldown, mensajes duplicados, mayúsculas y letras repetidas siguen en config.yml → chat.*
 enabled: true
 points: 1               # puntos por cada bloqueo de este módulo
+points-by-rule:
+  length: 1
+  symbols: 1
+  rate: 1
+  similar: 1
+  alternating: 2
+  command-spam: 2
 alerts: false           # avisar al staff por cada bloqueo (puede ser ruidoso)
 
 max-length: 256         # caracteres máximos por mensaje
@@ -13,9 +21,18 @@ similarity:
   window-seconds: 30
   keep: 4               # cuántos mensajes recientes se comparan
   min-length: 5
+alternating:
+  enabled: true
+  min-cycles: 2             # A-B-A-B / A-B-C-A-B-C
+  max-pattern-length: 3     # periodos de 2 o 3 mensajes
 rate:
   max-messages: 6       # límite de mensajes por intervalo
   interval-seconds: 8
+# Reduce gradualmente el límite a jugadores reincidentes; los puntos decaen con el tiempo.
+adaptive:
+  enabled: true
+  points-per-step: 5.0
+  max-limit-reduction: 3
 commands:
   max: 8                # límite de comandos por intervalo (spam de comandos)
   interval-seconds: 5

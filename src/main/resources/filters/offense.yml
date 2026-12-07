@@ -2,6 +2,9 @@
 enabled: true
 notify-replace: true     # aviso en la actionbar cuando se censura
 
+# Paquetes de palabras independientes. Desactiva o añade idiomas según la comunidad del servidor.
+languages: [es, en]
+
 # action de la regla integrada: replace (censura con ***) | block | warn  -> builtin.word.action
 builtin:
   word:

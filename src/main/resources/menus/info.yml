@@ -53,9 +53,16 @@ title: "<gradient:#8B5CF6:#22D3EE><bold>Información</bold></gradient>"
 type: CHEST
 rows: 3
 background: GRAY_STAINED_GLASS_PANE
-open-command: [info]    # también se abre con /info
+border: PURPLE_STAINED_GLASS_PANE
+open-sound: "ui.button.click 0.7 1.0"
+open-command: []       # no registra /info: puede pertenecer a WorldEdit u otro plugin; abre con /sourcechat menu info
 
 items:
+  section-info:
+    slot: 4
+    material: KNOWLEDGE_BOOK
+    name: "lang:menu-info-section-title"
+    lore: "lang:menu-info-section-lore"
   discord:
     slot: 11
     material: PAPER

@@ -40,6 +40,7 @@ final class ProfileStore {
     private final AtomicLong revision = new AtomicLong();
     private final Object writeLock = new Object();
     private final boolean nameMode;
+    private boolean loadFailed;
 
     ProfileStore(SourceChat plugin) {
         this.plugin = plugin;
@@ -88,11 +89,59 @@ final class ProfileStore {
 
     // ------------------------------------------------------------ persistencia
 
+    /**
+     * Conserva los saldos de la antigua cartera local para una migración manual controlada.
+     * Nunca los acredita automáticamente en Vault: eso podría duplicar dinero en la economía externa.
+     */
+    private boolean backupLegacyCoins(ConfigurationSection root) {
+        Path backup = file.resolveSibling("legacy-internal-coins.yml");
+        if (Files.exists(backup)) return true;
+        YamlConfiguration legacy = legacyCoinsSnapshot(root);
+        if (legacy.getConfigurationSection("balances") == null) return true;
+        Path temp = backup.resolveSibling(backup.getFileName() + ".tmp");
+        try {
+            Files.writeString(temp, legacy.saveToString(), StandardCharsets.UTF_8);
+            try {
+                Files.move(temp, backup, StandardCopyOption.ATOMIC_MOVE);
+            } catch (java.nio.file.AtomicMoveNotSupportedException ignored) {
+                Files.move(temp, backup);
+            }
+            plugin.getLogger().warning("Se guardaron saldos de la antigua cartera local en legacy-internal-coins.yml. No se importaron en Vault para evitar duplicados; revisa el archivo si necesitas migrarlos manualmente.");
+            return true;
+        } catch (IOException ex) {
+            try {
+                Files.deleteIfExists(temp);
+            } catch (IOException ignored) {
+            }
+            plugin.getLogger().severe("No se pudieron respaldar los antiguos saldos locales; se cancela la carga para no sobrescribir data.yml: " + ex.getMessage());
+            return false;
+        }
+    }
+
+    static YamlConfiguration legacyCoinsSnapshot(ConfigurationSection root) {
+        YamlConfiguration legacy = new YamlConfiguration();
+        if (root == null) return legacy;
+        for (String key : root.getKeys(false)) {
+            ConfigurationSection player = root.getConfigurationSection(key);
+            if (player == null) continue;
+            long amount = Math.max(0L, player.getLong("coins", 0L));
+            if (amount <= 0L) continue;
+            legacy.set("balances." + key + ".name",
+                    java.util.Objects.requireNonNullElse(player.getString("name"), key));
+            legacy.set("balances." + key + ".amount", amount);
+        }
+        return legacy;
+    }
+
     void load() {
         if (!Files.exists(file)) return;
         YamlConfiguration y = YamlConfiguration.loadConfiguration(file.toFile());
         ConfigurationSection root = y.getConfigurationSection("players");
         if (root == null) return;
+        if (!backupLegacyCoins(root)) {
+            loadFailed = true;
+            throw new IllegalStateException("No se pudo respaldar la cartera local anterior; data.yml se conserva sin modificaciones.");
+        }
         for (String key : root.getKeys(false)) {
             try {
                 UUID id = UUID.fromString(key);
@@ -125,7 +174,6 @@ final class ProfileStore {
                 }
                 p.lang = c.getString("lang");
                 p.nick = c.getString("nick");
-                p.coins = Math.max(0L, c.getLong("coins", 0L));
                 p.wins = Math.max(0, c.getInt("wins", 0));
                 p.points = Math.max(0L, c.getLong("points", 0L));
                 p.streak = Math.max(0, c.getInt("streak", 0));
@@ -168,6 +216,7 @@ final class ProfileStore {
     }
 
     void touch() {
+        if (loadFailed) return;
         // Serializa la invalidación con la sustitución del archivo para cerrar la carrera
         // entre el último chequeo de revisión y el movimiento atómico.
         synchronized (writeLock) {
@@ -178,6 +227,7 @@ final class ProfileStore {
 
     /** Serializa en el hilo principal y escribe en un hilo asíncrono. */
     void flush() {
+        if (loadFailed) return;
         if (dirty.compareAndSet(true, false)) {
             long version = revision.get();
             String data = serialize();
@@ -190,6 +240,7 @@ final class ProfileStore {
      * anterior y siempre escribe el estado actual, aunque el último flush ya limpiara dirty.
      */
     void saveNow() {
+        if (loadFailed) return;
         dirty.set(false);
         long version = revision.incrementAndGet();
         write(serialize(), version);
@@ -223,7 +274,6 @@ final class ProfileStore {
             }
             if (p.lang != null) y.set(b + "lang", p.lang);
             if (p.nick != null) y.set(b + "nick", p.nick);
-            if (p.coins != 0) y.set(b + "coins", p.coins);
             if (p.wins != 0) y.set(b + "wins", p.wins);
             if (p.points != 0) y.set(b + "points", p.points);
             if (p.streak != 0) y.set(b + "streak", p.streak);

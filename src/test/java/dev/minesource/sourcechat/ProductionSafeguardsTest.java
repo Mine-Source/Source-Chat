@@ -11,9 +11,9 @@ class ProductionSafeguardsTest {
     @Test
     void invalidEconomyProviderFailsClosedInsteadOfFallingBackToInternalWallet() {
         assertEquals("auto", Eco.normalizeProvider(null));
-        assertEquals("internal", Eco.normalizeProvider(" INTERNAL "));
+        assertEquals("disabled", Eco.normalizeProvider(" DISABLED "));
         assertEquals("vault", Eco.normalizeProvider("Vault"));
-        assertEquals("invalid", Eco.normalizeProvider("internl"));
+        assertEquals("invalid", Eco.normalizeProvider("internal"));
         assertEquals("invalid", Eco.normalizeProvider(""));
     }
 
@@ -47,13 +47,165 @@ class ProductionSafeguardsTest {
 
     @Test
     void inboundDiscordLimiterAllowsFiveMessagesPerSlidingTenSecondWindow() {
-        DiscordGateway.SlidingWindowLimiter limiter = new DiscordGateway.SlidingWindowLimiter(5, 10_000L);
+        DiscordGateway.SlidingWindowLimiter limiter = new DiscordGateway.SlidingWindowLimiter(5, java.util.concurrent.TimeUnit.SECONDS.toNanos(10));
 
         for (int i = 0; i < 5; i++) {
-            assertTrue(limiter.allow(1_000L + i * 100L));
+            assertTrue(limiter.allow(1_000_000_000L + i * 100_000_000L));
         }
-        assertFalse(limiter.allow(1_500L));
-        assertTrue(limiter.allow(11_000L));
-        assertTrue(limiter.allow(11_100L));
+        assertFalse(limiter.allow(1_500_000_000L));
+        assertTrue(limiter.allow(11_000_000_000L));
+        assertTrue(limiter.allow(11_100_000_000L));
     }
+    @Test
+    void privateMessageCommandsAreNeverWrittenToCommandLogsOrDiscord() {
+        var configured = java.util.Set.of("login", "register");
+
+        assertTrue(Logs.isExcludedCommand(configured, "/msg Steve private text"));
+        assertTrue(Logs.isExcludedCommand(configured, "/minecraft:msg Steve private text"));
+        assertTrue(Logs.isExcludedCommand(configured, "/w Steve private text"));
+        assertTrue(Logs.isExcludedCommand(configured, "/r private reply"));
+        assertTrue(Logs.isExcludedCommand(configured, "/conv Steve"));
+        assertTrue(Logs.isExcludedCommand(configured, "/mail send Steve Subject | private content"));
+        assertTrue(Logs.isExcludedCommand(configured, "/minecraft:mail attach Steve Subject | private content"));
+        assertTrue(Logs.isExcludedCommand(configured, "/correo send Steve Asunto | contenido privado"));
+        assertTrue(Logs.isExcludedCommand(configured, "/login secret"));
+        assertFalse(Logs.isExcludedCommand(configured, "/home"));
+        assertFalse(Logs.isExcludedCommand(configured, "/message Steve public command"));
+    }
+
+    @Test
+    void discordChatEscapesMarkdownAndCollapsesLineBreaks() {
+        assertEquals("\\*admin\\*", Discord.escape("*admin*"));
+        assertEquals("line one line two", Discord.escape("line one\nline two"));
+        assertEquals("", Discord.escape(null));
+    }
+
+    @Test
+    void helpopCooldownSurvivesReconnectAndExpiresOnlyAfterMonotonicWindow() {
+        long cooldown = java.util.concurrent.TimeUnit.SECONDS.toNanos(30);
+        long last = 10_000_000_000L;
+
+        assertEquals(cooldown, Commands.helpopRemainingNanos(last, last, cooldown));
+        assertEquals(java.util.concurrent.TimeUnit.SECONDS.toNanos(15),
+                Commands.helpopRemainingNanos(last, last + java.util.concurrent.TimeUnit.SECONDS.toNanos(15), cooldown));
+        assertEquals(0L, Commands.helpopRemainingNanos(last, last + cooldown, cooldown));
+        assertEquals(0L, Commands.helpopRemainingNanos(last, last, 0L));
+        assertEquals(cooldown, Commands.helpopRemainingNanos(last, last - 1L, cooldown));
+    }
+
+    @Test
+    void discordRetryAfterIsBoundedAndDefaultsSafely() {
+        assertEquals(java.util.concurrent.TimeUnit.SECONDS.toNanos(1), Discord.retryDelayNanos("0.25"));
+        assertEquals(java.util.concurrent.TimeUnit.SECONDS.toNanos(5), Discord.retryDelayNanos("5"));
+        assertEquals(java.util.concurrent.TimeUnit.SECONDS.toNanos(60), Discord.retryDelayNanos("999"));
+        assertEquals(java.util.concurrent.TimeUnit.SECONDS.toNanos(2), Discord.retryDelayNanos("invalid"));
+        assertEquals(java.util.concurrent.TimeUnit.SECONDS.toNanos(2), Discord.retryDelayNanos(null));
+    }
+
+    @Test
+    void legacyInternalBalancesAreBackedUpWithoutAutomaticVaultCredit() {
+        var data = new org.bukkit.configuration.file.YamlConfiguration();
+        data.set("players.11111111-1111-1111-1111-111111111111.name", "Steve");
+        data.set("players.11111111-1111-1111-1111-111111111111.coins", 250L);
+        data.set("players.22222222-2222-2222-2222-222222222222.name", "Alex");
+        data.set("players.22222222-2222-2222-2222-222222222222.coins", -10L);
+
+        var backup = ProfileStore.legacyCoinsSnapshot(data.getConfigurationSection("players"));
+        assertEquals("Steve", backup.getString("balances.11111111-1111-1111-1111-111111111111.name"));
+        assertEquals(250L, backup.getLong("balances.11111111-1111-1111-1111-111111111111.amount"));
+        assertFalse(backup.contains("balances.22222222-2222-2222-2222-222222222222"));
+    }
+
+    @Test
+    void restrictedChannelMessagesAreNotPersistedToChatLogsWithoutExplicitOptIn() {
+        assertTrue(Logs.shouldLogChat(true, false, false));
+        assertFalse(Logs.shouldLogChat(true, false, true));
+        assertTrue(Logs.shouldLogChat(true, true, true));
+        assertFalse(Logs.shouldLogChat(false, true, false));
+    }
+
+    @Test
+    void restrictedMessageDeleteButtonRequiresDedicatedPermissionInLiveAndReplayPaths() {
+        assertTrue(ChatLog.canShowDeleteButton(false, true, false));
+        assertTrue(ChatLog.canShowDeleteButton(false, true, true));
+        assertFalse(ChatLog.canShowDeleteButton(true, true, false));
+        assertTrue(ChatLog.canShowDeleteButton(true, true, true));
+        assertFalse(ChatLog.canShowDeleteButton(true, false, true));
+        assertFalse(ChatLog.canShowDeleteButton(false, false, false));
+    }
+
+    @Test
+    void restrictedChatHistoryRequiresDedicatedViewOrDeletePermission() {
+        assertTrue(ChatLog.canAccess(false, false));
+        assertFalse(ChatLog.canAccess(true, false));
+        assertTrue(ChatLog.canAccess(true, true));
+    }
+
+    @Test
+    void deletingRestrictedMessagesDoesNotLeakTheirTextIntoActionLogs() {
+        assertEquals("public text", ChatLog.auditText(false, "public text"));
+        assertEquals("[contenido omitido: canal restringido]", ChatLog.auditText(true, "private text"));
+    }
+
+    @Test
+    void inMemoryChatHistorySizeIsBoundedForMisconfiguredValues() {
+        assertEquals(30, ChatLog.boundedLogSize(-100));
+        assertEquals(300, ChatLog.boundedLogSize(300));
+        assertEquals(5000, ChatLog.boundedLogSize(Integer.MAX_VALUE));
+    }
+
+    @Test
+    void sourceMailRejectsInvalidNamesAndClampsResourceLimits() {
+        assertTrue(MailService.validPlayerName("Steve_123"));
+        assertFalse(MailService.validPlayerName("ab"));
+        assertFalse(MailService.validPlayerName("bad name"));
+        assertFalse(MailService.validPlayerName("name.with.dot"));
+        assertEquals(5, MailService.boundedLimit(-10, 5, 200));
+        assertEquals(50, MailService.boundedLimit(50, 5, 200));
+        assertEquals(200, MailService.boundedLimit(Integer.MAX_VALUE, 5, 200));
+        assertTrue(MailService.validContent("Subject", "Body", 500));
+        assertFalse(MailService.validContent("", "Body", 500));
+        assertFalse(MailService.validContent("S".repeat(65), "Body", 500));
+        assertFalse(MailService.validContent("Subject", "B".repeat(501), 500));
+        assertTrue(MailService.canDelete(true));
+        assertFalse(MailService.canDelete(false));
+        assertTrue(MailService.canDelete(false, true));
+        assertTrue(MailService.canDelete(true, false));
+        assertFalse(MailService.canDelete(false, false));
+        assertTrue(MailService.canReceive(true, false, false));
+        assertFalse(MailService.canReceive(false, false, true));
+        assertFalse(MailService.canReceive(true, true, false));
+        assertTrue(MailService.canReceive(true, true, true));
+        assertEquals(1024, MailService.boundedAttachmentLimit(-1));
+        assertEquals(65536, MailService.boundedAttachmentLimit(Integer.MAX_VALUE));
+        assertEquals(65536, MailService.boundedTotalAttachmentBytes(-1));
+        assertEquals(4194304, MailService.boundedTotalAttachmentBytes(Integer.MAX_VALUE));
+    }
+
+    @Test
+    void sourceMailEscrowRecoveryIsDeterministicAcrossCrashWindows() {
+        assertEquals("abort", MailService.recoveryOutcome("prepared", false));
+        assertEquals("abort", MailService.recoveryOutcome("prepared", true));
+        assertEquals("abort", MailService.recoveryOutcome("marked", true));
+        assertEquals("committed", MailService.recoveryOutcome("marked", false));
+        assertEquals("committed", MailService.recoveryOutcome("claim-prepared", false));
+        assertEquals("claimed", MailService.recoveryOutcome("claim-prepared", true));
+        assertEquals("committed", MailService.recoveryOutcome("claim-added", false));
+        assertEquals("claimed", MailService.recoveryOutcome("claim-added", true));
+        assertEquals("clean", MailService.recoveryOutcome("claimed", true));
+        assertEquals("invalid", MailService.recoveryOutcome("unknown", false));
+        assertTrue(MailService.removeDeathDropForRecovery("marked"));
+        assertTrue(MailService.removeDeathDropForRecovery("claim-prepared"));
+        assertTrue(MailService.removeDeathDropForRecovery("claim-added"));
+        assertFalse(MailService.removeDeathDropForRecovery("prepared"));
+        assertFalse(MailService.removeDeathDropForRecovery("claimed"));
+    }
+
+    @Test
+    void sourceMailSanitizesControlCharactersAndBoundsStoredText() {
+        assertEquals("hello\nworld", MailService.bounded("hello" + (char) 0 + "\nworld", 20));
+        assertEquals("abc", MailService.bounded("abcdef", 3));
+        assertEquals("", MailService.bounded(null, 20));
+    }
+
 }

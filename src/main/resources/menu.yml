@@ -69,6 +69,12 @@ menus:
         material: GOLD_INGOT
         name: "lang:menu-hub-coins-name"
         lore: "lang:menu-hub-coins-lore"
+      mail:
+        slot: 24
+        material: WRITABLE_BOOK
+        name: "lang:menu-hub-mail-name"
+        lore: "lang:menu-hub-mail-lore"
+        actions: ["[command] mail inbox"]
       nick:
         slot: 28
         material: NAME_TAG

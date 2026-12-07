@@ -1,4 +1,8 @@
-# Source Chat — La guía completa (wiki)
+# SourceChat 4.0 — Documentación oficial
+
+> Plugin modular de chat, comunicación y moderación para Paper. Esta guía describe el comportamiento real de la versión del repositorio; las integraciones externas requieren sus propias credenciales y los ejemplos deben personalizarse antes de producción.
+
+Antes de probar en un servidor, sigue la [lista de verificación de preproducción](PREPRODUCTION_CHECKLIST.md).
 
 **Plugin de chat para servidores de Minecraft, por Mine Source.**
 Versión 4.0 · Para **Paper 1.21.11** · Java 21 · Funciona en servidores premium y no premium (cracked).
@@ -6,6 +10,16 @@ Versión 4.0 · Para **Paper 1.21.11** · Java 21 · Funciona en servidores prem
 Esta guía está escrita para personas que **nunca han configurado un plugin**. No necesitas saber programar: todo se cambia
 escribiendo en archivos de texto o con menús dentro del juego. Si es tu primera vez, lee las secciones 1 a 5 en orden y después
 usa el resto como consulta.
+
+---
+
+## Perfil de demostración incluido
+
+Una instalación nueva está preparada para que el administrador pueda descubrir las funciones sin construir toda la configuración desde cero. Los módulos locales vienen activados en `config.yml`: `namesync`, `games`, `announcements`, `tokens`, `mentions`, `joinquit`, `motd`, `filters`, `mail` y `chatbots`. Discord es la única excepción: permanece apagado hasta que el propietario añada un webhook o las credenciales reales del bot.
+
+Los archivos de ejemplo incluyen anuncios informativos, canales, reglas, perfiles MOTD, filtros y asistentes de chat. Los nombres, enlaces, normas, recompensas y textos de muestra son **datos ficticios**, no servicios reales ni una comunidad ya configurada. Reemplázalos antes de abrir el servidor al público. Los anuncios de demostración tienen intervalos cortos para facilitar la comprobación inicial; aumenta esos intervalos en producción.
+
+La activación no equivale a una integración externa lista: Vault y PlaceholderAPI solo se detectan si están instalados; Discord necesita credenciales; SourceCosmetics muestra su acceso únicamente cuando el plugin está presente. No pegues tokens ni secretos en el repositorio.
 
 ---
 
@@ -64,7 +78,7 @@ Un **plugin** es un programa que se añade a tu servidor de Minecraft para darle
 | **Idiomas** | Español e inglés incluidos; cada jugador elige el suyo. |
 | **Menús** | Todo se puede manejar con menús, y **todos los menús los puedes rediseñar** desde archivos. |
 
-**No necesita otros plugins.** Si instalas **PlaceholderAPI** (para variables) o **Vault** (para economía compartida con otros plugins), Source Chat los aprovecha, pero son opcionales.
+**No necesita otros plugins para el chat.** PlaceholderAPI (variables) y Vault (puente a la economía externa de tu servidor, por ejemplo SourceEconomy) son opcionales. SourceChat no mantiene una cartera ni crea una economía interna.
 
 **Idea clave de diseño:** *todo* se configura con archivos de texto. Nunca hace falta tocar código. Si algo está mal escrito, el plugin **no se rompe**: avisa en la consola y usa el valor de fábrica.
 
@@ -78,7 +92,7 @@ Un **plugin** es un programa que se añade a tu servidor de Minecraft para darle
 - Permisos para subir archivos a tu servidor (por FTP, el panel de tu hosting, etc.).
 
 **Pasos**
-1. Consigue el archivo `SourceChat-3.4.0.jar` (si compilas desde GitHub, lo encuentras en la sección *Releases* del repositorio).
+1. Consigue el archivo `SourceChat-4.0.0.jar` (si compilas desde GitHub, lo encuentras en la sección *Releases* del repositorio).
 2. Copia ese `.jar` dentro de la carpeta `plugins/` de tu servidor.
 3. **Reinicia** el servidor (no uses `/reload`).
 4. En la consola debe aparecer que Source Chat se activó. Se crea la carpeta `plugins/SourceChat/` con todos los archivos de configuración.
@@ -88,11 +102,12 @@ Un **plugin** es un programa que se añade a tu servidor de Minecraft para darle
 - Reemplaza el `.jar` y reinicia. Los archivos que ya existen **nunca se pisan**: tus cambios están a salvo.
 - Los archivos nuevos que traiga la versión se crean solos.
 - `config.yml` recibe las opciones nuevas automáticamente (por eso tiene `config-version`; **no lo cambies**).
+- Los archivos existentes de `menus/`, `announcements/`, `chatgames/` y `chat-bots.yml` **no se sobrescriben** para proteger tus ajustes. Si quieres adoptar el nuevo diseño y el perfil de demostración, haz copia de seguridad de esos archivos y copia desde el JAR los nuevos recursos de fábrica que quieras usar. `config.yml` sí migra a schema 14 y añade `modules.chatbots: true` sin borrar tus opciones.
 - Si actualizas desde la 3.0: los minijuegos ahora se configuran en `chatgames/games.yml` (manda sobre el bloque `games:` antiguo de `config.yml`) y los menús en `menus/*.yml` (manda sobre `menu.yml`). Si tenías valores personalizados, pásalos a los archivos nuevos.
 
 **Compilar tú mismo (opcional, para quien use GitHub)**
 - Sube la carpeta del proyecto a un repositorio de GitHub. El archivo `.github/workflows/build.yml` ("Build & Release") compila solo cada vez que subes cambios y publica el `.jar` en *Releases*.
-- Para una versión con nombre fijo: crea una etiqueta (por ejemplo `v3.4.0`).
+- Para una versión con nombre fijo: crea una etiqueta (por ejemplo `v4.0.0`).
 - En GitHub: *Settings → Actions → General → Workflow permissions → Read and write permissions*.
 
 ---
@@ -105,7 +120,7 @@ Una lista corta para dejar el servidor listo:
 2. Escribe `/sourcechat` y mira el menú. Escribe `/sourcechat admin` para el **panel de administración** (encender módulos, recargar…).
 3. **Cambia el idioma por defecto** si hace falta: `config.yml` → `language: default: es` (o `en`).
 4. **Pon el nombre y los enlaces de tu servidor**: en `config.yml` → `custom-placeholders` cambia el enlace de Discord y la IP. Y en `config.yml` → `motd.profiles.default` cambia el texto de bienvenida.
-5. **Revisa los anuncios** de la carpeta `announcements/` (traen ejemplos con intervalo corto de 120 s para que veas que funcionan; súbelo en producción).
+5. **Revisa los anuncios** de la carpeta `announcements/`: los grupos de demostración se ejecutan cada 120 s (`server.yml`), 150 s (`features.yml`) y 240 s (`events.yml`), con inicio escalonado. Son intervalos deliberadamente frecuentes para pruebas; ajústalos antes de abrir el servidor al público.
 6. **Decide qué módulos quieres** (sección 7). Apaga los que no uses.
 7. **Prueba las bienvenidas** sin entrar y salir: `/sourcechat motd preview`.
 8. Cada vez que edites un archivo: guarda y escribe **`/sourcechat reload`**. No hace falta reiniciar.
@@ -237,14 +252,34 @@ En `config.yml`, sección `modules:`. Cada módulo se puede apagar por completo;
 | `namesync` | Apodos y nombre en el tab |
 | `games` | Minijuegos del chat y juegos sociales de grupo |
 | `announcements` | Anuncios automáticos |
-| `discord` | Conexión con Discord (apagado de fábrica) |
+| `discord` | Integración opcional con Discord; requiere webhook y/o token propios (apagado hasta configurarlos) |
 | `tokens` | `[item]`, `[inv]`, `[ender]`, `[pos]` |
 | `mentions` | `@jugador` |
 | `joinquit` | Anuncios públicos de entrada, primera entrada y salida |
 | `motd` | Bienvenida privada (MOTD), independiente de Join/Quit |
-| `filters` | Antispam, publicidad, ofensas, clientes, reglas propias |
+| `filters` | Antispam, publicidad, ofensas, clientes y reglas propias |
+| `mail` | SourceMail: buzón offline, recibidos/enviados, adjuntos transaccionales y API pública |
+| `chatbots` | Asistentes privados de preguntas frecuentes (`chat-bots.yml`) |
 
-**Desde el juego:** `/sourcechat module <nombre> on|off|toggle` o el panel `/sourcechat admin` (cada módulo es un botón).
+**Desde el juego:** `/sourcechat module <nombre> on|off|toggle` o el panel `/sourcechat admin`. El panel separa visualmente el estado de los módulos de las herramientas de moderación. Para modificar Regex, condiciones avanzadas, grupos de comandos y acciones de filtros, edita los archivos YAML correspondientes; el panel no pretende sustituir esos controles avanzados.
+
+Ejemplo de configuración completa de módulos locales:
+```yaml
+modules:
+  namesync: true
+  games: true
+  announcements: true
+  discord: false # activar solo después de configurar webhook/bot real
+  tokens: true
+  mentions: true
+  joinquit: true
+  motd: true
+  filters: true
+  mail: true
+  chatbots: true
+```
+
+Los menús de `menus/` se conservan al actualizar para no destruir personalizaciones. En una instalación existente, haz una copia de esa carpeta y compara/traslada los nuevos archivos de menú del JAR; no se sobrescriben automáticamente.
 
 ---
 
@@ -314,7 +349,7 @@ También puedes declarar canales dentro de `config.yml` → `channels.list`. Si 
 | `/togglemsg` | Activa o desactiva recibir privados |
 | `/helpop <mensaje>` | Pide ayuda al staff (espera configurable: `helpop.cooldown-seconds`) |
 
-El staff con `sourcechat.spy` puede **espiar** canales restringidos y privados con `/chatspy`; `/chatspy commands` espía comandos (permiso `sourcechat.spy.commands`; los comandos de contraseña como `/login` nunca se muestran).
+El staff con `sourcechat.spy` puede **espiar** canales restringidos y privados con `/chatspy`; `/chatspy commands` espía comandos (permiso `sourcechat.spy.commands`). Los comandos de autenticación y los comandos de mensajería privada (`/msg`, `/reply`, `/conv` y alias) se excluyen del registro de comandos por privacidad; los mensajes privados solo se ven mediante el SocialSpy explícito.
 
 ### 8.4 Otros ajustes de `config.yml → chat`
 
@@ -404,7 +439,7 @@ custom-placeholders:
 
 ### 9.5 Borrar mensajes
 
-El staff con `sourcechat.delete` ve un botón **[✖]** al final de cada mensaje; con un clic se borra para todos. También: `/sourcechat delmsg <id|jugador>`. Modo configurable en `chat.delete.mode` (`auto`, `resend`, `signature`; déjalo en `auto`).
+El staff con `sourcechat.delete` ve un botón **[✖]** al final de los mensajes que puede moderar; con un clic se borra para todos. Los mensajes de canales restringidos requieren además `sourcechat.delete.restricted`. También: `/sourcechat delmsg <id|jugador>`. Modo configurable en `chat.delete.mode` (`auto`, `resend`, `signature`; déjalo en `auto`).
 
 ---
 
@@ -423,7 +458,7 @@ El staff con `sourcechat.delete` ve un botón **[✖]** al final de cada mensaje
 | `/slowmode <segundos\|off>` | Modo lento global |
 | `/broadcast <mensaje>` (`/bc`) | Aviso a todo el servidor |
 | `/chatspy` | Espiar canales y privados |
-| `/sourcechat chatlog [jugador] [n]` | Últimos mensajes con su id |
+| `/sourcechat chatlog [jugador] [n]` | Últimos mensajes con su id; los canales restringidos requieren `sourcechat.logs.restricted` |
 | `/sourcechat actions` | Registro de acciones de moderación (también en `logs/actions.log`) |
 
 Permiso para todo esto: `sourcechat.mod`. Los permisos `sourcechat.bypass.*` permiten saltarse filtros, bloqueo, etc.
@@ -440,6 +475,32 @@ Cada archivo es un **módulo de filtro**. Se activa con `enabled: true`.
 | `client.yml` | Spam típico de clientes tramposos y bots |
 | `user.yml` | Comportamiento: largo máximo, exceso de símbolos, mensajes muy parecidos, demasiados mensajes seguidos, spam de comandos |
 | `punishments.yml` | Puntos de infracción y castigos escalonados |
+
+#### Cobertura lingüística de insultos
+
+`offense.yml` permite seleccionar paquetes con `languages: [es, en]`. Hay diccionarios independientes para español, inglés, francés, alemán, portugués y ruso en `filters/languages/`. Para activar otros idiomas, añádelos a esa lista; las palabras personalizadas siguen en `words:`. Los patrones respetan límites de palabra Unicode para evitar censurar términos legítimos que solo contienen una secuencia parecida.
+
+#### AntiSpam configurable
+
+El módulo `user.yml` combina límite por ventana temporal, similitud, longitud, exceso de símbolos y detección de ciclos alternados como `A-B-A-B` y `A-B-C-A-B-C`. Cada categoría admite un peso distinto en `points-by-rule:`; los límites se validan al cargar. El modo adaptativo reduce gradualmente los límites de chat y comandos según los puntos acumulados y los restaura a medida que esos puntos decaen. Los mensajes bloqueados tienen textos ES/EN propios.
+
+#### Protección de Regex
+
+Todas las reglas Regex personalizadas se validan al cargar con límites de longitud y patrones sospechosos. Durante cada evaluación comparten un límite de accesos a caracteres (`regex-budget`), con un coste base y otro proporcional a la longitud del mensaje. Si se agota, SourceChat bloquea el mensaje de forma segura. **No es un timeout de CPU ni una garantía matemática contra ReDoS**: Java `Pattern` no ofrece cancelación segura por tiempo; por eso no se debe presentar este contador como medición exacta de CPU. Evita regex personalizadas complejas y prueba cada regla con mensajes adversariales antes de habilitarla.
+
+#### Bloqueo avanzado de comandos
+
+Además de `blocklist` y `allowlist`, `security.yml` admite `command-groups` por permiso y prioridad. Los grupos heredan políticas, admiten nombres exactos y comodines de prefijo (`plugin.*`, `admin*`), pueden añadir excepciones, ocultar o volver a mostrar sugerencias TAB, personalizar el mensaje, sonido, título/subtítulo, puntos, alertas y comandos de consola. Los sonidos usan claves namespaced de Adventure, por ejemplo `minecraft:block.note_block.bass`. La herencia está limitada y los ciclos o padres inexistentes hacen que se use la política global segura. `hide-tab-commands` oculta sugerencias sin impedir ejecutar el comando.
+La ocultación de TAB es una medida de presentación, no un control de acceso: el bloqueo de ejecución y los permisos deben proteger los comandos sensibles.
+
+El filtro de publicidad combina los TLDs mantenidos en `filters/default-tlds.yml` con los valores de `filters/advertisement.yml`; usa `use-default-tlds: false` si quieres controlar la lista completamente.
+La whitelist admite dominios completos o rutas concretas: por ejemplo `discord.com/invite/TU_CODIGO` permite tu invitación sin abrir todas las invitaciones de Discord. Los dominios de invitación no están permitidos por defecto en una instalación nueva.
+
+#### SocialSpy con controles de privacidad
+
+- `/chatspy`: canales y mensajes privados.
+- `/chatspy commands`: comandos, respetando la lista de exclusión de autenticación y privacidad. `/msg`, `/reply`, `/conv` y alias no se registran como comandos; para auditar privados se requiere el SocialSpy explícito.
+- `/chatspy content`: texto de carteles, libros y yunques. Requiere `content-spy.enabled: true` en `security.yml` y el permiso `sourcechat.spy.content`; está desactivado por defecto. `sourcechat.spy.content.bypass` excluye a un jugador del registro.
 
 **Cómo funcionan los puntos:** cada vez que un filtro bloquea algo, el jugador suma puntos (`points:`). Los puntos **bajan solos** con el tiempo (`decay-per-minute`). Al llegar a ciertos totales se aplican castigos, en `punishments.yml`:
 
@@ -477,11 +538,11 @@ Por seguridad, las expresiones regulares demasiado largas o peligrosas se rechaz
 
 ### 10.3 Registros (logs)
 
-Todo se guarda en `plugins/SourceChat/logs/`, sin ralentizar el servidor (un hilo aparte escribe en disco):
+Los registros se escriben en `plugins/SourceChat/logs/` desde un hilo aparte. Por privacidad, los canales restringidos no se guardan en `chat-*.log` salvo que actives explícitamente `logs.chat-restricted: true`:
 
 | Archivo | Qué guarda |
 |---|---|
-| `chat-AAAA-MM-DD.log` | Todo lo que se escribe en el chat: hora, mundo, canal, jugador y mensaje |
+| `chat-AAAA-MM-DD.log` | Mensajes de canales públicos: hora, mundo, canal, jugador y mensaje. Los canales restringidos se excluyen por defecto (`logs.chat-restricted: false`) |
 | `commands-AAAA-MM-DD.log` | Todos los comandos que ejecutan los jugadores |
 | `signs-AAAA-MM-DD.log` | Texto de los carteles, con jugador y coordenadas |
 | `filters.log` | Publicidad, insultos, spam, etc. detectados por los filtros (con la regla) |
@@ -761,7 +822,7 @@ SourceChat ya no modifica el mensaje que aparece antes de entrar al servidor. El
 
 ### 12.7 Comandos propios: `/discord`, `/ayuda` con libro, `/web`... sin programar
 
-La carpeta `commands/` crea comandos nuevos. Vienen de ejemplo `discord.yml` (`/discord` y `/web`), `ayuda.yml` (`/ayuda`, abre un **libro**) e `info.yml` (`/info`). Un archivo puede tener varios comandos.
+La carpeta `commands/` crea comandos nuevos. Vienen de ejemplo `discord.yml` (`/discord` y `/web`), `ayuda.yml` (`/ayuda`, abre un **libro**) e `info.yml` (`/info`). Si otro plugin ya registra uno de esos nombres, SourceChat respeta al propietario existente y el comando propio queda disponible con namespace, por ejemplo `/sourcechat:ayuda` o `/sourcechat:info`. No reemplaces comandos de WorldEdit, Essentials u otros plugins.
 
 ```yaml
 commands:
@@ -845,7 +906,7 @@ Menús incluidos:
 | `lang.yml` | Selector de idioma con banderas |
 | `games.yml` | Games Hub (minijuegos) |
 | `admin.yml` | Panel de administración |
-| `info.yml` | Información |
+| `info.yml` | Información (abre con `/sourcechat menu info`; no reclama `/info`) |
 
 Ver lista cargada: `/sourcechat menus`. Abrir uno: `/sourcechat menu <nombre>`.
 
@@ -985,7 +1046,7 @@ items:
 
 ### Frecuencia y recompensas automáticas
 
-- De fábrica, aparece un minijuego de chat cada **5 minutos** (`chatgames/games.yml` → `interval-seconds: 300`), si hay al menos 2 jugadores.
+- De fábrica, aparece un minijuego de chat cada **5 minutos** (`chatgames/games.yml` → `interval-seconds: 300`), también con un solo jugador en el perfil de demostración.
 - La votación dura 15 segundos. Puedes apagarla en `vote.enabled`.
 - Las recompensas monetarias se entregan mediante `rewards.payout-command`, ejecutado desde consola. Por defecto usa Source-Economy: `eco give %player% %amount% coins` (usa el id de moneda `coins` de fábrica).
 - Para otra economía, cambia ese comando. Placeholders disponibles: `%player%`, `%amount%` y `%reason%`. SourceChat no necesita Vault para pagar los premios.
@@ -1030,7 +1091,7 @@ Además hay **fiestas de chat** para el staff: `/chatgame party hotpotato` (pata
 
 ```yaml
 interval-seconds: 300        # cada cuánto sale un juego solo (mínimo 30)
-min-players: 2               # jugadores en línea necesarios
+min-players: 1               # jugadores en línea necesarios (perfil de demostración)
 answer-seconds: 30           # tiempo de respuesta general
 default-difficulty: normal   # easy | normal | hard
 hub-cooldown-seconds: 120    # espera entre partidas lanzadas desde el menú
@@ -1061,7 +1122,7 @@ rewards:
 ```
 **Fórmula:** monedas finales = `coins` × multiplicador de dificultad × bonus de racha × booster × `reward-multiplier` del juego.
 
-- Las recompensas de ChatGames, PartyGames y desafíos se entregan mediante `rewards.payout-command` (no dependen de Vault). `/pay` y el saldo de `/coins` usan `economy.provider`: Vault si está disponible o la economía interna de SourceChat.
+- Las recompensas de ChatGames, PartyGames y desafíos se entregan mediante `rewards.payout-command` (puedes conectarlas a SourceEconomy). Los comandos `/pay`, `/coins` y la administración de saldos son solo un puente Vault; si no hay proveedor Vault, fallan de forma segura. SourceChat no guarda saldos propios.
 - **Racha:** ganar varios juegos seguidos aumenta la recompensa (`streak.bonus-per-win`: +10 % por victoria seguida; tope `max-bonus`; si pasan `window-minutes` sin ganar, vuelve a 1).
 - **Desafíos diarios y semanales:** se consultan desde Games Hub → Desafíos. La GUI muestra progreso, barra visual, monedas, puntos, estado y cuenta atrás del reinicio. Al completar el objetivo se cobra automáticamente; si el comando de economía no se acepta, el jugador puede reintentar desde el menú. El diario se reinicia cada día y el semanal cada lunes (zona horaria del servidor). Valores de fábrica: 3 victorias → 100 monedas + 5 puntos al día; 15 victorias → 600 monedas + 25 puntos por semana. Se configuran en `chatgames/games.yml` → `challenges`.
 - **Booster:** `/chatgame booster <jugador|all> <multiplicador 1-10> <duración>` (ej. `2 1h`).
@@ -1220,7 +1281,7 @@ Permisos: `sourcechat.nick` (todos), `sourcechat.nick.others`, `sourcechat.nick.
 | `/pay <jugador> <cantidad>` | Enviar monedas |
 | `/sourcechat coins <give\|take\|set\|balance> <jugador> [cantidad]` | Administrar (admin) |
 
-`economy.provider`: `auto` (usa **Vault** si existe; si no, monedas internas), `internal` o `vault`. `economy.symbol` es el símbolo que se muestra (`⛁`).
+`economy.provider`: `auto` (usa Vault si existe), `vault` (exige Vault) o `disabled` (desactiva el puente). No existe modo `internal`: SourceChat nunca crea ni mantiene saldos. `economy.symbol` es el símbolo visual (`⛁`). Si una instalación anterior tenía saldos de la cartera interna, se conservan en `legacy-internal-coins.yml` para revisión manual; nunca se acreditan automáticamente en Vault.
 
 ---
 
@@ -1268,7 +1329,7 @@ Apagado de fábrica (`modules.discord: false`).
    ```
 3. `/sourcechat reload`.
 
-Opciones: `username`, `avatar-url`, `chat-format` (`**{player}** › {message}`), `events` (`chat`, `alerts` = moderación/seguridad, `joins`), `channels` (canales del juego que se envían), y `embed:` para las alertas (color, título, pie, miniatura, campos con `{online}` `{max}` `{server}`). `discord.command-logs.enabled: true` envía los comandos de jugadores al webhook (puedes apagarlo con `false`); respeta `logs.excluded-commands` y excluye siempre comandos de autenticación comunes (`/login`, `/register`, `/changepassword`, `/2fa`, etc.) para no filtrar contraseñas. Las alertas de filtros ya se envían como avisos al personal y quedan registradas en `logs/filters.log`.
+Opciones: `username`, `avatar-url`, `chat-format` (`**{player}** › {message}`), `events` (`chat`, `alerts` = moderación/seguridad, `joins`), `channels` (canales del juego que se envían), y `embed:` para las alertas (color, título, pie, miniatura, campos con `{online}` `{max}` `{server}`). `discord.command-logs.enabled: true` envía los comandos de jugadores al webhook (puedes apagarlo con `false`); respeta `logs.excluded-commands` y excluye siempre comandos de autenticación y mensajería privada (`/login`, `/register`, `/msg`, `/reply`, `/conv` y alias) para no registrar contraseñas ni conversaciones privadas. Las alertas de filtros ya se envían como avisos al personal y quedan registradas en `logs/filters.log`.
 
 ### 20.2 De Discord al juego (bot, opcional)
 
@@ -1327,7 +1388,7 @@ Y al revés: en los textos de Source Chat puedes usar variables de **otros** plu
 | `/helpop <mensaje>` | | Pedir ayuda al staff |
 | `/channel <id>` | `/ch` | Cambiar de canal |
 | `/rules [página]` | `/reglas` | Reglas del servidor |
-| `/discord` `/web` `/ayuda` `/info` | | Comandos propios de ejemplo (carpeta `commands/`, puedes crear los tuyos) |
+| `/discord` `/web` `/ayuda` `/info` | | Comandos propios de ejemplo (carpeta `commands/`); si hay conflicto, usa `/sourcechat:<nombre>` |
 | `/ping [jugador]` | | Tu ping o el de otro (`sourcechat.ping.others`) |
 | `/players` | `/online` `/plist` | Jugadores en línea |
 | `/staff` | `/stafflist` | Staff en línea |
@@ -1384,7 +1445,9 @@ Asígnalos con tu plugin de permisos (LuckPerms, por ejemplo). Los que dicen "to
 | `sourcechat.announce` | OP | `/announce` |
 | `sourcechat.helpop` · `.helpop.receive` | todos · OP | Pedir ayuda · recibir pedidos |
 | `sourcechat.delete` | OP | Botón [✖] y `/sourcechat delmsg` |
-| `sourcechat.logs` | OP | `chatlog` y `actions` |
+| `sourcechat.logs` | OP | `chatlog` público y `actions` |
+| `sourcechat.logs.restricted` | OP | Consultar canales restringidos en `chatlog` |
+| `sourcechat.delete.restricted` | OP | Eliminar mensajes de canales restringidos |
 | `sourcechat.alerts` | OP | Ver alertas de filtros |
 | `sourcechat.minimessage` | OP | Usar colores/degradados al escribir |
 | `sourcechat.emoji` | todos | Usar `:emoji:` |
@@ -1558,8 +1621,44 @@ Para que sepas qué esperar:
 
 ## Bots de preguntas frecuentes
 
-El archivo `chat-bots.yml` permite definir respuestas automáticas privadas. Activa `enabled: true` y configura cada entrada de `triggers:` con `match`, `mode` (`exact`, `contains` o `starts-with`), `response`, `permission` opcional y `cooldown-seconds`. Las coincidencias son literales, no expresiones regulares, para mantener un coste predecible. Las respuestas admiten MiniMessage y el placeholder `<player>`. Los bots están apagados de fábrica.
+El archivo `chat-bots.yml` permite definir respuestas automáticas privadas. Activa `enabled: true` y configura cada entrada de `triggers:` con `match`, `mode` (`exact`, `contains` o `starts-with`), `response`, `permission` opcional y `cooldown-seconds`. Las coincidencias son literales, no expresiones regulares, para mantener un coste predecible. Las respuestas admiten MiniMessage y el placeholder `<player>`. La configuración de demostración viene activada: `enabled: true` en `chat-bots.yml` y `modules.chatbots: true` en `config.yml`. Incluye ejemplos ficticios de ayuda, reglas, minijuegos, correo y contacto con el staff. Las respuestas son privadas, usan coincidencias literales (no Regex), tienen cooldown por jugador y no ejecutan comandos. Personaliza las respuestas antes de abrir el servidor al público. Para apagar todo el subsistema, usa `/sourcechat module chatbots off`; para apagar un trigger concreto, cambia su `enabled` a `false`.
+
+Ejemplo mínimo de un trigger propio:
+```yaml
+enabled: true
+triggers:
+  web:
+    enabled: true
+    mode: contains
+    match: ["web", "pagina", "página"]
+    permission: ""
+    cooldown-seconds: 20
+    response:
+      - "<aqua>Web</aqua> <gray>Configura aquí la dirección real de tu comunidad."
+```
+
+No uses respuestas que prometan enlaces, horarios, recompensas o servicios que el servidor no ofrezca. Mantén `mode` en `exact`, `contains` o `starts-with`; son coincidencias literales deliberadamente, no expresiones regulares.
 
 ## Protección de comandos
 
 En `filters/security.yml`, `command-mode: blocklist` conserva el comportamiento habitual. Con `command-mode: allowlist`, solo se ejecutan los comandos incluidos en `allowed-commands`; el permiso `sourcechat.bypass.commands` permite al personal autorizado saltarse esta restricción. `hide-blocked-tab-completions: true` oculta también las sugerencias de comandos bloqueados. La lista se compara por nombre base, por lo que también cubre variantes con namespace como `/minecraft:op`.
+
+
+## Panel gráfico de filtros
+
+Abre `/sourcechat filter gui` o entra desde el panel de administración. El panel permite activar/desactivar los cinco módulos de filtros y abrir cada módulo para activar/desactivar reglas integradas y personalizadas. El click izquierdo abre reglas; el derecho alterna el módulo. Los cambios se guardan en `filters/*.yml` y se recargan inmediatamente. Los grupos de comandos, expresiones y acciones complejas siguen editándose en YAML para evitar que una GUI simplifique o altere reglas avanzadas.
+
+## SourceMail — correo offline
+
+SourceMail se activa desde el panel `/sourcechat` → administración → módulos (`SourceMail`). Ofrece buzón de entrada y enviados con GUI, mensajes para jugadores desconectados, lectura, eliminación por el destinatario, límites por buzón y globales, cooldown y persistencia en `mail.yml`. Los cambios se guardan mediante archivo temporal y reemplazo atómico; si la lectura o escritura falla, el módulo bloquea nuevas operaciones para evitar sobrescribir el buzón. Los destinatarios offline deben existir en la caché del servidor (modo UUID) o usar la identidad configurada para servidores no premium. El remitente puede ocultar su copia desde Enviados sin borrar la copia del destinatario; la eliminación desde Enviados tiene confirmación y se conserva tras reiniciar.
+
+- `/mail inbox`: abrir bandeja.
+- `/mail outbox`: ver enviados.
+- `/mail send <jugador> <asunto> | <mensaje>`: enviar correo de texto.
+- `/mail attach <jugador> <asunto> | <mensaje>`: adjuntar el objeto de la mano principal; el destinatario lo recoge desde el detalle del correo.
+- `/mail read <uuid>` y `/mail delete <uuid>`: consultar/eliminar un correo propio recibido.
+- `modules.mail`, `mail.max-per-player`, `mail.max-total`, `mail.max-body-length`, `mail.max-attachment-bytes`, `mail.max-total-attachment-bytes` y `mail.cooldown-seconds` limitan el servicio.
+- Permisos: `sourcechat.mail.use`, `sourcechat.mail.attach`, `sourcechat.mail.bypass-ignore` y `sourcechat.mail.bypass-cooldown`.
+- API para plugins: `SourceChat#mailApi()` permite enviar mensajes, adjuntar el objeto de la mano principal, reclamar adjuntos, consultar no leídos y obtener una instantánea inmutable de la bandeja. `SourceMailReceivedEvent` se dispara después de persistir un mensaje.
+
+Los adjuntos usan un protocolo de escrow en dos fases: el correo se registra como preparado, el objeto recibe un marcador PDC, se persiste el inventario del remitente, se retira el objeto y se confirma el adjunto. La recogida del destinatario usa un flujo equivalente. Si el servidor se interrumpe entre fases, SourceMail resuelve la transacción al reconectar el propietario: restaura el objeto o confirma la entrega sin duplicarlo. Los estados pendientes quedan guardados en `mail.yml` y se reconcilian al reconectar, reaparecer tras una muerte o ejecutar `/sourcechat reload`; los ítems marcados no pueden moverse, usarse ni soltarse mientras una transacción esté pendiente. el límite por defecto es 64 KiB serializados. La API `SourceMailAPI#sendAttachment` y `SourceMailAPI#claimAttachment` utilizan el mismo flujo. El evento `SourceMailReceivedEvent` incluye `hasAttachment()` y se dispara tras la confirmación.

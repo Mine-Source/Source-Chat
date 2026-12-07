@@ -1,0 +1,1027 @@
+package dev.minesource.sourcechat;
+
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
+import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabExecutor;
+import org.bukkit.entity.Player;
+import org.bukkit.event.inventory.ClickType;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerRespawnEvent;
+import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.event.inventory.InventoryMoveItemEvent;
+import org.bukkit.event.inventory.InventoryPickupItemEvent;
+import org.bukkit.event.player.PlayerDropItemEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerItemConsumeEvent;
+import org.bukkit.event.player.PlayerSwapHandItemsEvent;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.file.YamlConfiguration;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
+
+/**
+ * SourceMail: persistent offline mailbox. All state transitions are serialized on the
+ * server thread and committed by atomic file replacement before success is reported.
+ * Messages and optional item attachments are persisted with bounded, recoverable transactions.
+ */
+final class MailService implements TabExecutor, Listener {
+    private record Mail(UUID id, UUID senderId, String sender, UUID recipientId, String recipient,
+                        String subject, String body, long createdAt, boolean read, boolean senderDeleted) {
+        Mail withRead(boolean value) {
+            return new Mail(id, senderId, sender, recipientId, recipient, subject, body, createdAt, value, senderDeleted);
+        }
+
+        Mail withSenderDeleted(boolean value) {
+            return new Mail(id, senderId, sender, recipientId, recipient, subject, body, createdAt, read, value);
+        }
+    }
+
+    private final SourceChat plugin;
+    private final Path file;
+    private final List<Mail> messages = new ArrayList<>();
+    private final Map<UUID, Long> lastSend = new HashMap<>();
+    private final Map<UUID, String> attachments = new HashMap<>();
+    private final Map<UUID, String> attachmentStates = new HashMap<>();
+    private final NamespacedKey transactionMarker;
+    private boolean storageHealthy = true;
+
+    MailService(SourceChat plugin) {
+        this.plugin = plugin;
+        this.file = plugin.getDataFolder().toPath().resolve("mail.yml");
+        this.transactionMarker = new NamespacedKey(plugin, "mail-transaction");
+        load();
+    }
+
+    void reloadStorage() {
+        messages.clear();
+        attachments.clear();
+        attachmentStates.clear();
+        lastSend.clear();
+        storageHealthy = true;
+        load();
+        if (storageHealthy) {
+            for (Player player : org.bukkit.Bukkit.getOnlinePlayers()) recoverPendingTransactions(player);
+        }
+    }
+
+    private void load() {
+        if (!Files.exists(file)) return;
+        try {
+            long fileSize = Files.size(file);
+            if (fileSize == 0L) return;
+            if (fileSize > 16L * 1024L * 1024L) {
+                storageHealthy = false;
+                plugin.getLogger().severe("mail.yml supera 16 MiB; SourceMail se desactiva para evitar consumo excesivo de memoria.");
+                return;
+            }
+            YamlConfiguration yaml = YamlConfiguration.loadConfiguration(file.toFile());
+            Object rawMessages = yaml.get("messages");
+            if (!(rawMessages instanceof List<?>)) {
+                storageHealthy = false;
+                plugin.getLogger().severe("mail.yml no contiene una lista messages válida; SourceMail se desactiva para no sobrescribir datos posiblemente dañados.");
+                return;
+            }
+            var root = yaml.getMapList("messages");
+            long totalAttachmentBytes = 0L;
+            for (var row : root) {
+                try {
+                    UUID id = UUID.fromString(String.valueOf(row.get("id")));
+                    UUID from = UUID.fromString(String.valueOf(row.get("sender-id")));
+                    UUID to = UUID.fromString(String.valueOf(row.get("recipient-id")));
+                    String sender = bounded(String.valueOf(row.get("sender")), 16);
+                    String recipient = bounded(String.valueOf(row.get("recipient")), 16);
+                    String subject = bounded(String.valueOf(row.get("subject")), 64);
+                    String body = bounded(String.valueOf(row.get("body")), 500);
+                    long created = Math.max(0L, Long.parseLong(String.valueOf(row.get("created-at"))));
+                    boolean read = Boolean.parseBoolean(String.valueOf(row.get("read")));
+                    Object senderDeletedValue = row.get("sender-deleted");
+                    boolean senderDeleted = Boolean.parseBoolean(String.valueOf(senderDeletedValue));
+                    messages.add(new Mail(id, from, sender, to, recipient, subject, body, created, read, senderDeleted));
+                            Object attachment = row.get("attachment");
+                    Object state = row.get("attachment-state");
+                    String status = state instanceof String value ? value : "";
+                    if (attachment instanceof String encoded && !encoded.isBlank()) {
+                        if (encoded.length() > 90_000) throw new IllegalArgumentException("adjunto supera el límite almacenado");
+                        byte[] bytes = Base64.getDecoder().decode(encoded);
+                        if (bytes.length > 65_536) throw new IllegalArgumentException("adjunto supera 64 KiB");
+                        totalAttachmentBytes += bytes.length;
+                        if (totalAttachmentBytes > maxTotalAttachmentBytes())
+                            throw new IllegalArgumentException("el buzón supera mail.max-total-attachment-bytes");
+                        ItemStack.deserializeBytes(bytes);
+                        if (!List.of("prepared", "marked", "committed", "claim-prepared", "claim-added").contains(status))
+                            throw new IllegalArgumentException("estado de adjunto inválido");
+                        attachments.put(id, encoded);
+                    } else if (!status.isBlank() && !status.equals("claimed")) {
+                        throw new IllegalArgumentException("transacción de adjunto sin objeto serializado");
+                    }
+                    if (!status.isBlank()) attachmentStates.put(id, status);
+                } catch (RuntimeException ex) {
+                    storageHealthy = false;
+                    plugin.getLogger().severe("Mensaje dañado en mail.yml; SourceMail queda en solo lectura para preservar el buzón: " + ex.getMessage());
+                }
+            }
+            messages.sort(Comparator.comparingLong(Mail::createdAt));
+            int cap = maxMessagesTotal();
+            if (messages.size() > cap) {
+                storageHealthy = false;
+                plugin.getLogger().severe("mail.yml contiene más mensajes que mail.max-total; aumenta el límite para conservarlos. SourceMail queda en solo lectura.");
+            }
+        } catch (IOException | RuntimeException ex) {
+            storageHealthy = false;
+            plugin.getLogger().severe("SourceMail no puede leer mail.yml; el correo se desactiva para evitar sobrescribir datos: " + ex.getMessage());
+        }
+    }
+
+    static boolean removeDeathDropForRecovery(String state) {
+        return "marked".equals(state) || "claim-prepared".equals(state) || "claim-added".equals(state);
+    }
+
+    static String recoveryOutcome(String state, boolean markerFound) {
+        return switch (state) {
+            case "prepared" -> "abort";
+            case "marked" -> markerFound ? "abort" : "committed";
+            case "claim-prepared", "claim-added" -> markerFound ? "claimed" : "committed";
+            case "claimed" -> "clean";
+            default -> "invalid";
+        };
+    }
+
+    private ItemStack marked(ItemStack source, UUID transactionId) {
+        ItemStack copy = source.clone();
+        var meta = copy.getItemMeta();
+        if (meta == null) throw new IllegalArgumentException("El objeto no admite metadatos de transacción");
+        meta.getPersistentDataContainer().set(transactionMarker, PersistentDataType.STRING, transactionId.toString());
+        copy.setItemMeta(meta);
+        return copy;
+    }
+
+    private String markerValue(ItemStack item) {
+        if (item == null || !item.hasItemMeta()) return null;
+        return item.getItemMeta().getPersistentDataContainer().get(transactionMarker, PersistentDataType.STRING);
+    }
+
+    private boolean hasTransactionMarker(ItemStack item) {
+        return markerValue(item) != null;
+    }
+
+    @EventHandler
+    public void onInventoryClick(InventoryClickEvent event) {
+        if (!(event.getWhoClicked() instanceof Player player)) return;
+        ItemStack hotbar = event.getHotbarButton() >= 0
+                ? player.getInventory().getItem(event.getHotbarButton()) : null;
+        if (hasTransactionMarker(event.getCurrentItem()) || hasTransactionMarker(event.getCursor())
+                || hasTransactionMarker(hotbar)) event.setCancelled(true);
+    }
+
+    @EventHandler
+    public void onInventoryDrag(InventoryDragEvent event) {
+        if (hasTransactionMarker(event.getOldCursor())) event.setCancelled(true);
+    }
+
+    @EventHandler
+    public void onInventoryMove(InventoryMoveItemEvent event) {
+        if (hasTransactionMarker(event.getItem())) event.setCancelled(true);
+    }
+
+    @EventHandler
+    public void onInventoryPickup(InventoryPickupItemEvent event) {
+        if (hasTransactionMarker(event.getItem().getItemStack())) event.setCancelled(true);
+    }
+
+    @EventHandler
+    public void onDrop(PlayerDropItemEvent event) {
+        if (hasTransactionMarker(event.getItemDrop().getItemStack())) event.setCancelled(true);
+    }
+
+    @EventHandler
+    public void onSwapHands(PlayerSwapHandItemsEvent event) {
+        if (hasTransactionMarker(event.getMainHandItem()) || hasTransactionMarker(event.getOffHandItem()))
+            event.setCancelled(true);
+    }
+
+    @EventHandler
+    public void onInteract(PlayerInteractEvent event) {
+        if (hasTransactionMarker(event.getItem())) event.setCancelled(true);
+    }
+
+    @EventHandler
+    public void onConsume(PlayerItemConsumeEvent event) {
+        if (hasTransactionMarker(event.getItem())) event.setCancelled(true);
+    }
+
+    @EventHandler
+    public void onRespawn(PlayerRespawnEvent event) {
+        org.bukkit.Bukkit.getScheduler().runTask(plugin,
+                () -> recoverPendingTransactions(event.getPlayer()));
+    }
+
+    @EventHandler
+    public void onDeath(PlayerDeathEvent event) {
+        var iterator = event.getDrops().iterator();
+        while (iterator.hasNext()) {
+            ItemStack drop = iterator.next();
+            String raw = markerValue(drop);
+            if (raw == null) continue;
+            UUID transactionId;
+            try { transactionId = UUID.fromString(raw); }
+            catch (IllegalArgumentException ex) { continue; }
+            String state = attachmentStates.get(transactionId);
+            if (removeDeathDropForRecovery(state)) {
+                iterator.remove();
+            } else {
+                var meta = drop.getItemMeta();
+                meta.getPersistentDataContainer().remove(transactionMarker);
+                drop.setItemMeta(meta);
+            }
+        }
+    }
+
+    private boolean hasMarker(Player player, UUID transactionId) {
+        for (ItemStack item : player.getInventory().getContents()) {
+            if (item == null || !item.hasItemMeta()) continue;
+            String value = item.getItemMeta().getPersistentDataContainer().get(transactionMarker, PersistentDataType.STRING);
+            if (transactionId.toString().equals(value)) return true;
+        }
+        ItemStack offhand = player.getInventory().getItemInOffHand();
+        return offhand.hasItemMeta() && transactionId.toString().equals(
+                offhand.getItemMeta().getPersistentDataContainer().get(transactionMarker, PersistentDataType.STRING));
+    }
+
+    private void removeMarker(Player player, UUID transactionId) {
+        ItemStack[] contents = player.getInventory().getContents();
+        for (int i = 0; i < contents.length; i++) {
+            ItemStack item = contents[i];
+            if (item == null || !item.hasItemMeta()) continue;
+            var meta = item.getItemMeta();
+            String value = meta.getPersistentDataContainer().get(transactionMarker, PersistentDataType.STRING);
+            if (transactionId.toString().equals(value)) {
+                meta.getPersistentDataContainer().remove(transactionMarker);
+                item.setItemMeta(meta);
+                player.getInventory().setItem(i, item);
+            }
+        }
+        ItemStack offhand = player.getInventory().getItemInOffHand();
+        if (offhand.hasItemMeta()) {
+            var meta = offhand.getItemMeta();
+            String value = meta.getPersistentDataContainer().get(transactionMarker, PersistentDataType.STRING);
+            if (transactionId.toString().equals(value)) {
+                meta.getPersistentDataContainer().remove(transactionMarker);
+                offhand.setItemMeta(meta);
+                player.getInventory().setItemInOffHand(offhand);
+            }
+        }
+    }
+
+    @EventHandler
+    public void onJoin(PlayerJoinEvent event) {
+        if (!storageHealthy) return;
+        Player player = event.getPlayer();
+        recoverPendingTransactions(player);
+        if (!enabled()) return;
+        long unreadCount = unread(plugin.profiles().id(player));
+        if (unreadCount > 0) tell(player, "mail-unread-on-join", Placeholder.unparsed("count", String.valueOf(unreadCount)));
+    }
+
+    /** Resolves interrupted sender escrow/recipient claims before the player can interact. */
+    private void recoverPendingTransactions(Player player) {
+        if (!storageHealthy || attachmentStates.isEmpty()) return;
+        boolean changed = false;
+        for (var entry : new HashMap<>(attachmentStates).entrySet()) {
+            UUID transactionId = entry.getKey();
+            Mail mail = messages.stream().filter(m -> m.id().equals(transactionId)).findFirst().orElse(null);
+            if (mail == null) {
+                attachments.remove(transactionId);
+                attachmentStates.remove(transactionId);
+                changed = true;
+                continue;
+            }
+            String state = entry.getValue();
+            UUID playerId = plugin.profiles().id(player);
+            boolean senderTransaction = state.equals("prepared") || state.equals("marked");
+            if (senderTransaction && !mail.senderId().equals(playerId)) continue;
+            if (!senderTransaction && !mail.recipientId().equals(playerId)) continue;
+            boolean marker = hasMarker(player, transactionId);
+            String outcome = recoveryOutcome(state, marker);
+            switch (outcome) {
+                case "abort" -> {
+                    if (marker) removeMarker(player, transactionId);
+                    attachments.remove(transactionId);
+                    attachmentStates.remove(transactionId);
+                    changed = true;
+                }
+                case "committed" -> {
+                    attachmentStates.put(transactionId, "committed");
+                    changed = true;
+                    if (state.equals("marked")) {
+                        org.bukkit.Bukkit.getPluginManager().callEvent(new SourceMailReceivedEvent(
+                                mail.senderId(), mail.sender(), mail.recipientId(), mail.recipient(),
+                                mail.subject(), true));
+                        Player recipient = org.bukkit.Bukkit.getPlayer(mail.recipientId());
+                        if (enabled() && recipient != null) tell(recipient, "mail-new", Placeholder.unparsed("player", mail.sender()));
+                    }
+                }
+                case "claimed" -> {
+                    if (marker) removeMarker(player, transactionId);
+                    attachments.remove(transactionId);
+                    attachmentStates.put(transactionId, "claimed");
+                    changed = true;
+                }
+                case "clean" -> {
+                    if (marker) {
+                        removeMarker(player, transactionId);
+                        changed = true;
+                    }
+                }
+                default -> {
+                    storageHealthy = false;
+                    plugin.getLogger().severe("Estado de transacción SourceMail desconocido para " + transactionId + ": " + state);
+                }
+            }
+        }
+        if (changed) {
+            player.saveData();
+            try { save(); } catch (IllegalStateException ex) {
+                plugin.getLogger().severe("SourceMail no pudo guardar la recuperación de adjuntos; el servicio queda bloqueado.");
+            }
+        }
+    }
+
+    private ItemStack attachment(UUID id) {
+        String encoded = attachments.get(id);
+        if (encoded == null || !"committed".equals(attachmentStates.get(id))) return null;
+        try {
+            byte[] bytes = Base64.getDecoder().decode(encoded);
+            if (bytes.length > 65_536) return null;
+            return ItemStack.deserializeBytes(bytes);
+        } catch (RuntimeException ex) {
+            plugin.getLogger().warning("Adjunto dañado en SourceMail " + id + ": " + ex.getMessage());
+            return null;
+        }
+    }
+
+    private Component label(Player who, String key, TagResolver... tags) {
+        return Text.MM.deserialize(plugin.settings().raw(who, key), TagResolver.resolver(tags));
+    }
+
+    private void tell(CommandSender who, String key, TagResolver... tags) {
+        who.sendMessage(plugin.settings().msg(who, key, tags));
+    }
+
+    static String bounded(String value, int max) {
+        if (value == null) return "";
+        String clean = value.replaceAll("[\\p{Cntrl}&&[^\\n\\t]]", "").trim();
+        return clean.length() > max ? clean.substring(0, max) : clean;
+    }
+
+    static boolean validContent(String subject, String body, int maxBodyLength) {
+        return subject != null && !subject.isBlank() && subject.length() <= 64
+                && body != null && !body.isBlank() && maxBodyLength >= 1 && body.length() <= maxBodyLength;
+    }
+
+    static boolean validPlayerName(String name) {
+        return name != null && name.matches("[A-Za-z0-9_]{3,16}");
+    }
+
+    static int boundedLimit(int value, int min, int max) {
+        return Math.max(min, Math.min(max, value));
+    }
+
+    private boolean enabled() {
+        return plugin.settings().module("mail");
+    }
+
+    private int maxPerPlayer() {
+        return boundedLimit(plugin.getConfig().getInt("mail.max-per-player", 50), 5, 200);
+    }
+
+    private int maxMessagesTotal() {
+        return boundedLimit(plugin.getConfig().getInt("mail.max-total", 5000), 100, 5000);
+    }
+
+    private int maxBody() {
+        return boundedLimit(plugin.getConfig().getInt("mail.max-body-length", 500), 50, 1000);
+    }
+
+    static int boundedAttachmentLimit(int configured) {
+        return boundedLimit(configured, 1024, 65_536);
+    }
+
+    static int boundedTotalAttachmentBytes(int configured) {
+        return boundedLimit(configured, 65_536, 4_194_304);
+    }
+
+    private int maxTotalAttachmentBytes() {
+        return boundedTotalAttachmentBytes(plugin.getConfig().getInt("mail.max-total-attachment-bytes", 4_194_304));
+    }
+
+    private long storedAttachmentBytes() {
+        long total = 0L;
+        for (String encoded : attachments.values()) {
+            try { total += Base64.getDecoder().decode(encoded).length; }
+            catch (IllegalArgumentException ex) { return Long.MAX_VALUE; }
+        }
+        return total;
+    }
+
+    private long cooldownNanos() {
+        return boundedLimit(plugin.getConfig().getInt("mail.cooldown-seconds", 10), 0, 3600) * 1_000_000_000L;
+    }
+
+    private void save() {
+        if (!storageHealthy) throw new IllegalStateException("Almacenamiento de SourceMail no disponible");
+        YamlConfiguration yaml = new YamlConfiguration();
+        List<java.util.Map<String, Object>> rows = new ArrayList<>();
+        for (Mail m : messages) {
+            java.util.Map<String, Object> row = new java.util.LinkedHashMap<>();
+            row.put("id", m.id().toString());
+            row.put("sender-id", m.senderId().toString());
+            row.put("sender", m.sender());
+            row.put("recipient-id", m.recipientId().toString());
+            row.put("recipient", m.recipient());
+            row.put("subject", m.subject());
+            row.put("body", m.body());
+            row.put("created-at", m.createdAt());
+            row.put("read", m.read());
+            row.put("sender-deleted", m.senderDeleted());
+            String attachment = attachments.get(m.id());
+            if (attachment != null) row.put("attachment", attachment);
+            String state = attachmentStates.get(m.id());
+            if (state != null) row.put("attachment-state", state);
+            rows.add(row);
+        }
+        yaml.set("messages", rows);
+        Path tmp = file.resolveSibling("mail.yml.tmp");
+        try {
+            String serialized = yaml.saveToString();
+            if (serialized.getBytes(StandardCharsets.UTF_8).length > 16L * 1024L * 1024L)
+                throw new IOException("mail.yml superaría el límite seguro de 16 MiB");
+            Files.createDirectories(file.getParent());
+            Files.writeString(tmp, serialized, StandardCharsets.UTF_8);
+            try {
+                Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            } catch (java.nio.file.AtomicMoveNotSupportedException ex) {
+                Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING);
+            }
+        } catch (IOException ex) {
+            storageHealthy = false;
+            try { Files.deleteIfExists(tmp); } catch (IOException ignored) { }
+            plugin.getLogger().severe("SourceMail no pudo guardar mail.yml; se bloquean nuevas operaciones: " + ex.getMessage());
+            throw new IllegalStateException("No se pudo guardar el correo. Se desactivaron las operaciones para proteger los datos.");
+        }
+    }
+
+    boolean sendFromApi(UUID senderId, String senderName, UUID recipientId, String recipientName,
+                        String subject, String body) {
+        if (!org.bukkit.Bukkit.isPrimaryThread()) throw new IllegalStateException("SourceMail API must be called on the server thread");
+        if (!enabled() || !storageHealthy) return false;
+        if (senderId == null || recipientId == null || senderId.equals(recipientId)
+                || !validPlayerName(senderName) || !validPlayerName(recipientName)) return false;
+        long now = System.nanoTime();
+        long cooldown = cooldownNanos();
+        long retention = Math.max(cooldown, 60_000_000_000L);
+        lastSend.entrySet().removeIf(entry -> now - entry.getValue() >= retention);
+        Long last = lastSend.get(senderId);
+        if (last != null && now - last < cooldown) return false;
+        Profile recipientProfile = plugin.profiles().get(recipientId);
+        if (!canReceive(recipientProfile.messages, recipientProfile.ignored.contains(senderId), false)) return false;
+        String safeSubject = bounded(subject, 64);
+        String safeBody = bounded(body, maxBody());
+        if (safeSubject.isBlank() || subject == null || subject.length() > 64 || safeBody.isBlank() || body == null || body.length() > maxBody()) return false;
+        if (messages.stream().filter(m -> m.recipientId().equals(recipientId)).count() >= maxPerPlayer()
+                || messages.size() >= maxMessagesTotal()) return false;
+        Mail mail = new Mail(UUID.randomUUID(), senderId, senderName, recipientId, recipientName,
+                safeSubject, safeBody, System.currentTimeMillis(), false, false);
+        messages.add(mail);
+        try {
+            save();
+        } catch (IllegalStateException ex) {
+            messages.remove(mail);
+            return false;
+        }
+        lastSend.put(senderId, now);
+        org.bukkit.entity.Player online = org.bukkit.Bukkit.getPlayer(recipientId);
+        if (online != null) {
+            tell(online, "mail-new", Placeholder.unparsed("player", senderName));
+            online.playSound(online.getLocation(), "block.note_block.pling", 0.7f, 1.4f);
+        }
+        org.bukkit.Bukkit.getPluginManager().callEvent(new SourceMailReceivedEvent(
+                senderId, senderName, recipientId, recipientName, safeSubject, false));
+        return true;
+    }
+
+    boolean claimAttachmentFromApi(Player recipient, UUID mailId) {
+        if (!org.bukkit.Bukkit.isPrimaryThread()) throw new IllegalStateException("SourceMail API must be called on the server thread");
+        if (recipient == null || mailId == null || !enabled() || !storageHealthy) return false;
+        int index = indexOf(mailId);
+        if (index < 0) return false;
+        return claimAttachment(recipient, messages.get(index));
+    }
+
+    boolean sendAttachmentFromApi(Player sender, String recipientName, String subject, String body, ItemStack item) {
+        if (!org.bukkit.Bukkit.isPrimaryThread()) throw new IllegalStateException("SourceMail API must be called on the server thread");
+        if (!enabled() || !storageHealthy || sender == null || item == null || item.getType().isAir()) return false;
+        UUID senderId = plugin.profiles().id(sender);
+        long before = messages.stream().filter(m -> m.senderId().equals(senderId)).count();
+        send(sender, recipientName, subject, body, item);
+        return messages.stream().filter(m -> m.senderId().equals(senderId)).count() > before;
+    }
+
+    long unreadCount(UUID recipientId) {
+        return unread(recipientId);
+    }
+
+    List<SourceMailAPI.Message> apiInbox(UUID recipientId) {
+        return inbox(recipientId).stream().map(m -> new SourceMailAPI.Message(m.id(), m.senderId(),
+                m.sender(), m.recipientId(), m.recipient(), m.subject(), m.body(), m.createdAt(), m.read(), attachments.containsKey(m.id()))).toList();
+    }
+
+    private List<Mail> inbox(UUID id) {
+        return messages.stream().filter(m -> m.recipientId().equals(id))
+                .sorted(Comparator.comparingLong(Mail::createdAt).reversed()).toList();
+    }
+
+    private List<Mail> outbox(UUID id) {
+        return messages.stream().filter(m -> m.senderId().equals(id) && !m.senderDeleted())
+                .sorted(Comparator.comparingLong(Mail::createdAt).reversed()).toList();
+    }
+
+    private long unread(UUID id) {
+        return messages.stream().filter(m -> m.recipientId().equals(id) && !m.read()).count();
+    }
+
+    private boolean send(Player sender, String targetName, String subject, String body) {
+        return send(sender, targetName, subject, body, null);
+    }
+
+    private boolean send(Player sender, String targetName, String subject, String body, ItemStack heldItem) {
+        if (!storageHealthy) {
+            tell(sender, "mail-storage-disabled");
+            return true;
+        }
+        if (!validPlayerName(targetName) || targetName.equalsIgnoreCase(sender.getName())) {
+            tell(sender, "mail-invalid-recipient");
+            return true;
+        }
+        ProfileStore.Target target = plugin.profiles().target(targetName);
+        if (target == null) {
+            tell(sender, "mail-unknown-recipient");
+            return true;
+        }
+        if (plugin.profiles().of(sender).muted() && plugin.getConfig().getBoolean("mail.block-muted-senders", true)) {
+            sender.sendMessage(plugin.settings().muted(sender, plugin.profiles().of(sender)));
+            return true;
+        }
+        Profile recipientProfile = plugin.profiles().get(target.id());
+        if (!canReceive(recipientProfile.messages, recipientProfile.ignored.contains(plugin.profiles().id(sender)),
+                sender.hasPermission("sourcechat.mail.bypass-ignore"))) {
+            tell(sender, "mail-target-rejects");
+            return true;
+        }
+        String safeSubject = bounded(subject, 64);
+        String safeBody = bounded(body, maxBody());
+        if (!validContent(safeSubject, safeBody, maxBody()) || subject.length() > 64 || body.length() > maxBody()) {
+            tell(sender, "mail-invalid-content", Placeholder.unparsed("max", String.valueOf(maxBody())));
+            return true;
+        }
+        long now = System.nanoTime();
+        long cooldown = cooldownNanos();
+        long retention = Math.max(cooldown, 60_000_000_000L);
+        lastSend.entrySet().removeIf(entry -> now - entry.getValue() >= retention);
+        Long last = lastSend.get(plugin.profiles().id(sender));
+        if (!sender.hasPermission("sourcechat.mail.bypass-cooldown") && last != null && now - last < cooldown) {
+            long remain = Math.max(1L, (cooldown - (now - last) + 999_999_999L) / 1_000_000_000L);
+            tell(sender, "mail-cooldown", Placeholder.unparsed("seconds", String.valueOf(remain)));
+            return true;
+        }
+        UUID senderId = plugin.profiles().id(sender);
+        long received = messages.stream().filter(m -> m.recipientId().equals(target.id())).count();
+        if (received >= maxPerPlayer()) {
+            tell(sender, "mail-inbox-full");
+            return true;
+        }
+        if (messages.size() >= maxMessagesTotal()) {
+            tell(sender, "mail-server-full");
+            return true;
+        }
+        ItemStack originalItem = null;
+        if (heldItem != null) {
+            if (heldItem.getType().isAir() || heldItem.getAmount() < 1) {
+                tell(sender, "mail-attachment-empty");
+                return true;
+            }
+            if (heldItem.hasItemMeta() && heldItem.getItemMeta().getPersistentDataContainer().has(transactionMarker, PersistentDataType.STRING)) {
+                tell(sender, "mail-attachment-changed");
+                return true;
+            }
+            originalItem = heldItem.clone();
+            byte[] serialized;
+            try {
+                serialized = originalItem.serializeAsBytes();
+            } catch (RuntimeException ex) {
+                tell(sender, "mail-attachment-unavailable");
+                return true;
+            }
+            int attachmentLimit = boundedAttachmentLimit(plugin.getConfig().getInt("mail.max-attachment-bytes", 65536));
+            if (serialized.length > attachmentLimit) {
+                tell(sender, "mail-attachment-too-large");
+                return true;
+            }
+            if (storedAttachmentBytes() + serialized.length > maxTotalAttachmentBytes()) {
+                tell(sender, "mail-attachment-storage-full");
+                return true;
+            }
+            if (!sender.getInventory().getItemInMainHand().isSimilar(originalItem)
+                    || sender.getInventory().getItemInMainHand().getAmount() != originalItem.getAmount()) {
+                tell(sender, "mail-attachment-changed");
+                return true;
+            }
+        }
+        Mail mail = new Mail(UUID.randomUUID(), senderId, sender.getName(), target.id(), target.name(),
+                safeSubject, safeBody, System.currentTimeMillis(), false, false);
+        if (originalItem != null) {
+            attachments.put(mail.id(), Base64.getEncoder().encodeToString(originalItem.serializeAsBytes()));
+            attachmentStates.put(mail.id(), "prepared");
+        }
+        messages.add(mail);
+        try {
+            save();
+        } catch (IllegalStateException ex) {
+            messages.remove(mail);
+            attachments.remove(mail.id());
+            attachmentStates.remove(mail.id());
+            tell(sender, "mail-save-failed");
+            return true;
+        }
+        if (originalItem != null) {
+            boolean removed = false;
+            try {
+                sender.getInventory().setItemInMainHand(marked(originalItem, mail.id()));
+                sender.saveData();
+                attachmentStates.put(mail.id(), "marked");
+                save();
+                sender.getInventory().setItemInMainHand(null);
+                removed = true;
+                sender.saveData();
+                attachmentStates.put(mail.id(), "committed");
+                save();
+            } catch (RuntimeException ex) {
+                // Never guess whether playerdata or mail.yml reached disk. Keep the marker/state
+                // for deterministic recovery on join/reload rather than risking a duplicate item.
+                tell(sender, "mail-attachment-pending");
+                return true;
+            }
+        }
+        lastSend.put(senderId, now);
+        org.bukkit.Bukkit.getPluginManager().callEvent(new SourceMailReceivedEvent(
+                senderId, sender.getName(), target.id(), target.name(), safeSubject, originalItem != null));
+        tell(sender, "mail-sent", Placeholder.unparsed("player", target.name()));
+        if (target.online() != null) {
+            tell(target.online(), "mail-new", Placeholder.unparsed("player", sender.getName()));
+            target.online().playSound(target.online().getLocation(), "block.note_block.pling", 0.7f, 1.4f);
+        }
+        return true;
+    }
+
+    @Override
+    public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        if (!enabled()) {
+            tell(sender, "mail-disabled");
+            return true;
+        }
+        if (!storageHealthy) {
+            tell(sender, "mail-storage-disabled");
+            return true;
+        }
+        if (!(sender instanceof Player player)) {
+            sender.sendMessage(plugin.settings().msg(sender, "mail-only-players"));
+            return true;
+        }
+        if (!player.hasPermission("sourcechat.mail.use")) {
+            player.sendMessage(plugin.settings().msg(player, "no-permission"));
+            return true;
+        }
+        if (args.length == 0 || args[0].equalsIgnoreCase("inbox")) {
+            openList(player, false, 0);
+            return true;
+        }
+        switch (args[0].toLowerCase(Locale.ROOT)) {
+            case "outbox", "sent" -> openList(player, true, 0);
+            case "send" -> {
+                if (args.length < 4) {
+                    tell(player, "mail-usage-send");
+                    return true;
+                }
+                String joined = String.join(" ", java.util.Arrays.copyOfRange(args, 2, args.length));
+                int sep = joined.indexOf('|');
+                if (sep < 1 || sep == joined.length() - 1) {
+                    tell(player, "mail-usage-separator");
+                    return true;
+                }
+                return send(player, args[1], joined.substring(0, sep).trim(), joined.substring(sep + 1).trim());
+            }
+            case "attach" -> {
+                if (!player.hasPermission("sourcechat.mail.attach")) {
+                    player.sendMessage(plugin.settings().msg(player, "no-permission"));
+                    return true;
+                }
+                if (args.length < 4) {
+                    tell(player, "mail-usage-attach");
+                    return true;
+                }
+                String joined = String.join(" ", java.util.Arrays.copyOfRange(args, 2, args.length));
+                int sep = joined.indexOf('|');
+                if (sep < 1 || sep == joined.length() - 1) {
+                    tell(player, "mail-usage-separator");
+                    return true;
+                }
+                return send(player, args[1], joined.substring(0, sep).trim(), joined.substring(sep + 1).trim(),
+                        player.getInventory().getItemInMainHand().clone());
+            }
+            case "read" -> {
+                if (args.length < 2) tell(player, "mail-usage-read");
+                else read(player, args[1]);
+            }
+            case "delete" -> {
+                if (args.length < 2) tell(player, "mail-usage-delete");
+                else delete(player, args[1]);
+            }
+            case "help" -> tell(player, "mail-help");
+            default -> tell(player, "mail-help-hint");
+        }
+        return true;
+    }
+
+    private void read(Player player, String rawId) {
+        UUID id;
+        try { id = UUID.fromString(rawId); } catch (IllegalArgumentException ex) {
+            tell(player, "mail-invalid-id"); return;
+        }
+        int index = indexOf(id);
+        if (index < 0 || !messages.get(index).recipientId().equals(plugin.profiles().id(player))) {
+            tell(player, "mail-not-found-inbox"); return;
+        }
+        Mail old = messages.get(index);
+        if (!old.read()) {
+            messages.set(index, old.withRead(true));
+            try { save(); } catch (IllegalStateException ex) {
+                messages.set(index, old);
+                tell(player, "mail-read-save-failed");
+                return;
+            }
+        }
+        showDetail(player, messages.get(index), false);
+    }
+
+    private void markRead(Player player, UUID id) {
+        int index = indexOf(id);
+        if (index < 0) return;
+        Mail old = messages.get(index);
+        if (old.read()) return;
+        messages.set(index, old.withRead(true));
+        try { save(); } catch (IllegalStateException ex) {
+            messages.set(index, old);
+            tell(player, "mail-read-save-failed");
+        }
+    }
+
+    static boolean canReceive(boolean messagesEnabled, boolean ignoresSender, boolean bypassIgnore) {
+        return messagesEnabled && (!ignoresSender || bypassIgnore);
+    }
+
+    static boolean canDelete(boolean isRecipient) {
+        return isRecipient;
+    }
+
+    static boolean canDelete(boolean isRecipient, boolean isSender) {
+        return isRecipient || isSender;
+    }
+
+    private int indexOf(UUID id) {
+        for (int i = 0; i < messages.size(); i++) if (messages.get(i).id().equals(id)) return i;
+        return -1;
+    }
+
+    private void delete(Player player, String rawId) {
+        UUID id;
+        try { id = UUID.fromString(rawId); } catch (IllegalArgumentException ex) {
+            tell(player, "mail-invalid-id"); return;
+        }
+        int index = indexOf(id);
+        if (index < 0) {
+            tell(player, "mail-not-found"); return;
+        }
+        Mail mail = messages.get(index);
+        UUID viewerId = plugin.profiles().id(player);
+        boolean recipientOwner = mail.recipientId().equals(viewerId);
+        boolean senderOwner = mail.senderId().equals(viewerId);
+        if (!canDelete(recipientOwner, senderOwner)) {
+            tell(player, "mail-delete-forbidden"); return;
+        }
+        if (senderOwner && !recipientOwner) {
+            if (mail.senderDeleted()) {
+                tell(player, "mail-not-found");
+                return;
+            }
+            Mail updated = mail.withSenderDeleted(true);
+            messages.set(index, updated);
+            try {
+                save();
+            } catch (IllegalStateException ex) {
+                messages.set(index, mail);
+                tell(player, "mail-delete-save-failed");
+                return;
+            }
+            tell(player, "mail-deleted");
+            openList(player, true, 0);
+            return;
+        }
+        if (attachments.containsKey(mail.id())) {
+            tell(player, "mail-attachment-must-claim");
+            return;
+        }
+        String oldState = attachmentStates.remove(mail.id());
+        messages.remove(index);
+        try { save(); } catch (IllegalStateException ex) {
+            messages.add(index, mail);
+            if (oldState != null) attachmentStates.put(mail.id(), oldState);
+            tell(player, "mail-delete-save-failed");
+            return;
+        }
+        tell(player, "mail-deleted");
+        openList(player, mail.senderId().equals(plugin.profiles().id(player)), 0);
+    }
+
+    private void confirmDeleteSent(Player player, Mail mail) {
+        if (!mail.senderId().equals(plugin.profiles().id(player)) || mail.senderDeleted()) {
+            tell(player, "mail-not-found");
+            openList(player, true, 0);
+            return;
+        }
+        Gui confirmation = new Gui(player, label(player, "mail-delete-confirm-title"), 3, g -> {
+            g.set(13, Items.of(Material.BOOK, label(player, "mail-delete-confirm-title"), List.of(label(player, "mail-delete-lore"))), null);
+            g.set(11, Items.of(Material.LIME_DYE, label(player, "mail-delete-confirm"), List.of()),
+                    click -> delete(player, mail.id().toString()));
+            g.set(15, Items.of(Material.ARROW, label(player, "mail-delete-cancel"), List.of()),
+                    click -> showDetail(player, mail, true));
+        }).background(Material.BLACK_STAINED_GLASS_PANE).border(Material.PURPLE_STAINED_GLASS_PANE)
+                .openSound("ui.button.click 0.7 1.0");
+        confirmation.open();
+    }
+
+    private boolean claimAttachment(Player player, Mail mail) {
+        if (!mail.recipientId().equals(plugin.profiles().id(player))) {
+            tell(player, "mail-attachment-not-yours");
+            return false;
+        }
+        ItemStack item = attachment(mail.id());
+        if (item == null) {
+            tell(player, "mail-attachment-unavailable");
+            return false;
+        }
+        if (player.getInventory().firstEmpty() < 0) {
+            tell(player, "mail-attachment-inventory-full");
+            return false;
+        }
+        ItemStack tagged;
+        try {
+            tagged = marked(item, mail.id());
+        } catch (RuntimeException ex) {
+            tell(player, "mail-attachment-unavailable");
+            return false;
+        }
+        attachmentStates.put(mail.id(), "claim-prepared");
+        try {
+            save();
+        } catch (IllegalStateException ex) {
+            attachmentStates.put(mail.id(), "committed");
+            tell(player, "mail-save-failed");
+            return false;
+        }
+        int freeSlot = player.getInventory().firstEmpty();
+        if (freeSlot < 0) {
+            attachmentStates.put(mail.id(), "committed");
+            try { save(); } catch (IllegalStateException ignored) { }
+            tell(player, "mail-attachment-inventory-full");
+            return false;
+        }
+        try {
+            player.getInventory().setItem(freeSlot, tagged);
+            player.saveData();
+            attachmentStates.put(mail.id(), "claim-added");
+            save();
+            attachments.remove(mail.id());
+            attachmentStates.put(mail.id(), "claimed");
+            save();
+            removeMarker(player, mail.id());
+            player.saveData();
+            tell(player, "mail-attachment-claimed");
+            return true;
+        } catch (RuntimeException ex) {
+            tell(player, "mail-attachment-pending");
+            return false;
+        }
+    }
+
+    private void showDetail(Player player, Mail mail, boolean sent) {
+        Gui gui = new Gui(player, label(player, "mail-detail-title", Placeholder.unparsed("subject", mail.subject())), 3, g -> {
+            g.set(4, Items.of(Material.WRITTEN_BOOK, label(player, "mail-detail-title", Placeholder.unparsed("subject", mail.subject())), List.of()), null);
+            g.set(10, Items.of(Material.PLAYER_HEAD, label(player, "mail-from-label", Placeholder.unparsed("player", mail.sender())),
+                    List.of(label(player, "mail-to-label", Placeholder.unparsed("player", mail.recipient())), Component.text(java.time.Instant.ofEpochMilli(mail.createdAt()).toString()))), null);
+            g.set(13, Items.of(Material.WRITTEN_BOOK, Component.text(mail.subject()),
+                    List.of(Component.text(mail.body()))), null);
+            ItemStack attachment = attachment(mail.id());
+            if (attachment != null) {
+                g.set(15, attachment, null);
+                if (!sent) g.set(16, Items.of(Material.HOPPER, label(player, "mail-claim-button"), List.of()),
+                        click -> claimAttachment(player, mail));
+            } else if (attachments.containsKey(mail.id()) && !sent) {
+                g.set(16, Items.of(Material.CLOCK, label(player, "mail-attachment-pending-label"), List.of()), null);
+            } else if (!sent) {
+                g.set(16, Items.of(Material.BARRIER, label(player, "mail-delete-button"), List.of(label(player, "mail-delete-lore"))),
+                        click -> delete(player, mail.id().toString()));
+            }
+            if (sent) {
+                g.set(16, Items.of(Material.BARRIER, label(player, "mail-delete-button"),
+                                List.of(label(player, "mail-delete-lore"))),
+                        click -> confirmDeleteSent(player, mail));
+            }
+            g.set(22, Items.of(Material.ARROW, label(player, "mail-back-button"), List.of()),
+                    click -> openList(player, sent, 0));
+        }).background(Material.BLACK_STAINED_GLASS_PANE).border(Material.PURPLE_STAINED_GLASS_PANE)
+                .openSound("ui.button.click 0.7 1.0");
+        gui.open();
+    }
+
+    private void openList(Player player, boolean sent, int page) {
+        List<Mail> list = sent ? outbox(plugin.profiles().id(player)) : inbox(plugin.profiles().id(player));
+        int pages = Math.max(1, (list.size() + 20) / 21);
+        int current = boundedLimit(page, 0, pages - 1);
+        Gui gui = new Gui(player, Text.MM.deserialize(plugin.settings().raw(player, sent ? "mail-outbox-title" : "mail-inbox-title")), 6, g -> {
+            List<Component> summary = sent ? List.of(label(player, "mail-page-label", Placeholder.unparsed("page", String.valueOf(current + 1)), Placeholder.unparsed("pages", String.valueOf(pages))))
+                    : List.of(label(player, "mail-unread-count", Placeholder.unparsed("count", String.valueOf(unread(plugin.profiles().id(player))))));
+            g.set(4, Items.of(sent ? Material.WRITABLE_BOOK : Material.BARREL,
+                    label(player, sent ? "mail-outbox-title" : "mail-inbox-title"), summary), null);
+            int start = current * 21;
+            for (int slot = 0; slot < 21 && start + slot < list.size(); slot++) {
+                Mail mail = list.get(start + slot);
+                boolean unread = !mail.read() && !sent;
+                ItemStack icon = Items.of(unread ? Material.WRITABLE_BOOK : Material.BOOK,
+                        label(player, unread ? "mail-unread-subject" : "mail-read-subject", Placeholder.unparsed("subject", mail.subject())),
+                        List.of(label(player, sent ? "mail-to-label" : "mail-from-label", Placeholder.unparsed("player", sent ? mail.recipient() : mail.sender())),
+                                label(player, "mail-id-label", Placeholder.unparsed("id", mail.id().toString())),
+                                Component.text(java.time.Instant.ofEpochMilli(mail.createdAt()).toString()),
+                                label(player, "mail-open-hint")));
+                g.set(slot + 10, icon, click -> {
+                    if (!sent) markRead(player, mail.id());
+                    showDetail(player, mail, sent);
+                });
+            }
+            g.set(45, Items.of(Material.ARROW, label(player, "mail-prev-button"), List.of()), click -> openList(player, sent, current - 1));
+            g.set(49,
+                    Items.of(Material.PAPER,
+                            label(player, "mail-page-label", Placeholder.unparsed("page", String.valueOf(current + 1)), Placeholder.unparsed("pages", String.valueOf(pages))),
+                            List.of(label(player, "mail-unread-count", Placeholder.unparsed("count", String.valueOf(unread(plugin.profiles().id(player))))))),
+                    null);
+            g.set(53, Items.of(Material.ARROW, label(player, "mail-next-button"), List.of()), click -> openList(player, sent, current + 1));
+            g.set(48, Items.of(Material.BARREL, label(player, "mail-inbox-button"), List.of()), click -> openList(player, false, 0));
+            g.set(50, Items.of(Material.HOPPER, label(player, "mail-outbox-button"), List.of()), click -> openList(player, true, 0));
+        }).background(Material.BLACK_STAINED_GLASS_PANE).border(Material.PURPLE_STAINED_GLASS_PANE)
+                .openSound("ui.button.click 0.7 1.0");
+        gui.open();
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        if (args.length == 1) return List.of("inbox", "outbox", "send", "attach", "read", "delete", "help").stream()
+                .filter(s -> s.startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
+        if (args.length == 2 && args[0].equalsIgnoreCase("send")) {
+            return org.bukkit.Bukkit.getOnlinePlayers().stream().map(Player::getName)
+                    .filter(n -> n.toLowerCase(Locale.ROOT).startsWith(args[1].toLowerCase(Locale.ROOT))).toList();
+        }
+        return List.of();
+    }
+}

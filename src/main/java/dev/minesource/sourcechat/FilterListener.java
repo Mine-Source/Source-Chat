@@ -1,6 +1,5 @@
 package dev.minesource.sourcechat;
 
-import com.destroystokyo.paper.event.server.AsyncTabCompleteEvent;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
@@ -13,6 +12,8 @@ import org.bukkit.event.block.SignChangeEvent;
 import org.bukkit.event.inventory.PrepareAnvilEvent;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.event.player.PlayerEditBookEvent;
+import org.bukkit.event.player.PlayerCommandSendEvent;
+import org.bukkit.event.server.TabCompleteEvent;
 import org.bukkit.inventory.meta.BookMeta;
 
 import java.util.ArrayList;
@@ -38,6 +39,7 @@ final class FilterListener implements Listener {
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onCommand(PlayerCommandPreprocessEvent e) {
         Player p = e.getPlayer();
+        if (!filters.enabled("security") && !filters.enabled("user") && plugin.state().cmdSpies.isEmpty()) return;
         String msg = e.getMessage();
         Component deny = filters.checkCommand(p, msg);
         if (deny != null) {
@@ -57,8 +59,17 @@ final class FilterListener implements Listener {
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onSign(SignChangeEvent e) {
         Player p = e.getPlayer();
-        if (p.hasPermission("sourcechat.bypass.filter")) return;
+        if (!filters.hasContentWork(p)) return;
         List<Component> lines = e.lines();
+        StringBuilder signText = new StringBuilder();
+        for (Component line : lines) {
+            String content = PLAIN.serialize(line);
+            if (content.isBlank()) continue;
+            if (signText.length() > 0) signText.append(" | ");
+            signText.append(content);
+        }
+        if (signText.length() > 0) filters.spyContent("sign", p, signText.toString());
+        if (p.hasPermission("sourcechat.bypass.filter")) return;
         for (int i = 0; i < lines.size(); i++) {
             String t = PLAIN.serialize(lines.get(i));
             if (t.isBlank()) continue;
@@ -75,13 +86,24 @@ final class FilterListener implements Listener {
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onBook(PlayerEditBookEvent e) {
         Player p = e.getPlayer();
-        if (p.hasPermission("sourcechat.bypass.filter")) return;
+        if (!filters.hasContentWork(p)) return;
         BookMeta meta = e.getNewBookMeta();
         List<Component> pages = meta.pages();
         if (pages.size() > 100) {
             e.setCancelled(true);
             return;
         }
+        StringBuilder bookText = new StringBuilder();
+        for (Component page : pages) {
+            String content = PLAIN.serialize(page);
+            if (content.isBlank()) continue;
+            if (bookText.length() > 0) bookText.append(" | ");
+            int remaining = 512 - bookText.length();
+            if (remaining <= 0) break;
+            bookText.append(content, 0, Math.min(content.length(), remaining));
+        }
+        if (bookText.length() > 0) filters.spyContent("book", p, bookText.toString());
+        if (p.hasPermission("sourcechat.bypass.filter")) return;
         List<Component> out = new ArrayList<>();
         boolean changed = false;
         for (Component page : pages) {
@@ -107,23 +129,35 @@ final class FilterListener implements Listener {
 
     @EventHandler(priority = EventPriority.LOWEST)
     public void onAnvil(PrepareAnvilEvent e) {
-        if (!(e.getView().getPlayer() instanceof Player p) || p.hasPermission("sourcechat.bypass.filter")) return;
+        if (!(e.getView().getPlayer() instanceof Player p)) return;
+        if (!filters.hasContentWork(p)) return;
         String name = e.getView().getRenameText();
         if (name == null || name.isBlank()) return;
-        Filters.Verdict v = filters.checkContent(p, name);
+        filters.spyContent("anvil", p, name);
+        if (p.hasPermission("sourcechat.bypass.filter")) return;
+        Filters.Verdict v = filters.checkAnvilContent(p, name);
         if (v.blocked() || !v.text().equals(name)) e.setResult(null);
     }
 
-    @EventHandler(priority = EventPriority.LOWEST)
-    public void onTab(AsyncTabCompleteEvent e) {
-        String buf = e.getBuffer();
-        if (filters.dangerousBuffer(buf)) {
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onCommandSend(PlayerCommandSendEvent e) {
+        if (!filters.enabled("security")) return;
+        Player player = e.getPlayer();
+        if (player.hasPermission("sourcechat.bypass.tab")) return;
+        filters.filterCommandTree(player, e.getCommands());
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onTab(TabCompleteEvent e) {
+        if (!filters.enabled("security")) return;
+        if (!(e.getSender() instanceof Player player) || !e.isCommand()) return;
+        String buffer = e.getBuffer();
+        if (filters.dangerousBuffer(buffer)) {
             e.setCancelled(true);
             return;
         }
-        if (e.getSender() instanceof Player p && buf.startsWith("/") && buf.indexOf(' ') < 0
-                && filters.hideBlockedTabCompletions() && filters.blockedCommandName(buf)
-                && !p.hasPermission("sourcechat.bypass.commands")) {
+        if (!player.hasPermission("sourcechat.bypass.tab")
+                && filters.hideTabCommandName(player, buffer)) {
             e.setCompletions(List.of());
         }
     }

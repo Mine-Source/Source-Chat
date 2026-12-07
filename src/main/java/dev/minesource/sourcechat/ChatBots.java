@@ -54,7 +54,7 @@ final class ChatBots {
 
     /** Devuelve true cuando el mensaje se consume y se responde de forma privada al jugador. */
     boolean respond(Player player, String message) {
-        if (!config.getBoolean("enabled", false) || message == null || message.isBlank()) return false;
+        if (!plugin.settings().module("chatbots") || !config.getBoolean("enabled", false) || message == null || message.isBlank()) return false;
         ConfigurationSection triggers = config.getConfigurationSection("triggers");
         if (triggers == null) return false;
         String input = message.strip().toLowerCase(Locale.ROOT);

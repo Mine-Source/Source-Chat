@@ -15,9 +15,13 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.BlockingDeque;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.LinkedBlockingDeque;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 
 /**
@@ -29,9 +33,12 @@ final class Discord {
 
     private final SourceChat plugin;
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
-    private final BlockingQueue<String> queue = new LinkedBlockingQueue<>(300);
+    private final BlockingDeque<String> queue = new LinkedBlockingDeque<>(300);
     private final BlockingQueue<String> embeds = new LinkedBlockingQueue<>(60);
     private final AtomicBoolean busy = new AtomicBoolean();
+    private final AtomicLong dropped = new AtomicLong();
+    private volatile long retryAfterNanos;
+    private volatile boolean retryScheduled;
     private BukkitTask task;
     private URI uri;
     private String username = "Source Chat";
@@ -113,13 +120,13 @@ final class Discord {
     /** Mensaje de chat hacia Discord. Seguro desde cualquier hilo. */
     void send(String player, String text) {
         if (task == null || !events.contains("chat")) return;
-        queue.offer(chatFormat.replace("{player}", escape(player)).replace("{message}", text));
+        if (!queue.offer(chatFormat.replace("{player}", escape(player)).replace("{message}", escape(text)))) dropped.incrementAndGet();
     }
 
     /** Evento (entrada/salida, etc.). */
     void event(String type, String text) {
         if (task == null || !events.contains(type)) return;
-        queue.offer(text);
+        if (!queue.offer(text)) dropped.incrementAndGet();
     }
 
     /** Alerta (moderación/seguridad) como embed. */
@@ -147,7 +154,7 @@ final class Discord {
         }
         if (!footer.isEmpty()) sb.append(",\"footer\":{\"text\":").append(quote(cut(footer, 200))).append('}');
         if (thumbnail.startsWith("https://")) sb.append(",\"thumbnail\":{\"url\":").append(quote(thumbnail)).append('}');
-        embeds.offer(sb.append('}').toString());
+        if (!embeds.offer(sb.append('}').toString())) dropped.incrementAndGet();
     }
 
     static boolean isDiscordWebhook(URI uri) {
@@ -164,8 +171,21 @@ final class Discord {
         return s.length() > max ? s.substring(0, max) : s;
     }
 
-    private static String escape(String s) {
-        return s.replace("_", "\\_").replace("*", "\\*");
+    static String escape(String s) {
+        if (s == null || s.isEmpty()) return "";
+        StringBuilder out = new StringBuilder(Math.min(s.length() * 2, 1024));
+        String markdown = "\\`*_{}[]()#+-.!|>~";
+        for (int i = 0; i < s.length(); i++) {
+            char ch = s.charAt(i);
+            if (ch == '\n' || ch == '\r') {
+                out.append(' ');
+            } else {
+                if (markdown.indexOf(ch) >= 0) out.append('\\');
+                out.append(ch);
+            }
+            if (out.length() >= 1024) break;
+        }
+        return out.toString();
     }
 
     private String base() {
@@ -175,38 +195,98 @@ final class Discord {
     }
 
     private void drain() {
-        if (!busy.compareAndSet(false, true)) return;
+        if ((retryScheduled && System.nanoTime() - retryAfterNanos < 0L) || !busy.compareAndSet(false, true)) return;
         try {
-            List<String> batch = new ArrayList<>();
-            queue.drainTo(batch, 15);
+            List<String> batch = drainBatch();
             if (!batch.isEmpty()) {
                 String content = String.join("\n", batch);
-                post(base() + ",\"content\":" + quote(cut(content, 1900)) + ",\"allowed_mentions\":{\"parse\":[]}}");
+                if (!post(base() + ",\"content\":" + quote(cut(content, 1900)) + ",\"allowed_mentions\":{\"parse\":[]}}")) {
+                    requeue(batch);
+                    return;
+                }
             }
             for (int i = 0; i < 3; i++) {
                 String e = embeds.poll();
                 if (e == null) break;
-                post(base() + ",\"embeds\":[" + e + "],\"allowed_mentions\":{\"parse\":[]}}");
+                if (!post(base() + ",\"embeds\":[" + e + "],\"allowed_mentions\":{\"parse\":[]}}")) {
+                    if (!embeds.offer(e)) plugin.getLogger().warning("Se descartó una alerta de Discord porque la cola de reintento está llena.");
+                    break;
+                }
             }
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
         } finally {
+            long lost = dropped.getAndSet(0);
+            if (lost > 0) plugin.getLogger().warning("Discord: se descartaron " + lost + " eventos porque las colas alcanzaron su capacidad máxima.");
             busy.set(false);
         }
     }
 
-    private void post(String json) throws InterruptedException {
+    /** Extrae hasta 15 mensajes sin truncar el lote completo al superar el límite de Discord. */
+    private List<String> drainBatch() {
+        List<String> batch = new ArrayList<>(15);
+        int length = 0;
+        while (batch.size() < 15) {
+            String next = queue.pollFirst();
+            if (next == null) break;
+            int separator = batch.isEmpty() ? 0 : 1;
+            if (!batch.isEmpty() && length + separator + next.length() > 1800) {
+                if (!queue.offerFirst(next)) plugin.getLogger().warning("Discord: no se pudo reencolar un mensaje que excedía el tamaño del lote.");
+                break;
+            }
+            if (next.length() > 1800) next = cut(next, 1800);
+            batch.add(next);
+            length += separator + next.length();
+        }
+        return batch;
+    }
+
+    private void requeue(List<String> batch) {
+        int dropped = 0;
+        for (int i = batch.size() - 1; i >= 0; i--) {
+            if (!queue.offerFirst(batch.get(i))) dropped++;
+        }
+        if (dropped > 0) plugin.getLogger().warning("Discord: se descartaron " + dropped + " mensajes al reintentar; la cola está llena.");
+    }
+
+    private boolean post(String json) throws InterruptedException {
         try {
             HttpRequest req = HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(8))
                     .header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString(json)).build();
             HttpResponse<Void> res = http.send(req, HttpResponse.BodyHandlers.discarding());
-            if (res.statusCode() >= 300 && res.statusCode() != 429) {
-                plugin.getLogger().warning("Discord respondió HTTP " + res.statusCode());
+            int status = res.statusCode();
+            if (status == 429) {
+                retryAfterNanos = System.nanoTime() + retryDelayNanos(res.headers().firstValue("Retry-After").orElse(null));
+                retryScheduled = true;
+                return false;
             }
+            if (status >= 500) {
+                retryAfterNanos = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
+                retryScheduled = true;
+                plugin.getLogger().warning("Discord respondió HTTP " + status + "; se reintentará.");
+                return false;
+            }
+            if (status >= 300) plugin.getLogger().warning("Discord respondió HTTP " + status);
+            return true;
         } catch (IOException ex) {
+            retryAfterNanos = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
+            retryScheduled = true;
             // sin URL ni detalles: el mensaje de la excepción podría contener el webhook
-            plugin.getLogger().warning("No se pudo enviar a Discord (" + ex.getClass().getSimpleName() + ").");
+            plugin.getLogger().warning("No se pudo enviar a Discord (" + ex.getClass().getSimpleName() + "); se reintentará.");
+            return false;
+        }
+    }
+
+    static long retryDelayNanos(String retryAfter) {
+        if (retryAfter == null || retryAfter.isBlank()) return TimeUnit.SECONDS.toNanos(2);
+        try {
+            double seconds = Double.parseDouble(retryAfter.trim());
+            if (!Double.isFinite(seconds)) return TimeUnit.SECONDS.toNanos(2);
+            long boundedSeconds = (long) Math.ceil(Math.max(1.0, Math.min(60.0, seconds)));
+            return TimeUnit.SECONDS.toNanos(boundedSeconds);
+        } catch (NumberFormatException ex) {
+            return TimeUnit.SECONDS.toNanos(2);
         }
     }
 
