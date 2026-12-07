@@ -33,6 +33,7 @@ public final class SourceChat extends JavaPlugin {
     private Sounds sounds;
     private ChatState state;
     private boolean papi;
+    private SourceExpansion sourceExpansion;
 
     // Módulos opcionales (null = desactivado)
     private GameManager games;
@@ -83,9 +84,16 @@ public final class SourceChat extends JavaPlugin {
         papi = getServer().getPluginManager().isPluginEnabled("PlaceholderAPI");
         if (papi) {
             try {
-                new SourceExpansion(this).register();
-                getLogger().info("PlaceholderAPI detectado: placeholders activados.");
+                sourceExpansion = new SourceExpansion(this);
+                if (sourceExpansion.register()) {
+                    getLogger().info("PlaceholderAPI detectado: placeholders activados.");
+                } else {
+                    sourceExpansion = null;
+                    papi = false;
+                    getLogger().warning("PlaceholderAPI está instalado, pero no se pudo registrar %sourcechat_*%; se desactiva el puente para evitar placeholders obsoletos o duplicados.");
+                }
             } catch (Throwable t) {
+                sourceExpansion = null;
                 papi = false;
                 getLogger().log(Level.WARNING, "No se pudo registrar la expansión de PlaceholderAPI", t);
             }
@@ -169,6 +177,17 @@ public final class SourceChat extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        // Las expansiones internas persisten a /papi reload; hay que liberarlas al descargar SourceChat
+        // para que un /reload del servidor no retenga esta instancia ni su classloader.
+        if (sourceExpansion != null && getServer().getPluginManager().isPluginEnabled("PlaceholderAPI")) {
+            try {
+                sourceExpansion.unregister();
+            } catch (RuntimeException ex) {
+                getLogger().log(Level.WARNING, "No se pudo desregistrar la expansión PlaceholderAPI de SourceChat", ex);
+            }
+        }
+        sourceExpansion = null;
+        papi = false;
         stopModules();
         if (logs != null) logs.stop();
         if (customCommands != null) customCommands.stop();

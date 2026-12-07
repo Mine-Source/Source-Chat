@@ -18,6 +18,7 @@
 - [ ] Confirmar que se generan los paquetes `filters/languages/` y `filters/default-tlds.yml`.
 - [ ] Confirmar que las configuraciones antiguas siguen cargando y que las claves nuevas usan sus valores predeterminados. Probar `config.yml` con YAML inválido tanto en arranque como en `/sourcechat reload`: debe conservarse intacto y no sustituirse por valores predeterminados.
 - [ ] Confirmar que no se requiere Vault ni PlaceholderAPI para arrancar si no están instalados.
+- [ ] Con PlaceholderAPI instalado, probar `/papi reload` y después reiniciar/recargar SourceChat: `%sourcechat_*%` debe seguir resolviendo y no debe quedar una expansión duplicada ni una instancia antigua del plugin.
 - [ ] Confirmar que los módulos desactivados no registran listeners ni ejecutan trabajo innecesario.
 
 ## 3. Pruebas funcionales de filtros
