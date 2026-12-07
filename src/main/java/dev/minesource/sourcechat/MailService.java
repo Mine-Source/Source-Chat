@@ -15,6 +15,15 @@ import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.event.inventory.InventoryMoveItemEvent;
+import org.bukkit.event.inventory.InventoryPickupItemEvent;
+import org.bukkit.event.player.PlayerDropItemEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerItemConsumeEvent;
+import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 
@@ -157,6 +166,81 @@ final class MailService implements TabExecutor, Listener {
         meta.getPersistentDataContainer().set(transactionMarker, PersistentDataType.STRING, transactionId.toString());
         copy.setItemMeta(meta);
         return copy;
+    }
+
+    private String markerValue(ItemStack item) {
+        if (item == null || !item.hasItemMeta()) return null;
+        return item.getItemMeta().getPersistentDataContainer().get(transactionMarker, PersistentDataType.STRING);
+    }
+
+    private boolean hasTransactionMarker(ItemStack item) {
+        return markerValue(item) != null;
+    }
+
+    @EventHandler
+    public void onInventoryClick(InventoryClickEvent event) {
+        if (!(event.getWhoClicked() instanceof Player player)) return;
+        ItemStack hotbar = event.getHotbarButton() >= 0
+                ? player.getInventory().getItem(event.getHotbarButton()) : null;
+        if (hasTransactionMarker(event.getCurrentItem()) || hasTransactionMarker(event.getCursor())
+                || hasTransactionMarker(hotbar)) event.setCancelled(true);
+    }
+
+    @EventHandler
+    public void onInventoryDrag(InventoryDragEvent event) {
+        if (hasTransactionMarker(event.getOldCursor())) event.setCancelled(true);
+    }
+
+    @EventHandler
+    public void onInventoryMove(InventoryMoveItemEvent event) {
+        if (hasTransactionMarker(event.getItem())) event.setCancelled(true);
+    }
+
+    @EventHandler
+    public void onInventoryPickup(InventoryPickupItemEvent event) {
+        if (hasTransactionMarker(event.getItem().getItemStack())) event.setCancelled(true);
+    }
+
+    @EventHandler
+    public void onDrop(PlayerDropItemEvent event) {
+        if (hasTransactionMarker(event.getItemDrop().getItemStack())) event.setCancelled(true);
+    }
+
+    @EventHandler
+    public void onSwapHands(PlayerSwapHandItemsEvent event) {
+        if (hasTransactionMarker(event.getMainHandItem()) || hasTransactionMarker(event.getOffHandItem()))
+            event.setCancelled(true);
+    }
+
+    @EventHandler
+    public void onInteract(PlayerInteractEvent event) {
+        if (hasTransactionMarker(event.getItem())) event.setCancelled(true);
+    }
+
+    @EventHandler
+    public void onConsume(PlayerItemConsumeEvent event) {
+        if (hasTransactionMarker(event.getItem())) event.setCancelled(true);
+    }
+
+    @EventHandler
+    public void onDeath(PlayerDeathEvent event) {
+        var iterator = event.getDrops().iterator();
+        while (iterator.hasNext()) {
+            ItemStack drop = iterator.next();
+            String raw = markerValue(drop);
+            if (raw == null) continue;
+            UUID transactionId;
+            try { transactionId = UUID.fromString(raw); }
+            catch (IllegalArgumentException ex) { continue; }
+            String state = attachmentStates.get(transactionId);
+            if ("marked".equals(state) || "claim-prepared".equals(state) || "claim-added".equals(state)) {
+                iterator.remove();
+            } else {
+                var meta = drop.getItemMeta();
+                meta.getPersistentDataContainer().remove(transactionMarker);
+                drop.setItemMeta(meta);
+            }
+        }
     }
 
     private boolean hasMarker(Player player, UUID transactionId) {
