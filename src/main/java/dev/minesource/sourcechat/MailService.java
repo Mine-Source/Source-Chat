@@ -161,6 +161,45 @@ final class MailService implements TabExecutor {
         }
     }
 
+    boolean sendFromApi(UUID senderId, String senderName, UUID recipientId, String recipientName,
+                        String subject, String body) {
+        if (!org.bukkit.Bukkit.isPrimaryThread()) throw new IllegalStateException("SourceMail API must be called on the server thread");
+        if (!plugin.getConfig().getBoolean("mail.enabled", true) || !storageHealthy) return false;
+        if (senderId == null || recipientId == null || senderId.equals(recipientId)
+                || !validPlayerName(senderName) || !validPlayerName(recipientName)) return false;
+        String safeSubject = bounded(subject, 64);
+        String safeBody = bounded(body, maxBody());
+        if (safeSubject.isBlank() || safeBody.isBlank() || body == null || body.length() > maxBody()) return false;
+        if (messages.stream().filter(m -> m.recipientId().equals(recipientId)).count() >= maxPerPlayer()
+                || messages.size() >= maxMessagesTotal()) return false;
+        Mail mail = new Mail(UUID.randomUUID(), senderId, senderName, recipientId, recipientName,
+                safeSubject, safeBody, System.currentTimeMillis(), false);
+        messages.add(mail);
+        try {
+            save();
+        } catch (IllegalStateException ex) {
+            messages.remove(mail);
+            return false;
+        }
+        org.bukkit.entity.Player online = org.bukkit.Bukkit.getPlayer(recipientId);
+        if (online != null) {
+            tell(online, "mail-new", Placeholder.unparsed("player", senderName));
+            online.playSound(online.getLocation(), "block.note_block.pling", 0.7f, 1.4f);
+        }
+        org.bukkit.Bukkit.getPluginManager().callEvent(new SourceMailReceivedEvent(
+                senderId, senderName, recipientId, recipientName, safeSubject));
+        return true;
+    }
+
+    long unreadCount(UUID recipientId) {
+        return unread(recipientId);
+    }
+
+    List<SourceMailAPI.Message> apiInbox(UUID recipientId) {
+        return inbox(recipientId).stream().map(m -> new SourceMailAPI.Message(m.id(), m.senderId(),
+                m.sender(), m.recipientId(), m.recipient(), m.subject(), m.body(), m.createdAt(), m.read())).toList();
+    }
+
     private List<Mail> inbox(UUID id) {
         return messages.stream().filter(m -> m.recipientId().equals(id))
                 .sorted(Comparator.comparingLong(Mail::createdAt).reversed()).toList();
