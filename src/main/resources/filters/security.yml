@@ -39,7 +39,7 @@ command-groups:
     blocked-commands: [plugins, pl, version, ver]
     hide-tab-commands: [plugins, pl, version, ver]
     message: "<red>Ese comando no está disponible para tu rango."
-    sound: BLOCK_NOTE_BLOCK_BASS
+    sound: minecraft:block.note_block.bass
     title: "<red>Comando bloqueado"
     subtitle: "<gray>Este comando no está disponible para tu rango."
     points: 2
