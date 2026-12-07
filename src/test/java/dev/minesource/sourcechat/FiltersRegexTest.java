@@ -80,6 +80,14 @@ class FiltersRegexTest {
     }
 
     @Test
+    void restoresPersistedPointSnapshotsWithSafeClockAndValueValidation() {
+        assertEquals(8.0, Filters.restorePointSnapshot(10.0, 1_000L, 121_000L, 1.0), 0.0001);
+        assertEquals(10.0, Filters.restorePointSnapshot(10.0, 121_000L, 1_000L, 1.0), 0.0001);
+        assertEquals(0.0, Filters.restorePointSnapshot(Double.NaN, 1_000L, 1_000L, 1.0), 0.0001);
+        assertEquals(0.0, Filters.restorePointSnapshot(-1.0, 1_000L, 1_000L, 1.0), 0.0001);
+    }
+
+    @Test
     void rebuildsPersistedInfractionPointsWithDecayBetweenViolations() {
         assertEquals(8.0, Filters.rebuildPoints(java.util.List.of(1_000L), java.util.List.of(10.0), 121_000L, 1.0), 0.0001);
         assertEquals(10.0, Filters.rebuildPoints(java.util.List.of(1_000L, 61_000L),
