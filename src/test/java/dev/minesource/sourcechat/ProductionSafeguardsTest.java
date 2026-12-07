@@ -11,9 +11,9 @@ class ProductionSafeguardsTest {
     @Test
     void invalidEconomyProviderFailsClosedInsteadOfFallingBackToInternalWallet() {
         assertEquals("auto", Eco.normalizeProvider(null));
-        assertEquals("internal", Eco.normalizeProvider(" INTERNAL "));
+        assertEquals("disabled", Eco.normalizeProvider(" DISABLED "));
         assertEquals("vault", Eco.normalizeProvider("Vault"));
-        assertEquals("invalid", Eco.normalizeProvider("internl"));
+        assertEquals("invalid", Eco.normalizeProvider("internal"));
         assertEquals("invalid", Eco.normalizeProvider(""));
     }
 
