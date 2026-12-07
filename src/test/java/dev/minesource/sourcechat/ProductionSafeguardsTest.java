@@ -47,13 +47,13 @@ class ProductionSafeguardsTest {
 
     @Test
     void inboundDiscordLimiterAllowsFiveMessagesPerSlidingTenSecondWindow() {
-        DiscordGateway.SlidingWindowLimiter limiter = new DiscordGateway.SlidingWindowLimiter(5, 10_000L);
+        DiscordGateway.SlidingWindowLimiter limiter = new DiscordGateway.SlidingWindowLimiter(5, java.util.concurrent.TimeUnit.SECONDS.toNanos(10));
 
         for (int i = 0; i < 5; i++) {
-            assertTrue(limiter.allow(1_000L + i * 100L));
+            assertTrue(limiter.allow(1_000_000_000L + i * 100_000_000L));
         }
-        assertFalse(limiter.allow(1_500L));
-        assertTrue(limiter.allow(11_000L));
-        assertTrue(limiter.allow(11_100L));
+        assertFalse(limiter.allow(1_500_000_000L));
+        assertTrue(limiter.allow(11_000_000_000L));
+        assertTrue(limiter.allow(11_100_000_000L));
     }
 }
