@@ -7,7 +7,7 @@ Una solución modular de Mine Source, diseñada para administradores que quieren
 |---|---|
 | Servidor | Paper **1.21.11** |
 | Java | **21** |
-| Versión documentada | **4.1.1** |
+| Versión documentada | **4.2.0-rc.1** |
 | Idiomas incluidos | Español e inglés |
 | Integraciones opcionales | Vault, PlaceholderAPI, LuckPerms y Discord |
 
@@ -15,7 +15,7 @@ Una solución modular de Mine Source, diseñada para administradores que quieren
 
 ## Descargar
 
-- **[Descargar SourceChat 4.1.1 (.jar)](https://github.com/Mine-Source/Source-Chat/releases/download/build-1172/SourceChat-4.1.1.jar)**
+- **[Consultar compilaciones verificadas en GitHub Actions](https://github.com/Mine-Source/Source-Chat/actions/workflows/build.yml)**
 - [Ver todas las versiones y notas de lanzamiento](https://github.com/Mine-Source/Source-Chat/releases)
 - [Consultar la lista de verificación antes de producción](PREPRODUCTION_CHECKLIST.md)
 
@@ -52,7 +52,7 @@ Los cosméticos y la economía no se gestionan como sistemas propios de SourceCh
 
 1. Descarga el JAR desde [Releases](https://github.com/Mine-Source/Source-Chat/releases).
 2. Comprueba que el servidor utiliza Paper 1.21.11 y Java 21.
-3. Detén el servidor y copia `SourceChat-4.1.1.jar` en la carpeta `plugins/`.
+3. Descarga el artefacto `SourceChat` de una ejecución exitosa del workflow de preproducción y copia el JAR en `plugins/`.
 4. Inicia el servidor y espera a que SourceChat genere `plugins/SourceChat/`.
 5. Revisa los archivos de configuración y cambia los textos, enlaces, reglas, recompensas y datos de demostración.
 6. Concede los permisos administrativos adecuados y prueba las funciones en un servidor de staging.
@@ -103,5 +103,5 @@ Al reportar un fallo, incluye la versión de SourceChat, versión de Paper, vers
 
 ---
 
-**Mine Source · SourceChat 4.1.1**  
+**Mine Source · SourceChat 4.2.0-rc.1 (preproducción)**  
 La documentación describe la versión indicada en esta página. Si tu JAR pertenece a otra versión, utiliza la documentación y notas de esa versión.
