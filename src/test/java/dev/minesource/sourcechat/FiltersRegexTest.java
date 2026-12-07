@@ -50,6 +50,13 @@ class FiltersRegexTest {
     }
 
     @Test
+    void advertisementNormalizationHandlesDotWordsBracketsSpacesAndInvisibleCharacters() {
+        assertEquals("play.example.com", Filters.ads("play punto example punto com"));
+        assertEquals("play.example.com", Filters.ads("play (dot) example . com"));
+        assertEquals("play.example.com", Filters.ads("play\\u200B.example.com"));
+    }
+
+    @Test
     void validatesIpv4AdvertisementEndpointsWithoutFalsePositives() {
         assertTrue(Filters.validIpv4Endpoint("192.168.1.10"));
         assertTrue(Filters.validIpv4Endpoint("255.255.255.255:65535"));
