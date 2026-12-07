@@ -97,6 +97,16 @@ class CommandPolicyTest {
     }
 
     @Test
+    void commandPoliciesSupportExactAndPrefixWildcardPatterns() {
+        assertTrue(Filters.isCommandDenied("blocklist", Set.of("plugin.*", "admin*"), Set.of(), "plugin.reload"));
+        assertTrue(Filters.isCommandDenied("blocklist", Set.of("plugin.*", "admin*"), Set.of(), "adminpanel"));
+        assertFalse(Filters.isCommandDenied("blocklist", Set.of("plugin.*", "admin*"), Set.of(), "plugins"));
+        assertFalse(Filters.isCommandDenied("allowlist", Set.of(), Set.of("help", "source.*"), "sourcechat"));
+        assertTrue(Filters.isCommandDenied("allowlist", Set.of(), Set.of("help", "source.*"), "stop"));
+        assertFalse(Filters.isCommandDenied("allowlist", Set.of(), Set.of("*"), "anything"));
+    }
+
+    @Test
     void hiddenTabCommandsCanBeHiddenWithoutBlockingExecution() {
         assertFalse(Filters.isCommandDenied("blocklist", Set.of(), Set.of(), "plugins"));
         assertTrue(Filters.shouldHideTab(false, false, Set.of("plugins"), "plugins"));
