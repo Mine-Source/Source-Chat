@@ -61,7 +61,20 @@ final class Cfg {
     }
 
     /** Añade valores nuevos sin pisar ajustes existentes y migra los perfiles antiguos al único config.yml. */
+    static YamlConfiguration loadMainConfig(File source) throws IOException, InvalidConfigurationException {
+        YamlConfiguration yaml = new YamlConfiguration();
+        yaml.load(source);
+        return yaml;
+    }
+
     static void migrate(SourceChat plugin) {
+        File mainConfig = new File(plugin.getDataFolder(), "config.yml");
+        try {
+            loadMainConfig(mainConfig);
+        } catch (IOException | InvalidConfigurationException ex) {
+            plugin.getLogger().severe("config.yml está dañado o no se puede leer; se conserva sin sobrescribir y se cancela el arranque: " + ex.getMessage());
+            throw new IllegalStateException("No se pudo cargar config.yml de forma segura.", ex);
+        }
         FileConfiguration config = plugin.getConfig();
         int current = config.getInt("config-version", 0);
         if (current >= VERSION) return;

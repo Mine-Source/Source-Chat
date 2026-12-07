@@ -16,7 +16,7 @@
 - [ ] Instalar el JAR generado por el workflow de GitHub Actions para el commit aprobado.
 - [ ] Arrancar con consola limpia y revisar errores/warnings de configuración.
 - [ ] Confirmar que se generan los paquetes `filters/languages/` y `filters/default-tlds.yml`.
-- [ ] Confirmar que las configuraciones antiguas siguen cargando y que las claves nuevas usan sus valores predeterminados.
+- [ ] Confirmar que las configuraciones antiguas siguen cargando y que las claves nuevas usan sus valores predeterminados. Probar `config.yml` con YAML inválido tanto en arranque como en `/sourcechat reload`: debe conservarse intacto y no sustituirse por valores predeterminados.
 - [ ] Confirmar que no se requiere Vault ni PlaceholderAPI para arrancar si no están instalados.
 - [ ] Confirmar que los módulos desactivados no registran listeners ni ejecutan trabajo innecesario.
 

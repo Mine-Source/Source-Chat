@@ -297,7 +297,13 @@ public final class SourceChat extends JavaPlugin {
         startModules();
     }
 
-    void reloadAll() {
+    boolean reloadAll() {
+        try {
+            Cfg.loadMainConfig(new File(getDataFolder(), "config.yml"));
+        } catch (java.io.IOException | org.bukkit.configuration.InvalidConfigurationException ex) {
+            getLogger().severe("No se recargó config.yml: el archivo está dañado o no se puede leer y se conserva sin sobrescribir: " + ex.getMessage());
+            return false;
+        }
         reloadConfig();
         settings.reload();
         lang.load();
@@ -312,6 +318,7 @@ public final class SourceChat extends JavaPlugin {
         if (chatBots != null) chatBots.load();
         if (doctor != null) doctor.logSummary();
         startModules();
+        return true;
     }
 
     Logs logs() { return logs; }
