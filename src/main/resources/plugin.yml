@@ -29,7 +29,7 @@ commands:
     description: Cambia de canal de chat
     aliases: [ch]
   chatmute:
-    description: Silencia a un jugador en el chat de SourceChat (no es una sanción global)
+    description: Silencia las comunicaciones de SourceChat (no es una sanción global)
   chatunmute:
     description: Quita el silencio local de SourceChat
   channelmute:
