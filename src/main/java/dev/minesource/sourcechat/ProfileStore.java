@@ -88,11 +88,50 @@ final class ProfileStore {
 
     // ------------------------------------------------------------ persistencia
 
+    /**
+     * Conserva los saldos de la antigua cartera local para una migración manual controlada.
+     * Nunca los acredita automáticamente en Vault: eso podría duplicar dinero en la economía externa.
+     */
+    private void backupLegacyCoins(ConfigurationSection root) {
+        Path backup = file.resolveSibling("legacy-internal-coins.yml");
+        if (Files.exists(backup)) return;
+        YamlConfiguration legacy = new YamlConfiguration();
+        boolean found = false;
+        for (String key : root.getKeys(false)) {
+            ConfigurationSection player = root.getConfigurationSection(key);
+            if (player == null) continue;
+            long amount = Math.max(0L, player.getLong("coins", 0L));
+            if (amount <= 0L) continue;
+            found = true;
+            legacy.set("balances." + key + ".name",
+                    java.util.Objects.requireNonNullElse(player.getString("name"), key));
+            legacy.set("balances." + key + ".amount", amount);
+        }
+        if (!found) return;
+        Path temp = backup.resolveSibling(backup.getFileName() + ".tmp");
+        try {
+            Files.writeString(temp, legacy.saveToString(), StandardCharsets.UTF_8);
+            try {
+                Files.move(temp, backup, StandardCopyOption.ATOMIC_MOVE);
+            } catch (java.nio.file.AtomicMoveNotSupportedException ignored) {
+                Files.move(temp, backup);
+            }
+            plugin.getLogger().warning("Se guardaron saldos de la antigua cartera local en legacy-internal-coins.yml. No se importaron en Vault para evitar duplicados; revisa el archivo si necesitas migrarlos manualmente.");
+        } catch (IOException ex) {
+            try {
+                Files.deleteIfExists(temp);
+            } catch (IOException ignored) {
+            }
+            plugin.getLogger().severe("No se pudieron respaldar los antiguos saldos locales; data.yml se conserva y no se debe sobrescribir hasta resolverlo: " + ex.getMessage());
+        }
+    }
+
     void load() {
         if (!Files.exists(file)) return;
         YamlConfiguration y = YamlConfiguration.loadConfiguration(file.toFile());
         ConfigurationSection root = y.getConfigurationSection("players");
         if (root == null) return;
+        backupLegacyCoins(root);
         for (String key : root.getKeys(false)) {
             try {
                 UUID id = UUID.fromString(key);
