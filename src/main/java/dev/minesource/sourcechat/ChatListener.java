@@ -161,6 +161,7 @@ final class ChatListener implements Listener {
             if (!picked.canUse(p)) picked = s.channel(null);
         }
         final Channel ch = picked;
+        final boolean restricted = ch.radius() >= 0 || ch.worldOnly() || !ch.permission().isEmpty() || s.worldChatFor(ch.id());
 
         // 2c) Silencio por canal y enfriamiento propio del canal.
         long chMute = me.channelMutedUntil(ch.id());
@@ -367,7 +368,6 @@ final class ChatListener implements Listener {
         final Set<UUID> viewerIds = new java.util.HashSet<>();
         for (Audience a : e.viewers()) if (a instanceof Player vp) viewerIds.add(vp.getUniqueId());
         // La visibilidad se conserva en el historial para exigir permiso específico al consultarlo/borrarlo.
-        final boolean restricted = ch.radius() >= 0 || ch.worldOnly() || !ch.permission().isEmpty() || s.worldChatFor(ch.id());
         plugin.chatLog().add(new ChatLog.Entry(messageId, System.currentTimeMillis(), p.getUniqueId(), p.getName(), ch.id(),
                 text, line, viewerIds, signature, restricted));
 
