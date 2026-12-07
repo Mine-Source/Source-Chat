@@ -220,4 +220,24 @@ class FiltersRegexTest {
         assertNull(Filters.Rx.compile("(a|aa)+$", true, warning::set));
         assertNotNull(warning.get());
     }
+
+    @Test
+    void regexGuardEnforcesSliceBoundsAndSharedBudgetForToString() {
+        int[] budget = {4};
+        Filters.Guard guard = new Filters.Guard("abcdef", budget);
+        CharSequence slice = guard.subSequence(1, 4);
+        assertEquals("bcd", slice.toString());
+        assertThrows(IndexOutOfBoundsException.class, () -> slice.charAt(3));
+        assertThrows(IndexOutOfBoundsException.class, () -> slice.charAt(-1));
+        assertThrows(IndexOutOfBoundsException.class, () -> slice.subSequence(0, 4));
+        assertThrows(IllegalStateException.class, () -> guard.charAt(0));
+    }
+
+    @Test
+    void regexGuardRejectsInvalidSubsequenceRanges() {
+        Filters.Guard guard = new Filters.Guard("abc", new int[]{10});
+        assertThrows(IndexOutOfBoundsException.class, () -> guard.subSequence(-1, 1));
+        assertThrows(IndexOutOfBoundsException.class, () -> guard.subSequence(2, 1));
+        assertThrows(IndexOutOfBoundsException.class, () -> guard.subSequence(0, 4));
+    }
 }
