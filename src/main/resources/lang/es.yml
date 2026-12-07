@@ -532,3 +532,4 @@ mail-attachment-inventory-full: "<red>Necesitas un espacio libre en tu inventari
 mail-attachment-claimed: "<green>Adjunto entregado a tu inventario."
 mail-attachment-must-claim: "<yellow>Recoge el adjunto antes de eliminar este correo."
 mail-unread-on-join: "<aqua>Tienes <white><count></white> correo(s) sin leer. Usa <white>/mail inbox</white>."
+mail-attachment-storage-full: "<red>El buzón alcanzó el límite total de almacenamiento de adjuntos."
