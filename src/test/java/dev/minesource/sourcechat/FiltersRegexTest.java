@@ -240,4 +240,12 @@ class FiltersRegexTest {
         assertThrows(IndexOutOfBoundsException.class, () -> guard.subSequence(2, 1));
         assertThrows(IndexOutOfBoundsException.class, () -> guard.subSequence(0, 4));
     }
+
+    @Test
+    void clockRollbackNeverInflatesInfractionPoints() {
+        assertEquals(10.0, Filters.decayedPoints(10.0, 2_000L, 1_000L, 1.0), 0.0001);
+        assertEquals(8.0, Filters.decayedPoints(10.0, 1_000L, 121_000L, 1.0), 0.0001);
+        assertEquals(0.0, Filters.decayedPoints(Double.NaN, 1_000L, 121_000L, 1.0), 0.0001);
+        assertEquals(10.0, Filters.decayedPoints(10.0, 1_000L, 121_000L, Double.NaN), 0.0001);
+    }
 }
