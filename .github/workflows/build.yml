@@ -29,6 +29,70 @@ jobs:
       - name: Build, tests and verification
         run: mvn -B --no-transfer-progress verify
 
+      - name: Smoke-test on real Paper 1.21.11
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          PAPER_VERSION="1.21.11"
+          BUILD="$(curl -fsSL "https://api.papermc.io/v2/projects/paper/versions/${PAPER_VERSION}/builds" | jq -r '.builds | map(select(.channel == "default")) | last | .build')"
+          test -n "${BUILD}" && test "${BUILD}" != "null"
+          curl -fL --retry 3 --retry-delay 2 \
+            "https://api.papermc.io/v2/projects/paper/versions/${PAPER_VERSION}/builds/${BUILD}/downloads/paper-${PAPER_VERSION}-${BUILD}.jar" \
+            -o paper.jar
+
+          mkdir -p smoke/plugins
+          cp target/SourceChat-*.jar smoke/plugins/
+          printf 'eula=true\n' > smoke/eula.txt
+          cat > smoke/server.properties <<'EOF'
+          online-mode=false
+          server-port=25565
+          max-players=5
+          view-distance=4
+          simulation-distance=4
+          spawn-protection=0
+          enable-rcon=false
+          EOF
+
+          cd smoke
+          mkfifo console.pipe
+          exec 3<>console.pipe
+          java -Xms512M -Xmx1G -jar ../paper.jar --nogui <&3 >server.log 2>&1 &
+          SERVER_PID=$!
+          cleanup() {
+            printf 'stop\n' >&3 || true
+            wait "${SERVER_PID}" || true
+          }
+          trap cleanup EXIT
+
+          READY=false
+          for _ in $(seq 1 180); do
+            if grep -q 'Done (' server.log; then READY=true; break; fi
+            if ! kill -0 "${SERVER_PID}" 2>/dev/null; then
+              cat server.log
+              exit 1
+            fi
+            sleep 2
+          done
+          if [ "${READY}" != true ]; then
+            cat server.log
+            echo "Paper 1.21.11 did not finish startup within 6 minutes."
+            exit 1
+          fi
+          grep -q 'Enabling SourceChat v4.0.0' server.log
+          printf 'sourcechat info\n' >&3
+          sleep 2
+          printf 'sourcechat reload\n' >&3
+          sleep 3
+          printf 'stop\n' >&3
+          wait "${SERVER_PID}"
+          trap - EXIT
+          if grep -E 'Error occurred while enabling SourceChat|Could not load .?SourceChat|NoClassDefFoundError' server.log; then
+            cat server.log
+            exit 1
+          fi
+          grep -q 'Done (' server.log
+          echo "SourceChat 4.0.0 enabled, info command and reload completed on Paper ${PAPER_VERSION} build ${BUILD}."
+
       - name: Upload JAR
         uses: actions/upload-artifact@v6
         with:
