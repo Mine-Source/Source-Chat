@@ -134,4 +134,11 @@ class ProductionSafeguardsTest {
         assertEquals("[contenido omitido: canal restringido]", ChatLog.auditText(true, "private text"));
     }
 
+    @Test
+    void inMemoryChatHistorySizeIsBoundedForMisconfiguredValues() {
+        assertEquals(30, ChatLog.boundedLogSize(-100));
+        assertEquals(300, ChatLog.boundedLogSize(300));
+        assertEquals(5000, ChatLog.boundedLogSize(Integer.MAX_VALUE));
+    }
+
 }
