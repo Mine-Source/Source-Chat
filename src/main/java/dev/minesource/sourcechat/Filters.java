@@ -148,6 +148,8 @@ final class Filters {
     private final Deque<Inf> recent = new ConcurrentLinkedDeque<>();
     private final Set<String> warned = ConcurrentHashMap.newKeySet();
     private final Map<UUID, String> lastAnvilSpy = new ConcurrentHashMap<>();
+    private record AnvilCache(String text, String world, long checkedAt, Verdict verdict) {}
+    private final Map<UUID, AnvilCache> anvilChecks = new ConcurrentHashMap<>();
     private final Object historyWriteLock = new Object();
     private final Object filterLogWriteLock = new Object();
     private final AtomicBoolean historyDirty = new AtomicBoolean();
@@ -178,6 +180,7 @@ final class Filters {
         points.clear();
         rates.clear();
         lastAnvilSpy.clear();
+        anvilChecks.clear();
     }
 
     private void cleanup() {
@@ -1074,8 +1077,24 @@ final class Filters {
         return null;
     }
 
+    Verdict checkAnvilContent(Player player, String text) {
+        requireMainThread("Anvil content filtering");
+        UUID id = player.getUniqueId();
+        String world = player.getWorld().getName();
+        long now = System.nanoTime();
+        AnvilCache cached = anvilChecks.get(id);
+        if (cached != null && cached.text().equals(text) && cached.world().equals(world)
+                && now - cached.checkedAt() <= 500_000_000L) {
+            return cached.verdict();
+        }
+        Verdict verdict = checkContent(player, text);
+        anvilChecks.put(id, new AnvilCache(text, world, now, verdict));
+        return verdict;
+    }
+
     void clearContentSpyCache(UUID playerId) {
         lastAnvilSpy.remove(playerId);
+        anvilChecks.remove(playerId);
     }
 
     boolean contentSpyEnabled() {
