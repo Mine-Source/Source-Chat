@@ -21,6 +21,16 @@ class ProductionSafeguardsTest {
     }
 
     @Test
+    void profileSnapshotsUseDistinctTemporaryFilesPerRevision() {
+        java.nio.file.Path file = java.nio.file.Path.of("plugins", "SourceChat", "data.yml");
+        java.nio.file.Path first = ProfileStore.temporaryPath(file, 7L);
+        java.nio.file.Path second = ProfileStore.temporaryPath(file, 8L);
+        assertNotEquals(first, second);
+        assertEquals(file.getParent(), first.getParent());
+        assertTrue(first.getFileName().toString().startsWith("data.yml.tmp."));
+    }
+
+    @Test
     void profileWriteFailuresAreRetriedOnlyForTheCurrentSnapshot() {
         assertTrue(ProfileStore.shouldRetryWrite(7L, 7L));
         assertFalse(ProfileStore.shouldRetryWrite(7L, 8L));
