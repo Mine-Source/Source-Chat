@@ -82,7 +82,6 @@ final class Filters {
     private static final class PState {
         double points;
         long last;
-        int level;
     }
 
     private record Sent(long time, String norm) {
@@ -1447,7 +1446,6 @@ final class Filters {
                 state.last = now;
                 int level = thresholdLevel(state.points, thresholds);
                 if (level > previousLevel) actions.set(thresholds.get(level - 1).actions());
-                state.level = level;
             }
             return state;
         });
@@ -1549,9 +1547,6 @@ final class Filters {
                     PState state = new PState();
                     state.points = restored;
                     state.last = now;
-                    for (int i = 0; i < thresholds.size(); i++) {
-                        if (restored >= thresholds.get(i).points()) state.level = i + 1;
-                    }
                     points.put(id, state);
                 } catch (RuntimeException ignored) {
                     // snapshot corrupto: se usa la reconstrucción del historial
@@ -1573,9 +1568,6 @@ final class Filters {
             PState state = new PState();
             state.points = total;
             state.last = now;
-            for (int i = 0; i < thresholds.size(); i++) {
-                if (total >= thresholds.get(i).points()) state.level = i + 1;
-            }
             points.put(entry.getKey(), state);
         }
     }
