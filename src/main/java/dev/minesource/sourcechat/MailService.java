@@ -316,6 +316,7 @@ final class MailService implements TabExecutor, Listener {
         if (!storageHealthy || attachmentStates.isEmpty()) return;
         boolean changed = false;
         java.util.Set<UUID> terminalToClear = new java.util.HashSet<>();
+        List<Mail> committedNotifications = new ArrayList<>();
         for (var entry : new HashMap<>(attachmentStates).entrySet()) {
             UUID transactionId = entry.getKey();
             Mail mail = messages.stream().filter(m -> m.id().equals(transactionId)).findFirst().orElse(null);
@@ -351,13 +352,7 @@ final class MailService implements TabExecutor, Listener {
                 case "committed" -> {
                     attachmentStates.put(transactionId, "committed");
                     changed = true;
-                    if (state.equals("marked")) {
-                        org.bukkit.Bukkit.getPluginManager().callEvent(new SourceMailReceivedEvent(
-                                mail.senderId(), mail.sender(), mail.recipientId(), mail.recipient(),
-                                mail.subject(), true));
-                        Player recipient = org.bukkit.Bukkit.getPlayer(mail.recipientId());
-                        if (enabled() && recipient != null) tell(recipient, "mail-new", Placeholder.unparsed("player", mail.sender()));
-                    }
+                    if (state.equals("marked")) committedNotifications.add(mail);
                 }
                 case "claimed" -> {
                     attachments.remove(transactionId);
@@ -382,6 +377,14 @@ final class MailService implements TabExecutor, Listener {
                 plugin.getLogger().severe("SourceMail no pudo guardar la recuperación de adjuntos; los marcadores se conservan para reintentar.");
                 return;
             }
+        }
+        // Los eventos públicos se emiten solo después de que mail.yml confirmó la transacción.
+        for (Mail mail : committedNotifications) {
+            org.bukkit.Bukkit.getPluginManager().callEvent(new SourceMailReceivedEvent(
+                    mail.senderId(), mail.sender(), mail.recipientId(), mail.recipient(),
+                    mail.subject(), true));
+            Player recipient = org.bukkit.Bukkit.getPlayer(mail.recipientId());
+            if (enabled() && recipient != null) tell(recipient, "mail-new", Placeholder.unparsed("player", mail.sender()));
         }
         if (!terminalToClear.isEmpty()) {
             for (UUID transactionId : terminalToClear) removeMarker(player, transactionId);
