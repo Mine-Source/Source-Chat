@@ -247,7 +247,7 @@ final class Settings {
         }
     }
 
-    private static final List<String> DEFAULT_CHANNELS = List.of("trade", "help", "admin");
+    private static final List<String> DEFAULT_CHANNELS = List.of("trade", "help");
     private static final List<String> DEFAULT_FORMATS = List.of("vip", "nether");
 
     /** Crea la carpeta con los ejemplos solo si no existe (nunca pisa archivos del administrador). */
