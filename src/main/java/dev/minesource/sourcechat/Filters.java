@@ -1502,13 +1502,14 @@ final class Filters {
     private void saveHistory() {
         synchronized (historyWriteLock) {
         YamlConfiguration y = new YamlConfiguration();
+        long snapshotTime = System.currentTimeMillis();
         for (Map.Entry<UUID, PState> entry : points.entrySet()) {
             PState state = entry.getValue();
             synchronized (state) {
-                double value = current(state, System.currentTimeMillis());
+                double value = current(state, snapshotTime);
                 if (value > 0.01) {
                     y.set("points." + entry.getKey() + ".value", value);
-                    y.set("points." + entry.getKey() + ".time", System.currentTimeMillis());
+                    y.set("points." + entry.getKey() + ".time", snapshotTime);
                 }
             }
         }
