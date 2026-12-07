@@ -5,7 +5,7 @@
 # ║  Formato de texto: MiniMessage · PlaceholderAPI opcional.         ║
 # ╚═══════════════════════════════════════════════════════════════════╝
 
-config-version: 13        # no lo cambies: lo usa la migración automática
+config-version: 14        # no lo cambies: lo usa la migración automática
 
 prefix: "<gradient:#8B5CF6:#22D3EE><bold>Source Chat</bold></gradient> <dark_gray>›</dark_gray> "
 
