@@ -69,6 +69,12 @@ class ProductionSafeguardsTest {
         assertTrue(Logs.isExcludedCommand(configured, "/minecraft:mail attach Steve Subject | private content"));
         assertTrue(Logs.isExcludedCommand(configured, "/correo send Steve Asunto | contenido privado"));
         assertTrue(Logs.isExcludedCommand(configured, "/login secret"));
+        assertTrue(Logs.isExcludedCommand(configured, "/authme:login secret"));
+        assertTrue(Logs.isExcludedCommand(configured, "/authme changepassword old new"));
+        assertTrue(Logs.isExcludedCommand(configured, "/premium token"));
+        assertTrue(Logs.isExcludedCommand(configured, "/totp 123456"));
+        assertTrue(Logs.isExcludedCommand(configured, "/email set private@example.com"));
+        assertTrue(Logs.isExcludedCommand(configured, "/resetpassword recovery-token"));
         assertFalse(Logs.isExcludedCommand(configured, "/home"));
         assertFalse(Logs.isExcludedCommand(configured, "/message Steve public command"));
     }
