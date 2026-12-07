@@ -1,32 +1,38 @@
-# Documentación de SourceChat
+# Centro de documentación de SourceChat
 
-Bienvenido a la documentación para propietarios y administradores de servidores. Está escrita para configurar SourceChat sin programar, con ejemplos que puedes adaptar y advertencias para evitar errores en producción.
+**Guías de usuario y administración para SourceChat 4.1.1 · Paper 1.21.11 · Java 21**
 
-> **Versión documentada:** SourceChat 4.1.1 · Paper 1.21.11 · Java 21.  
-> Si utilizas otra versión, revisa las notas de esa versión antes de copiar configuraciones.
+Esta documentación está dirigida a propietarios y administradores de servidores. No necesitas programar: cada guía indica dónde se configura una función, qué significa cada ajuste importante, muestra ejemplos y advierte qué debes comprobar antes de producción.
 
-## Empieza aquí
+## Ruta recomendada
 
-1. [Instalación y puesta en producción](INSTALACION-PRODUCCION.md) — requisitos, instalación, primer arranque y lista de tareas antes de abrir el servidor.
-2. [Configuración general](CONFIGURACION.md) — idioma, chat, canales, economía, nombres, placeholders y ajustes principales.
-3. [Módulos](MODULOS.md) — anuncios, bienvenida, filtros, minijuegos, correo, Discord, tokens, menciones y respuestas automáticas.
-4. [Menús y permisos](MENUS-Y-PERMISOS.md) — personalizar interfaces, botones, acciones, rangos y seguridad.
-5. [Operación y solución de problemas](OPERACION-Y-SOPORTE.md) — comandos, copias de seguridad, actualizaciones, diagnóstico y recuperación.
+| Paso | Guía | Cuándo usarla |
+|---|---|---|
+| 1 | [Instalación y preparación para producción](INSTALACION-PRODUCCION.md) | Antes de instalar o actualizar el plugin. |
+| 2 | [Configuración general](CONFIGURACION.md) | Para adaptar el chat, idioma, canales y comportamiento general. |
+| 3 | [Módulos](MODULOS.md) | Para activar y configurar cada sistema de SourceChat. |
+| 4 | [Menús y permisos](MENUS-Y-PERMISOS.md) | Para diseñar interfaces y decidir qué puede hacer cada rango. |
+| 5 | [Operación y soporte](OPERACION-Y-SOPORTE.md) | Para administrar, mantener, diagnosticar y recuperar el plugin. |
+| 6 | [Checklist de preproducción](../PREPRODUCTION_CHECKLIST.md) | Antes de abrir el servidor a jugadores reales. |
 
-## Documentación de referencia
+## Referencias del proyecto
 
-- [README completo](../README.md): referencia extensa de funciones, comandos, permisos, ejemplos y límites conocidos.
-- [Lista de verificación de preproducción](../PREPRODUCTION_CHECKLIST.md): pruebas técnicas que deben ejecutarse en un servidor de staging antes de certificar una instalación real.
-- [Changelog](../CHANGELOG.md): cambios por versión.
+- [README principal](../README.md): resumen del producto, descarga, instalación rápida y acceso a las guías. Es la portada, no una segunda guía extensa.
+- [Configuración predeterminada del plugin](../src/main/resources/config.yml): referencia exacta de las opciones generales que distribuye esta versión.
+- [Recursos de menús](../src/main/resources/menus/): archivos predeterminados de cada interfaz.
+- [CHANGELOG](../CHANGELOG.md): cambios por versión.
+- [Releases](https://github.com/Mine-Source/Source-Chat/releases): JAR y notas de publicación.
 
-## Una regla importante
+## Cómo utilizar los ejemplos
 
-Los ejemplos usan nombres, direcciones y textos ficticios. Sustituye IP, enlaces, reglas, nombres de mundos, recompensas, credenciales y mensajes por los datos reales de tu comunidad. No publiques tokens de Discord, claves ni datos privados.
+- Los fragmentos YAML son ejemplos parciales: colócalos dentro de la sección indicada y conserva la sangría.
+- Los nombres, dominios, mensajes, recompensas y credenciales de ejemplo deben sustituirse por los de tu servidor.
+- No copies tokens, contraseñas ni secretos en repositorios públicos.
+- Haz una copia de seguridad antes de editar archivos.
+- Después de cambiar configuración, utiliza `/sourcechat reload` cuando la guía indique que ese archivo admite recarga. Para actualizar el JAR, detén y reinicia el servidor.
 
-## Cómo leer esta documentación
+## Alcance y honestidad de las pruebas
 
-- **Configuración**: opción que se cambia en un archivo YAML.
-- **Comando**: acción que se ejecuta en el juego o consola.
-- **Permiso**: autorización que se asigna con LuckPerms u otro gestor.
-- **Módulo**: subsistema que puede activarse o desactivarse.
-- Los ejemplos son fragmentos: conserva la sangría y colócalos dentro de la sección indicada; no reemplaces todo el archivo por un fragmento pequeño.
+La documentación explica cómo configurar el plugin, pero no certifica por sí sola una instalación concreta. La CI y las pruebas automatizadas no sustituyen las pruebas de integración con tus plugins, las comprobaciones con permisos reales ni las pruebas con jugadores simultáneos. Completa siempre el checklist de staging antes de producción.
+
+Si encuentras una instrucción que no coincide con los archivos de la versión instalada, informa la versión exacta de SourceChat y abre un [Issue](https://github.com/Mine-Source/Source-Chat/issues) con el archivo y la sección afectados.
