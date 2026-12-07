@@ -92,7 +92,7 @@ Un **plugin** es un programa que se añade a tu servidor de Minecraft para darle
 - Permisos para subir archivos a tu servidor (por FTP, el panel de tu hosting, etc.).
 
 **Pasos**
-1. Consigue el archivo `SourceChat-4.1.0.jar` (si compilas desde GitHub, lo encuentras en la sección *Releases* del repositorio).
+1. Consigue el archivo `SourceChat-4.1.1.jar` (si compilas desde GitHub, lo encuentras en la sección *Releases* del repositorio).
 2. Copia ese `.jar` dentro de la carpeta `plugins/` de tu servidor.
 3. **Reinicia** el servidor (no uses `/reload`).
 4. En la consola debe aparecer que Source Chat se activó. Se crea la carpeta `plugins/SourceChat/` con todos los archivos de configuración.
@@ -107,7 +107,7 @@ Un **plugin** es un programa que se añade a tu servidor de Minecraft para darle
 
 **Compilar tú mismo (opcional, para quien use GitHub)**
 - Sube la carpeta del proyecto a un repositorio de GitHub. El archivo `.github/workflows/build.yml` ("Build & Release") compila solo cada vez que subes cambios y publica el `.jar` en *Releases*.
-- Para una versión con nombre fijo: crea una etiqueta (por ejemplo `v4.1.0`).
+- Para una versión con nombre fijo: crea una etiqueta (por ejemplo `v4.1.1`).
 - En GitHub: *Settings → Actions → General → Workflow permissions → Read and write permissions*.
 
 ---
