@@ -488,7 +488,7 @@ final class MailService implements TabExecutor, Listener {
         }
         String safeSubject = bounded(subject, 64);
         String safeBody = bounded(body, maxBody());
-        if (safeSubject.isBlank() || safeBody.isBlank() || body.length() > maxBody()) {
+        if (safeSubject.isBlank() || subject == null || subject.length() > 64 || safeBody.isBlank() || body == null || body.length() > maxBody()) {
             tell(sender, "mail-invalid-content", Placeholder.unparsed("max", String.valueOf(maxBody())));
             return true;
         }
