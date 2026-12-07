@@ -68,7 +68,10 @@ final class Extras implements Listener, CommandExecutor, TabCompleter {
         antibotDist = Math.max(0.1, c.getDouble("antibot.min-distance", 1.0));
         antibotCommands = c.getBoolean("antibot.block-commands", true);
         antibotAllowed = lower(c.getStringList("antibot.allowed-commands"));
-        if (!antibot) unverified.clear();
+        if (!antibot) {
+            unverified.clear();
+            verified.clear();
+        }
 
         newbie = c.getBoolean("newbie.enabled", false);
         newbieMinutes = Math.max(1, c.getInt("newbie.minutes", 10));

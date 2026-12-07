@@ -1,0 +1,28 @@
+# Changelog
+
+## 4.1.1 — 2026-12-07
+
+### Security
+- Revalidate menu permissions on every click and require explicit per-item permissions plus global opt-in for console actions.
+- Expand fail-closed redaction of authentication, recovery, MFA and private-message commands from command logs.
+- Restrict Discord webhook URLs to known official hosts and valid webhook endpoint paths.
+- Bound nickname regex execution and use a safe fallback for invalid configured patterns.
+
+### Reliability
+- Preserve SourceMail cooldowns across reloads and make attachment recovery safe across storage/playerdata failure windows.
+- Persist terminal mail transaction states before clearing inventory markers; emit recovery events only after mail storage succeeds.
+- Unregister SourceChat's internal PlaceholderAPI expansion when SourceChat disables while keeping it persistent across /papi reload.
+- Refresh Vault provider references safely when the registered service changes.
+- Preserve anti-bot verification and newbie tracking across configuration reloads.
+- Tie token snapshot cleanup to the tokens module lifecycle and isolate token module failures from normal chat.
+- Use UUID-derived Namesync teams, clean player metadata on quit, and remove stale name-tag state when options are disabled.
+
+### Performance
+- Bound and batch filter-log writes instead of scheduling one file write per infraction.
+- Keep profile snapshot disk writes outside the main-thread lock; synchronize only the final atomic replacement.
+- Avoid unnecessary token snapshot cleanup work while the tokens module is disabled.
+
+### Validation
+- 102 automated tests passed with zero failures, errors or skips on the 4.1.1 pre-release candidate.
+- Paper 1.21.11 build 132 startup, /sourcechat info, and /sourcechat reload smoke test passed.
+- Real-player staging, third-party integration and crash-injection checks remain required by PREPRODUCTION_CHECKLIST.md.
