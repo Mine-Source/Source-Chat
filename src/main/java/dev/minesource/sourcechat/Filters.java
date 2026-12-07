@@ -1147,7 +1147,18 @@ final class Filters {
     static boolean isCommandDenied(String mode, Set<String> blocked, Set<String> allowed, String root) {
         if (root == null || root.isBlank()) return false;
         String name = root.toLowerCase(Locale.ROOT);
-        return "allowlist".equals(mode) ? !allowed.contains(name) : blocked.contains(name);
+        return "allowlist".equals(mode) ? !commandSetContains(allowed, name) : commandSetContains(blocked, name);
+    }
+
+    private static boolean commandSetContains(Set<String> patterns, String command) {
+        if (patterns == null || patterns.isEmpty()) return false;
+        for (String pattern : patterns) {
+            if (pattern.equals("*")) return true;
+            if (pattern.equals(command)) return true;
+            if (pattern.endsWith("*") && pattern.length() > 1
+                    && command.startsWith(pattern.substring(0, pattern.length() - 1))) return true;
+        }
+        return false;
     }
 
     static boolean shouldHideTab(boolean hideBlocked, boolean blocked, Set<String> hidden, String root) {
