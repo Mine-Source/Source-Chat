@@ -33,12 +33,12 @@ public final class SourceMailAPI {
         return service.claimAttachmentFromApi(recipient, mailId);
     }
 
-    /** Number of unread messages for the recipient. */
+    /** Number of unread messages for the recipient. Must be called on the server thread. */
     public long unreadCount(UUID recipientId) {
         return service.unreadCount(recipientId);
     }
 
-    /** Immutable newest-first inbox snapshot. */
+    /** Immutable newest-first inbox snapshot. Must be called on the server thread. */
     public List<Message> inbox(UUID recipientId) {
         return service.apiInbox(recipientId);
     }

@@ -560,10 +560,17 @@ final class MailService implements TabExecutor, Listener {
     }
 
     long unreadCount(UUID recipientId) {
-        return unread(recipientId);
+        if (!org.bukkit.Bukkit.isPrimaryThread()) {
+            throw new IllegalStateException("SourceMail API reads must run on the server thread");
+        }
+        return recipientId == null ? 0L : unread(recipientId);
     }
 
     List<SourceMailAPI.Message> apiInbox(UUID recipientId) {
+        if (!org.bukkit.Bukkit.isPrimaryThread()) {
+            throw new IllegalStateException("SourceMail API reads must run on the server thread");
+        }
+        if (recipientId == null) return List.of();
         return inbox(recipientId).stream().map(m -> new SourceMailAPI.Message(m.id(), m.senderId(),
                 m.sender(), m.recipientId(), m.recipient(), m.subject(), m.body(), m.createdAt(), m.read(), attachments.containsKey(m.id()))).toList();
     }

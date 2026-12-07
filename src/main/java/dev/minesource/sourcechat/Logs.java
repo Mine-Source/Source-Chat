@@ -53,7 +53,7 @@ final class Logs implements Listener {
     private final File dir;
     private final BlockingQueue<Line> queue = new ArrayBlockingQueue<>(5000);
     private final AtomicLong dropped = new AtomicLong();
-    private volatile Thread writer;
+    private Thread writer;
     private BukkitTask cleaner;
     private volatile boolean running;
 
@@ -93,10 +93,9 @@ final class Logs implements Listener {
         if (!dir.exists() && !dir.mkdirs()) plugin.getLogger().warning("No se pudo crear la carpeta logs/");
         if (!running) {
             running = true;
-            Thread next = new Thread(() -> loop(Thread.currentThread()), "SourceChat-logs");
-            next.setDaemon(true);
-            writer = next;
-            next.start();
+            writer = new Thread(this::loop, "SourceChat-logs");
+            writer.setDaemon(true);
+            writer.start();
         }
         if (cleaner != null) cleaner.cancel();
         // Limpieza al arrancar y cada 6 horas (asíncrona).
@@ -110,17 +109,14 @@ final class Logs implements Listener {
         Thread w = writer;
         writer = null;
         if (w != null) {
-            // Wake the writer so it can finish draining on its own thread; never perform disk I/O here.
             w.interrupt();
             try {
                 w.join(2000);
             } catch (InterruptedException ex) {
                 Thread.currentThread().interrupt();
             }
-            if (w.isAlive()) {
-                plugin.getLogger().warning("Logs: el escritor sigue vaciando la cola en segundo plano; el hilo principal no esperará más.");
-            }
         }
+        drain();
     }
 
     // ------------------------------------------------------------ API
@@ -180,19 +176,20 @@ final class Logs implements Listener {
         if (!queue.offer(l)) dropped.incrementAndGet();
     }
 
-    static boolean shouldContinueWriter(boolean enabled, boolean ownsWriter, boolean queueHasEntries) {
-        return (enabled && ownsWriter) || queueHasEntries;
-    }
-
-    private void loop(Thread owner) {
-        while (shouldContinueWriter(running, writer == owner, !queue.isEmpty())) {
+    private void loop() {
+        while (running) {
             try {
-                Line line = queue.poll(250, java.util.concurrent.TimeUnit.MILLISECONDS);
-                if (line != null) write(line);
-            } catch (InterruptedException ignored) {
-                // stop()/reload() interrupts only to wake the poll; queued records still drain here.
+                Line l = queue.take();
+                write(l);
+            } catch (InterruptedException ex) {
+                return;
             }
         }
+    }
+
+    private void drain() {
+        Line l;
+        while ((l = queue.poll()) != null) write(l);
         long d = dropped.getAndSet(0);
         if (d > 0) plugin.getLogger().warning("Logs: se descartaron " + d + " líneas por exceso de actividad.");
     }

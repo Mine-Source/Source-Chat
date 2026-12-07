@@ -126,14 +126,6 @@ class ProductionSafeguardsTest {
     }
 
     @Test
-    void logWriterDrainsPendingEntriesAfterStopButOldWriterDoesNotStayAliveAfterReload() {
-        assertTrue(Logs.shouldContinueWriter(true, true, false));
-        assertTrue(Logs.shouldContinueWriter(false, false, true));
-        assertFalse(Logs.shouldContinueWriter(false, false, false));
-        assertFalse(Logs.shouldContinueWriter(true, false, false));
-    }
-
-    @Test
     void restrictedChannelMessagesAreNotPersistedToChatLogsWithoutExplicitOptIn() {
         assertTrue(Logs.shouldLogChat(true, false, false));
         assertFalse(Logs.shouldLogChat(true, false, true));
