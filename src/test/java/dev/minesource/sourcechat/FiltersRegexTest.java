@@ -90,6 +90,23 @@ class FiltersRegexTest {
     }
 
     @Test
+    void multilingualWordBoundariesAvoidBlockingBenignWordsContainingProfanityFragments() {
+        assertFalse(matchesOffenseWord("puta", "disputa"));
+        assertFalse(matchesOffenseWord("asshole", "assistant"));
+        assertFalse(matchesOffenseWord("arsch", "Arschitekt"));
+        assertFalse(matchesOffenseWord("con", "conseil"));
+        assertFalse(matchesOffenseWord("fuck", "firetruck"));
+    }
+
+    private static boolean matchesOffenseWord(String word, String input) {
+        String regex = Filters.wordRegex(word);
+        var pattern = java.util.regex.Pattern.compile(
+                "(?<![\\p{L}\\p{N}])(?:" + regex + ")(?:e?s)?(?![\\p{L}\\p{N}])",
+                java.util.regex.Pattern.CASE_INSENSITIVE | java.util.regex.Pattern.UNICODE_CASE);
+        return pattern.matcher(Filters.fold(input, true)).find();
+    }
+
+    @Test
     void offenseNormalizationCatchesCommonLeetspeakHomoglyphsAndInvisibleSeparators() {
         assertEquals("idiota", Filters.fold("1d10t4", true));
         assertEquals("bitch", Filters.fold("bιtch", false));
