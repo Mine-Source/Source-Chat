@@ -118,7 +118,8 @@ final class MailService implements TabExecutor, Listener {
                     String body = bounded(String.valueOf(row.get("body")), 500);
                     long created = Math.max(0L, Long.parseLong(String.valueOf(row.get("created-at"))));
                     boolean read = Boolean.parseBoolean(String.valueOf(row.get("read")));
-                    boolean senderDeleted = Boolean.parseBoolean(String.valueOf(row.getOrDefault("sender-deleted", false)));
+                    Object senderDeletedValue = row.get("sender-deleted");
+                    boolean senderDeleted = Boolean.parseBoolean(String.valueOf(senderDeletedValue));
                     messages.add(new Mail(id, from, sender, to, recipient, subject, body, created, read, senderDeleted));
                             Object attachment = row.get("attachment");
                     Object state = row.get("attachment-state");
