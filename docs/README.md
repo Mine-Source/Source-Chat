@@ -8,6 +8,7 @@ Esta documentación está dirigida a propietarios y administradores de servidore
 
 | Paso | Guía | Cuándo usarla |
 |---|---|---|
+| 0 | [Migración de administración a SourceAdmin](MIGRACION-SOURCEADMIN.md) | Si actualizas desde una versión anterior o utilizas HelpOP, staff chat y sanciones globales. |
 | 1 | [Instalación y preparación para producción](INSTALACION-PRODUCCION.md) | Antes de instalar o actualizar el plugin. |
 | 2 | [Configuración general](CONFIGURACION.md) | Para adaptar el chat, idioma, canales y comportamiento general. |
 | 3 | [Módulos](MODULOS.md) | Para activar y configurar cada sistema de SourceChat. |
