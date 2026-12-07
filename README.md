@@ -316,7 +316,7 @@ También puedes declarar canales dentro de `config.yml` → `channels.list`. Si 
 | `/togglemsg` | Activa o desactiva recibir privados |
 | `/helpop <mensaje>` | Pide ayuda al staff (espera configurable: `helpop.cooldown-seconds`) |
 
-El staff con `sourcechat.spy` puede **espiar** canales restringidos y privados con `/chatspy`; `/chatspy commands` espía comandos (permiso `sourcechat.spy.commands`; los comandos de contraseña como `/login` nunca se muestran).
+El staff con `sourcechat.spy` puede **espiar** canales restringidos y privados con `/chatspy`; `/chatspy commands` espía comandos (permiso `sourcechat.spy.commands`). Los comandos de autenticación y los comandos de mensajería privada (`/msg`, `/reply`, `/conv` y alias) se excluyen del registro de comandos por privacidad; los mensajes privados solo se ven mediante el SocialSpy explícito.
 
 ### 8.4 Otros ajustes de `config.yml → chat`
 
@@ -466,7 +466,7 @@ La whitelist admite dominios completos o rutas concretas: por ejemplo `discord.c
 #### SocialSpy con controles de privacidad
 
 - `/chatspy`: canales y mensajes privados.
-- `/chatspy commands`: comandos, respetando la lista de exclusión de autenticación.
+- `/chatspy commands`: comandos, respetando la lista de exclusión de autenticación y privacidad. `/msg`, `/reply`, `/conv` y alias no se registran como comandos; para auditar privados se requiere el SocialSpy explícito.
 - `/chatspy content`: texto de carteles, libros y yunques. Requiere `content-spy.enabled: true` en `security.yml` y el permiso `sourcechat.spy.content`; está desactivado por defecto. `sourcechat.spy.content.bypass` excluye a un jugador del registro.
 
 **Cómo funcionan los puntos:** cada vez que un filtro bloquea algo, el jugador suma puntos (`points:`). Los puntos **bajan solos** con el tiempo (`decay-per-minute`). Al llegar a ciertos totales se aplican castigos, en `punishments.yml`:
