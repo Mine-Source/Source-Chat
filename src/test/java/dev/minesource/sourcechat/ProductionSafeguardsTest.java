@@ -70,4 +70,11 @@ class ProductionSafeguardsTest {
         assertFalse(Logs.isExcludedCommand(configured, "/message Steve public command"));
     }
 
+    @Test
+    void discordChatEscapesMarkdownAndCollapsesLineBreaks() {
+        assertEquals("\\*admin\\*", Discord.escape("*admin*"));
+        assertEquals("line one line two", Discord.escape("line one\nline two"));
+        assertEquals("", Discord.escape(null));
+    }
+
 }
