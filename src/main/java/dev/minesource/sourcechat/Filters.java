@@ -361,17 +361,17 @@ final class Filters {
                 }
                 offensiveWords.addAll(safeStrings(y.getStringList("words")));
                 StringBuilder alt = new StringBuilder();
-                int acceptedWords = 0;
+                int processedWords = 0;
                 for (String w : offensiveWords) {
-                    if (acceptedWords >= 500 || alt.length() >= 100_000) {
+                    if (processedWords >= 500 || alt.length() >= 100_000) {
                         plugin.getLogger().warning(file + " · diccionario limitado a 500 entradas / 100000 caracteres de patrón.");
                         break;
                     }
+                    processedWords++;
                     String rx = wordRegex(w);
                     if (rx == null) continue;
                     if (alt.length() > 0) alt.append('|');
                     alt.append(rx);
-                    acceptedWords++;
                 }
                 if (alt.length() > 0) {
                     String full = "(?<![\\p{L}\\p{N}])(?:" + alt + ")(?:e?s)?(?![\\p{L}\\p{N}])";
