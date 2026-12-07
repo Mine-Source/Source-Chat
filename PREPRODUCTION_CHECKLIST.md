@@ -83,6 +83,7 @@
 - [ ] Enviar correo a jugador conectado y desconectado; confirmar identidad UUID/nombre esperada.
 - [ ] Adjuntar un objeto de mano principal, recogerlo en el buzón y verificar que el remitente ya no lo conserva y el destinatario recibe una sola copia.
 - [ ] Repetir con stack completo, objeto con metadatos/PDC, inventario lleno y adjunto que excede 64 KiB.
+- [ ] Con una transacción pendiente, probar shift-click, número/hotbar, drag, ender chest, hopper, drop, swap de mano, consumo, muerte y respawn; el marcador no debe poder escapar ni duplicar el ítem.
 - [ ] Revisar bandeja, enviados, lectura, borrado solo por destinatario y navegación de páginas.
 - [ ] Probar jugador que ignora al remitente, remitente silenciado, cooldown y permisos bypass.
 - [ ] Probar límites de longitud, bandeja llena, límite global y YAML con mensajes dañados.
