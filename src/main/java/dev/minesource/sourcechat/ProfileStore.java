@@ -263,6 +263,10 @@ final class ProfileStore {
         return snapshotVersion == currentRevision;
     }
 
+    static java.nio.file.Path temporaryPath(java.nio.file.Path file, long version) {
+        return file.resolveSibling(file.getFileName() + ".tmp." + version);
+    }
+
     /** Serializa en el hilo principal y escribe en un hilo asíncrono. */
     void flush() {
         if (loadFailed) return;
@@ -285,8 +289,11 @@ final class ProfileStore {
      */
     void saveNow() {
         if (loadFailed) return;
-        dirty.set(false);
-        long version = revision.incrementAndGet();
+        long version;
+        synchronized (writeLock) {
+            dirty.set(false);
+            version = revision.incrementAndGet();
+        }
         write(serialize(), version);
     }
 
@@ -346,14 +353,14 @@ final class ProfileStore {
     }
 
     private void write(String data, long version) {
-        synchronized (writeLock) {
-            // Si hubo cambios después de serializar este snapshot, no debe reemplazar datos nuevos.
-            if (version != revision.get()) return;
-            try {
-                Files.createDirectories(file.getParent());
-                Path tmp = file.resolveSibling("data.yml.tmp");
-                Files.writeString(tmp, data, StandardCharsets.UTF_8);
-                // También comprobar después de escribir el temporal: touch() puede ocurrir mientras se escribe.
+        // La escritura completa del temporal ocurre fuera del lock: touch() no debe bloquear el hilo principal
+        // esperando a que el disco termine de escribir un data.yml grande.
+        Path tmp = temporaryPath(file, version);
+        try {
+            Files.createDirectories(file.getParent());
+            Files.writeString(tmp, data, StandardCharsets.UTF_8);
+            synchronized (writeLock) {
+                // El lock solo protege la comprobación final y el reemplazo atómico.
                 if (version != revision.get()) {
                     Files.deleteIfExists(tmp);
                     return;
@@ -363,10 +370,11 @@ final class ProfileStore {
                 } catch (java.nio.file.AtomicMoveNotSupportedException ignored) {
                     Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING);
                 }
-            } catch (IOException ex) {
-                if (shouldRetryWrite(version, revision.get())) dirty.set(true);
-                plugin.getLogger().warning("No se pudo guardar data.yml; se reintentará en el próximo ciclo: " + ex.getMessage());
             }
+        } catch (IOException ex) {
+            try { Files.deleteIfExists(tmp); } catch (IOException ignored) { }
+            if (shouldRetryWrite(version, revision.get())) dirty.set(true);
+            plugin.getLogger().warning("No se pudo guardar data.yml; se reintentará en el próximo ciclo: " + ex.getMessage());
         }
     }
 }
