@@ -28,6 +28,7 @@ class ConfigurationSafetyTest {
             assertTrue(config.getStringList("command-groups.staff.unblocked-commands").contains("plugins"));
             assertTrue(config.getString("command-groups.vip.sound").matches("[a-z0-9_.:-]+"));
             assertFalse(config.getString("command-groups.vip.title").isBlank());
+            assertEquals(1024, config.getInt("max-command-length"));
         }
     }
 
