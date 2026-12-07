@@ -148,7 +148,7 @@ final class Filters {
     private final Deque<Inf> recent = new ConcurrentLinkedDeque<>();
     private final Set<String> warned = ConcurrentHashMap.newKeySet();
     private final Map<UUID, String> lastAnvilSpy = new ConcurrentHashMap<>();
-    private record AnvilCache(String text, String world, long checkedAt, Verdict verdict) {}
+    private record AnvilCache(String text, String world, int permissionMask, Verdict verdict) {}
     private final Map<UUID, AnvilCache> anvilChecks = new ConcurrentHashMap<>();
     private final Object historyWriteLock = new Object();
     private final Object filterLogWriteLock = new Object();
@@ -1083,14 +1083,17 @@ final class Filters {
         requireMainThread("Anvil content filtering");
         UUID id = player.getUniqueId();
         String world = player.getWorld().getName();
-        long now = System.nanoTime();
+        int permissionMask = (player.hasPermission("sourcechat.bypass.filter.security") ? 1 : 0)
+                | (player.hasPermission("sourcechat.bypass.filter.client") ? 2 : 0)
+                | (player.hasPermission("sourcechat.bypass.filter.advertisement") ? 4 : 0)
+                | (player.hasPermission("sourcechat.bypass.filter.offense") ? 8 : 0);
         AnvilCache cached = anvilChecks.get(id);
         if (cached != null && cached.text().equals(text) && cached.world().equals(world)
-                && now - cached.checkedAt() <= 500_000_000L) {
+                && cached.permissionMask() == permissionMask) {
             return cached.verdict();
         }
         Verdict verdict = checkContent(player, text);
-        anvilChecks.put(id, new AnvilCache(text, world, now, verdict));
+        anvilChecks.put(id, new AnvilCache(text, world, permissionMask, verdict));
         return verdict;
     }
 
