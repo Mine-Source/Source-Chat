@@ -265,6 +265,30 @@ final class MailService implements TabExecutor, Listener {
         }
     }
 
+    private java.util.Set<UUID> orphanMarkerIds(Player player) {
+        java.util.Set<UUID> orphaned = new java.util.HashSet<>();
+        for (ItemStack item : player.getInventory().getContents()) {
+            String raw = markerValue(item);
+            if (raw == null) continue;
+            try {
+                UUID id = UUID.fromString(raw);
+                if (!attachmentStates.containsKey(id)) orphaned.add(id);
+            } catch (IllegalArgumentException ignored) {
+                // Un marcador inválido no corresponde a una transacción recuperable.
+            }
+        }
+        String offhand = markerValue(player.getInventory().getItemInOffHand());
+        if (offhand != null) {
+            try {
+                UUID id = UUID.fromString(offhand);
+                if (!attachmentStates.containsKey(id)) orphaned.add(id);
+            } catch (IllegalArgumentException ignored) {
+                // Un marcador inválido no corresponde a una transacción recuperable.
+            }
+        }
+        return orphaned;
+    }
+
     private boolean hasMarker(Player player, UUID transactionId) {
         for (ItemStack item : player.getInventory().getContents()) {
             if (item == null || !item.hasItemMeta()) continue;
@@ -313,7 +337,17 @@ final class MailService implements TabExecutor, Listener {
 
     /** Resolves interrupted sender escrow/recipient claims before the player can interact. */
     private void recoverPendingTransactions(Player player) {
-        if (!storageHealthy || attachmentStates.isEmpty()) return;
+        if (!storageHealthy) return;
+        java.util.Set<UUID> orphanMarkers = orphanMarkerIds(player);
+        if (!orphanMarkers.isEmpty()) {
+            for (UUID transactionId : orphanMarkers) removeMarker(player, transactionId);
+            try {
+                player.saveData();
+            } catch (RuntimeException ex) {
+                plugin.getLogger().warning("SourceMail no pudo guardar la limpieza de marcadores huérfanos: " + ex.getMessage());
+            }
+        }
+        if (attachmentStates.isEmpty()) return;
         boolean changed = false;
         java.util.Set<UUID> terminalToClear = new java.util.HashSet<>();
         List<Mail> committedNotifications = new ArrayList<>();
@@ -324,9 +358,7 @@ final class MailService implements TabExecutor, Listener {
                 // No descartar el estado mientras otro jugador pueda conservar el marcador.
                 if (hasMarker(player, transactionId)) {
                     attachments.remove(transactionId);
-                    attachmentStates.put(transactionId, "aborted");
                     terminalToClear.add(transactionId);
-                    changed = true;
                 }
                 continue;
             }
