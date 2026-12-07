@@ -109,6 +109,141 @@ final class MailService implements TabExecutor, Listener {
         }
     }
 
+    private ItemStack marked(ItemStack source, UUID transactionId) {
+        ItemStack copy = source.clone();
+        var meta = copy.getItemMeta();
+        if (meta == null) throw new IllegalArgumentException("El objeto no admite metadatos de transacción");
+        meta.getPersistentDataContainer().set(transactionMarker, PersistentDataType.STRING, transactionId.toString());
+        copy.setItemMeta(meta);
+        return copy;
+    }
+
+    private boolean hasMarker(Player player, UUID transactionId) {
+        for (ItemStack item : player.getInventory().getContents()) {
+            if (item == null || !item.hasItemMeta()) continue;
+            String value = item.getItemMeta().getPersistentDataContainer().get(transactionMarker, PersistentDataType.STRING);
+            if (transactionId.toString().equals(value)) return true;
+        }
+        ItemStack offhand = player.getInventory().getItemInOffHand();
+        return offhand.hasItemMeta() && transactionId.toString().equals(
+                offhand.getItemMeta().getPersistentDataContainer().get(transactionMarker, PersistentDataType.STRING));
+    }
+
+    private void removeMarker(Player player, UUID transactionId) {
+        ItemStack[] contents = player.getInventory().getContents();
+        for (int i = 0; i < contents.length; i++) {
+            ItemStack item = contents[i];
+            if (item == null || !item.hasItemMeta()) continue;
+            var meta = item.getItemMeta();
+            String value = meta.getPersistentDataContainer().get(transactionMarker, PersistentDataType.STRING);
+            if (transactionId.toString().equals(value)) {
+                meta.getPersistentDataContainer().remove(transactionMarker);
+                item.setItemMeta(meta);
+                player.getInventory().setItem(i, item);
+            }
+        }
+        ItemStack offhand = player.getInventory().getItemInOffHand();
+        if (offhand.hasItemMeta()) {
+            var meta = offhand.getItemMeta();
+            String value = meta.getPersistentDataContainer().get(transactionMarker, PersistentDataType.STRING);
+            if (transactionId.toString().equals(value)) {
+                meta.getPersistentDataContainer().remove(transactionMarker);
+                offhand.setItemMeta(meta);
+                player.getInventory().setItemInOffHand(offhand);
+            }
+        }
+    }
+
+    @EventHandler
+    public void onJoin(PlayerJoinEvent event) {
+        recoverPendingTransactions(event.getPlayer());
+    }
+
+    /** Resolves interrupted sender escrow/recipient claims before the player can interact. */
+    private void recoverPendingTransactions(Player player) {
+        if (attachmentStates.isEmpty()) return;
+        boolean changed = false;
+        for (var entry : new HashMap<>(attachmentStates).entrySet()) {
+            UUID transactionId = entry.getKey();
+            Mail mail = messages.stream().filter(m -> m.id().equals(transactionId)).findFirst().orElse(null);
+            if (mail == null) {
+                attachments.remove(transactionId);
+                attachmentStates.remove(transactionId);
+                changed = true;
+                continue;
+            }
+            String state = entry.getValue();
+            boolean marker = hasMarker(player, transactionId);
+            switch (state) {
+                case "prepared" -> {
+                    if (marker) removeMarker(player, transactionId);
+                    attachments.remove(transactionId);
+                    attachmentStates.remove(transactionId);
+                    changed = true;
+                }
+                case "marked" -> {
+                    if (marker) {
+                        removeMarker(player, transactionId);
+                        attachments.remove(transactionId);
+                        attachmentStates.remove(transactionId);
+                    } else {
+                        attachmentStates.put(transactionId, "committed");
+                    }
+                    changed = true;
+                }
+                case "claim-prepared" -> {
+                    if (marker) {
+                        removeMarker(player, transactionId);
+                        attachments.remove(transactionId);
+                        attachmentStates.put(transactionId, "claimed");
+                    } else {
+                        attachmentStates.put(transactionId, "committed");
+                    }
+                    changed = true;
+                }
+                case "claim-added" -> {
+                    if (marker) {
+                        removeMarker(player, transactionId);
+                        attachments.remove(transactionId);
+                        attachmentStates.put(transactionId, "claimed");
+                    } else {
+                        attachmentStates.put(transactionId, "committed");
+                    }
+                    changed = true;
+                }
+                case "claimed" -> {
+                    if (marker) {
+                        removeMarker(player, transactionId);
+                        changed = true;
+                    }
+                }
+                default -> {
+                    storageHealthy = false;
+                    plugin.getLogger().severe("Estado de transacción SourceMail desconocido para " + transactionId + ": " + state);
+                }
+            }
+        }
+        if (changed) {
+            player.saveData();
+            try { save(); } catch (IllegalStateException ex) {
+                plugin.getLogger().severe("SourceMail no pudo guardar la recuperación de adjuntos; el servicio queda bloqueado.");
+            }
+        }
+    }
+
+    private ItemStack attachment(UUID id) {
+        String encoded = attachments.get(id);
+        if (encoded == null || !"committed".equals(attachmentStates.get(id))) return null;
+        try {
+            byte[] bytes = Base64.getDecoder().decode(encoded);
+            if (bytes.length > 65_536) return null;
+            return ItemStack.deserializeBytes(bytes);
+        } catch (RuntimeException ex) {
+            plugin.getLogger().warning("Adjunto dañado en SourceMail " + id + ": " + ex.getMessage());
+            return null;
+        }
+    }
+
     private void tell(CommandSender who, String key, TagResolver... tags) {
         who.sendMessage(plugin.settings().msg(who, key, tags));
     }
