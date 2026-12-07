@@ -65,6 +65,7 @@ items:
   module-filters:       { slot: 20 }
   module-mail:          { slot: 17 }
   module-motd:          { slot: 21 }
+  filter-gui:  { slot: 23 }
   lock:        { slot: 28 }
   slow:        { slot: 29 }
   clear:       { slot: 30 }
