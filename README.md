@@ -107,3 +107,6 @@ Al reportar un fallo, incluye la versión de SourceChat, versión de Paper, vers
 
 **Mine Source · SourceChat 4.2.0-rc.1 (preproducción)**  
 La documentación describe la versión indicada en esta página. Si tu JAR pertenece a otra versión, utiliza la documentación y notas de esa versión.
+
+
+El puente Vault revalida el proveedor y el classloader de Vault antes de cada operación. Si Source-Economy u otro proveedor se recarga o se sustituye, SourceChat deja de usar la referencia anterior y vuelve a resolver el servicio; si Vault no está disponible, las recompensas monetarias se degradan sin bloquear el chat.
