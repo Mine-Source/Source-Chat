@@ -104,6 +104,10 @@ final class Commands implements TabExecutor {
     void whisper(CommandSender s, Player target, String raw) {
         Settings st = plugin.settings();
         if (s instanceof Player p) {
+            if (p.hasPermission("sourceadmin.muted")) {
+                s.sendMessage(st.msg(s, "sourceadmin-muted"));
+                return;
+            }
             Profile mine = plugin.profiles().of(p);
             if (mine.muted()) {
                 s.sendMessage(st.muted(s, mine));
