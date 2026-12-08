@@ -129,12 +129,13 @@ La compilación y las pruebas automatizadas del repositorio son necesarias, pero
 - [ ] Ejecutar benchmarks reproducibles de latencia/CPU/memoria con tráfico sintético y un servidor Paper staging; comparar las mismas condiciones con los plugins de referencia.
 - [ ] Validar falsos positivos/negativos con un corpus multilingüe y casos adversariales, no solo pruebas unitarias de helpers.
 
-## Integración y límites con SourceAdmin
+## Independencia respecto a otros plugins Source
 
-- [ ] Instalar SourceAdmin y SourceChat juntos en Paper 1.21.11; confirmar que ambos arrancan sin errores y que los comandos no se pisan.
-- [ ] Aplicar un mute global desde SourceAdmin y verificar que SourceChat bloquea chat público, `/msg`, `/reply`, `/conv`, `/mail send`, SourceMail GUI y envíos API de remitentes conectados.
-- [ ] Retirar el mute global y verificar que los mensajes y el correo vuelven a funcionar.
-- [ ] Aplicar `/chatmute` y verificar que sigue siendo una moderación local e independiente; retirar el mute local sin alterar sanciones globales.
-- [ ] Verificar que SourceChat no registra `/mute`, `/unmute`, `/helpop` ni `/staffchat`; SourceAdmin es el propietario de esos comandos.
-- [ ] Confirmar que el permiso temporal `sourceadmin.muted` solo existe mientras SourceAdmin mantiene un mute nativo efectivo y no se concede a través de grupos.
-- [ ] Si SourceAdmin detecta LiteBans, AdvancedBan o LibertyBans, recordar que aún no existe adaptador API: SourceChat no recibe el marcador de mute global de esos proveedores y se deben usar sus propias herramientas hasta que el puente esté implementado.
+- [ ] Arrancar SourceChat solo, sin SourceAdmin ni SourceCore; probar chat público, canales, `/msg`, `/reply`, `/conv`, SourceMail, filtros y moderación local.
+- [ ] Confirmar que `plugin.yml` no declara SourceAdmin como `depend` ni `softdepend`.
+- [ ] Confirmar que SourceChat no consulta el permiso `sourceadmin.muted` ni importa clases o APIs de SourceAdmin.
+- [ ] Instalar SourceAdmin junto a SourceChat y comprobar que ambos arrancan sin registrar comandos duplicados.
+- [ ] Retirar SourceAdmin y confirmar que SourceChat continúa funcionando sin errores.
+- [ ] Probar `/chatmute` y `/chatunmute`: deben bloquear/restaurar chat público, mensajes privados y SourceMail según la configuración local, sin afectar el estado de otros plugins.
+- [ ] Confirmar que SourceChat no registra `/mute`, `/unmute`, `/helpop` ni `/staffchat`; esas herramientas administrativas no son responsabilidad de SourceChat.
+- [ ] Instalar un proveedor externo de sanciones y verificar únicamente sus propias funciones. No afirmar que SourceChat sincroniza sanciones globales con mensajes privados/SourceMail hasta disponer de un adaptador probado.
