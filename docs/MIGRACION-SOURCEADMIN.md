@@ -10,6 +10,8 @@ Esta migración separa las herramientas administrativas de las funciones sociale
 | Mensajes privados, conversaciones y preferencias sociales | SourceChat |
 | SourceMail y su API pública | SourceChat |
 | Silencio local del chat y por canal | SourceChat (`/chatmute`, `/chatunmute`, `/channelmute`, `/channelunmute`) |
+| Economía, saldos y pagos | SourceEconomy (`/balance`, `/pay`, `/mailbox`); SourceChat solo consume Vault opcionalmente para recompensas de chatgames |
+| Utilidades generales y reglas del servidor | SourceCore (`/ping`, `/rules`); SourceChat no registra comandos duplicados |
 | HelpOP, reportes y sugerencias | SourceAdmin |
 | Chat privado del staff y herramientas de staff | SourceAdmin |
 | Sanciones globales (ban, mute, kick, warn, etc.) | Plugin especializado elegido por el servidor |
@@ -48,3 +50,8 @@ Los permisos de un proveedor externo de sanciones deben configurarse en ese prov
 7. Prueba `/chatmute` y `/chatunmute`; prueba las herramientas administrativas solo si SourceAdmin está instalado.
 
 No borres la carpeta de datos de SourceChat para actualizar.
+
+
+## Compatibilidad de comandos con los demás plugins Source
+
+SourceChat no registra `/coins`, `/pay`, `/mailbox`, `/ping` ni `/rules`. Esos comandos pertenecen al dominio de economía (SourceEconomy) y utilidades generales (SourceCore). SourceChat conserva su puente Vault opcional únicamente para recompensas de sus juegos de chat; no mantiene saldos ni exige que SourceEconomy esté instalado.

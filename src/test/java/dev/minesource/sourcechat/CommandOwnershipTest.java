@@ -34,6 +34,15 @@ class CommandOwnershipTest {
             assertFalse(commands.containsKey("staffchat"));
             assertFalse(commands.containsKey("mute"));
             assertFalse(commands.containsKey("unmute"));
+            Map<?, ?> mail = (Map<?, ?>) commands.get("mail");
+            assertNotNull(mail);
+            Object mailAliases = mail.get("aliases");
+            assertFalse(mailAliases instanceof Iterable<?> aliases && containsIgnoreCase(aliases, "mailbox"),
+                    "The /mailbox command belongs to SourceEconomy");
+            assertFalse(commands.containsKey("coins"), "Economy commands belong to SourceEconomy");
+            assertFalse(commands.containsKey("pay"), "The /pay command belongs to SourceEconomy");
+            assertFalse(commands.containsKey("ping"), "The /ping command belongs to SourceCore");
+            assertFalse(commands.containsKey("rules"), "The /rules command belongs to SourceCore");
             assertTrue(commands.containsKey("chatmute"));
             assertTrue(commands.containsKey("chatunmute"));
         } catch (Exception ex) {

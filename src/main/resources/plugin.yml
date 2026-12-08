@@ -24,7 +24,7 @@ commands:
     aliases: [tm]
   mail:
     description: Buzón de correo privado de SourceChat
-    aliases: [correo, mailbox]
+    aliases: [correo]
   channel:
     description: Cambia de canal de chat
     aliases: [ch]
@@ -64,18 +64,9 @@ commands:
     aliases: [nickname]
   realname:
     description: Muestra el nombre real de un apodo
-  coins:
-    description: Consulta tus monedas
-  pay:
-    description: Envia monedas a otro jugador
   lang:
     description: Cambia tu idioma
     aliases: [idioma, language]
-  rules:
-    description: Muestra las reglas del servidor
-    aliases: [reglas]
-  ping:
-    description: Muestra tu ping o el de otro jugador
   players:
     description: Lista de jugadores en linea
     aliases: [online, plist]
@@ -249,10 +240,8 @@ permissions:
     description: Colores en carteles
   sourcechat.rules:
     default: true
-  sourcechat.ping:
-    default: true
-  sourcechat.ping.others:
-    default: op
+
+
   sourcechat.list:
     default: true
   sourcechat.list.vanished:

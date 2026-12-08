@@ -132,8 +132,8 @@ public final class SourceChat extends JavaPlugin {
         bind(mail, "mail");
         bind(new ModCommands(this), "chatmute", "chatunmute", "clearchat", "lockchat", "slowmode", "chatspy", "channel",
                 "broadcast", "announce", "chatgame", "channelmute", "channelunmute");
-        bind(extras, "rules", "ping", "players", "staff");
-        bind(new ProfileCommands(this), "nick", "realname", "coins", "pay", "lang");
+        bind(extras, "players", "staff");
+        bind(new ProfileCommands(this), "nick", "realname", "lang");
 
         getLogger().info("SourceChat " + getPluginMeta().getVersion() + " listo · identidad: "
                 + (profiles.nameMode() ? "nombre (servidor no premium)" : "UUID") + " · idiomas: " + lang.codes());
