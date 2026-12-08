@@ -128,3 +128,13 @@ La compilación y las pruebas automatizadas del repositorio son necesarias, pero
 - [ ] La GUI permite activar/desactivar módulos y reglas. La creación de expresiones Regex complejas, condiciones encadenadas, grupos de comandos y acciones personalizadas sigue requiriendo YAML; no se debe prometer un editor visual para esas capacidades todavía.
 - [ ] Ejecutar benchmarks reproducibles de latencia/CPU/memoria con tráfico sintético y un servidor Paper staging; comparar las mismas condiciones con los plugins de referencia.
 - [ ] Validar falsos positivos/negativos con un corpus multilingüe y casos adversariales, no solo pruebas unitarias de helpers.
+
+## Integración y límites con SourceAdmin
+
+- [ ] Instalar SourceAdmin y SourceChat juntos en Paper 1.21.11; confirmar que ambos arrancan sin errores y que los comandos no se pisan.
+- [ ] Aplicar un mute global desde SourceAdmin y verificar que SourceChat bloquea chat público, `/msg`, `/reply`, `/conv`, `/mail send`, SourceMail GUI y envíos API de remitentes conectados.
+- [ ] Retirar el mute global y verificar que los mensajes y el correo vuelven a funcionar.
+- [ ] Aplicar `/chatmute` y verificar que sigue siendo una moderación local e independiente; retirar el mute local sin alterar sanciones globales.
+- [ ] Verificar que SourceChat no registra `/mute`, `/unmute`, `/helpop` ni `/staffchat`; SourceAdmin es el propietario de esos comandos.
+- [ ] Confirmar que el permiso temporal `sourceadmin.muted` solo existe mientras SourceAdmin mantiene un mute nativo efectivo y no se concede a través de grupos.
+- [ ] Si SourceAdmin detecta LiteBans, AdvancedBan o LibertyBans, recordar que aún no existe adaptador API: SourceChat no recibe el marcador de mute global de esos proveedores y se deben usar sus propias herramientas hasta que el puente esté implementado.
