@@ -238,9 +238,6 @@ permissions:
   sourcechat.sign.color:
     default: op
     description: Colores en carteles
-  sourcechat.rules:
-    default: true
-
 
   sourcechat.list:
     default: true
