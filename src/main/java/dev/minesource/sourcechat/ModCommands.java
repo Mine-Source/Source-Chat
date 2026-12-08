@@ -97,8 +97,8 @@ final class ModCommands implements TabExecutor {
         pr.muteReason = reason;
         plugin.profiles().touch();
 
-        plugin.modlog().record(s.getName(), "mute", t.name(), (ms == 0 ? "perm" : Durations.format(ms)) + " · " + reason);
-        if (plugin.discord() != null) plugin.discord().alert("Mute", "**" + t.name() + "** · " + s.getName());
+        plugin.modlog().record(s.getName(), "chat-mute", t.name(), (ms == 0 ? "perm" : Durations.format(ms)) + " · " + reason);
+        if (plugin.discord() != null) plugin.discord().alert("Chat mute", "**" + t.name() + "** · " + s.getName());
         s.sendMessage(st.msg(s, "mute-done", Placeholder.unparsed("player", t.name()),
                 Placeholder.parsed("time", ms == 0 ? st.raw(s, "time-permanent") : Durations.format(ms))));
         if (t.online() != null) t.online().sendMessage(st.muted(t.online(), pr));
@@ -123,7 +123,7 @@ final class ModCommands implements TabExecutor {
         pr.muteUntil = 0;
         pr.muteReason = "";
         plugin.profiles().touch();
-        plugin.modlog().record(s.getName(), "unmute", t.name(), "");
+        plugin.modlog().record(s.getName(), "chat-unmute", t.name(), "");
         s.sendMessage(st.msg(s, "unmute-done", Placeholder.unparsed("player", t.name())));
         if (t.online() != null) t.online().sendMessage(st.msg(t.online(), "unmute-notify"));
     }

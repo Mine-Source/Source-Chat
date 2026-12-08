@@ -32,7 +32,7 @@ mail:
   max-attachment-bytes: 65536 # máximo serializado por adjunto (1–64 KiB)
   max-total-attachment-bytes: 2097152 # presupuesto total de adjuntos (64 KiB–8 MiB)
   cooldown-seconds: 10
-  block-muted-senders: true # applies only to SourceChat's own local /chatmute state
+  block-muted-senders: true # solo aplica al silencio local /chatmute de SourceChat
 
 # ── Idioma ────────────────────────────────────────────────────────────
 language:

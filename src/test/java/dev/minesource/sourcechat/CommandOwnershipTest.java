@@ -18,9 +18,13 @@ class CommandOwnershipTest {
             assertNotNull(input, "plugin.yml must be packaged");
             Object loaded = new Yaml().load(input);
             assertTrue(loaded instanceof Map<?, ?>, "plugin.yml must be valid YAML");
-            Object softDependencies = ((Map<?, ?>) loaded).get("softdepend");
+            Map<?, ?> descriptor = (Map<?, ?>) loaded;
+            Object dependencies = descriptor.get("depend");
+            Object softDependencies = descriptor.get("softdepend");
+            assertFalse(dependencies instanceof Iterable<?> deps && containsIgnoreCase(deps, "SourceAdmin"),
+                    "SourceChat must not have a hard SourceAdmin dependency");
             assertFalse(softDependencies instanceof Iterable<?> deps && containsIgnoreCase(deps, "SourceAdmin"),
-                    "SourceChat must not depend on SourceAdmin");
+                    "SourceChat must not have a soft SourceAdmin dependency");
 
             Object commandSection = ((Map<?, ?>) loaded).get("commands");
             assertTrue(commandSection instanceof Map<?, ?>, "plugin.yml must declare commands");
