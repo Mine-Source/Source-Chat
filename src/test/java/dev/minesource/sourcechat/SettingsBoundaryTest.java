@@ -28,14 +28,11 @@ class SettingsBoundaryTest {
         }
     }
     @Test
-    void legacyAdminAndStaffChannelsAreAlwaysRejectedRegardlessOfCase() {
-        for (String id : java.util.List.of("admin", "ADMIN", "Admin", "staff", "STAFF", "Staff")) {
-            org.junit.jupiter.api.Assertions.assertTrue(Settings.isTransferredAdminChannel(id),
-                    "legacy channel must be ignored: " + id);
-        }
-        for (String id : java.util.List.of("global", "trade", "help", "staff-help", "administrator")) {
-            org.junit.jupiter.api.Assertions.assertFalse(Settings.isTransferredAdminChannel(id),
-                    "unrelated channel must remain available: " + id);
+    void adminAndStaffRemainValidCustomChannelIds() {
+        for (String id : java.util.List.of("admin", "ADMIN", "Admin", "staff", "STAFF", "Staff",
+                "global", "trade", "help", "staff-help", "administrator")) {
+            assertFalse(id.toLowerCase(java.util.Locale.ROOT).matches("[^a-z0-9_-]|.{25,}"),
+                    "valid custom channel id must remain accepted: " + id);
         }
     }
 

@@ -278,11 +278,6 @@ final class Settings {
                 Math.max(0, x.getInt("cooldown", 0)));
     }
 
-    /** Canales administrativos transferidos a SourceAdmin; también bloquea configuraciones heredadas. */
-    static boolean isTransferredAdminChannel(String id) {
-        return id != null && (id.equalsIgnoreCase("admin") || id.equalsIgnoreCase("staff"));
-    }
-
     private void loadChannels(FileConfiguration c) {
         Map<String, Channel> map = new LinkedHashMap<>();
         ConfigurationSection cs = c.getConfigurationSection("channels.list");
@@ -291,11 +286,6 @@ final class Settings {
                 ConfigurationSection x = cs.getConfigurationSection(id);
                 if (x == null) continue;
                 String key = id.toLowerCase(Locale.ROOT);
-                if (isTransferredAdminChannel(key)) {
-                    plugin.getLogger().warning("Se ignora el canal heredado '" + id
-                            + "' de config.yml: los canales admin/staff pertenecen a SourceAdmin.");
-                    continue;
-                }
                 map.put(key, channelOf(key, x));
             }
         }
@@ -305,11 +295,6 @@ final class Settings {
             java.util.Arrays.sort(files);
             for (File f : files) {
                 String key = f.getName().substring(0, f.getName().length() - 4).toLowerCase(Locale.ROOT);
-                if (isTransferredAdminChannel(key)) {
-                    plugin.getLogger().warning("Se ignora channels/" + f.getName()
-                            + ": los canales admin/staff pertenecen a SourceAdmin. El archivo antiguo se conserva intacto.");
-                    continue;
-                }
                 if (!key.matches("[a-z0-9_-]{1,24}")) {
                     plugin.getLogger().warning("channels/" + f.getName() + ": el id del canal solo puede tener letras, números, - y _.");
                     continue;
