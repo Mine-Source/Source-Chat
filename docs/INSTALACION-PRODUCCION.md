@@ -53,7 +53,7 @@ La configuración de demostración incluye textos, direcciones y datos ficticios
 
 ## 4.5 Funciones administrativas transferidas a SourceAdmin
 
-Desde SourceChat 4.2.0, las funciones administrativas globales pertenecen a SourceAdmin. Si necesitas `/helpop`, `/staffchat`, `/mute` o `/unmute`, instala también SourceAdmin 1.1.0-rc.1. SourceChat conserva `/chatmute` y `/chatunmute` para silencios locales del chat.
+Desde SourceChat 4.2.0, HelpOP y el chat privado del staff pertenecen a SourceAdmin. Sus comandos nativos `/mute` y `/unmute` están disponibles cuando no hay otro proveedor de sanciones instalado. Si SourceAdmin detecta LiteBans, AdvancedBan o LibertyBans, desactiva sus sanciones nativas y debes utilizar los comandos del proveedor externo. Todavía no existe un adaptador API que unifique ese proveedor con la GUI de SourceAdmin ni que garantice el bloqueo de mensajes privados de SourceChat. SourceChat conserva `/chatmute` y `/chatunmute` para silencios locales.
 
 El mute global de SourceAdmin también bloquea los mensajes privados, conversaciones, correo y anuncios públicos de SourceChat. Los antiguos canales `admin` y `staff` se ignoran, pero sus archivos no se borran. Antes de actualizar, sigue la [guía de migración](MIGRACION-SOURCEADMIN.md).
 
