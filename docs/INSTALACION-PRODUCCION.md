@@ -51,11 +51,11 @@ Antes de permitir que entren jugadores:
 
 La configuración de demostración incluye textos, direcciones y datos ficticios. **No abras el servidor al público con los ejemplos sin personalizar.**
 
-## 4.5 Funciones administrativas transferidas a SourceAdmin
+## 4.5 Separación con SourceAdmin
 
-Desde SourceChat 4.2.0, HelpOP y el chat privado del staff pertenecen a SourceAdmin. Sus comandos nativos `/mute` y `/unmute` están disponibles cuando no hay otro proveedor de sanciones instalado. Si SourceAdmin detecta LiteBans, AdvancedBan o LibertyBans, desactiva sus sanciones nativas y debes utilizar los comandos del proveedor externo. Todavía no existe un adaptador API que unifique ese proveedor con la GUI de SourceAdmin ni que garantice el bloqueo de mensajes privados de SourceChat. SourceChat conserva `/chatmute` y `/chatunmute` para silencios locales.
+HelpOP, reportes, sugerencias y chat privado del staff pertenecen a SourceAdmin. SourceChat no depende de SourceAdmin y conserva su funcionamiento completo cuando se instala solo. SourceAdmin tampoco necesita SourceChat. Instala ambos únicamente si quieres utilizar los dos conjuntos de funciones.
 
-El mute global de SourceAdmin también bloquea los mensajes privados, conversaciones, correo y anuncios públicos de SourceChat. Los antiguos canales `admin` y `staff` se ignoran, pero sus archivos no se borran. Antes de actualizar, sigue la [guía de migración](MIGRACION-SOURCEADMIN.md).
+Las sanciones globales pertenecen al plugin especializado elegido por el servidor; SourceAdmin no mantiene un backend nativo de sanciones. SourceChat no sincroniza todavía el estado de esos proveedores con sus mensajes privados o SourceMail. `/chatmute` y `/chatunmute` son silencios locales de SourceChat, separados de las sanciones globales. Los canales antiguos `admin` y `staff` se ignoran, pero sus archivos no se borran. Antes de actualizar, sigue la [guía de migración](MIGRACION-SOURCEADMIN.md).
 
 ## 5. Integraciones opcionales
 
