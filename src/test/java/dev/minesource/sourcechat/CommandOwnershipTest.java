@@ -13,7 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class CommandOwnershipTest {
 
     @Test
-    void administrativeCommandsRemainExclusiveToSourceAdminAndDescriptorIsValidYaml() {
+    void transferredCommandsAreNotRegisteredAndDescriptorHasNoSourceAdminDependency() {
         try (InputStream input = getClass().getClassLoader().getResourceAsStream("plugin.yml")) {
             assertNotNull(input, "plugin.yml must be packaged");
             Object loaded = new Yaml().load(input);
