@@ -27,4 +27,17 @@ class SettingsBoundaryTest {
             throw new AssertionError("Could not read default config.yml", ex);
         }
     }
+    @Test
+    void legacyAdminAndStaffChannelsAreAlwaysRejectedRegardlessOfCase() {
+        for (String id : java.util.List.of("admin", "ADMIN", "Admin", "staff", "STAFF", "Staff")) {
+            org.junit.jupiter.api.Assertions.assertTrue(Settings.isTransferredAdminChannel(id),
+                    "legacy channel must be ignored: " + id);
+        }
+        for (String id : java.util.List.of("global", "trade", "help", "staff-help", "administrator")) {
+            org.junit.jupiter.api.Assertions.assertFalse(Settings.isTransferredAdminChannel(id),
+                    "unrelated channel must remain available: " + id);
+        }
+    }
+
+
 }
