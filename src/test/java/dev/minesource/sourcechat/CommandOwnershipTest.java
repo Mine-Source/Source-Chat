@@ -45,6 +45,18 @@ class CommandOwnershipTest {
             assertFalse(commands.containsKey("rules"), "The /rules command belongs to SourceCore");
             assertTrue(commands.containsKey("chatmute"));
             assertTrue(commands.containsKey("chatunmute"));
+
+            for (String language : java.util.List.of("lang/es.yml", "lang/en.yml")) {
+                try (InputStream langInput = getClass().getClassLoader().getResourceAsStream(language)) {
+                    assertNotNull(langInput, language + " must be packaged");
+                    Map<?, ?> messages = (Map<?, ?>) new Yaml().load(langInput);
+                    String help = String.valueOf(messages.get("help"));
+                    for (String retired : java.util.List.of("/coins", "/pay", "/rules", "/ping")) {
+                        assertFalse(help.contains(retired), language + " must not advertise " + retired);
+                    }
+                    assertFalse(help.contains("sourcechat ... coins"), language + " must not advertise removed admin economy commands");
+                }
+            }
         } catch (Exception ex) {
             throw new AssertionError("Could not validate SourceChat command ownership and plugin.yml", ex);
         }
