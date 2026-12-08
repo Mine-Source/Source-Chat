@@ -15,9 +15,10 @@ class EcoProviderLifecycleTest {
 
     @Test
     void cachedVaultApiMustBelongToTheCurrentlyEnabledVaultClassLoader() {
-        ClassLoader current = String.class.getClassLoader();
-        assertTrue(Eco.isSameClassLoader(String.class, current));
+        Class<?> cached = EcoProviderLifecycleTest.class;
+        ClassLoader current = cached.getClassLoader();
+        assertTrue(Eco.isSameClassLoader(cached, current));
         assertFalse(Eco.isSameClassLoader(null, current));
-        assertFalse(Eco.isSameClassLoader(String.class, new ClassLoader() { }));
+        assertFalse(Eco.isSameClassLoader(cached, new ClassLoader() { }));
     }
 }
