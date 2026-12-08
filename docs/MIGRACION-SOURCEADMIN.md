@@ -35,10 +35,6 @@ SourceChat ya no registra `/helpop`, `/staffchat`, `/mute` ni `/unmute`. SourceA
 
 Los permisos de un proveedor externo de sanciones deben configurarse en ese proveedor. No se traducen ni se heredan automáticamente desde SourceAdmin o SourceChat.
 
-## Canales antiguos
-
-SourceChat ignora los canales llamados `admin` o `staff`, tanto si aparecen en `config.yml` como si existe un archivo `channels/admin.yml` o `channels/staff.yml`. Los archivos no se borran: se conservan para que puedas revisarlos o respaldarlos antes de eliminarlos manualmente.
-
 ## Actualización segura
 
 1. Haz una copia de `plugins/SourceChat/` y de los datos de los demás plugins.

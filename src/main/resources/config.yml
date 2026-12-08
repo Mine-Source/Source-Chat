@@ -93,7 +93,6 @@ channels:
   join-channel: ""                # canal en el que empieza cada jugador al entrar ("" = el que dejó; ej: global)
   # Escribe con el atajo (ej. "!hola") o cambia de canal con /channel <id>.
   # radius: -1 = sin límite · world-only: solo el mismo mundo · permission: ver y escribir
-  # Los canales legacy 'admin' y 'staff' se ignoran: el chat privado del staff pertenece a SourceAdmin.
   list:
     global:
       display: ""
