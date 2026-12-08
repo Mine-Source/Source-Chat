@@ -27,6 +27,8 @@ Esta versión separa las responsabilidades administrativas del sistema de chat. 
 
 SourceChat conserva `sourcechat.staffchat` como permiso heredado para la lista pública `/staff`; ya no habilita un canal de staff.
 
+Los permisos `sourceadmin.punishments.*` solo controlan el proveedor nativo de SourceAdmin. Si hay un proveedor externo instalado, configura sus propios permisos; SourceAdmin todavía no traduce permisos ni acciones entre proveedores.
+
 ## Canales antiguos
 
 En instalaciones actualizadas, SourceChat ignora los canales llamados `admin` o `staff`, tanto si aparecen en `config.yml` como si existe un archivo `channels/admin.yml` o `channels/staff.yml`. Los archivos no se borran: se conservan para que puedas revisarlos o hacer una copia antes de eliminarlos manualmente.
