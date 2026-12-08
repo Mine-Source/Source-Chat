@@ -95,7 +95,12 @@ final class ChatListener implements Listener {
             return;
         }
 
-        // 1) Silencio, chat oculto y chat bloqueado.
+        // 1) Sanción global de SourceAdmin, silencio local, chat oculto y chat bloqueado.
+        if (p.hasPermission("sourceadmin.muted")) {
+            e.setCancelled(true);
+            p.sendMessage(s.msg(p, "sourceadmin-muted"));
+            return;
+        }
         if (me.muted()) {
             e.setCancelled(true);
             p.sendMessage(s.muted(p, me));
