@@ -110,3 +110,8 @@ La documentación describe la versión indicada en esta página. Si tu JAR perte
 
 
 El puente Vault revalida el proveedor y el classloader de Vault antes de cada operación. Si Source-Economy u otro proveedor se recarga o se sustituye, SourceChat deja de usar la referencia anterior y vuelve a resolver el servicio; si Vault no está disponible, las recompensas monetarias se degradan sin bloquear el chat.
+
+
+### Comandos y economía del ecosistema
+
+SourceChat no registra /coins, /pay, /mailbox, /ping ni /rules. SourceEconomy posee los comandos de saldo/pago/buzón; SourceCore posee ping y reglas. SourceChat mantiene únicamente un consumidor Vault opcional para recompensas de chatgames, sin saldo local ni dependencia de esos plugins.
