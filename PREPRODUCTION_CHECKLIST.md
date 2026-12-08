@@ -63,7 +63,7 @@
 - [ ] Confirmar que el botón [✖] tampoco aparece a personal sin sourcechat.delete.restricted cuando el mensaje pertenece a un canal restringido.
 - [ ] Confirmar que /msg, /reply, /conv y sus alias no aparecen en CommandSpy; los mensajes privados solo se auditan mediante SocialSpy explícito.
 - [ ] Probar desconexión/reconexión de staff y limpieza de sus estados.
-- [ ] Confirmar que `/helpop`, `/staffchat`, `/mute` y `/unmute` no están registrados por SourceChat; esas funciones administrativas pertenecen a SourceAdmin. `/chatmute` y `/chatunmute` son los silencios locales del módulo de chat.
+- [ ] Confirmar que `/helpop` y `/staffchat` no están registrados por SourceChat porque pertenecen a SourceAdmin; `/mute` y `/unmute` pertenecen al proveedor externo de sanciones elegido por el servidor. `/chatmute` y `/chatunmute` son silencios locales de SourceChat.
 
 ## 6. Persistencia, concurrencia y recuperación
 
