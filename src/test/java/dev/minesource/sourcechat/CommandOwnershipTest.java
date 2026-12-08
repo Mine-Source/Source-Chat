@@ -25,6 +25,12 @@ class CommandOwnershipTest {
                     "SourceChat must not have a hard SourceAdmin dependency");
             assertFalse(softDependencies instanceof Iterable<?> deps && containsIgnoreCase(deps, "SourceAdmin"),
                     "SourceChat must not have a soft SourceAdmin dependency");
+            for (String peer : java.util.List.of("SourceAdmin", "SourceCore", "SourceEconomy", "SourceWarp", "SourceGames")) {
+                assertFalse(dependencies instanceof Iterable<?> deps && containsIgnoreCase(deps, peer),
+                        "SourceChat must not require " + peer);
+                assertFalse(softDependencies instanceof Iterable<?> deps && containsIgnoreCase(deps, peer),
+                        "SourceChat must not depend optionally on " + peer);
+            }
 
             Object commandSection = ((Map<?, ?>) loaded).get("commands");
             assertTrue(commandSection instanceof Map<?, ?>, "plugin.yml must declare commands");
