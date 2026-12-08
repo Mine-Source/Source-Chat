@@ -12,7 +12,7 @@ Esta versión separa las responsabilidades administrativas del sistema de chat. 
 | Silencio local de comunicaciones de SourceChat | No estaba separado | SourceChat `/chatmute` y `/chatunmute` |
 | Silencio por canal | SourceChat `/channelmute` y `/channelunmute` | Sigue en SourceChat |
 
-`/chatmute` solo afecta las comunicaciones gestionadas por SourceChat. No reemplaza una sanción global. Cuando está activo el proveedor nativo de SourceAdmin, su mute global también bloquea los comandos de mensajes privados, conversación y correo de SourceChat. Si SourceAdmin detecta LiteBans, AdvancedBan o LibertyBans, desactiva el proveedor nativo para evitar conflictos; todavía no hay adaptador API, así que usa el proveedor externo y no des por garantizado el bloqueo de comandos privados de SourceChat.
+`/chatmute` solo afecta las comunicaciones gestionadas por SourceChat. No reemplaza una sanción global. Cuando está activo el proveedor nativo de SourceAdmin, aplica el permiso temporal interno `sourceadmin.muted`: SourceChat lo comprueba en chat público, mensajes privados, conversaciones y SourceMail (incluidas rutas API para remitentes conectados). El bloqueo de comandos de SourceAdmin sigue siendo una segunda barrera. Si SourceAdmin detecta LiteBans, AdvancedBan o LibertyBans, desactiva el proveedor nativo para evitar conflictos; todavía no hay adaptador API, así que usa el proveedor externo y no des por garantizado el bloqueo de comandos privados de SourceChat.
 
 ## Permisos principales
 
