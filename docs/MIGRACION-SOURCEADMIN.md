@@ -24,6 +24,8 @@ SourceChat ya no registra `/helpop`, `/staffchat`, `/mute` ni `/unmute`. SourceA
 - SourceChat no consulta `sourceadmin.muted` y no asume que existe un proveedor global de sanciones.
 - Un plugin de sanciones externo conserva su propio enforcement, persistencia, comandos, permisos e historial. SourceChat no garantiza que sus sanciones bloqueen mensajes privados o SourceMail hasta que exista una integración oficial con ese proveedor.
 - `/chatmute` es exclusivamente local a SourceChat. Bloquea el chat público, mensajes privados y SourceMail según la configuración local `mail.block-muted-senders`; no equivale a un ban/mute global del servidor.
+- Los comandos globales `/mute` y `/unmute` no existen en SourceChat. El estado de `/chatmute` se conserva internamente en el perfil del jugador (`data.yml`, vencimiento y motivo); `/chatunmute` lo elimina. Los silencios por canal se guardan por separado. No se comparte este estado con SourceAdmin ni con el proveedor global de sanciones.
+- Los archivos heredados `channels/admin.yml` y `channels/staff.yml`, así como entradas `channels.list.admin` y `channels.list.staff` de `config.yml`, se ignoran al cargar canales. SourceChat no los borra ni modifica; se conservan como archivos antiguos para que el administrador decida si archivarlos.
 
 ## Permisos relevantes
 
