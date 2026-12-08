@@ -173,13 +173,11 @@ final class ProfileStore {
                 p.messages = c.getBoolean("messages", true);
                 p.chat = c.getBoolean("chat", true);
                 p.channel = c.getString("channel");
-                if (Settings.isTransferredAdminChannel(p.channel)) p.channel = null;
                 p.muteUntil = c.getLong("mute-until", 0L);
                 p.muteReason = java.util.Objects.requireNonNullElse(c.getString("mute-reason", ""), "");
                 ConfigurationSection cm = c.getConfigurationSection("channel-mutes");
                 if (cm != null) {
                     for (String ch : cm.getKeys(false)) {
-                        if (Settings.isTransferredAdminChannel(ch)) continue;
                         long until = cm.getLong(ch, 0L);
                         if (until > System.currentTimeMillis()) p.channelMutes.put(ch, until);
                     }

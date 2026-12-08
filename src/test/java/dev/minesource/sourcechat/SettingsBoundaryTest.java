@@ -31,9 +31,10 @@ class SettingsBoundaryTest {
     void adminAndStaffRemainValidCustomChannelIds() {
         for (String id : java.util.List.of("admin", "ADMIN", "Admin", "staff", "STAFF", "Staff",
                 "global", "trade", "help", "staff-help", "administrator")) {
-            assertFalse(id.toLowerCase(java.util.Locale.ROOT).matches("[^a-z0-9_-]|.{25,}"),
+            org.junit.jupiter.api.Assertions.assertTrue(Settings.isValidChannelId(id),
                     "valid custom channel id must remain accepted: " + id);
         }
+        assertFalse(Settings.isValidChannelId("staff chat"));
     }
 
 

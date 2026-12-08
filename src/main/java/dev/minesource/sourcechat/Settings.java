@@ -266,6 +266,10 @@ final class Settings {
         return dir;
     }
 
+    static boolean isValidChannelId(String id) {
+        return id != null && id.toLowerCase(Locale.ROOT).matches("[a-z0-9_-]{1,24}");
+    }
+
     private static Channel channelOf(String key, ConfigurationSection x) {
         return new Channel(key,
                 x.getString("display", ""),
@@ -295,7 +299,7 @@ final class Settings {
             java.util.Arrays.sort(files);
             for (File f : files) {
                 String key = f.getName().substring(0, f.getName().length() - 4).toLowerCase(Locale.ROOT);
-                if (!key.matches("[a-z0-9_-]{1,24}")) {
+                if (!isValidChannelId(key)) {
                     plugin.getLogger().warning("channels/" + f.getName() + ": el id del canal solo puede tener letras, números, - y _.");
                     continue;
                 }
