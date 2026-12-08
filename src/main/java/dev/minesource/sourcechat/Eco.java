@@ -18,7 +18,6 @@ final class Eco {
     private Object vault;
     private Method has, balance, withdraw, deposit;
     private Class<?> economyClass;
-    private ClassLoader economyClassLoader;
     private boolean invalidProviderLogged;
 
     Eco(SourceChat plugin) {
@@ -54,7 +53,6 @@ final class Eco {
     private void clearApiClass() {
         clearProvider();
         economyClass = null;
-        economyClassLoader = null;
     }
 
     static boolean isSameClassLoader(Class<?> cachedClass, ClassLoader activeLoader) {
@@ -82,7 +80,6 @@ final class Eco {
             if (!isSameClassLoader(economyClass, activeLoader)) {
                 clearProvider();
                 economyClass = Class.forName("net.milkbowl.vault.economy.Economy", true, activeLoader);
-                economyClassLoader = activeLoader;
             }
             RegisteredServiceProvider<?> rsp = Bukkit.getServicesManager().getRegistration(economyClass);
             if (rsp == null) {
@@ -90,6 +87,10 @@ final class Eco {
                 return false;
             }
             Object registered = rsp.getProvider();
+            if (registered == null) {
+                clearProvider();
+                return false;
+            }
             if (isCurrentProvider(vault, registered)) return true;
             Method nextHas = economyClass.getMethod("has", OfflinePlayer.class, double.class);
             Method nextBalance = economyClass.getMethod("getBalance", OfflinePlayer.class);
