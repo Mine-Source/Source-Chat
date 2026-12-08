@@ -18,6 +18,10 @@ class CommandOwnershipTest {
             assertNotNull(input, "plugin.yml must be packaged");
             Object loaded = new Yaml().load(input);
             assertTrue(loaded instanceof Map<?, ?>, "plugin.yml must be valid YAML");
+            Object softDependencies = ((Map<?, ?>) loaded).get("softdepend");
+            assertFalse(softDependencies instanceof Iterable<?> deps && containsIgnoreCase(deps, "SourceAdmin"),
+                    "SourceChat must not depend on SourceAdmin");
+
             Object commandSection = ((Map<?, ?>) loaded).get("commands");
             assertTrue(commandSection instanceof Map<?, ?>, "plugin.yml must declare commands");
 
@@ -31,5 +35,10 @@ class CommandOwnershipTest {
         } catch (Exception ex) {
             throw new AssertionError("Could not validate SourceChat command ownership and plugin.yml", ex);
         }
+    }
+
+    private static boolean containsIgnoreCase(Iterable<?> values, String expected) {
+        for (Object value : values) if (expected.equalsIgnoreCase(String.valueOf(value))) return true;
+        return false;
     }
 }
