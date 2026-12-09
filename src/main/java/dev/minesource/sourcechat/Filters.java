@@ -81,7 +81,7 @@ final class Filters {
         String names = clientNameRegex(configuredNames);
         if (promotional) {
             String promotion = "\\b(?:download|free|cracked|best|discord|join|sale|selling|buy|paid|inject|cheat)\\b";
-            return "(?:" + promotion + ".{0,24}\\\\b" + names + "\\\\b|\\\\b" + names + "\\\\b.{0,24}" + promotion + ")";
+            return "(?:" + promotion + ".{0,24}\\b" + names + "\\b|\\b" + names + "\\b.{0,24}" + promotion + ")";
         }
         return "\\b" + names + "\\b\\s+(?:client|hack|hacks|hacked|cheat|cheats|mod|mods|v?\\d+(?:\\.\\d+){0,2})\\b";
     }
