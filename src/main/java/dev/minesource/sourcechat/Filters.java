@@ -799,13 +799,17 @@ final class Filters {
 
     static boolean wordAllowed(String matched, Collection<String> allow) {
         if (matched == null || matched.isBlank() || allow == null || allow.isEmpty()) return false;
-        String normalized = matched.toLowerCase(Locale.ROOT).replaceAll("\\s+", "");
+        String normalized = normalizeOffenseWhitelistTerm(matched);
+        if (normalized.isEmpty()) return false;
         for (String entry : allow) {
             if (entry == null || entry.isBlank()) continue;
-            String candidate = entry.toLowerCase(Locale.ROOT).replaceAll("\\s+", "");
-            if (!candidate.isEmpty() && normalized.equals(candidate)) return true;
+            if (normalized.equals(normalizeOffenseWhitelistTerm(entry))) return true;
         }
         return false;
+    }
+
+    private static String normalizeOffenseWhitelistTerm(String value) {
+        return fold(value, true).replaceAll("[^\\\\p{L}\\\\p{N}]", "").replaceAll("(.)\\\\1+", "$1");
     }
 
     static boolean hostAllowed(String matched, Collection<String> allow) {
