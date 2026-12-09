@@ -62,6 +62,9 @@ final class Filters {
     static final String CLIENT_SPAM_REGEX =
             "\\b(?:meteor|rusherhack|wurst|aristois|liquidbounce|thunderhack|bleachhack|fdp|raven|rise|tenacity|astolfo|novoline|exhibition|drip|wolfram|ares|kami)\\b.{0,15}\\b(?:download|free|cracked|best|discord)\\b";
 
+    static final String MINIMESSAGE_DANGEROUS_TAGS_REGEX =
+            "<\\\\s*/?\\\\s*(?:click|hover|insert|insertion|font|selector|score|nbt|key|lang|translate|tr)\\\\b[^>]{0,200}>";
+
     enum Act { BLOCK, REPLACE, WARN }
 
     enum View { RAW, FOLD, LEET, ADS }
@@ -420,7 +423,7 @@ final class Filters {
                 add(out, builtin(y, mod, file, "lookup", "(?:\\$|%24|&#0*36;)\\s*(?:\\{|%7b|&#0*123;)", View.RAW, Act.BLOCK, 10, false));
                 add(out, builtin(y, mod, file, "jndi", "jndi\\s*[:/]|(?:ldaps?|rmi|iiop)://", View.RAW, Act.BLOCK, 10, false));
                 add(out, builtin(y, mod, file, "control-chars", "[\\p{Cc}\\u202A-\\u202E\\u2066-\\u2069\\u200B-\\u200F\\uFEFF]", View.RAW, Act.REPLACE, 0, false));
-                add(out, builtin(y, mod, file, "minimessage-tags", "<\\s*/?\\s*(?:click|hover|insert|font|selector|score|nbt|key|lang|translate|tr)\\b[^>]{0,200}>", View.RAW, Act.REPLACE, 1, false));
+                add(out, builtin(y, mod, file, "minimessage-tags", MINIMESSAGE_DANGEROUS_TAGS_REGEX, View.RAW, Act.REPLACE, 1, false));
                 add(out, builtin(y, mod, file, "placeholders", "%[A-Za-z0-9_]{2,40}(?:[:_][^%\\s]{0,60})?%", View.RAW, Act.REPLACE, 0, false));
             }
             case "client" -> {
