@@ -170,6 +170,14 @@ class FiltersRegexTest {
                 java.util.regex.Pattern.CASE_INSENSITIVE | java.util.regex.Pattern.UNICODE_CASE);
         assertTrue(spanishPattern.matcher("PUTAAA").find());
         assertFalse(spanishPattern.matcher("disputa").find(), spanishPattern.pattern());
+
+        String phrase = Filters.wordRegex("hijo de puta");
+        var phrasePattern = Pattern.compile(
+                "(?<![\\\\p{L}\\\\p{N}])(?:" + phrase + ")(?:e?s)?(?![\\\\p{L}\\\\p{N}])",
+                Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+        assertTrue(phrasePattern.matcher("vete HIJO DE PUTA").find());
+        assertTrue(phrasePattern.matcher("hijo-de-puta").find());
+        assertFalse(phrasePattern.matcher("hijodeputa").find());
     }
 
     @Test
@@ -202,6 +210,20 @@ class FiltersRegexTest {
     }
 
     @Test
+    void clientCatalogCanBeConfiguredWithoutRegexInjectionOrUnboundedEntries() {
+        String regex = Filters.clientAdvertisementRegex(
+                java.util.List.of("Meteor", "RusherHack", "invalid client!", "x", "meteor", "Ares"),
+                false);
+        Pattern configured = Pattern.compile(regex, Pattern.CASE_INSENSITIVE);
+        assertTrue(configured.matcher("RusherHack client").find());
+        assertTrue(configured.matcher("Ares hacked").find());
+        assertFalse(configured.matcher("invalid client! client").find());
+        assertFalse(configured.matcher("meteorological client").find());
+        String promo = Filters.clientAdvertisementRegex(java.util.List.of("Meteor"), true);
+        assertTrue(Pattern.compile(promo, Pattern.CASE_INSENSITIVE).matcher("Meteor free download").find());
+    }
+
+    @Test
     void hackedClientRulesCatchPromotionalPhrasesWithoutFlaggingNamesAlone() {
         Pattern clientAd = Pattern.compile(Filters.CLIENT_AD_REGEX, Pattern.CASE_INSENSITIVE);
         Pattern clientSpam = Pattern.compile(Filters.CLIENT_SPAM_REGEX, Pattern.CASE_INSENSITIVE);
@@ -218,6 +240,8 @@ class FiltersRegexTest {
     @Test
     void offenseWhitelistOnlyExemptsAnExactMatchedWord() {
         assertTrue(Filters.wordAllowed("puta", Set.of("puta")));
+        assertTrue(Filters.wordAllowed("hijo de puta", Set.of("hijo de puta")));
+        assertFalse(Filters.wordAllowed("puta", Set.of("hijo de puta")));
         assertTrue(Filters.wordAllowed("hijo de puta", Set.of("hijo de puta")));
         assertTrue(Filters.wordAllowed("p.u.t.a", Set.of("puta")));
         assertTrue(Filters.wordAllowed("pUUTAAA", Set.of("puta")));
