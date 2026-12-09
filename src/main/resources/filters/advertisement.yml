@@ -3,7 +3,7 @@
 enabled: true
 
 # El dominio y sus subdominios se permiten. Para Discord, permite solo TU ruta:
-# whitelist: [youtube.com, youtu.be, github.com, minecraft.net, discord.com/invite/CODIGO]
+# whitelist: [youtube.com, youtu.be, github.com, minecraft.net, discord.com/invite/CODIGO, discord.gg/CODIGO]
 # No añadas discord.com ni discord.gg completos si quieres bloquear invitaciones ajenas.
 whitelist:
   - youtube.com
