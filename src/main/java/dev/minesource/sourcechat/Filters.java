@@ -468,10 +468,15 @@ final class Filters {
                 }
                 addLimited(tldSet, safeStrings(y.getStringList("tlds")), 500);
                 StringBuilder tlds = new StringBuilder();
-                for (String t : tldSet) {
-                    if (!t.matches("[a-zA-Z]{2,24}")) continue;
+                List<String> validTlds = tldSet.stream()
+                        .filter(t -> t.matches("[a-zA-Z]{2,24}"))
+                        .map(t -> t.toLowerCase(Locale.ROOT))
+                        .distinct()
+                        .sorted((a, b) -> Integer.compare(b.length(), a.length()))
+                        .toList();
+                for (String t : validTlds) {
                     if (tlds.length() > 0) tlds.append('|');
-                    tlds.append(t.toLowerCase(Locale.ROOT));
+                    tlds.append(t);
                 }
                 if (tlds.length() > 0) {
                     add(out, builtin(y, mod, file, "domain", "(?<![a-z0-9_-])(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+(?:" + tlds + ")(?![a-z0-9_])(?:/\\S*)?", View.ADS, Act.BLOCK, 4, true));
