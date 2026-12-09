@@ -241,6 +241,32 @@ class FiltersRegexTest {
     }
 
     @Test
+    void explicitThreatRulesLoadAsNonBlockingStaffWarnings() throws Exception {
+        try (var input = getClass().getClassLoader().getResourceAsStream("filters/offense.yml")) {
+            assertNotNull(input);
+            var yaml = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(
+                    new java.io.InputStreamReader(input, java.nio.charset.StandardCharsets.UTF_8));
+            var rules = yaml.getConfigurationSection("rules");
+            assertNotNull(rules);
+            for (String id : rules.getKeys(false)) {
+                var rule = rules.getConfigurationSection(id);
+                assertNotNull(rule, id);
+                assertDoesNotThrow(() -> Pattern.compile(rule.getString("regex")), id);
+                assertEquals("warn", rule.getString("action"), id);
+                assertEquals(0.0, rule.getDouble("points"), 0.0001, id);
+                assertTrue(rule.getBoolean("alert"), id);
+            }
+            Pattern spanish = Pattern.compile(rules.getConfigurationSection("explicit-threat-es").getString("regex"), Pattern.CASE_INSENSITIVE);
+            Pattern english = Pattern.compile(rules.getConfigurationSection("explicit-threat-en").getString("regex"), Pattern.CASE_INSENSITIVE);
+            Pattern selfHarm = Pattern.compile(rules.getConfigurationSection("self-harm-encouragement-en").getString("regex"), Pattern.CASE_INSENSITIVE);
+            assertTrue(spanish.matcher("te voy a matar").find());
+            assertTrue(english.matcher("I'm going to kill you").find());
+            assertTrue(selfHarm.matcher("go kill yourself").find());
+            assertFalse(english.matcher("I will kill the process").find());
+        }
+    }
+
+    @Test
     void offenseWhitelistOnlyExemptsAnExactMatchedWord() {
         assertTrue(Filters.wordAllowed("puta", Set.of("puta")));
         assertTrue(Filters.wordAllowed("hijo de puta", Set.of("hijo de puta")));
