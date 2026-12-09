@@ -221,7 +221,7 @@ class FiltersRegexTest {
         assertFalse(configured.matcher("meteorological client").find());
         String promo = Filters.clientAdvertisementRegex(java.util.List.of("Meteor"), true);
         assertTrue(Pattern.compile(promo, Pattern.CASE_INSENSITIVE).matcher("Meteor free download").find());
-        assertTrue(Pattern.compile(promo, Pattern.CASE_INSENSITIVE).matcher("Get free Raven download").find());
+        assertTrue(Pattern.compile(promo, Pattern.CASE_INSENSITIVE).matcher("Get free Meteor download").find());
         assertFalse(Pattern.compile(promo, Pattern.CASE_INSENSITIVE).matcher("meteorological app").find());
     }
 
@@ -244,7 +244,6 @@ class FiltersRegexTest {
         assertTrue(Filters.wordAllowed("puta", Set.of("puta")));
         assertTrue(Filters.wordAllowed("hijo de puta", Set.of("hijo de puta")));
         assertFalse(Filters.wordAllowed("puta", Set.of("hijo de puta")));
-        assertTrue(Filters.wordAllowed("hijo de puta", Set.of("hijo de puta")));
         assertTrue(Filters.wordAllowed("p.u.t.a", Set.of("puta")));
         assertTrue(Filters.wordAllowed("pUUTAAA", Set.of("puta")));
         assertTrue(Filters.wordAllowed("1d10t4", Set.of("idiota")));
