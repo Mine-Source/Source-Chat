@@ -2,7 +2,6 @@
 # This is not the complete IANA root-zone registry; refresh it during maintenance.
 # Official current list: https://data.iana.org/TLD/tlds-alpha-by-domain.txt
 tlds:
-
   - academy
   - adult
   - agency
@@ -182,6 +181,7 @@ tlds:
   - institute
   - insurance
   - insure
+  - international
   - investments
   - io
   - it
@@ -236,6 +236,7 @@ tlds:
   - mortgage
   - moto
   - motorcycles
+  - mov
   - movie
   - museum
   - music
