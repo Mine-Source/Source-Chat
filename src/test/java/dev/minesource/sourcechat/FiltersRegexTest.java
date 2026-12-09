@@ -177,6 +177,18 @@ class FiltersRegexTest {
     }
 
     @Test
+    void securityFilterRecognizesMiniMessageInteractiveAndDynamicTags() {
+        Pattern dangerous = Pattern.compile(Filters.MINIMESSAGE_DANGEROUS_TAGS_REGEX, Pattern.CASE_INSENSITIVE);
+        assertTrue(dangerous.matcher("<click:run_command:'/op'>click me</click>").find());
+        assertTrue(dangerous.matcher("<hover:show_text:'hello'>text</hover>").find());
+        assertTrue(dangerous.matcher("<insertion:'copy this'>text</insertion>").find());
+        assertTrue(dangerous.matcher("<font:uniform>text</font>").find());
+        assertTrue(dangerous.matcher("<selector:@a>").find());
+        assertFalse(dangerous.matcher("<gradient:red:blue>safe formatting</gradient>").find());
+        assertFalse(dangerous.matcher("<bold>safe formatting</bold>").find());
+    }
+
+    @Test
     void hackedClientRulesCatchPromotionalPhrasesWithoutFlaggingNamesAlone() {
         Pattern clientAd = Pattern.compile(Filters.CLIENT_AD_REGEX, Pattern.CASE_INSENSITIVE);
         Pattern clientSpam = Pattern.compile(Filters.CLIENT_SPAM_REGEX, Pattern.CASE_INSENSITIVE);
