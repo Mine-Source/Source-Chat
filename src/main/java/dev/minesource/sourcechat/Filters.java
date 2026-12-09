@@ -463,6 +463,7 @@ final class Filters {
             }
             case "advertisement" -> {
                 add(out, builtin(y, mod, file, "ip", IPV4_ENDPOINT.pattern(), View.ADS, Act.BLOCK, 4, true));
+                add(out, builtin(y, mod, file, "ipv6", IPV6_ENDPOINT.pattern(), View.ADS, Act.BLOCK, 4, true));
                 Set<String> tldSet = new LinkedHashSet<>();
                 if (y.getBoolean("use-default-tlds", true)) {
                     YamlConfiguration defaults = Cfg.load(plugin, "filters/default-tlds.yml");
@@ -696,6 +697,37 @@ final class Filters {
     static final Pattern IPV4_ENDPOINT = Pattern.compile(
             "(?<![a-z0-9_])\\d{1,3}(?:\\.\\d{1,3}){3}(?::\\d{1,5})?(?![a-z0-9_])",
             Pattern.CASE_INSENSITIVE);
+    static final Pattern IPV6_ENDPOINT = Pattern.compile(
+            "(?<![a-z0-9_])(?:\\[[0-9a-f:]{2,45}\\](?::\\d{1,5})?|[0-9a-f:]{2,45})(?![a-z0-9_])",
+            Pattern.CASE_INSENSITIVE);
+    static boolean validIpv6Endpoint(String value) {
+        if (value == null || value.isBlank()) return false;
+        String address = value.trim();
+        if (address.startsWith("[")) {
+            int close = address.indexOf(']');
+            if (close < 0) return false;
+            String suffix = address.substring(close + 1);
+            if (!suffix.isEmpty()) {
+                if (!suffix.matches(":\\d{1,5}")) return false;
+                try {
+                    int port = Integer.parseInt(suffix.substring(1));
+                    if (port < 1 || port > 65535) return false;
+                } catch (NumberFormatException ex) {
+                    return false;
+                }
+            }
+            address = address.substring(1, close);
+        } else if (address.indexOf('[') >= 0 || address.indexOf(']') >= 0) {
+            return false;
+        }
+        if (!address.contains(":") || address.indexOf('%') >= 0) return false;
+        try {
+            return java.net.InetAddress.getByName(address) instanceof java.net.Inet6Address;
+        } catch (java.net.UnknownHostException ex) {
+            return false;
+        }
+    }
+
     private static final Pattern DOT_WORD = Pattern.compile(
             "(?<=[a-z0-9])\\s+(?:dot|punto)\\s+(?=[a-z]{2,24}\\b)");
     /** Espacios a ambos lados del punto, o solo antes ("a . com", "a .com"); nunca solo después (frases normales). */
@@ -1005,7 +1037,8 @@ final class Filters {
                 spans.removeIf(sp -> {
                     String matched = v.substring(sp[0], sp[1]);
                     return allowed(r, matched)
-                            || (r.module().equals("advertisement") && r.id().equals("ip") && !validIpv4Endpoint(matched));
+                            || (r.module().equals("advertisement") && r.id().equals("ip") && !validIpv4Endpoint(matched))
+                            || (r.module().equals("advertisement") && r.id().equals("ipv6") && !validIpv6Endpoint(matched));
                 });
                 if (spans.isEmpty()) continue;
                 String content = v.substring(spans.get(0)[0], spans.get(0)[1]);
