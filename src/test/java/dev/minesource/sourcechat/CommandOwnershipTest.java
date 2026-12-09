@@ -26,7 +26,7 @@ class CommandOwnershipTest {
                     "SourceChat must not have a hard SourceAdmin dependency");
             assertFalse(softDependencies instanceof Iterable<?> deps && containsIgnoreCase(deps, "SourceAdmin"),
                     "SourceChat must not have a soft SourceAdmin dependency");
-            for (String peer : java.util.List.of("SourceAdmin", "SourceCore", "SourceEconomy", "SourceWarp", "SourceGames")) {
+            for (String peer : java.util.List.of("SourceAdmin", "SourceCore", "SourceEconomy", "SourceWarp", "SourceGames", "SourceCosmetics")) {
                 assertFalse(dependencies instanceof Iterable<?> deps && containsIgnoreCase(deps, peer),
                         "SourceChat must not require " + peer);
                 assertFalse(softDependencies instanceof Iterable<?> deps && containsIgnoreCase(deps, peer),
