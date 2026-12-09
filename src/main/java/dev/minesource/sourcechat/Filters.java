@@ -419,8 +419,12 @@ final class Filters {
                 add(out, builtin(y, mod, file, "placeholders", "%[A-Za-z0-9_]{2,40}(?:[:_][^%\\s]{0,60})?%", View.RAW, Act.REPLACE, 0, false));
             }
             case "client" -> {
-                add(out, builtin(y, mod, file, "client-ad", "\\b(?:meteor|rusherhack|wurst|aristois|liquidbounce|vape|future|impact|sigma|inertia)\\b\\s+(?:client|hack|hacks|cheat|cheats|v?\\d+)\\b", View.FOLD, Act.BLOCK, 3, false));
-                add(out, builtin(y, mod, file, "client-spam", "\\b(?:meteor|rusherhack|wurst|aristois|liquidbounce)\\b.{0,15}\\b(?:download|free|cracked|best|discord)\\b", View.FOLD, Act.BLOCK, 3, false));
+                add(out, builtin(y, mod, file, "client-ad",
+                        "\\b(?:meteor|rusherhack|wurst|aristois|liquidbounce|vape|future|impact|sigma|inertia|thunderhack|bleachhack|fdp|raven|rise|tenacity|astolfo|novoline|exhibition|drip|wolfram|ares|kami)\\b\\s+(?:client|hack|hacks|cheat|cheats|v?\\d+)\\b",
+                        View.FOLD, Act.BLOCK, 3, false));
+                add(out, builtin(y, mod, file, "client-spam",
+                        "\\b(?:meteor|rusherhack|wurst|aristois|liquidbounce|thunderhack|bleachhack|fdp|raven|rise|tenacity|astolfo|novoline|exhibition|drip|wolfram|ares|kami)\\b.{0,15}\\b(?:download|free|cracked|best|discord)\\b",
+                        View.FOLD, Act.BLOCK, 3, false));
                 add(out, builtin(y, mod, file, "buy-hacks", "\\b(?:get|buy|download|use)\\s+(?:\\w+\\s+){0,2}(?:hacks?|hacked|cheats?)\\s+client\\b", View.FOLD, Act.BLOCK, 3, false));
                 add(out, builtin(y, mod, file, "long-token", "\\S{40,}", View.RAW, Act.BLOCK, 2, false));
             }
