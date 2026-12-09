@@ -63,7 +63,7 @@ final class Filters {
             "\\b(?:meteor|rusherhack|wurst|aristois|liquidbounce|thunderhack|bleachhack|fdp|raven|rise|tenacity|astolfo|novoline|exhibition|drip|wolfram|ares|kami)\\b.{0,15}\\b(?:download|free|cracked|best|discord)\\b";
 
     static final String MINIMESSAGE_DANGEROUS_TAGS_REGEX =
-            "<\\\\s*/?\\\\s*(?:click|hover|insert|insertion|font|selector|score|nbt|key|lang|translate|tr)\\\\b[^>]{0,200}>";
+            "<\\s*/?\\s*(?:click|hover|insert|insertion|font|selector|score|nbt|key|lang|translate|tr)\\b[^>]{0,200}>";
 
     enum Act { BLOCK, REPLACE, WARN }
 
