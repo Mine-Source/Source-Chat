@@ -90,9 +90,9 @@ class FiltersRegexTest {
         assertEquals("play.example.com", Filters.ads("play punto example punto com"));
         assertEquals("play.example.com", Filters.ads("play (dot) example . com"));
         assertEquals("play.example.com", Filters.ads("play\u200B.example.com"));
-        assertEquals("play.example.com", Filters.ads("play\\u00AD.example.com"));
-        assertEquals("play.example.com", Filters.ads("play\\uFE0F.example.com"));
-        assertEquals("play.example.com", Filters.ads("play.e\\u0301xample.com"));
+        assertEquals("play.example.com", Filters.ads("play\u00AD.example.com"));
+        assertEquals("play.example.com", Filters.ads("play\uFE0F.example.com"));
+        assertEquals("play.example.com", Filters.ads("play.e\u0301xample.com"));
     }
 
     @Test
