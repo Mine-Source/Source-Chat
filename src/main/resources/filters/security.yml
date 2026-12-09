@@ -11,7 +11,7 @@ builtin:
     points: 10
   control-chars:        # caracteres invisibles, de control y de inversión de texto (se eliminan)
     enabled: true
-  minimessage-tags:     # <click>, <hover>, <font>... escritas por jugadores (se eliminan)
+  minimessage-tags:     # <click>, <hover>, <insertion>, <font> y tags dinámicos escritos por jugadores (se eliminan)
     enabled: true
   placeholders:         # %player_name%, %server_ip%... escritos por jugadores (se eliminan)
     enabled: true
