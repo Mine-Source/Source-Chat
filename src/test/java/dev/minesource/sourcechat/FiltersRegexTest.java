@@ -86,6 +86,16 @@ class FiltersRegexTest {
     }
 
     @Test
+    void advertisementWhitelistHandlesPortsQueriesAndSubdomainsSafely() {
+        assertTrue(Filters.hostAllowed("youtube.com:25565", Set.of("youtube.com")));
+        assertTrue(Filters.hostAllowed("m.youtube.com?feature=share", Set.of("youtube.com")));
+        assertTrue(Filters.hostAllowed("https://youtube.com/watch?v=abc", Set.of("youtube.com")));
+        assertTrue(Filters.hostAllowed("discord.com/invite/abc123?ref=server", Set.of("discord.com/invite/abc123")));
+        assertFalse(Filters.hostAllowed("youtube.com.evil.example/path", Set.of("youtube.com")));
+        assertFalse(Filters.hostAllowed("discord.com/invite/abc1234", Set.of("discord.com/invite/abc123")));
+    }
+
+    @Test
     void advertisementNormalizationHandlesDotWordsBracketsSpacesAndInvisibleCharacters() {
         assertEquals("play.example.com", Filters.ads("play punto example punto com"));
         assertEquals("play.example.com", Filters.ads("play (dot) example . com"));
