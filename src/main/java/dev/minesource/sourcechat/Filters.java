@@ -452,8 +452,10 @@ final class Filters {
             }
             case "client" -> {
                 List<String> clientNames = y.getStringList("client-names");
-                String configuredAd = clientNames.isEmpty() ? CLIENT_AD_REGEX : clientAdvertisementRegex(clientNames, false);
-                String configuredSpam = clientNames.isEmpty() ? CLIENT_SPAM_REGEX : clientAdvertisementRegex(clientNames, true);
+                String configuredAd = y.contains("client-names")
+                        ? clientAdvertisementRegex(clientNames, false) : CLIENT_AD_REGEX;
+                String configuredSpam = y.contains("client-names")
+                        ? clientAdvertisementRegex(clientNames, true) : CLIENT_SPAM_REGEX;
                 add(out, builtin(y, mod, file, "client-ad", configuredAd, View.FOLD, Act.BLOCK, 3, false));
                 add(out, builtin(y, mod, file, "client-spam", configuredSpam, View.FOLD, Act.BLOCK, 3, false));
                 add(out, builtin(y, mod, file, "buy-hacks", "\\b(?:get|buy|download|use)\\s+(?:\\w+\\s+){0,2}(?:hacks?|hacked|cheats?)\\s+client\\b", View.FOLD, Act.BLOCK, 3, false));
