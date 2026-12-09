@@ -1,22 +1,22 @@
-# Filtro OFFENSE: palabras ofensivas. Tolera símbolos entre letras, letras repetidas, leetspeak (1d10t4) y acentos.
+# Filtro OFFENSE: insultos y expresiones ofensivas.
+# Tolera mayúsculas, acentos, leetspeak, homoglifos, separadores y letras repetidas.
 enabled: true
-notify-replace: true     # aviso en la actionbar cuando se censura
+notify-replace: true
 
-# Paquetes de palabras independientes. Activa solo los idiomas usados por tu comunidad.
+# Activa únicamente los idiomas usados por la comunidad.
 languages: [es, en]
 
-# action de la regla integrada: replace (censura con ***) | block | warn -> builtin.word.action
 builtin:
   word:
     action: replace
     points: 1
 
-# Palabras adicionales propias del servidor. Los paquetes de idioma ya incluyen la lista base.
+# Palabras/frases adicionales propias del servidor (máximo 500 entradas combinadas).
 words: []
 
-# Excepciones exactas: solo evita una coincidencia idéntica al término detectado.
-# No uses palabras completas como "disputa" para proteger fragmentos: los límites de palabra ya evitan ese falso positivo.
-# Evita incluir insultos aquí, porque quedarían permitidos literalmente.
+# Excepciones exactas: se compara el término completo detectado, normalizado.
+# No permite excepciones parciales: "ass" NO permite "asshole".
+# Para una expresión compuesta, escribe la expresión completa: "hijo de puta".
 word-whitelist: []
 
 rules: {}
