@@ -1,19 +1,25 @@
-# Filtro ADVERTISEMENT: IPs, dominios y enlaces, incluso disfrazados.
-# Detecta "play . ejemplo . com", "ejemplo(dot)com", "ejemplo punto com", letras acentuadas/cirílicas y caracteres invisibles.
+# Filtro ADVERTISEMENT: IPv4, dominios y enlaces disfrazados.
+# Normaliza puntos escritos como palabras, homoglifos y caracteres invisibles antes de detectar.
 enabled: true
 
-# Dominios permitidos (el dominio y sus subdominios).
-whitelist: [youtube.com, youtu.be, github.com, minecraft.net] # Añade discord.com/invite/TU_CODIGO para permitir solo tu invitación.
+# El dominio y sus subdominios se permiten. Para Discord, permite solo TU ruta:
+# whitelist: [youtube.com, youtu.be, github.com, minecraft.net, discord.com/invite/CODIGO]
+# No añadas discord.com ni discord.gg completos si quieres bloquear invitaciones ajenas.
+whitelist:
+  - youtube.com
+  - youtu.be
+  - github.com
+  - minecraft.net
 
-# Combina la lista mantenida filters/default-tlds.yml con los TLDs personalizados de abajo.
 use-default-tlds: true
-
-# Extensiones que cuentan como dominio.
-tlds: [] # TLDs adicionales del servidor; los predeterminados viven en default-tlds.yml.
+# TLDs adicionales; los TLDs predeterminados se mantienen en default-tlds.yml.
+tlds: []
 
 builtin:
   ip:
+    enabled: true
     points: 4
   domain:
+    enabled: true
     points: 4
 rules: {}
