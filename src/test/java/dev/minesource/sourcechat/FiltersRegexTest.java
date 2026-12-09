@@ -177,6 +177,20 @@ class FiltersRegexTest {
     }
 
     @Test
+    void hackedClientRulesCatchPromotionalPhrasesWithoutFlaggingNamesAlone() {
+        Pattern clientAd = Pattern.compile(Filters.CLIENT_AD_REGEX, Pattern.CASE_INSENSITIVE);
+        Pattern clientSpam = Pattern.compile(Filters.CLIENT_SPAM_REGEX, Pattern.CASE_INSENSITIVE);
+
+        assertTrue(clientAd.matcher("Download ThunderHack client").find() == false);
+        assertTrue(clientAd.matcher("ThunderHack client").find());
+        assertTrue(clientAd.matcher("Rise hacked client").find());
+        assertTrue(clientSpam.matcher("Get free Raven download").find());
+        assertFalse(clientAd.matcher("The weather is bright today").find());
+        assertFalse(clientSpam.matcher("I use a meteorological app").find());
+        assertFalse(clientAd.matcher("Rise to the challenge").find());
+    }
+
+    @Test
     void offenseWhitelistOnlyExemptsAnExactMatchedWord() {
         assertTrue(Filters.wordAllowed("puta", Set.of("puta")));
         assertTrue(Filters.wordAllowed("hijo de puta", Set.of("hijo de puta")));
