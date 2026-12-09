@@ -1,12 +1,14 @@
-# Filtro CLIENT: spam típico de clientes modificados y bots.
+# Filtro CLIENT: promoción de clientes modificados, hacks y enlaces de descarga.
+# Los patrones integrados usan nombres conocidos junto a términos explícitos (client/hack/cheat/version)
+# para reducir falsos positivos al hablar de nombres aislados.
 enabled: true
 builtin:
-  client-ad:            # "Meteor Client", "Wurst hacks"...
+  client-ad:            # Nombre de cliente seguido de client/hack/cheat o versión.
     points: 3
-  client-spam:          # "meteor ... download/free"
+  client-spam:          # Nombre de cliente junto a download/free/cracked/best/discord.
     points: 3
   buy-hacks:
     points: 3
-  long-token:           # cadenas de 40+ caracteres sin espacios (spam de bots)
+  long-token:           # cadenas de 40+ caracteres sin espacios (posible spam automatizado).
     points: 2
 rules: {}
