@@ -1,12 +1,13 @@
-# TLDs de referencia mantenidos por SourceChat. Se combinan con advertisement.yml.
-# Incluye TLDs genéricos, tecnológicos, de comunidades y ccTLD comunes.
+# Curated active ASCII TLDs used for common game/server advertisements.
+# This is deliberately a compact detection list, not a mirror of every IANA delegation.
+# Review/update against IANA Root Zone List when maintaining releases:
+# https://data.iana.org/TLD/tlds-alpha-by-domain.txt
 tlds:
   - com
   - net
   - org
   - gg
   - io
-  - xyz
   - es
   - mx
   - ar
@@ -96,7 +97,6 @@ tlds:
   - community
   - chat
   - center
-  - zone
   - global
   - academy
   - school
@@ -106,8 +106,6 @@ tlds:
   - training
   - events
   - party
-  - esports
-  - sports
   - auto
   - cars
   - sale
@@ -128,7 +126,6 @@ tlds:
   - download
   - stream
   - host
-  - server
   - systems
   - exchange
   - page
@@ -136,39 +133,18 @@ tlds:
   - vip
   - plus
   - one
-  - xyz
-  - world
-  - website
-  - online
-  - shop
-  - store
-  - cloud
-  - blog
-  - tech
-  - space
-  - fun
-  - live
-  - lol
   - wiki
   - photos
   - photography
   - video
-  - media
-  - network
-  - company
   - ltd
   - international
   - foundation
   - institute
   - technology
   - software
-  - systems
-  - solutions
   - consulting
-  - digital
-  - services
   - ventures
-  - capital
   - investments
   - holdings
   - properties
@@ -177,11 +153,8 @@ tlds:
   - law
   - legal
   - tax
-  - accounting
-  - finance
   - financial
   - insurance
-  - health
   - care
   - clinic
   - doctor
@@ -192,18 +165,11 @@ tlds:
   - solar
   - eco
   - earth
-  - water
   - city
   - town
   - place
   - guide
-  - maps
-  - travel
   - tours
-  - vacation
-  - hotel
-  - holidays
-  - restaurant
   - menu
   - recipes
   - cooking
@@ -211,16 +177,11 @@ tlds:
   - bar
   - beer
   - wine
-  - fashion
   - clothing
   - shoes
-  - style
   - makeup
   - skin
   - hair
-  - beauty
-  - games
-  - game
   - casino
   - poker
   - bet
@@ -229,22 +190,16 @@ tlds:
   - basketball
   - tennis
   - run
-  - fit
-  - gym
-  - yoga
   - dance
   - music
   - band
   - audio
   - radio
-  - tv
   - theater
   - movie
   - film
   - show
   - tickets
-  - events
-  - party
   - date
   - dating
   - love
@@ -260,183 +215,260 @@ tlds:
   - flowers
   - gifts
   - toys
-  - store
-  - shop
-  - sale
-  - deals
   - discount
   - coupons
   - buy
-  - shopping
-  - market
   - auction
-  - exchange
   - trade
   - trading
-  - crypto
-  - bitcoin
-  - blockchain
-  - wallet
-  - money
-  - cash
   - pay
-  - payment
-  - finance
-  - bank
-  - credit
-  - loan
   - mortgage
-  - jobs
-  - career
-  - work
-  - resume
-  - hire
-  - recruitment
-  - training
-  - courses
-  - academy
-  - school
   - college
-  - university
-  - education
   - study
   - science
-  - research
-  - news
   - press
-  - media
-  - journal
   - report
   - review
   - reviews
   - forum
-  - community
-  - social
-  - chat
-  - messaging
-  - email
-  - mail
-  - blog
-  - wiki
   - docs
-  - help
-  - support
-  - faq
   - tools
-  - app
-  - apps
-  - software
-  - download
-  - install
-  - update
-  - cloud
   - hosting
-  - host
-  - server
-  - servers
-  - network
   - security
-  - cyber
   - data
   - computer
-  - systems
   - engineering
-  - design
-  - art
   - photo
-  - photos
-  - image
-  - images
   - gallery
   - graphics
-  - print
-  - digital
   - web
-  - website
-  - page
-  - site
-  - link
-  - click
-  - url
-  - xyz
-  - top
-  - win
-  - vip
-  - bid
-  - loan
   - men
-  - women
   - adult
   - porn
-  - xxx
-  - club
-  - bar
   - pub
-  - cafe
-  - restaurant
-  - pizza
-  - sushi
-  - food
-  - menu
   - kitchen
-  - recipes
-  - cooking
-  - health
-  - care
   - fitness
-  - workout
-  - run
   - bike
-  - auto
-  - car
-  - cars
-  - motor
-  - motors
   - parts
   - repair
-  - shop
-  - store
-  - market
-  - sale
-  - deals
   - cheap
   - best
   - guru
   - expert
-  - pro
-  - plus
-  - one
   - now
-  - today
-  - tomorrow
-  - world
-  - global
-  - international
-  - earth
-  - eco
-  - green
-  - energy
-  - solar
-  - space
-  - science
-  - tech
-  - technology
-  - digital
-  - ai
-  - cloud
-  - data
-  - network
-  - systems
-  - software
-  - dev
-  - app
-  - apps
-  - code
-  - coding
-  - computer
-  - games
-  - game
-  - gaming
-  - esports
-  - gg
-  - minecraft
+  - aa
+  - aa?
+  - ac
+  - ad
+  - ae
+  - af
+  - ag
+  - al
+  - am
+  - as
+  - at
+  - aw
+  - ax
+  - az
+  - ba
+  - bb
+  - bd
+  - be
+  - bf
+  - bg
+  - bh
+  - bi
+  - bj
+  - bm
+  - bn
+  - bo
+  - bs
+  - bt
+  - bv
+  - bw
+  - by
+  - bz
+  - cd
+  - cf
+  - cg
+  - ch
+  - ci
+  - ck
+  - cm
+  - cu
+  - cv
+  - cw
+  - cx
+  - cy
+  - cz
+  - dj
+  - dk
+  - dm
+  - do
+  - dz
+  - ec
+  - ee
+  - eg
+  - eh
+  - er
+  - et
+  - eu
+  - fi
+  - fj
+  - fk
+  - fm
+  - fo
+  - ga
+  - gb
+  - gd
+  - ge
+  - gf
+  - gh
+  - gi
+  - gm
+  - gn
+  - gp
+  - gq
+  - gr
+  - gs
+  - gt
+  - gu
+  - gw
+  - gy
+  - hk
+  - hn
+  - hr
+  - ht
+  - hu
+  - id
+  - ie
+  - il
+  - im
+  - iq
+  - ir
+  - is
+  - je
+  - jm
+  - jo
+  - ke
+  - kg
+  - kh
+  - ki
+  - km
+  - kn
+  - kp
+  - kr
+  - kw
+  - ky
+  - kz
+  - la
+  - lb
+  - lc
+  - li
+  - lk
+  - lr
+  - ls
+  - lt
+  - lu
+  - lv
+  - ma
+  - mc
+  - md
+  - mf
+  - mg
+  - mh
+  - mk
+  - mm
+  - mn
+  - mo
+  - mp
+  - mq
+  - mr
+  - ms
+  - mt
+  - mu
+  - mv
+  - mw
+  - my
+  - mz
+  - na
+  - nc
+  - ne
+  - nf
+  - ng
+  - ni
+  - nl
+  - no
+  - np
+  - nr
+  - nu
+  - om
+  - pf
+  - pg
+  - ph
+  - pk
+  - pl
+  - pm
+  - pn
+  - pr
+  - ps
+  - pt
+  - pw
+  - py
+  - qa
+  - re
+  - ro
+  - rs
+  - rw
+  - sa
+  - sb
+  - sc
+  - sd
+  - se
+  - sg
+  - sh
+  - si
+  - sj
+  - sk
+  - sl
+  - sm
+  - sn
+  - so
+  - sr
+  - ss
+  - st
+  - sv
+  - sx
+  - sy
+  - sz
+  - tc
+  - td
+  - tf
+  - tg
+  - th
+  - tj
+  - tl
+  - tm
+  - tn
+  - to
+  - tr
+  - tt
+  - tw
+  - tz
+  - ua
+  - ug
+  - uy
+  - uz
+  - va
+  - vc
+  - vg
+  - vi
+  - vn
+  - vu
+  - wf
+  - ws
+  - ye
+  - yt
+  - za
+  - zm
+  - zw
