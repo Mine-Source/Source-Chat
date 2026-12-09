@@ -810,7 +810,7 @@ final class Filters {
     }
 
     private static String normalizeOffenseWhitelistTerm(String value) {
-        return fold(value, true).replaceAll("[^\\\\p{L}\\\\p{N}]", "").replaceAll("(.)\\\\1+", "$1");
+        return fold(value, true).replaceAll("[^\\p{L}\\p{N}]", "").replaceAll("(.)\\1+", "$1");
     }
 
     static boolean hostAllowed(String matched, Collection<String> allow) {
