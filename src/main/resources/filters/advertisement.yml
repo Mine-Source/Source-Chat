@@ -19,6 +19,9 @@ builtin:
   ip:
     enabled: true
     points: 4
+  ipv6:
+    enabled: true
+    points: 4
   domain:
     enabled: true
     points: 4
