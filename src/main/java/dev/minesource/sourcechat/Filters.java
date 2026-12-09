@@ -826,23 +826,42 @@ final class Filters {
 
     static boolean hostAllowed(String matched, Collection<String> allow) {
         if (matched == null || allow == null || allow.isEmpty()) return false;
-        String full = matched.toLowerCase(Locale.ROOT).replaceAll("\\s+", "")
-                .replaceFirst("^[a-z]+://", "").replaceFirst("^www\\.", "");
-        while (!full.isEmpty() && ".,!;:)]}".indexOf(full.charAt(full.length() - 1)) >= 0) {
-            full = full.substring(0, full.length() - 1);
+        String full = normalizeAllowedUrl(matched);
+        if (full.isEmpty()) return false;
+        int endHost = full.length();
+        for (char separator : new char[]{'/', '?', '#'}) {
+            int at = full.indexOf(separator);
+            if (at >= 0) endHost = Math.min(endHost, at);
         }
-        int slash = full.indexOf('/');
-        String host = slash >= 0 ? full.substring(0, slash) : full;
+        String host = full.substring(0, endHost);
+        // A domain allowlist entry also permits an explicit standard/non-standard port.
+        int colon = host.lastIndexOf(':');
+        if (colon > 0 && host.indexOf(':') == colon && host.substring(colon + 1).matches("\\d{1,5}")) {
+            host = host.substring(0, colon);
+        }
         for (String raw : allow) {
-            String whitelist = raw.toLowerCase(Locale.ROOT).replaceFirst("^[a-z]+://", "").replaceFirst("^www\\.", "");
+            if (raw == null || raw.isBlank()) continue;
+            String whitelist = normalizeAllowedUrl(raw);
+            if (whitelist.isEmpty()) continue;
             if (whitelist.contains("/")) {
                 if (full.equals(whitelist) || full.startsWith(whitelist + "/")
                         || full.startsWith(whitelist + "?") || full.startsWith(whitelist + "#")) return true;
-            } else if (host.equals(whitelist) || host.endsWith("." + whitelist)) {
-                return true;
+            } else {
+                int suffix = whitelist.indexOf('?');
+                if (suffix >= 0) whitelist = whitelist.substring(0, suffix);
+                if (host.equals(whitelist) || host.endsWith("." + whitelist)) return true;
             }
         }
         return false;
+    }
+
+    private static String normalizeAllowedUrl(String value) {
+        String normalized = value.toLowerCase(Locale.ROOT).replaceAll("\\s+", "")
+                .replaceFirst("^[a-z][a-z0-9+.-]*://", "").replaceFirst("^www\\.", "");
+        while (!normalized.isEmpty() && ".,!;:)]}".indexOf(normalized.charAt(normalized.length() - 1)) >= 0) {
+            normalized = normalized.substring(0, normalized.length() - 1);
+        }
+        return normalized;
     }
 
     // ------------------------------------------------------------ API pública
