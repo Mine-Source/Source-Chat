@@ -103,6 +103,7 @@ class FiltersRegexTest {
         assertEquals("play.example.com", Filters.ads("play\u00AD.example.com"));
         assertEquals("play.example.com", Filters.ads("play\uFE0F.example.com"));
         assertEquals("play.example.com", Filters.ads("play.e\u0301xample.com"));
+        assertEquals("play.international", Filters.ads("play punto international"));
     }
 
     @Test
