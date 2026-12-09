@@ -62,6 +62,29 @@ final class Filters {
     static final String CLIENT_SPAM_REGEX =
             "\\b(?:meteor|rusherhack|wurst|aristois|liquidbounce|thunderhack|bleachhack|fdp|raven|rise|tenacity|astolfo|novoline|exhibition|drip|wolfram|ares|kami)\\b.{0,15}\\b(?:download|free|cracked|best|discord)\\b";
 
+    /** Builds a bounded client-name alternation from client.yml; invalid entries are ignored. */
+    static String clientNameRegex(List<String> configuredNames) {
+        if (configuredNames == null || configuredNames.isEmpty()) return "(?!)";
+        List<String> names = configuredNames.stream()
+                .filter(java.util.Objects::nonNull)
+                .map(name -> name.trim().toLowerCase(Locale.ROOT))
+                .filter(name -> name.matches("[a-z0-9][a-z0-9_-]{1,31}"))
+                .distinct()
+                .limit(100)
+                .sorted((a, b) -> Integer.compare(b.length(), a.length()))
+                .toList();
+        if (names.isEmpty()) return "(?!)";
+        return names.stream().map(Pattern::quote).collect(java.util.stream.Collectors.joining("|", "(?:", ")"));
+    }
+
+    static String clientAdvertisementRegex(List<String> configuredNames, boolean promotional) {
+        String names = clientNameRegex(configuredNames);
+        if (promotional) {
+            return "\\b" + names + "\\b.{0,24}\\b(?:download|free|cracked|best|discord|join|sale|selling|buy|paid|inject|cheat)\\b";
+        }
+        return "\\b" + names + "\\b\\s+(?:client|hack|hacks|hacked|cheat|cheats|mod|mods|v?\\d+(?:\\.\\d+){0,2})\\b";
+    }
+
     static final String MINIMESSAGE_DANGEROUS_TAGS_REGEX =
             "<\\s*/?\\s*(?:click|hover|insert|insertion|font|selector|score|nbt|key|lang|translate|tr)\\b[^>]{0,200}>";
 
@@ -427,8 +450,11 @@ final class Filters {
                 add(out, builtin(y, mod, file, "placeholders", "%[A-Za-z0-9_]{2,40}(?:[:_][^%\\s]{0,60})?%", View.RAW, Act.REPLACE, 0, false));
             }
             case "client" -> {
-                add(out, builtin(y, mod, file, "client-ad", CLIENT_AD_REGEX, View.FOLD, Act.BLOCK, 3, false));
-                add(out, builtin(y, mod, file, "client-spam", CLIENT_SPAM_REGEX, View.FOLD, Act.BLOCK, 3, false));
+                List<String> clientNames = y.getStringList("client-names");
+                String configuredAd = clientNames.isEmpty() ? CLIENT_AD_REGEX : clientAdvertisementRegex(clientNames, false);
+                String configuredSpam = clientNames.isEmpty() ? CLIENT_SPAM_REGEX : clientAdvertisementRegex(clientNames, true);
+                add(out, builtin(y, mod, file, "client-ad", configuredAd, View.FOLD, Act.BLOCK, 3, false));
+                add(out, builtin(y, mod, file, "client-spam", configuredSpam, View.FOLD, Act.BLOCK, 3, false));
                 add(out, builtin(y, mod, file, "buy-hacks", "\\b(?:get|buy|download|use)\\s+(?:\\w+\\s+){0,2}(?:hacks?|hacked|cheats?)\\s+client\\b", View.FOLD, Act.BLOCK, 3, false));
                 add(out, builtin(y, mod, file, "long-token", "\\S{40,}", View.RAW, Act.BLOCK, 2, false));
             }
@@ -483,7 +509,13 @@ final class Filters {
                 addLimited(offensiveWords, safeStrings(y.getStringList("words")), 500);
                 StringBuilder alt = new StringBuilder();
                 int processedWords = 0;
-                for (String w : offensiveWords) {
+                // Match complete multi-word expressions before their shorter component words.
+                List<String> orderedOffenses = offensiveWords.stream()
+                        .sorted((a, b) -> Integer.compare(
+                                normalizeOffenseWhitelistTerm(b).length(),
+                                normalizeOffenseWhitelistTerm(a).length()))
+                        .toList();
+                for (String w : orderedOffenses) {
                     if (processedWords >= 500 || alt.length() >= 100_000) {
                         plugin.getLogger().warning(file + " · diccionario limitado a 500 entradas / 100000 caracteres de patrón.");
                         break;
@@ -583,12 +615,24 @@ final class Filters {
     /** "idiota" -> i+[\W_]*d+[\W_]*i+... (tolera símbolos entre letras y letras repetidas). */
     static String wordRegex(String w) {
         if (w == null) return null;
-        String f = fold(w.toLowerCase(Locale.ROOT), false).replaceAll("[^\\p{L}\\p{N}]", "");
-        if (f.length() < 3 || f.length() > 30) return null;
+        String folded = fold(w.toLowerCase(Locale.ROOT), false).trim();
+        String[] rawTokens = folded.split("\\s+");
+        if (rawTokens.length == 0 || rawTokens.length > 6) return null;
+        List<String> tokens = new ArrayList<>();
+        for (String raw : rawTokens) {
+            String token = raw.replaceAll("[^\\p{L}\\p{N}]", "");
+            if (token.isEmpty()) continue;
+            tokens.add(token);
+        }
+        int totalLength = tokens.stream().mapToInt(String::length).sum();
+        if (tokens.isEmpty() || totalLength < 3 || totalLength > 30) return null;
         StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < f.length(); i++) {
-            if (i > 0) sb.append("[^\\p{L}\\p{N}]{0,3}");
-            sb.append(f.charAt(i)).append('+');
+        for (String token : tokens) {
+            if (sb.length() > 0) sb.append("[^\\p{L}\\p{N}]{1,6}");
+            for (int i = 0; i < token.length(); i++) {
+                if (i > 0) sb.append("[^\\p{L}\\p{N}]{0,3}");
+                sb.append(Pattern.quote(String.valueOf(token.charAt(i)))).append('+');
+            }
         }
         return sb.toString();
     }
