@@ -35,6 +35,9 @@
 - [ ] Publicidad con dominios, TLDs nuevos, puntos escritos como palabras y dominios camuflados.
 - [ ] IPv4 válida, IPv4 inválida y direcciones incrustadas en palabras.
 - [ ] Whitelist por dominio y por ruta específica de invitación.
+- [ ] Whitelist de ofensas: comprobar excepciones exactas, coincidencias parciales no permitidas y normalización de leetspeak/separadores.
+- [ ] Filtro de clientes modificados: comprobar promociones de clientes conocidos y confirmar que mencionar sus nombres aislados no bloquea mensajes normales.
+- [ ] Filtro MiniMessage: comprobar que se eliminan etiquetas interactivas/dinámicas como click, hover e insertion, sin bloquear formato inocuo como bold o gradient.
 - [ ] Verificar que el modo de simulación informa acciones sin sancionar.
 - [ ] Abrir `/sourcechat filter gui`; comprobar acceso por permisos, toggles de módulos, reglas builtin/custom, paginación y persistencia atómica tras reiniciar.
 
