@@ -224,6 +224,8 @@ class FiltersRegexTest {
         assertTrue(Pattern.compile(promo, Pattern.CASE_INSENSITIVE).matcher("Meteor free download").find());
         assertTrue(Pattern.compile(promo, Pattern.CASE_INSENSITIVE).matcher("Get free Meteor download").find());
         assertFalse(Pattern.compile(promo, Pattern.CASE_INSENSITIVE).matcher("meteorological app").find());
+        assertFalse(Pattern.compile(Filters.clientAdvertisementRegex(java.util.List.of(), false),
+                Pattern.CASE_INSENSITIVE).matcher("Meteor client").find());
     }
 
     @Test
