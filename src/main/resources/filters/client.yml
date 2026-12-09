@@ -1,14 +1,61 @@
-# Filtro CLIENT: promoción de clientes modificados, hacks y enlaces de descarga.
-# Los patrones integrados usan nombres conocidos junto a términos explícitos (client/hack/cheat/version)
-# para reducir falsos positivos al hablar de nombres aislados.
+# Filtro CLIENT: detección configurable de clientes modificados, hacks y promoción.
+# El catálogo principal se administra aquí: no es necesario editar Java para añadir clientes.
 enabled: true
+
+# Nombres de clientes conocidos. Solo se aceptan nombres ASCII de 2-32 caracteres.
+# Mantén términos específicos: evita palabras comunes que puedan producir falsos positivos.
+client-names:
+  - meteor
+  - rusherhack
+  - wurst
+  - aristois
+  - liquidbounce
+  - vape
+  - future
+  - impact
+  - sigma
+  - inertia
+  - thunderhack
+  - bleachhack
+  - fdp
+  - raven
+  - rise
+  - tenacity
+  - astolfo
+  - novoline
+  - exhibition
+  - drip
+  - wolfram
+  - ares
+  - kami
+  - prestige
+  - dortware
+  - dream
+  - skilled
+  - augustus
+  - moon
+  - sunset
+  - andromeda
+  - abyss
+  - prestige
+  - dreamclient
+  - cheatbreaker
+  - liquidbounce-nextgen
+
 builtin:
-  client-ad:            # Nombre de cliente seguido de client/hack/cheat o versión.
+  client-ad:
+    enabled: true
     points: 3
-  client-spam:          # Nombre de cliente junto a download/free/cracked/best/discord.
+    # Nombre + client/hack/cheat/mod o versión.
+  client-spam:
+    enabled: true
     points: 3
+    # Nombre + download/free/cracked/best/discord/join/sale/buy/inject.
   buy-hacks:
+    enabled: true
     points: 3
-  long-token:           # cadenas de 40+ caracteres sin espacios (posible spam automatizado).
+  long-token:
+    enabled: true
     points: 2
+    # Cadenas de 40+ caracteres sin espacios.
 rules: {}
