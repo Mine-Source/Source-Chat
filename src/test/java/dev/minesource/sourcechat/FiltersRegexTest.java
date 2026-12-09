@@ -180,6 +180,9 @@ class FiltersRegexTest {
     void offenseWhitelistOnlyExemptsAnExactMatchedWord() {
         assertTrue(Filters.wordAllowed("puta", Set.of("puta")));
         assertTrue(Filters.wordAllowed("hijo de puta", Set.of("hijo de puta")));
+        assertTrue(Filters.wordAllowed("p.u.t.a", Set.of("puta")));
+        assertTrue(Filters.wordAllowed("pUUTAAA", Set.of("puta")));
+        assertTrue(Filters.wordAllowed("1d10t4", Set.of("idiota")));
         assertFalse(Filters.wordAllowed("asshole", Set.of("ass")));
         assertFalse(Filters.wordAllowed("puta", Set.of("put")));
         assertFalse(Filters.wordAllowed("puta", Set.of("disputa")));
