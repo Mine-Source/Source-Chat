@@ -173,7 +173,7 @@ class FiltersRegexTest {
 
         String phrase = Filters.wordRegex("hijo de puta");
         var phrasePattern = Pattern.compile(
-                "(?<![\\p{L}\\p{N}])(?:" + phrase + ")(?:e?s)?(?![\\\\p{L}\\\\p{N}])",
+                "(?<![\\p{L}\\p{N}])(?:" + phrase + ")(?:e?s)?(?![\\p{L}\\p{N}])",
                 Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
         assertTrue(phrasePattern.matcher("vete HIJO DE PUTA").find());
         assertTrue(phrasePattern.matcher("hijo-de-puta").find());
