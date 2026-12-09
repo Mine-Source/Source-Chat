@@ -695,7 +695,7 @@ final class Filters {
             "(?<![a-z0-9_])\\d{1,3}(?:\\.\\d{1,3}){3}(?::\\d{1,5})?(?![a-z0-9_])",
             Pattern.CASE_INSENSITIVE);
     private static final Pattern DOT_WORD = Pattern.compile(
-            "(?<=[a-z0-9])\\s+(?:dot|punto)\\s+(?=[a-z]{2,12}\\b)");
+            "(?<=[a-z0-9])\\s+(?:dot|punto)\\s+(?=[a-z]{2,24}\\b)");
     /** Espacios a ambos lados del punto, o solo antes ("a . com", "a .com"); nunca solo después (frases normales). */
     private static final Pattern DOT_SPACES = Pattern.compile("\\s+\\.\\s+|\\s+\\.(?=\\S)");
 
