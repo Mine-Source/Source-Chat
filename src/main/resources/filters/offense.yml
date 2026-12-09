@@ -2,35 +2,21 @@
 enabled: true
 notify-replace: true     # aviso en la actionbar cuando se censura
 
-# Paquetes de palabras independientes. Desactiva o añade idiomas según la comunidad del servidor.
+# Paquetes de palabras independientes. Activa solo los idiomas usados por tu comunidad.
 languages: [es, en]
 
-# action de la regla integrada: replace (censura con ***) | block | warn  -> builtin.word.action
+# action de la regla integrada: replace (censura con ***) | block | warn -> builtin.word.action
 builtin:
   word:
     action: replace
     points: 1
 
-# Lista base (edítala libremente). Una palabra = una entrada.
-words:
-  - idiota
-  - imbecil
-  - estupido
-  - estupida
-  - pendejo
-  - pendeja
-  - gilipollas
-  - mierda
-  - cabron
-  - puta
-  - joder
-  - fuck
-  - shit
-  - bitch
-  - asshole
-  - bastard
+# Palabras adicionales propias del servidor. Los paquetes de idioma ya incluyen la lista base.
+words: []
 
-# Palabras legítimas que contienen una ofensiva (no se censuran).
-word-whitelist: [computador, disputa, reputacion]
+# Excepciones exactas: solo evita una coincidencia idéntica al término detectado.
+# No uses palabras completas como "disputa" para proteger fragmentos: los límites de palabra ya evitan ese falso positivo.
+# Evita incluir insultos aquí, porque quedarían permitidos literalmente.
+word-whitelist: []
 
 rules: {}
