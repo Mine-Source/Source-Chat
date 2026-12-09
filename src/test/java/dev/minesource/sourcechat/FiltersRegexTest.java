@@ -177,6 +177,16 @@ class FiltersRegexTest {
     }
 
     @Test
+    void offenseWhitelistOnlyExemptsAnExactMatchedWord() {
+        assertTrue(Filters.wordAllowed("puta", Set.of("puta")));
+        assertTrue(Filters.wordAllowed("hijo de puta", Set.of("hijo de puta")));
+        assertFalse(Filters.wordAllowed("asshole", Set.of("ass")));
+        assertFalse(Filters.wordAllowed("puta", Set.of("put")));
+        assertFalse(Filters.wordAllowed("disputa", Set.of("disputa")));
+        assertFalse(Filters.wordAllowed("puta", Set.of("")));
+    }
+
+    @Test
     void offenseNormalizationCatchesCommonLeetspeakHomoglyphsAndInvisibleSeparators() {
         assertEquals("idiota", Filters.fold("1d10t4", true));
         assertEquals("bitch", Filters.fold("bιtch", false));
