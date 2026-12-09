@@ -260,6 +260,7 @@ class FiltersRegexTest {
             Pattern english = Pattern.compile(rules.getConfigurationSection("explicit-threat-en").getString("regex"), Pattern.CASE_INSENSITIVE);
             Pattern selfHarm = Pattern.compile(rules.getConfigurationSection("self-harm-encouragement-en").getString("regex"), Pattern.CASE_INSENSITIVE);
             assertTrue(spanish.matcher("te voy a matar").find());
+            assertTrue(spanish.matcher(Filters.fold("te voy a hacer daño", false)).find());
             assertTrue(english.matcher("I'm going to kill you").find());
             assertTrue(selfHarm.matcher("go kill yourself").find());
             assertFalse(english.matcher("I will kill the process").find());
