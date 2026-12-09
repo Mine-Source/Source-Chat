@@ -69,6 +69,13 @@ class CommandOwnershipTest {
         }
     }
 
+    @Test
+    void cosmeticJoinTitleUsesOptionalMetadataWithoutAPluginDependency() {
+        assertEquals("jointitle", Cosmo.JOINTITLE);
+        assertEquals("jointitle:subtitle", Cosmo.JOINTITLE_SUBTITLE);
+        assertEquals("jointitle:audience", Cosmo.JOINTITLE_AUDIENCE);
+    }
+
     private static boolean containsIgnoreCase(Iterable<?> values, String expected) {
         for (Object value : values) if (expected.equalsIgnoreCase(String.valueOf(value))) return true;
         return false;
