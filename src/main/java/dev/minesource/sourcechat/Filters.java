@@ -607,12 +607,20 @@ final class Filters {
             Map.entry('μ', 'm'), Map.entry('ν', 'v'), Map.entry('ο', 'o'), Map.entry('ρ', 'p'), Map.entry('τ', 't'),
             Map.entry('υ', 'y'), Map.entry('χ', 'x'));
 
+    private static boolean isInvisibleOrCombining(char c) {
+        int type = Character.getType(c);
+        return type == Character.FORMAT
+                || type == Character.NON_SPACING_MARK
+                || type == Character.COMBINING_SPACING_MARK
+                || type == Character.ENCLOSING_MARK;
+    }
+
     private static char fold1(char c, boolean leet) {
         char r;
         if (c >= 'a' && c <= 'z') r = c;
         else if (c >= 'A' && c <= 'Z') r = (char) (c + 32);
         else if (c < 128) r = c;
-        else if ((c >= '​' && c <= '‏') || c == '⁠' || c == '﻿' || (c >= '‪' && c <= '‮')) r = '\u0000';
+        else if (isInvisibleOrCombining(c)) r = '\u0000';
         else {
             String d = Normalizer.normalize(String.valueOf(c), Normalizer.Form.NFKD);
             r = d.isEmpty() ? c : Character.toLowerCase(d.charAt(0));
