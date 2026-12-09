@@ -788,7 +788,19 @@ final class Filters {
         if (r.allow().isEmpty()) return false;
         String m = matched.toLowerCase(Locale.ROOT).replaceAll("\\s+", "");
         if (r.host()) return hostAllowed(m, r.allow());
+        if (r.module().equals("offense") && r.id().equals("word")) return wordAllowed(matched, r.allow());
         for (String w : r.allow()) if (m.contains(w)) return true;
+        return false;
+    }
+
+    static boolean wordAllowed(String matched, Collection<String> allow) {
+        if (matched == null || matched.isBlank() || allow == null || allow.isEmpty()) return false;
+        String normalized = matched.toLowerCase(Locale.ROOT).replaceAll("\\s+", "");
+        for (String entry : allow) {
+            if (entry == null || entry.isBlank()) continue;
+            String candidate = entry.toLowerCase(Locale.ROOT).replaceAll("\\s+", "");
+            if (!candidate.isEmpty() && normalized.equals(candidate)) return true;
+        }
         return false;
     }
 
