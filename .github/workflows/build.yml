@@ -2,7 +2,7 @@ name: Build & Release
 
 on:
   push:
-    branches: [main, master, "feature/**", "audit/**"]
+    branches: [main, master, "feature/**", "audit/**", "fix/**"]
     tags: ['v*']
   pull_request:
     branches: [main, master]
