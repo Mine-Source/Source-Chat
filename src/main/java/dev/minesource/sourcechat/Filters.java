@@ -68,7 +68,7 @@ final class Filters {
         List<String> names = configuredNames.stream()
                 .filter(java.util.Objects::nonNull)
                 .map(name -> name.trim().toLowerCase(Locale.ROOT))
-                .filter(name -> name.matches("[a-z0-9][a-z0-9_-]{1,31}"))
+                .filter(name -> name.matches("[a-z0-9](?:[a-z0-9_-]{0,30}[a-z0-9])"))
                 .distinct()
                 .limit(100)
                 .sorted((a, b) -> Integer.compare(b.length(), a.length()))
@@ -80,7 +80,8 @@ final class Filters {
     static String clientAdvertisementRegex(List<String> configuredNames, boolean promotional) {
         String names = clientNameRegex(configuredNames);
         if (promotional) {
-            return "\\b" + names + "\\b.{0,24}\\b(?:download|free|cracked|best|discord|join|sale|selling|buy|paid|inject|cheat)\\b";
+            String promotion = "\\b(?:download|free|cracked|best|discord|join|sale|selling|buy|paid|inject|cheat)\\b";
+            return "(?:" + promotion + ".{0,24}\\\\b" + names + "\\\\b|\\\\b" + names + "\\\\b.{0,24}" + promotion + ")";
         }
         return "\\b" + names + "\\b\\s+(?:client|hack|hacks|hacked|cheat|cheats|mod|mods|v?\\d+(?:\\.\\d+){0,2})\\b";
     }
