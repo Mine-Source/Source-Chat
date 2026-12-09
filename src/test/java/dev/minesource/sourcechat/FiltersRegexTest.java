@@ -126,6 +126,16 @@ class FiltersRegexTest {
     }
 
     @Test
+    void ipv6AdvertisementDetectorValidatesLiteralAddressesAndPorts() {
+        assertTrue(Filters.IPV6_ENDPOINT.matcher("server [2001:db8::1]:25565").find());
+        assertTrue(Filters.validIpv6Endpoint("[2001:db8::1]:25565"));
+        assertTrue(Filters.validIpv6Endpoint("2001:db8:0:0:0:0:0:1"));
+        assertFalse(Filters.validIpv6Endpoint("[2001:db8::1]:99999"));
+        assertFalse(Filters.validIpv6Endpoint("dead:beef"));
+        assertFalse(Filters.validIpv6Endpoint("2001:db8::xyz"));
+    }
+
+    @Test
     void adaptiveSpamThresholdsDecreaseGraduallyAndNeverReachZero() {
         assertEquals(6, Filters.adaptiveLimit(6, 0.0, 5.0, 3));
         assertEquals(6, Filters.adaptiveLimit(6, 4.99, 5.0, 3));
