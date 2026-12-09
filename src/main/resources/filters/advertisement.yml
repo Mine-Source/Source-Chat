@@ -1,4 +1,4 @@
-# Filtro ADVERTISEMENT: IPv4, dominios y enlaces disfrazados.
+# Filtro ADVERTISEMENT: IPv4/IPv6, dominios y enlaces disfrazados.
 # Normaliza puntos escritos como palabras, homoglifos y caracteres invisibles antes de detectar.
 enabled: true
 
