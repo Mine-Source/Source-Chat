@@ -33,11 +33,12 @@
 - [ ] Ciclos A-B-C-A-B-C con el máximo de repeticiones configurado.
 - [ ] AntiCaps y límites de longitud.
 - [ ] Publicidad con dominios, TLDs actuales, ccTLD regionales (incluido .pa), puntos escritos como palabras y dominios camuflados.
-- [ ] IPv4 válida, IPv4 inválida y direcciones incrustadas en palabras.
+- [ ] IPv4/IPv6 válidas e inválidas, puertos válidos/inválidos y direcciones incrustadas en palabras.
 - [ ] Whitelist por dominio y por ruta específica de invitación.
 - [ ] Whitelist de ofensas: comprobar excepciones exactas para palabras y frases completas, coincidencias parciales no permitidas y normalización de leetspeak/separadores.
 - [ ] Filtro de clientes modificados: comprobar catálogo `client-names` editable en YAML, promociones de clientes conocidos, entradas inválidas/duplicadas y que mencionar nombres aislados no bloquee mensajes normales.
 - [ ] Filtro MiniMessage: comprobar que se eliminan etiquetas interactivas/dinámicas como click, hover e insertion, sin bloquear formato inocuo como bold o gradient.
+- [ ] Reglas explícitas de amenazas/autolesión: confirmar que solo alertan al staff, no bloquean mensajes ni añaden puntos.
 - [ ] Verificar que el modo de simulación informa acciones sin sancionar.
 - [ ] Abrir `/sourcechat filter gui`; comprobar acceso por permisos, toggles de módulos, reglas builtin/custom, paginación y persistencia atómica tras reiniciar.
 
