@@ -464,12 +464,12 @@ final class Filters {
                 Set<String> tldSet = new LinkedHashSet<>();
                 if (y.getBoolean("use-default-tlds", true)) {
                     YamlConfiguration defaults = Cfg.load(plugin, "filters/default-tlds.yml");
-                    tldSet.addAll(safeStrings(defaults.getStringList("tlds")));
+                    addLimited(tldSet, safeStrings(defaults.getStringList("tlds")), 500);
                 }
-                tldSet.addAll(safeStrings(y.getStringList("tlds")));
+                addLimited(tldSet, safeStrings(y.getStringList("tlds")), 500);
                 StringBuilder tlds = new StringBuilder();
                 for (String t : tldSet) {
-                    if (!t.matches("[a-zA-Z]{2,12}")) continue;
+                    if (!t.matches("[a-zA-Z]{2,24}")) continue;
                     if (tlds.length() > 0) tlds.append('|');
                     tlds.append(t.toLowerCase(Locale.ROOT));
                 }
