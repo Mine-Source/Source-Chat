@@ -2480,7 +2480,7 @@ final class Filters {
         Settings st = plugin.settings();
         String sub = a.length == 0 ? "list" : a[0].toLowerCase(Locale.ROOT);
         String perm = "sourcechat.filter." + switch (sub) {
-            case "log", "points", "clear", "test", "toggle", "reload" -> sub;
+            case "log", "points", "clear", "test", "toggle", "reload", "stats" -> sub;
             default -> "list";
         };
         if (!s.hasPermission(perm) && !s.hasPermission("sourcechat.admin")) {
