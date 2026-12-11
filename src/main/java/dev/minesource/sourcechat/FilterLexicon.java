@@ -138,7 +138,7 @@ final class FilterLexicon {
             if (Character.isLetterOrDigit(cp)) {
                 key.appendCodePoint(cp);
                 space = false;
-            } else if (!space && key.length() > 0) {
+            } else if (Character.isWhitespace(cp) && !space && key.length() > 0) {
                 key.append(' ');
                 space = true;
             }
