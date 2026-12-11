@@ -53,6 +53,8 @@ final class DiscordGateway implements WebSocket.Listener {
     private volatile int backoff = 5;
     private volatile ScheduledFuture<?> heartbeat;
     private volatile boolean heartbeatPending;
+    private volatile long heartbeatPendingSinceNanos;
+    private volatile long heartbeatIntervalNanos;
     private final SlidingWindowLimiter inboundLimiter = new SlidingWindowLimiter(5, TimeUnit.SECONDS.toNanos(10));
 
     static final class SlidingWindowLimiter {
@@ -131,6 +133,8 @@ final class DiscordGateway implements WebSocket.Listener {
         if (heartbeat != null) heartbeat.cancel(false);
         heartbeat = null;
         heartbeatPending = false;
+        heartbeatPendingSinceNanos = 0L;
+        heartbeatIntervalNanos = 0L;
         synchronized (buf) {
             ws = null;
             buf.setLength(0);
@@ -230,7 +234,9 @@ final class DiscordGateway implements WebSocket.Listener {
                     break;
                 }
                 if (heartbeat != null) heartbeat.cancel(false);
+                heartbeatIntervalNanos = TimeUnit.MILLISECONDS.toNanos(interval);
                 heartbeatPending = false;
+                heartbeatPendingSinceNanos = 0L;
                 long initialDelay = java.util.concurrent.ThreadLocalRandom.current().nextLong(Math.max(1L, interval));
                 heartbeat = sched.scheduleAtFixedRate(() -> heartbeatTick(w), initialDelay, interval, TimeUnit.MILLISECONDS);
                 w.sendText("{\"op\":2,\"d\":{\"token\":" + Discord.quote(token) + ",\"intents\":" + INTENTS
@@ -238,7 +244,10 @@ final class DiscordGateway implements WebSocket.Listener {
             }
             case 1 -> beat(w);
             case 7, 9 -> w.sendClose(4000, "reconnect");
-            case 11 -> heartbeatPending = false;
+            case 11 -> {
+                heartbeatPending = false;
+                heartbeatPendingSinceNanos = 0L;
+            }
             case 0 -> {
                 String t = o.get("t").getAsString();
                 if (t.equals("READY")) {
@@ -256,16 +265,19 @@ final class DiscordGateway implements WebSocket.Listener {
     private void heartbeatTick(WebSocket w) {
         if (stopped || ws != w) return;
         if (heartbeatPending) {
-            retry();
-            w.abort();
+            long timeout = Math.max(TimeUnit.SECONDS.toNanos(2), heartbeatIntervalNanos * 2L);
+            if (System.nanoTime() - heartbeatPendingSinceNanos >= timeout) {
+                retry();
+                w.abort();
+            }
             return;
         }
-        heartbeatPending = true;
         beat(w);
     }
 
     private void beat(WebSocket w) {
         heartbeatPending = true;
+        heartbeatPendingSinceNanos = System.nanoTime();
         w.sendText("{\"op\":1,\"d\":" + (seq < 0 ? "null" : String.valueOf(seq)) + "}", true);
     }
 
