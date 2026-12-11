@@ -57,12 +57,18 @@ final class ChatBotFlows {
             variables = Map.copyOf(variables);
         }
     }
+    private record PlayerVariables(Map<String, String> values, long updatedAt) {
+        PlayerVariables {
+            values = Map.copyOf(values);
+        }
+    }
 
     private final SourceChat plugin;
     private final File configFile;
     private final File dataFile;
     private volatile Map<String, Flow> flows = Map.of();
     private final Map<UUID, Session> sessions = new ConcurrentHashMap<>();
+    private final Map<UUID, PlayerVariables> persistentVariables = new ConcurrentHashMap<>();
     private final Map<String, Long> cooldowns = new ConcurrentHashMap<>();
     private final ExecutorService writer = Executors.newSingleThreadExecutor(task -> {
         Thread thread = new Thread(task, "SourceChat-ChatBotFlows-Storage");
@@ -256,9 +262,32 @@ final class ChatBotFlows {
             plugin.getLogger().severe("chat-bot-data.yml está dañado; se conserva sin sobrescribir: " + ex.getMessage());
             return;
         }
-        ConfigurationSection root = yaml.getConfigurationSection("sessions");
-        if (root == null) return;
         long cutoff = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(maxAgeDays);
+        ConfigurationSection playerRoot = yaml.getConfigurationSection("players");
+        int loadedVariables = 0;
+        if (playerRoot != null) {
+            for (String rawId : playerRoot.getKeys(false)) {
+                if (loadedVariables >= MAX_SESSIONS) break;
+                UUID uuid;
+                try { uuid = UUID.fromString(rawId); }
+                catch (IllegalArgumentException ex) { continue; }
+                ConfigurationSection player = playerRoot.getConfigurationSection(rawId);
+                if (player == null) continue;
+                long updated = player.getLong("updated-at", 0L);
+                if (updated < cutoff || updated > System.currentTimeMillis() + TimeUnit.MINUTES.toMillis(5)) continue;
+                ConfigurationSection vars = player.getConfigurationSection("variables");
+                Map<String, String> values = readVariables(vars);
+                if (!values.isEmpty()) {
+                    persistentVariables.put(uuid, new PlayerVariables(values, updated));
+                    loadedVariables++;
+                }
+            }
+        }
+        ConfigurationSection root = yaml.getConfigurationSection("sessions");
+        if (root == null) {
+            plugin.getLogger().info("ChatBots: " + loadedVariables + " perfiles de variables persistentes recuperados.");
+            return;
+        }
         int loaded = 0;
         for (String rawId : root.getKeys(false)) {
             if (loaded >= MAX_SESSIONS) break;
@@ -277,20 +306,12 @@ final class ChatBotFlows {
             if (flow == null || !flow.persistent() || !flow.steps().containsKey(stepId)
                     || updated < cutoff || updated > System.currentTimeMillis() + TimeUnit.MINUTES.toMillis(5)) continue;
             ConfigurationSection variablesSection = session.getConfigurationSection("variables");
-            Map<String, String> variables = new HashMap<>();
-            if (variablesSection != null) {
-                for (String key : variablesSection.getKeys(false).stream().limit(MAX_VARIABLES).toList()) {
-                    String safe = safeKey(key);
-                    String variable = variablesSection.getString(key, "");
-                    if (!safe.isBlank() && variable != null && variable.length() <= MAX_VALUE_LENGTH) {
-                        variables.put(safe, variable);
-                    }
-                }
-            }
+            Map<String, String> variables = readVariables(variablesSection);
             sessions.put(uuid, new Session(flowId, stepId, variables, updated));
+            if (!variables.isEmpty()) persistentVariables.putIfAbsent(uuid, new PlayerVariables(variables, updated));
             loaded++;
         }
-        plugin.getLogger().info("ChatBots: " + loaded + " sesiones persistentes recuperadas.");
+        plugin.getLogger().info("ChatBots: " + loaded + " sesiones y " + loadedVariables + " perfiles de variables persistentes recuperados.");
     }
 
     boolean hasActiveSession(Player player) {
@@ -322,7 +343,9 @@ final class ChatBotFlows {
             Long previous = cooldowns.get(key);
             if (previous != null && now - previous < TimeUnit.SECONDS.toMillis(flow.cooldownSeconds())) return true;
             cooldowns.put(key, now);
-            Session session = new Session(flow.id(), flow.initial(), Map.of(), now);
+            PlayerVariables saved = flow.persistent() ? persistentVariables.get(uuid) : null;
+            Map<String, String> initialVariables = saved == null ? Map.of() : saved.values();
+            Session session = new Session(flow.id(), flow.initial(), initialVariables, now);
             putSession(uuid, session);
             enterStep(player, flow, flow.steps().get(flow.initial()), session, "");
             return true;
@@ -367,6 +390,7 @@ final class ChatBotFlows {
             }
             variables.put(step.capture(), input);
         }
+        storeVariables(uuid, flow, variables);
         String next = routeNext(player, step, variables, input);
         if (next.isBlank() || next.equals("end") || !flow.steps().containsKey(next)) {
             sendLines(player, step.completeResponse(), variables, input);
@@ -422,8 +446,10 @@ final class ChatBotFlows {
         Map<String, String> variables = new HashMap<>(session.variables());
         applyActions(step.actions(), variables, input, player.getName());
         applyActions(step.actions(), variables, input, player.getName());
-        Session updated = new Session(flow.id(), step.id(), variables, System.currentTimeMillis());
+        long now = System.currentTimeMillis();
+        Session updated = new Session(flow.id(), step.id(), variables, now);
         sessions.put(player.getUniqueId(), updated);
+        storeVariables(player.getUniqueId(), flow, variables);
         sendLines(player, step.response(), variables, input);
         sendButtons(player, step.buttons());
         if (step.terminal()) sessions.remove(player.getUniqueId());
@@ -492,6 +518,34 @@ final class ChatBotFlows {
         }
     }
 
+    private void storeVariables(UUID uuid, Flow flow, Map<String, String> variables) {
+        if (!flow.persistent()) return;
+        if (variables.isEmpty()) persistentVariables.remove(uuid);
+        else {
+            if (persistentVariables.size() >= MAX_SESSIONS && !persistentVariables.containsKey(uuid)) {
+                UUID oldest = persistentVariables.entrySet().stream()
+                        .min(java.util.Comparator.comparingLong(entry -> entry.getValue().updatedAt()))
+                        .map(Map.Entry::getKey).orElse(null);
+                if (oldest != null) persistentVariables.remove(oldest);
+            }
+            persistentVariables.put(uuid, new PlayerVariables(variables, System.currentTimeMillis()));
+        }
+        persist();
+    }
+
+    private Map<String, String> readVariables(ConfigurationSection section) {
+        Map<String, String> variables = new HashMap<>();
+        if (section == null) return variables;
+        for (String key : section.getKeys(false).stream().limit(MAX_VARIABLES).toList()) {
+            String safe = safeKey(key);
+            String variable = section.getString(key, "");
+            if (!safe.isBlank() && variable != null && variable.length() <= MAX_VALUE_LENGTH) {
+                variables.put(safe, variable);
+            }
+        }
+        return variables;
+    }
+
     private void putSession(UUID uuid, Session session) {
         if (sessions.size() >= MAX_SESSIONS && !sessions.containsKey(uuid)) {
             UUID oldest = sessions.entrySet().stream()
@@ -551,7 +605,13 @@ final class ChatBotFlows {
             Flow flow = flows.get(session.flow());
             if (flow != null && flow.persistent()) snapshot.put(uuid, session);
         });
+        Map<UUID, PlayerVariables> variableSnapshot = new HashMap<>(persistentVariables);
         YamlConfiguration yaml = new YamlConfiguration();
+        for (Map.Entry<UUID, PlayerVariables> entry : variableSnapshot.entrySet()) {
+            String path = "players." + entry.getKey();
+            yaml.set(path + ".updated-at", entry.getValue().updatedAt());
+            yaml.createSection(path + ".variables", entry.getValue().values());
+        }
         for (Map.Entry<UUID, Session> entry : snapshot.entrySet()) {
             Session session = entry.getValue();
             String path = "sessions." + entry.getKey();
