@@ -27,7 +27,7 @@
 
 - [ ] Conversación normal en español e inglés; verificar expresiones de varias palabras y falsos positivos en contexto benigno.
 - [ ] Palabras ofensivas directas y variantes con mayúsculas/minúsculas.
-- [ ] Verificar los seis paquetes disponibles (es/en/de/fr/pt/ru), activar solo los idiomas de la comunidad y comprobar que el límite configurable `filters/offense.yml → max-words` no descarta silenciosamente entradas antes de llegar a 6000.
+- [ ] Verificar los diez paquetes disponibles (es/en/de/fr/pt/ru/it/nl/pl/tr), activar solo los idiomas de la comunidad y comprobar que el límite configurable `filters/offense.yml → max-words` no descarta silenciosamente entradas antes de llegar a 6000.
 - [ ] Probar diccionarios de 500, 2000 y 6000 entradas: confirmar compilación en bloques acotados, detección de una palabra situada en el último bloque, whitelist exacta en todos los bloques y ausencia de pérdida de entradas.
 - [ ] Medir tiempo de arranque, memoria y coste por mensaje con cada tamaño de diccionario; el límite de 6000 es capacidad máxima, no una recomendación de activar vocabulario irrelevante para el servidor.
 - [ ] Evasiones con números, símbolos, separadores, caracteres invisibles y homoglifos.
@@ -190,7 +190,9 @@ La compilación y las pruebas automatizadas del repositorio son necesarias, pero
 - [ ] Confirmar que los filtros censuran contenido privado sin reenviarlo a logs/Discord ni exponerlo a otros jugadores.
 
 - [ ] Revisar falsos positivos de reglas de amenazas e intimidación en ES/EN/PT/FR/DE/RU con contexto conversacional real.
-- [ ] Comprobar normalización de homoglifos y términos Unicode fuera del plano multilingüe básico.
+- [ ] Comprobar normalización de homoglifos, ligaduras de compatibilidad NFKD y caracteres suplementarios Unicode sin dividir pares sustitutos.
 
 - [ ] Probar desde GUI añadir/eliminar excepciones exactas; confirmar que una excepción parcial no anula una palabra o frase más larga.
+- [ ] Cambiar el permiso `sourcechat.bypass.filter.toxicity` con un nombre de yunque sin modificar y confirmar que el resultado cacheado se invalida correctamente.
+- [ ] Recargar filtros con un nombre de yunque previamente evaluado y confirmar que la decisión usa las reglas nuevas.
 - [ ] Confirmar que la lista de excepciones respeta el límite de 500 entradas y no sobrescribe YAML dañado.
