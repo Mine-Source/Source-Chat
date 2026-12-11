@@ -161,7 +161,7 @@ final class Settings {
         mentionSound = c.getString("mentions.sound", "block.note_block.bell");
 
         snapshotMs = Math.max(1, c.getLong("tokens.snapshot-minutes", 10)) * 60_000L;
-        discordChannels = Set.copyOf(c.getStringList("discord.channels").stream().limit(100).filter(s -> s != null && !s.isBlank()).toList());
+        discordChannels = Set.copyOf(c.getStringList("discord.channels").stream().limit(100).filter(s -> s != null && !s.isBlank()).map(s -> s.toLowerCase(Locale.ROOT)).toList());
 
         // Chat por mundo: grupos de mundos que se escuchan entre sí.
         worldChat = c.getBoolean("world-chat.enabled", false);
