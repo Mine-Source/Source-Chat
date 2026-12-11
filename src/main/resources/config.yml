@@ -449,6 +449,7 @@ discord:
     fields:                             # campos extra opcionales ({online} {max} {server})
       - { name: "Jugadores", value: "{online}/{max}", inline: true }
   channels: [global]                    # canales del juego que se envían a Discord
+  include-restricted: false             # false = nunca reenviar canales privados/staff aunque estén en channels
   inbound:
     enabled: false
     # Mejor usa la variable de entorno SOURCECHAT_DISCORD_TOKEN que escribir el token aquí.
