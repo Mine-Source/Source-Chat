@@ -1,6 +1,6 @@
 # API pública de SourceChat
 
-SourceChat expone una API Java versionada para integraciones de otros plugins. Está registrada en Bukkit Services Manager bajo SourceChatAPI.class; también puede consultarse desde la instancia del plugin mediante SourceChat#api().
+SourceChat expone APIs Java para integraciones de otros plugins. SourceChatAPI v1 y SourceMailAPI se registran en Bukkit Services Manager; también pueden consultarse desde la instancia del plugin mediante SourceChat#api() y SourceChat#mailApi().
 
 ## Obtener el servicio
 
@@ -17,6 +17,8 @@ if (registration != null) {
 ```
 
 Añade SourceChat como dependencia opcional o dependencia de plugin según lo que requiera tu integración.
+
+Para correo, obtén SourceMailAPI con Bukkit.getServicesManager().getRegistration(SourceMailAPI.class). La API permite enviar correo de texto, adjuntar objetos mediante el escrow de SourceMail, reclamar adjuntos y consultar la bandeja. Respeta las restricciones de hilo documentadas en los métodos de SourceMailAPI.
 
 ## Canales
 
