@@ -704,6 +704,10 @@ final class MailService implements TabExecutor, Listener {
             }
             safeSubject = subjectVerdict.text();
             safeBody = bodyVerdict.text();
+            if (safeSubject.isBlank() || safeBody.isBlank()) {
+                tell(sender, "mail-invalid-content", Placeholder.unparsed("max", String.valueOf(maxBody())));
+                return true;
+            }
         }
         long now = System.nanoTime();
         long cooldown = cooldownNanos();
