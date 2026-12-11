@@ -157,3 +157,6 @@ La compilación y las pruebas automatizadas del repositorio son necesarias, pero
 - [ ] La GUI permite activar/desactivar módulos y reglas. La creación de expresiones Regex complejas, condiciones encadenadas, grupos de comandos y acciones personalizadas sigue requiriendo YAML; no se debe prometer un editor visual para esas capacidades todavía.
 - [ ] Ejecutar benchmarks reproducibles de latencia/CPU/memoria con tráfico sintético y un servidor Paper staging; comparar las mismas condiciones con los plugins de referencia.
 - [ ] Validar falsos positivos/negativos con un corpus multilingüe y casos adversariales, no solo pruebas unitarias de helpers.
+
+- [ ] Probar flujos de `chat-bot-flows.yml`: Regex con presupuesto, condiciones, variables, rutas encadenadas y botones de sugerencia con allowlist exacta.
+- [ ] Probar persistencia de `chat-bot-data.yml`, TTL, límites, archivo corrupto y apagado durante guardado pendiente.
