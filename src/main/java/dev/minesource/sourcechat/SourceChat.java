@@ -38,7 +38,7 @@ public final class SourceChat extends JavaPlugin {
     // Módulos opcionales (null = desactivado)
     private GameManager games;
     private Announcer announcer;
-    private Discord discord;
+    private volatile Discord discord;
     private Filters filters;
     private Motd motd;
     private JoinQuit joinQuit;
