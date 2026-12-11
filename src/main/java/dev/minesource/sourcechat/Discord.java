@@ -199,24 +199,34 @@ final class Discord {
 
     private void drain() {
         if ((retryScheduled && System.nanoTime() - retryAfterNanos < 0L) || !busy.compareAndSet(false, true)) return;
+        List<String> pendingBatch = List.of();
+        String pendingEmbed = null;
         try {
-            List<String> batch = drainBatch();
-            if (!batch.isEmpty()) {
-                String content = String.join("\n", batch);
+            pendingBatch = drainBatch();
+            if (!pendingBatch.isEmpty()) {
+                String content = String.join("\n", pendingBatch);
                 if (!post(base() + ",\"content\":" + quote(cut(content, 1900)) + ",\"allowed_mentions\":{\"parse\":[]}}")) {
-                    requeue(batch);
+                    requeue(pendingBatch);
+                    pendingBatch = List.of();
                     return;
                 }
+                pendingBatch = List.of();
             }
             for (int i = 0; i < 3; i++) {
-                String e = embeds.poll();
-                if (e == null) break;
-                if (!post(base() + ",\"embeds\":[" + e + "],\"allowed_mentions\":{\"parse\":[]}}")) {
-                    if (!embeds.offer(e)) plugin.getLogger().warning("Se descartó una alerta de Discord porque la cola de reintento está llena.");
+                pendingEmbed = embeds.poll();
+                if (pendingEmbed == null) break;
+                if (!post(base() + ",\"embeds\":[" + pendingEmbed + "],\"allowed_mentions\":{\"parse\":[]}}")) {
+                    if (!embeds.offer(pendingEmbed)) plugin.getLogger().warning("Se descartó una alerta de Discord porque la cola de reintento está llena.");
+                    pendingEmbed = null;
                     break;
                 }
+                pendingEmbed = null;
             }
         } catch (InterruptedException ex) {
+            if (!pendingBatch.isEmpty()) requeue(pendingBatch);
+            if (pendingEmbed != null && !embeds.offer(pendingEmbed)) {
+                plugin.getLogger().warning("Se descartó una alerta de Discord interrumpida porque la cola está llena.");
+            }
             Thread.currentThread().interrupt();
         } finally {
             long lost = dropped.getAndSet(0);
