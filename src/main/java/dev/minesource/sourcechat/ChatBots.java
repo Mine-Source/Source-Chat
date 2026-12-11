@@ -32,6 +32,10 @@ final class ChatBots {
     private static final Set<String> NEVER_ALLOWED = Set.of(
             "op", "deop", "stop", "restart", "reload", "rl", "minecraft", "paper",
             "execute", "function", "permission", "lp", "luckperms", "plugman", "papi");
+    private static final Set<String> NEVER_ALLOWED_COMMANDS = Set.of(
+            "sourcechat reload", "sourcechat modules", "sourcechat module", "sourcechat admin",
+            "sourcechat filter", "sourcechat logs", "sourcechat actions", "sourcechat delmsg",
+            "chatgame start", "chatgame stop", "chatgame restart");
     private final SourceChat plugin;
     private final File file;
     private final ConcurrentMap<String, Long> cooldowns = new ConcurrentHashMap<>();
@@ -46,7 +50,20 @@ final class ChatBots {
         if (!file.exists() && plugin.getResource("chat-bots.yml") != null) {
             plugin.saveResource("chat-bots.yml", false);
         }
-        YamlConfiguration next = YamlConfiguration.loadConfiguration(file);
+        YamlConfiguration next = new YamlConfiguration();
+        try {
+            if (file.isFile()) next.load(file);
+            else {
+                try (InputStream resource = plugin.getResource("chat-bots.yml")) {
+                    if (resource != null) next.load(new InputStreamReader(resource, StandardCharsets.UTF_8));
+                }
+            }
+        } catch (IOException | InvalidConfigurationException ex) {
+            plugin.getLogger().severe("chat-bots.yml está dañado o no se puede leer; se conserva intacto y se desactivan los ChatBots: " + ex.getMessage());
+            config = new YamlConfiguration();
+            cooldowns.clear();
+            return;
+        }
         applyBundledDefaults(next);
         ConfigurationSection triggers = next.getConfigurationSection("triggers");
         if (triggers != null) {
@@ -153,7 +170,7 @@ final class ChatBots {
     private void sendButtons(Player player, String id, ConfigurationSection bot) {
         List<java.util.Map<?, ?>> buttons = bot.getMapList("buttons");
         if (buttons.isEmpty()) return;
-        Set<String> allowed = config.getStringList("allowed-click-commands").stream()
+        Set<String> allowed = config.getStringList("allowed-click-commands").stream().limit(100)
                 .map(ChatBots::normalizeClickCommand)
                 .filter(s -> !s.isEmpty() && !NEVER_ALLOWED.contains(s.split(" ", 2)[0]))
                 .collect(java.util.stream.Collectors.toUnmodifiableSet());
@@ -188,7 +205,9 @@ final class ChatBots {
         String normalized = normalizeClickCommand(command);
         if (normalized.isEmpty() || normalized.length() > 120 || allowedCommands == null) return false;
         String root = normalized.split(" ", 2)[0];
-        return !NEVER_ALLOWED.contains(root) && allowedCommands.contains(normalized);
+        return !NEVER_ALLOWED.contains(root) && !NEVER_ALLOWED_COMMANDS.contains(normalized)
+                && !(root.equals("sourcechat") && !normalized.equals("sourcechat"))
+                && allowedCommands.contains(normalized);
     }
 
     private static String normalizeClickCommand(String command) {
