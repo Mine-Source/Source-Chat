@@ -77,6 +77,10 @@ final class DiscordGateway implements WebSocket.Listener {
         this.plugin = plugin;
         this.token = token;
         for (String id : ch.getKeys(false)) {
+            if (channels.size() >= 100) {
+                plugin.getLogger().warning("Discord entrante: máximo 100 canales configurados; los restantes se ignoran.");
+                break;
+            }
             if (!id.matches("[0-9]{15,22}")) {
                 plugin.getLogger().warning("Discord entrante: se ignora un ID de canal no válido.");
                 continue;
@@ -212,6 +216,11 @@ final class DiscordGateway implements WebSocket.Listener {
         switch (op) {
             case 10 -> {
                 long interval = o.getAsJsonObject("d").get("heartbeat_interval").getAsLong();
+                if (interval < 1000L || interval > 120_000L) {
+                    retry();
+                    w.abort();
+                    break;
+                }
                 if (heartbeat != null) heartbeat.cancel(false);
                 heartbeatPending = false;
                 long initialDelay = java.util.concurrent.ThreadLocalRandom.current().nextLong(Math.max(1L, interval));
