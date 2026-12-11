@@ -41,6 +41,10 @@ final class Discord {
     private volatile boolean retryScheduled;
     private final AtomicLong consecutiveFailures = new AtomicLong();
     private BukkitTask task;
+    private BukkitTask statsTask;
+    private volatile int onlinePlayers;
+    private volatile int maxPlayers;
+    private volatile String serverName = "server";
     private URI uri;
     private String username = "Source Chat";
     private String avatarUrl = "";
@@ -89,7 +93,11 @@ final class Discord {
         if (c.getBoolean("discord.command-logs.enabled", true)) configuredEvents.add("commands");
         else configuredEvents.remove("commands");
         events = Set.copyOf(configuredEvents);
-        if (uri != null) task = plugin.getServer().getScheduler().runTaskTimerAsynchronously(plugin, this::drain, 40L, 30L);
+        if (uri != null) {
+            refreshServerFields();
+            task = plugin.getServer().getScheduler().runTaskTimerAsynchronously(plugin, this::drain, 40L, 30L);
+            statsTask = plugin.getServer().getScheduler().runTaskTimer(plugin, this::refreshServerFields, 20L, 20L);
+        }
 
         if (c.getBoolean("discord.inbound.enabled", false)) {
             String token = System.getenv("SOURCECHAT_DISCORD_TOKEN");
@@ -112,10 +120,18 @@ final class Discord {
     void stop() {
         if (task != null) task.cancel();
         task = null;
+        if (statsTask != null) statsTask.cancel();
+        statsTask = null;
         if (gateway != null) gateway.stop();
         gateway = null;
         queue.clear();
         embeds.clear();
+    }
+
+    private void refreshServerFields() {
+        onlinePlayers = Bukkit.getOnlinePlayers().size();
+        maxPlayers = Bukkit.getMaxPlayers();
+        serverName = Bukkit.getName();
     }
 
     /** Mensaje de chat hacia Discord. Seguro desde cualquier hilo. */
@@ -146,8 +162,8 @@ final class Discord {
                 if (n >= 10) break;
                 Object nm = f.get("name"), val = f.get("value");
                 if (nm == null || val == null) continue;
-                String v = String.valueOf(val).replace("{online}", String.valueOf(Bukkit.getOnlinePlayers().size()))
-                        .replace("{max}", String.valueOf(Bukkit.getMaxPlayers())).replace("{server}", Bukkit.getName());
+                String v = String.valueOf(val).replace("{online}", String.valueOf(onlinePlayers))
+                        .replace("{max}", String.valueOf(maxPlayers)).replace("{server}", serverName);
                 if (n++ > 0) sb.append(',');
                 sb.append("{\"name\":").append(quote(cut(String.valueOf(nm), 250))).append(",\"value\":")
                         .append(quote(cut(v, 1000))).append(",\"inline\":")
