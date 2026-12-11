@@ -306,7 +306,7 @@ final class DiscordGateway implements WebSocket.Listener {
         if (s == null || s.isEmpty() || max <= 0) return "";
         String bounded = s.length() > max * 4 ? s.substring(0, max * 4) : s;
         String t = bounded.replaceAll("<@[!&]?\\d+>|<#\\d+>|@everyone|@here", "")
-                .replaceAll("[\\p{Cc}\\p{Cf}\\u202A-\\u202E\\u2066-\\u2069]", " ")
+                .replaceAll("[\\p{Cc}\\u202A-\\u202E\\u2066-\\u2069\\u200B-\\u200C\\u200E-\\u200F\\uFEFF]", " ")
                 .replaceAll("\\s+", " ").trim();
         return t.length() > max ? t.substring(0, max) : t;
     }
