@@ -6,8 +6,10 @@ notify-replace: true
 # Activa únicamente los idiomas usados por la comunidad.
 languages: [es, en]
 
-# Máximo de entradas combinadas entre idiomas y palabras propias (500–6000).
-# El motor las compila en bloques limitados para evitar una única Regex gigantesca.
+# Máximo de términos fuente ÚNICOS entre idiomas y palabras propias (500–6000).
+# No representa el número de variantes: el motor también reconoce separadores, repeticiones,
+# acentos, caracteres compatibles y sustituciones leetspeak mediante normalización/patrones.
+# Los duplicados entre idiomas se cuentan una sola vez. El inicio informa términos por paquete.
 max-words: 6000
 
 builtin:
