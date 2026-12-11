@@ -29,6 +29,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * Los botones solo ejecutan comandos al hacer clic y pasan por una allowlist explícita.
  */
 final class ChatBots {
+    private static final int MAX_TRIGGERS = 500;
+    private static final int MAX_MATCHES_PER_TRIGGER = 50;
     private static final Set<String> NEVER_ALLOWED = Set.of(
             "op", "deop", "stop", "restart", "reload", "rl", "minecraft", "paper",
             "execute", "function", "permission", "lp", "luckperms", "plugman", "papi");
@@ -67,7 +69,10 @@ final class ChatBots {
         applyBundledDefaults(next);
         ConfigurationSection triggers = next.getConfigurationSection("triggers");
         if (triggers != null) {
-            for (String id : triggers.getKeys(false)) {
+            if (triggers.getKeys(false).size() > MAX_TRIGGERS) {
+                plugin.getLogger().warning("chat-bots.yml: máximo " + MAX_TRIGGERS + " reglas; las restantes se ignoran.");
+            }
+            for (String id : triggers.getKeys(false).stream().limit(MAX_TRIGGERS).toList()) {
                 ConfigurationSection bot = triggers.getConfigurationSection(id);
                 if (bot == null) continue;
                 String mode = bot.getString("mode", "contains").toLowerCase(Locale.ROOT);
@@ -112,7 +117,7 @@ final class ChatBots {
         if (triggers == null) return false;
         String input = message.strip().toLowerCase(Locale.ROOT);
         long now = System.nanoTime();
-        for (String id : triggers.getKeys(false)) {
+        for (String id : triggers.getKeys(false).stream().limit(MAX_TRIGGERS).toList()) {
             ConfigurationSection bot = triggers.getConfigurationSection(id);
             if (bot == null || !bot.getBoolean("enabled", true)
                     || bot.getStringList("match").isEmpty() || bot.getStringList("response").isEmpty()) continue;
@@ -120,7 +125,8 @@ final class ChatBots {
             if (!permission.isBlank() && !player.hasPermission(permission)) continue;
             boolean match = false;
             String mode = bot.getString("mode", "contains").toLowerCase(Locale.ROOT);
-            for (String candidate : bot.getStringList("match")) {
+            for (String candidate : bot.getStringList("match").stream().limit(MAX_MATCHES_PER_TRIGGER).toList()) {
+                if (candidate == null || candidate.length() > 128) continue;
                 String needle = candidate.strip().toLowerCase(Locale.ROOT);
                 if (needle.isEmpty()) continue;
                 if ((mode.equals("exact") && input.equals(needle))
