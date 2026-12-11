@@ -51,6 +51,11 @@
 - [ ] Probar un comando personalizado con `override: true`, recargar SourceChat y confirmar que el comando original se restaura; verificar que los comandos protegidos de SourceChat y del ecosistema nunca se reemplazan.
 - [ ] Probar prioridad, herencia, grupos inexistentes y ciclos.
 - [ ] Probar reglas exactas y comodines de prefijo.
+- [ ] Confirmar que las listas globales y por grupo normalizan aliases y namespaces al mismo comando raíz (`minecraft:op`, `plugin:op`, `/op`).
+- [ ] Probar `allowlist` y `blocklist`: `unblocked/allowed` deben abrir excepciones solo en blocklist; `blocked/denied` deben retirarlas solo en allowlist.
+- [ ] Verificar resolución dinámica de aliases desde `commands.yml` y `plugin.yml`, incluidos aliases con namespace y conflictos entre plugins.
+- [ ] Probar `blocked-subcommands`, `allowed-subcommands` y sus excepciones por grupo; confirmar que el bloqueo de una ruta no altera otras.
+- [ ] Probar TAB dinámico: ocultar rutas raíz y primer subcomando sin confundir ocultación con bloqueo de ejecución; probar `sourcechat.bypass.tab`.
 - [ ] Probar comandos vanilla, aliases y namespaces como `minecraft:op`.
 - [ ] Probar bloqueo de ejecución separado de ocultación TAB.
 - [ ] Probar `sourcechat.bypass.commands` y `sourcechat.bypass.tab`.
@@ -79,12 +84,32 @@
 - [ ] Probar recarga y apagado mientras hay escrituras pendientes.
 - [ ] Probar varios jugadores enviando chat/comandos simultáneamente.
 - [ ] Confirmar que no hay excepciones de concurrencia ni pérdida de historial.
-- [ ] Probar YAML inválido en `data.yml` e `infractions.yml`: los archivos dañados deben conservarse sin sobrescritura; perfiles deben impedir escrituras y el historial de filtros debe desactivar solo su persistencia. Probar también Regex inválida, idioma desconocido y sonido mal formado.
+- [ ] Probar YAML inválido y registros parciales en `data.yml` e `infractions.yml`: los archivos dañados deben conservarse sin sobrescritura; perfiles deben impedir escrituras y el historial de filtros debe desactivar solo su persistencia. Verificar también el límite de tamaño del archivo de historial y que snapshots/entradas corruptos no se descarten silenciosamente al guardar. Probar Regex inválida, idioma desconocido y sonido mal formado.
 - [ ] Probar Regex personalizadas con entradas adversariales largas; recordar que el límite de accesos no es un timeout de CPU.
+
+## 6.4 ChatBots
+
+- [ ] Confirmar que cada respuesta FAQ se envía solo al jugador que activó la regla.
+- [ ] Probar modos exact, contains y starts-with, permisos y cooldown por jugador/regla.
+- [ ] Probar botones configurados: solo ejecutan al hacer clic y como el jugador.
+- [ ] Rechazar botones con raíces fuera de allowed-click-commands, namespaces, separadores, saltos de línea y comandos administrativos.
+- [ ] Actualizar desde un chat-bots.yml antiguo: se incorporan valores predeterminados nuevos en memoria sin sobrescribir las personalizaciones ni reescribir un YAML dañado; un YAML inválido debe dejar los bots desactivados.
+- [ ] Confirmar que sourcechat solo se permite sin argumentos y chatgame solo con stats; probar que una allowlist exacta no permite otros subcomandos ni argumentos.
+- [ ] Confirmar límites de reglas/frases y que una configuración excesiva no dispara un recorrido ilimitado por mensaje.
+- [ ] Enviar mensajes simultáneos desde varios jugadores y confirmar que los cooldowns no generan excepciones ni respuestas duplicadas.
 
 ## 6.5 Discord
 
 - [ ] Probar Discord Gateway desconectado, reconexión, heartbeat y apagado limpio.
+- [ ] Seleccionar el canal staff/local y canales limitados por mundo en discord.channels con include-restricted=false: ningún mensaje restringido debe salir al webhook.
+- [ ] Configurar un canal entrante como ruta con label, permission y console: false: solo los jugadores con permiso deben recibirlo; la consola no debe verlo.
+- [ ] Confirmar que las rutas antiguas de tipo cadena siguen siendo públicas y que el administrador entiende esa compatibilidad.
+- [ ] Confirmar que discord.command-logs.enabled está desactivado por defecto; activarlo explícitamente solo tras revisar las exclusiones.
+- [ ] Activar include-restricted=true solo en un entorno de prueba y confirmar que el envío es explícito y limitado a los canales seleccionados.
+- [ ] Confirmar que la cola reintenta HTTP 429 (incluido Retry-After como fecha) /5xx y errores de red sin imprimir webhook ni token; respetar el límite de peticiones del webhook.
+- [ ] Revocar el webhook y probar HTTP 401/403/404: el envío saliente debe desactivarse sin un ciclo de warnings/reintentos infinito.
+- [ ] Probar embeds con muchos campos y textos largos: el payload debe respetar el límite agregado de Discord.
+- [ ] Cerrar o recargar el módulo con mensajes en cola: debe informar los eventos pendientes que no pudo conservar.
 - [ ] Confirmar que el limitador entrante usa reloj monotónico y limita a cinco mensajes por cada ventana deslizante de diez segundos, incluso si cambia la hora del sistema.
 - [ ] Confirmar que mensajes entrantes con menciones, formato o texto malicioso se muestran como texto plano y no ejecutan acciones.
 
@@ -135,3 +160,8 @@ La compilación y las pruebas automatizadas del repositorio son necesarias, pero
 - [ ] La GUI permite activar/desactivar módulos y reglas. La creación de expresiones Regex complejas, condiciones encadenadas, grupos de comandos y acciones personalizadas sigue requiriendo YAML; no se debe prometer un editor visual para esas capacidades todavía.
 - [ ] Ejecutar benchmarks reproducibles de latencia/CPU/memoria con tráfico sintético y un servidor Paper staging; comparar las mismas condiciones con los plugins de referencia.
 - [ ] Validar falsos positivos/negativos con un corpus multilingüe y casos adversariales, no solo pruebas unitarias de helpers.
+
+- [ ] Probar flujos de `chat-bot-flows.yml`: Regex con presupuesto, condiciones, variables, rutas encadenadas y botones de sugerencia con allowlist exacta.
+- [ ] Probar persistencia de `chat-bot-data.yml`, TTL, límites, archivo corrupto y apagado durante guardado pendiente.
+
+- [ ] Verificar servicios Bukkit de SourceChatAPI/SourceMailAPI, límites de hilo y entrega de canal respetando permisos y privacidad.

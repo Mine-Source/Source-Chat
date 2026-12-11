@@ -44,7 +44,8 @@ final class Logs implements Listener {
             "auth", "authme", "nlogin", "loginsecurity", "librelogin", "xauth", "advancedlogin", "fastlogin", "loginplugin",
             "password", "changepassword", "changepass", "changepw", "setpassword", "setpw", "resetpassword", "resetpw", "passwd", "pass", "pw",
             "premium", "cracked", "2fa", "totp", "otp", "pin", "captcha", "verify", "verification", "recovery", "recover",
-            "email", "changeemail", "setemail", "verifyemail", "emailverify", "msg", "m", "w", "tell", "whisper", "reply", "r", "conv", "mail", "correo", "mailbox");
+            "email", "changeemail", "setemail", "verifyemail", "emailverify", "msg", "m", "w", "tell", "whisper", "reply", "r", "conv", "mail", "correo", "mailbox",
+            "helpop", "staffchat", "sc", "chatspy", "spy");
 
     private record Line(String kind, String date, String text) {
     }
@@ -53,6 +54,7 @@ final class Logs implements Listener {
     private final File dir;
     private final BlockingQueue<Line> queue = new ArrayBlockingQueue<>(5000);
     private final AtomicLong dropped = new AtomicLong();
+    private final Object writerLock = new Object();
     private volatile Thread writer;
     private BukkitTask cleaner;
     private volatile boolean running;
@@ -77,9 +79,9 @@ final class Logs implements Listener {
         chatRestricted = on && c.getBoolean("logs.chat-restricted", false);
         commands = on && c.getBoolean("logs.commands", true);
         signs = on && c.getBoolean("logs.signs", true);
-        keepDays = Math.max(0, c.getInt("logs.keep-days", 30));
+        keepDays = Math.max(0, Math.min(3650, c.getInt("logs.keep-days", 30)));
         Set<String> ex = new HashSet<>();
-        for (String s : c.getStringList("logs.excluded-commands")) {
+        for (String s : c.getStringList("logs.excluded-commands").stream().limit(1000).toList()) {
             String t = s.trim().toLowerCase(Locale.ROOT);
             if (t.startsWith("/")) t = t.substring(1);
             if (!t.isEmpty()) ex.add(t);
@@ -91,12 +93,9 @@ final class Logs implements Listener {
             return;
         }
         if (!dir.exists() && !dir.mkdirs()) plugin.getLogger().warning("No se pudo crear la carpeta logs/");
-        if (!running) {
+        synchronized (writerLock) {
             running = true;
-            Thread next = new Thread(() -> loop(Thread.currentThread()), "SourceChat-logs");
-            next.setDaemon(true);
-            writer = next;
-            next.start();
+            if (writer == null || !writer.isAlive()) startWriterLocked();
         }
         if (cleaner != null) cleaner.cancel();
         // Limpieza al arrancar y cada 6 horas (asíncrona).
@@ -104,11 +103,13 @@ final class Logs implements Listener {
     }
 
     void stop() {
-        running = false;
+        Thread w;
+        synchronized (writerLock) {
+            running = false;
+            w = writer;
+        }
         if (cleaner != null) cleaner.cancel();
         cleaner = null;
-        Thread w = writer;
-        writer = null;
         if (w != null) {
             // Wake the writer so it can finish draining on its own thread; never perform disk I/O here.
             w.interrupt();
@@ -119,6 +120,10 @@ final class Logs implements Listener {
             }
             if (w.isAlive()) {
                 plugin.getLogger().warning("Logs: el escritor sigue vaciando la cola en segundo plano; el hilo principal no esperará más.");
+            } else {
+                synchronized (writerLock) {
+                    if (writer == w) writer = null;
+                }
             }
         }
     }
@@ -136,12 +141,11 @@ final class Logs implements Listener {
 
     static boolean isExcludedCommand(Set<String> excludedCommands, String message) {
         if (message == null || message.isBlank()) return false;
-        String base = message.startsWith("/") ? message.substring(1) : message;
-        String first = base.split("\\s+", 2)[0].toLowerCase(Locale.ROOT);
-        int colon = first.indexOf(':');
-        String bare = colon >= 0 ? first.substring(colon + 1) : first;
-        return SENSITIVE_COMMANDS.contains(bare)
-                || (excludedCommands != null && (excludedCommands.contains(bare) || excludedCommands.contains(first)));
+        String root = Filters.commandRoot(message);
+        String raw = message.stripLeading().replaceFirst("^/+", "");
+        String first = raw.split("\\s+", 2)[0].toLowerCase(Locale.ROOT);
+        return SENSITIVE_COMMANDS.contains(root)
+                || (excludedCommands != null && (excludedCommands.contains(root) || excludedCommands.contains(first)));
     }
 
     // ------------------------------------------------------------ eventos
@@ -174,27 +178,51 @@ final class Logs implements Listener {
     // ------------------------------------------------------------ escritura
 
     private void add(String kind, String text) {
-        String clean = text.replace('\n', ' ').replace('\r', ' ');
+        String bounded = text.length() > 2000 ? text.substring(0, 2000) : text;
+        String clean = bounded.replaceAll("[\\p{Cc}\\u202A-\\u202E\\u2066-\\u2069]", " ");
         if (clean.length() > 600) clean = clean.substring(0, 600);
-        Line l = new Line(kind, LocalDate.now().toString(), LocalDateTime.now().format(TIME) + " | " + clean);
-        if (!queue.offer(l)) dropped.incrementAndGet();
+        Line line = new Line(kind, LocalDate.now().toString(), LocalDateTime.now().format(TIME) + " | " + clean);
+        boolean direct;
+        synchronized (writerLock) {
+            direct = !running;
+            if (!direct) {
+                if (writer == null || !writer.isAlive()) startWriterLocked();
+                if (!queue.offer(line)) dropped.incrementAndGet();
+            }
+        }
+        if (direct) write(line);
     }
 
     static boolean shouldContinueWriter(boolean enabled, boolean ownsWriter, boolean queueHasEntries) {
         return (enabled && ownsWriter) || queueHasEntries;
     }
 
+    private void startWriterLocked() {
+        Thread next = new Thread(() -> loop(Thread.currentThread()), "SourceChat-logs");
+        next.setDaemon(true);
+        writer = next;
+        next.start();
+    }
+
     private void loop(Thread owner) {
-        while (shouldContinueWriter(running, writer == owner, !queue.isEmpty())) {
-            try {
-                Line line = queue.poll(250, java.util.concurrent.TimeUnit.MILLISECONDS);
-                if (line != null) write(line);
-            } catch (InterruptedException ignored) {
-                // stop()/reload() interrupts only to wake the poll; queued records still drain here.
+        try {
+            while (shouldContinueWriter(running, writer == owner, !queue.isEmpty())) {
+                try {
+                    Line line = queue.poll(250, java.util.concurrent.TimeUnit.MILLISECONDS);
+                    if (line != null) write(line);
+                } catch (InterruptedException ignored) {
+                    // stop()/reload() despierta el poll; la cola se vacía antes de salir.
+                }
+            }
+        } finally {
+            long d = dropped.getAndSet(0);
+            if (d > 0) plugin.getLogger().warning("Logs: se descartaron " + d + " líneas por exceso de actividad.");
+            synchronized (writerLock) {
+                if (writer == owner) writer = null;
+                // load() pudo reactivarlo justo cuando el hilo estaba terminando.
+                if (running && (writer == null || !writer.isAlive())) startWriterLocked();
             }
         }
-        long d = dropped.getAndSet(0);
-        if (d > 0) plugin.getLogger().warning("Logs: se descartaron " + d + " líneas por exceso de actividad.");
     }
 
     // stop() puede tener que drenar la cola tras el timeout del join; serializa ese drenaje con el writer.
@@ -204,25 +232,13 @@ final class Logs implements Listener {
         try {
             Files.writeString(f.toPath(), l.text() + System.lineSeparator(), StandardCharsets.UTF_8,
                     StandardOpenOption.CREATE, StandardOpenOption.APPEND);
-        } catch (IOException ex) {
+        } catch (IOException | SecurityException ex) {
             plugin.getLogger().log(Level.WARNING, "No se pudo escribir " + f.getName() + ": " + ex.getMessage());
         }
     }
 
     /** Borra los archivos chat-/commands-/signs- con más de keep-days días (0 = nunca borra). */
     private void cleanup() {
-        // Archivos únicos (filtros y acciones de staff): si pasan del tope se guardan como .old.log (se pisa el anterior).
-        long max = Math.max(1, plugin.getConfig().getLong("logs.max-file-mb", 20)) * 1024L * 1024L;
-        for (String n : new String[]{"filters", "actions"}) {
-            File f = new File(dir, n + ".log");
-            if (f.isFile() && f.length() > max) {
-                try {
-                    Files.move(f.toPath(), new File(dir, n + ".old.log").toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-                } catch (IOException ex) {
-                    plugin.getLogger().warning("No se pudo rotar " + f.getName() + ": " + ex.getMessage());
-                }
-            }
-        }
         if (keepDays <= 0) return;
         File[] files = dir.listFiles((d, n) -> n.endsWith(".log"));
         if (files == null) return;
@@ -238,6 +254,8 @@ final class Logs implements Listener {
                     }
                 } catch (java.time.format.DateTimeParseException ignored) {
                     // no es un log nuestro: se deja
+                } catch (SecurityException ex) {
+                    plugin.getLogger().warning("No se pudo limpiar el log antiguo " + n + ": " + ex.getMessage());
                 }
             }
         }

@@ -39,8 +39,14 @@ final class Discord {
     private final AtomicLong dropped = new AtomicLong();
     private volatile long retryAfterNanos;
     private volatile boolean retryScheduled;
-    private BukkitTask task;
-    private URI uri;
+    private final AtomicLong consecutiveFailures = new AtomicLong();
+    private volatile boolean stopped;
+    private volatile BukkitTask task;
+    private volatile BukkitTask statsTask;
+    private volatile int onlinePlayers;
+    private volatile int maxPlayers;
+    private volatile String serverName = "server";
+    private volatile URI uri;
     private String username = "Source Chat";
     private String avatarUrl = "";
     private String chatFormat = "**{player}** › {message}";
@@ -57,8 +63,9 @@ final class Discord {
     }
 
     void start() {
+        stopped = false;
         FileConfiguration c = plugin.getConfig();
-        String url = c.getString("discord.webhook-url", "").trim();
+        String url = bounded(c.getString("discord.webhook-url", ""), 2048, "").trim();
         if (!url.isEmpty()) {
             try {
                 URI u = URI.create(url);
@@ -71,27 +78,33 @@ final class Discord {
                 plugin.getLogger().warning("discord.webhook-url no es una URL válida.");
             }
         }
-        username = c.getString("discord.username", "Source Chat");
-        avatarUrl = c.getString("discord.avatar-url", "");
-        chatFormat = c.getString("discord.chat-format", "**{player}** › {message}");
-        footer = c.getString("discord.embed.footer", "");
-        thumbnail = c.getString("discord.embed.thumbnail-url", "");
-        titleFormat = c.getString("discord.embed.title", "{title}");
-        fields = c.getMapList("discord.embed.fields");
+        username = bounded(c.getString("discord.username", "Source Chat"), 80, "Source Chat");
+        avatarUrl = safeHttpsUrl(c.getString("discord.avatar-url", ""));
+        chatFormat = bounded(c.getString("discord.chat-format", "**{player}** › {message}"), 500, "**{player}** › {message}");
+        footer = bounded(c.getString("discord.embed.footer", ""), 200, "");
+        thumbnail = safeHttpsUrl(c.getString("discord.embed.thumbnail-url", ""));
+        titleFormat = bounded(c.getString("discord.embed.title", "{title}"), 200, "{title}");
+        fields = c.getMapList("discord.embed.fields").stream().limit(10).toList();
         try {
             color = Integer.parseInt(c.getString("discord.embed.color", "#8B5CF6").replace("#", ""), 16) & 0xFFFFFF;
         } catch (NumberFormatException ex) {
             color = 0x8B5CF6;
         }
         Set<String> configuredEvents = new java.util.HashSet<>(c.getStringList("discord.events").stream()
-                .map(s -> s.toLowerCase(Locale.ROOT)).collect(Collectors.toSet()));
-        if (c.getBoolean("discord.command-logs.enabled", true)) configuredEvents.add("commands");
+                .limit(20).map(s -> s.toLowerCase(Locale.ROOT))
+                .filter(s -> Set.of("chat", "alerts", "joins", "commands").contains(s)).collect(Collectors.toSet()));
+        if (c.getBoolean("discord.command-logs.enabled", false)) configuredEvents.add("commands");
         else configuredEvents.remove("commands");
         events = Set.copyOf(configuredEvents);
-        if (uri != null) task = plugin.getServer().getScheduler().runTaskTimerAsynchronously(plugin, this::drain, 40L, 30L);
+        if (uri != null) {
+            refreshServerFields();
+            task = plugin.getServer().getScheduler().runTaskTimerAsynchronously(plugin, this::drain, 40L, 30L);
+            statsTask = plugin.getServer().getScheduler().runTaskTimer(plugin, this::refreshServerFields, 20L, 20L);
+        }
 
         if (c.getBoolean("discord.inbound.enabled", false)) {
             String token = System.getenv("SOURCECHAT_DISCORD_TOKEN");
+            if (token != null) token = token.trim();
             if (token == null || token.isBlank()) {
                 token = c.getString("discord.inbound.bot-token", "").trim();
                 if (!token.isEmpty()) {
@@ -99,7 +112,8 @@ final class Discord {
                 }
             }
             var ch = c.getConfigurationSection("discord.inbound.channels");
-            if (token.isEmpty() || ch == null || ch.getKeys(false).isEmpty()) {
+            if (token.isEmpty() || token.length() > 256 || token.chars().anyMatch(Character::isWhitespace)
+                    || ch == null || ch.getKeys(false).isEmpty()) {
                 plugin.getLogger().warning("Discord entrante activado pero falta el token o discord.inbound.channels; no se inicia.");
             } else {
                 gateway = new DiscordGateway(plugin, token, ch);
@@ -109,51 +123,86 @@ final class Discord {
     }
 
     void stop() {
+        stopped = true;
         if (task != null) task.cancel();
         task = null;
+        if (statsTask != null) statsTask.cancel();
+        statsTask = null;
         if (gateway != null) gateway.stop();
         gateway = null;
+        long pending = queue.size() + embeds.size();
+        if (busy.get()) plugin.getLogger().warning("Discord: se está cerrando con una solicitud HTTP en curso; no se programarán reintentos nuevos.");
+        long lost = dropped.getAndSet(0L);
+        if (pending > 0 || lost > 0) plugin.getLogger().warning("Discord: " + pending + " eventos pendientes y " + lost + " eventos descartados no se conservaron al detener el módulo.");
         queue.clear();
         embeds.clear();
     }
 
+    private void refreshServerFields() {
+        onlinePlayers = Bukkit.getOnlinePlayers().size();
+        maxPlayers = Bukkit.getMaxPlayers();
+        serverName = Bukkit.getName();
+    }
+
     /** Mensaje de chat hacia Discord. Seguro desde cualquier hilo. */
     void send(String player, String text) {
-        if (task == null || !events.contains("chat")) return;
+        if (stopped || task == null || !events.contains("chat")) return;
         if (!queue.offer(chatFormat.replace("{player}", escape(player)).replace("{message}", escape(text)))) dropped.incrementAndGet();
     }
 
     /** Evento (entrada/salida, etc.). */
     void event(String type, String text) {
-        if (task == null || !events.contains(type)) return;
-        if (!queue.offer(text)) dropped.incrementAndGet();
+        if (stopped || task == null || !events.contains(type)) return;
+        if (!queue.offer(escape(text))) dropped.incrementAndGet();
     }
 
     /** Alerta (moderación/seguridad) como embed. */
     void alert(String title, String description) {
-        if (task == null || !events.contains("alerts")) return;
-        StringBuilder sb = new StringBuilder("{\"title\":").append(quote(cut(titleFormat.replace("{title}", title), 200)))
-                .append(",\"description\":").append(quote(cut(description, 1800)))
-                .append(",\"color\":").append(color)
+        if (stopped || task == null || !events.contains("alerts")) return;
+        String safeTitle = title == null ? "" : title;
+        String safeDescription = description == null ? "" : description;
+        String embedTitle = cut(titleFormat.replace("{title}", safeTitle), 200);
+        String embedDescription = cut(safeDescription, 1800);
+        String embedFooter = cut(footer, 200);
+        int remainingEmbedChars = Math.max(0, 6000 - embedTitle.length() - embedDescription.length() - embedFooter.length());
+        StringBuilder sb = new StringBuilder("{");
+        boolean hasProperty = false;
+        if (!embedTitle.isBlank()) {
+            sb.append("\"title\":").append(quote(embedTitle));
+            hasProperty = true;
+        }
+        if (!embedDescription.isBlank()) {
+            if (hasProperty) sb.append(',');
+            sb.append("\"description\":").append(quote(embedDescription));
+            hasProperty = true;
+        }
+        if (hasProperty) sb.append(',');
+        sb.append("\"color\":").append(color)
                 .append(",\"timestamp\":").append(quote(Instant.now().toString()));
-        if (!fields.isEmpty()) {
+        if (!fields.isEmpty() && remainingEmbedChars > 1) {
             sb.append(",\"fields\":[");
             int n = 0;
             for (java.util.Map<?, ?> f : fields) {
-                if (n >= 10) break;
+                if (n >= 10 || remainingEmbedChars < 2) break;
                 Object nm = f.get("name"), val = f.get("value");
                 if (nm == null || val == null) continue;
-                String v = String.valueOf(val).replace("{online}", String.valueOf(Bukkit.getOnlinePlayers().size()))
-                        .replace("{max}", String.valueOf(Bukkit.getMaxPlayers())).replace("{server}", Bukkit.getName());
+                String v = String.valueOf(val).replace("{online}", String.valueOf(onlinePlayers))
+                        .replace("{max}", String.valueOf(maxPlayers)).replace("{server}", serverName);
+                String fieldName = cut(String.valueOf(nm), Math.min(250, remainingEmbedChars - 1));
+                int valueBudget = Math.min(1000, remainingEmbedChars - fieldName.length());
+                if (fieldName.isBlank() || valueBudget < 1) break;
+                String fieldValue = cut(v, valueBudget);
+                if (fieldValue.isBlank()) continue;
                 if (n++ > 0) sb.append(',');
-                sb.append("{\"name\":").append(quote(cut(String.valueOf(nm), 250))).append(",\"value\":")
-                        .append(quote(cut(v, 1000))).append(",\"inline\":")
+                sb.append("{\"name\":").append(quote(fieldName)).append(",\"value\":")
+                        .append(quote(fieldValue)).append(",\"inline\":")
                         .append(Boolean.TRUE.equals(f.get("inline")) ? "true" : "false").append('}');
+                remainingEmbedChars -= fieldName.length() + fieldValue.length();
             }
             sb.append(']');
         }
-        if (!footer.isEmpty()) sb.append(",\"footer\":{\"text\":").append(quote(cut(footer, 200))).append('}');
-        if (thumbnail.startsWith("https://")) sb.append(",\"thumbnail\":{\"url\":").append(quote(thumbnail)).append('}');
+        if (!embedFooter.isEmpty()) sb.append(",\"footer\":{\"text\":").append(quote(embedFooter)).append('}');
+        if (!thumbnail.isEmpty()) sb.append(",\"thumbnail\":{\"url\":").append(quote(thumbnail)).append('}');
         if (!embeds.offer(sb.append('}').toString())) dropped.incrementAndGet();
     }
 
@@ -166,10 +215,31 @@ final class Discord {
         boolean discordHost = Set.of("discord.com", "canary.discord.com", "ptb.discord.com",
                 "discordapp.com", "canary.discordapp.com", "ptb.discordapp.com").contains(host);
         String path = uri.getPath();
-        return discordHost && path != null && path.matches("^/api/webhooks/[0-9]+/[^/]+/?$");
+        return discordHost && uri.getFragment() == null && path != null
+                && path.matches("^/api/webhooks/[0-9]{15,22}/[A-Za-z0-9._-]{20,160}/?$");
+    }
+
+    private static String bounded(String value, int max, String fallback) {
+        if (value == null) return fallback;
+        String clean = value.replaceAll("[\\p{Cc}\\p{Cf}]", "").trim();
+        return clean.length() > max ? clean.substring(0, max) : clean;
+    }
+
+    private static String safeHttpsUrl(String value) {
+        if (value == null || value.isBlank() || value.length() > 2048) return "";
+        try {
+            URI parsed = URI.create(value.trim());
+            if (!"https".equalsIgnoreCase(parsed.getScheme()) || parsed.getHost() == null
+                    || parsed.getUserInfo() != null || (parsed.getPort() != -1 && parsed.getPort() != 443)
+                    || parsed.getFragment() != null) return "";
+            return parsed.toASCIIString();
+        } catch (IllegalArgumentException ex) {
+            return "";
+        }
     }
 
     private static String cut(String s, int max) {
+        if (s == null || s.isEmpty()) return "";
         return s.length() > max ? s.substring(0, max) : s;
     }
 
@@ -192,30 +262,40 @@ final class Discord {
 
     private String base() {
         StringBuilder sb = new StringBuilder("{\"username\":").append(quote(username));
-        if (avatarUrl.startsWith("https://")) sb.append(",\"avatar_url\":").append(quote(avatarUrl));
+        if (!avatarUrl.isEmpty()) sb.append(",\"avatar_url\":").append(quote(avatarUrl));
         return sb.toString();
     }
 
     private void drain() {
-        if ((retryScheduled && System.nanoTime() - retryAfterNanos < 0L) || !busy.compareAndSet(false, true)) return;
+        if (stopped || (retryScheduled && System.nanoTime() - retryAfterNanos < 0L) || !busy.compareAndSet(false, true)) return;
+        List<String> pendingBatch = List.of();
+        String pendingEmbed = null;
         try {
-            List<String> batch = drainBatch();
-            if (!batch.isEmpty()) {
-                String content = String.join("\n", batch);
+            pendingBatch = drainBatch();
+            if (!pendingBatch.isEmpty()) {
+                String content = String.join("\n", pendingBatch);
                 if (!post(base() + ",\"content\":" + quote(cut(content, 1900)) + ",\"allowed_mentions\":{\"parse\":[]}}")) {
-                    requeue(batch);
+                    if (!stopped) requeue(pendingBatch);
+                    pendingBatch = List.of();
                     return;
                 }
+                pendingBatch = List.of();
             }
-            for (int i = 0; i < 3; i++) {
-                String e = embeds.poll();
-                if (e == null) break;
-                if (!post(base() + ",\"embeds\":[" + e + "],\"allowed_mentions\":{\"parse\":[]}}")) {
-                    if (!embeds.offer(e)) plugin.getLogger().warning("Se descartó una alerta de Discord porque la cola de reintento está llena.");
+            for (int i = 0; i < 2; i++) {
+                pendingEmbed = embeds.poll();
+                if (pendingEmbed == null) break;
+                if (!post(base() + ",\"embeds\":[" + pendingEmbed + "],\"allowed_mentions\":{\"parse\":[]}}")) {
+                    if (!stopped && !embeds.offer(pendingEmbed)) plugin.getLogger().warning("Se descartó una alerta de Discord porque la cola de reintento está llena.");
+                    pendingEmbed = null;
                     break;
                 }
+                pendingEmbed = null;
             }
         } catch (InterruptedException ex) {
+            if (!stopped && !pendingBatch.isEmpty()) requeue(pendingBatch);
+            if (!stopped && pendingEmbed != null && !embeds.offer(pendingEmbed)) {
+                plugin.getLogger().warning("Se descartó una alerta de Discord interrumpida porque la cola está llena.");
+            }
             Thread.currentThread().interrupt();
         } finally {
             long lost = dropped.getAndSet(0);
@@ -259,36 +339,74 @@ final class Discord {
             HttpResponse<Void> res = http.send(req, HttpResponse.BodyHandlers.discarding());
             int status = res.statusCode();
             if (status == 429) {
-                retryAfterNanos = System.nanoTime() + retryDelayNanos(res.headers().firstValue("Retry-After").orElse(null));
-                retryScheduled = true;
+                scheduleRetry(retryDelayNanos(res.headers().firstValue("Retry-After").orElse(null)));
                 return false;
             }
             if (status >= 500) {
-                retryAfterNanos = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
-                retryScheduled = true;
+                scheduleRetry(backoffDelayNanos());
                 plugin.getLogger().warning("Discord respondió HTTP " + status + "; se reintentará.");
                 return false;
             }
-            if (status >= 300) plugin.getLogger().warning("Discord respondió HTTP " + status);
+            if (status == 401 || status == 403 || status == 404 || status == 410) {
+                disableOutgoing(status);
+                return true;
+            }
+            if (status >= 300) {
+                plugin.getLogger().warning("Discord respondió HTTP " + status + "; el evento actual no se reintentará.");
+            } else {
+                consecutiveFailures.set(0);
+                retryScheduled = false;
+            }
             return true;
         } catch (IOException ex) {
-            retryAfterNanos = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
-            retryScheduled = true;
+            scheduleRetry(backoffDelayNanos());
             // sin URL ni detalles: el mensaje de la excepción podría contener el webhook
             plugin.getLogger().warning("No se pudo enviar a Discord (" + ex.getClass().getSimpleName() + "); se reintentará.");
             return false;
         }
     }
 
+    private void disableOutgoing(int status) {
+        uri = null;
+        BukkitTask current = task;
+        task = null;
+        if (current != null) current.cancel();
+        BukkitTask stats = statsTask;
+        statsTask = null;
+        if (stats != null) stats.cancel();
+        long pending = queue.size() + embeds.size();
+        queue.clear();
+        embeds.clear();
+        plugin.getLogger().severe("Discord webhook rechazado con HTTP " + status + "; se desactivó el envío saliente. Pendientes descartados: " + pending + ".");
+    }
+
+    private void scheduleRetry(long delayNanos) {
+        retryAfterNanos = System.nanoTime() + Math.max(TimeUnit.SECONDS.toNanos(1), delayNanos);
+        retryScheduled = true;
+    }
+
+    private long backoffDelayNanos() {
+        long failures = Math.min(6, consecutiveFailures.incrementAndGet());
+        return TimeUnit.SECONDS.toNanos(Math.min(60, 1L << failures));
+    }
+
     static long retryDelayNanos(String retryAfter) {
         if (retryAfter == null || retryAfter.isBlank()) return TimeUnit.SECONDS.toNanos(2);
+        String value = retryAfter.trim();
         try {
-            double seconds = Double.parseDouble(retryAfter.trim());
+            double seconds = Double.parseDouble(value);
             if (!Double.isFinite(seconds)) return TimeUnit.SECONDS.toNanos(2);
-            long boundedSeconds = (long) Math.ceil(Math.max(1.0, Math.min(60.0, seconds)));
+            long boundedSeconds = (long) Math.ceil(Math.max(1.0, Math.min(900.0, seconds)));
             return TimeUnit.SECONDS.toNanos(boundedSeconds);
-        } catch (NumberFormatException ex) {
-            return TimeUnit.SECONDS.toNanos(2);
+        } catch (NumberFormatException ignored) {
+            try {
+                Instant retryAt = java.time.ZonedDateTime.parse(value,
+                        java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME).toInstant();
+                long millis = Duration.between(Instant.now(), retryAt).toMillis();
+                return TimeUnit.MILLISECONDS.toNanos(Math.max(1000L, Math.min(900_000L, millis)));
+            } catch (java.time.format.DateTimeParseException ex) {
+                return TimeUnit.SECONDS.toNanos(2);
+            }
         }
     }
 

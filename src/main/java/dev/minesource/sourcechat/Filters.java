@@ -110,11 +110,18 @@ final class Filters {
 
     record CommandGroup(String id, String permission, int priority, String inherits, String mode,
                                 Set<String> blocked, Set<String> unblocked, Set<String> allowed, Set<String> denied,
-                                Set<String> hidden, Set<String> unhidden, Boolean hideBlocked, String message, double points, List<String> commands, Boolean alert, Key sound, String title, String subtitle) {
+                                Set<String> hidden, Set<String> unhidden,
+                                Set<String> blockedSubcommands, Set<String> unblockedSubcommands,
+                                Set<String> allowedSubcommands, Set<String> deniedSubcommands,
+                                Set<String> hiddenSubcommands, Set<String> unhiddenSubcommands,
+                                Boolean hideBlocked, String message, double points, List<String> commands,
+                                Boolean alert, Key sound, String title, String subtitle) {
     }
 
     private record CommandPolicy(String mode, Set<String> blocked, Set<String> allowed, Set<String> hidden,
-                                 boolean hideBlocked, String message, double points, List<String> commands, boolean alert, Key sound, String title, String subtitle) {
+                                 Set<String> blockedSubcommands, Set<String> allowedSubcommands, Set<String> hiddenSubcommands,
+                                 boolean hideBlocked, String message, double points, List<String> commands,
+                                 boolean alert, Key sound, String title, String subtitle) {
     }
 
     private static final class PState {
@@ -147,7 +154,11 @@ final class Filters {
     private volatile Set<String> blockedCommands = Set.of();
     private volatile Set<String> allowedCommands = Set.of();
     private volatile Set<String> hiddenTabCommands = Set.of();
+    private volatile Set<String> blockedSubcommands = Set.of();
+    private volatile Set<String> allowedSubcommands = Set.of();
+    private volatile Set<String> hiddenTabSubcommands = Set.of();
     private volatile Map<String, CommandGroup> commandGroups = Map.of();
+    private volatile Map<String, String> commandAliases = Map.of();
     private volatile String commandMode = "blocklist";
     private volatile boolean hideBlockedTab = true;
     private volatile Set<String> spyIgnore = Set.of();
@@ -156,6 +167,7 @@ final class Filters {
     private volatile double decay = 1.0;
     private volatile boolean notifyReplace = true;
     private volatile boolean logToFile = true;
+    private volatile long filterLogMaxBytes = 20L * 1024L * 1024L;
     private volatile int maxLen = 256;
     private volatile int maxCommandLength = 1024;
     private volatile int symMin = 8;
@@ -275,9 +287,13 @@ final class Filters {
             rl.put(m, buildRules(m, rel, y));
         }
         YamlConfiguration sec = ymls.get("security");
-        blockedCommands = lower(sec.getStringList("blocked-commands"));
-        allowedCommands = lower(sec.getStringList("allowed-commands"));
-        hiddenTabCommands = lower(sec.getStringList("hide-tab-commands"));
+        rebuildCommandAliases();
+        blockedCommands = lowerCommandRoots(sec.getStringList("blocked-commands"));
+        allowedCommands = lowerCommandRoots(sec.getStringList("allowed-commands"));
+        hiddenTabCommands = lowerCommandRoots(sec.getStringList("hide-tab-commands"));
+        blockedSubcommands = lowerCommandPaths(sec.getStringList("blocked-subcommands"));
+        allowedSubcommands = lowerCommandPaths(sec.getStringList("allowed-subcommands"));
+        hiddenTabSubcommands = lowerCommandPaths(sec.getStringList("hide-tab-subcommands"));
         Map<String, CommandGroup> groups = new HashMap<>();
         ConfigurationSection groupSection = sec.getConfigurationSection("command-groups");
         if (groupSection != null) {
@@ -297,18 +313,30 @@ final class Filters {
                     plugin.getLogger().warning("filters/security.yml · grupo '" + id + "': mode inválido; se hereda el modo padre.");
                     mode = "";
                 }
+                String permission = java.util.Objects.requireNonNullElse(group.getString("permission", ""), "").trim();
+                String inherits = java.util.Objects.requireNonNullElse(group.getString("inherits", "default"), "default").trim().toLowerCase(Locale.ROOT);
+                if (permission.length() > 128 || inherits.length() > 64) {
+                    plugin.getLogger().warning("filters/security.yml · grupo '" + id + "': permission o inherits demasiado largo; se ignora.");
+                    continue;
+                }
                 Boolean hide = group.contains("hide-blocked-tab-completions")
                         ? group.getBoolean("hide-blocked-tab-completions") : null;
                 groups.put(id, new CommandGroup(id,
-                        java.util.Objects.requireNonNullElse(group.getString("permission", ""), "").trim(),
+                        permission,
                         boundedInt(group.getInt("priority", 0), -10_000, 10_000),
-                        java.util.Objects.requireNonNullElse(group.getString("inherits", "default"), "default").toLowerCase(Locale.ROOT),
-                        mode, lower(group.getStringList("blocked-commands").stream().limit(1000).toList()),
-                        lower(group.getStringList("unblocked-commands").stream().limit(1000).toList()),
-                        lower(group.getStringList("allowed-commands").stream().limit(1000).toList()),
-                        lower(group.getStringList("denied-commands").stream().limit(1000).toList()),
-                        lower(group.getStringList("hide-tab-commands").stream().limit(1000).toList()),
-                        lower(group.getStringList("show-tab-commands").stream().limit(1000).toList()), hide,
+                        inherits,
+                        mode, lowerCommandRoots(group.getStringList("blocked-commands").stream().limit(1000).toList()),
+                        lowerCommandRoots(group.getStringList("unblocked-commands").stream().limit(1000).toList()),
+                        lowerCommandRoots(group.getStringList("allowed-commands").stream().limit(1000).toList()),
+                        lowerCommandRoots(group.getStringList("denied-commands").stream().limit(1000).toList()),
+                        lowerCommandRoots(group.getStringList("hide-tab-commands").stream().limit(1000).toList()),
+                        lowerCommandRoots(group.getStringList("show-tab-commands").stream().limit(1000).toList()),
+                        lowerCommandPaths(group.getStringList("blocked-subcommands").stream().limit(1000).toList()),
+                        lowerCommandPaths(group.getStringList("unblocked-subcommands").stream().limit(1000).toList()),
+                        lowerCommandPaths(group.getStringList("allowed-subcommands").stream().limit(1000).toList()),
+                        lowerCommandPaths(group.getStringList("denied-subcommands").stream().limit(1000).toList()),
+                        lowerCommandPaths(group.getStringList("hide-tab-subcommands").stream().limit(1000).toList()),
+                        lowerCommandPaths(group.getStringList("show-tab-subcommands").stream().limit(1000).toList()), hide,
                         java.util.Objects.requireNonNullElse(group.getString("message", ""), "").substring(0,
                                 Math.min(512, java.util.Objects.requireNonNullElse(group.getString("message", ""), "").length())),
                         group.contains("points") ? boundedDouble(group.getDouble("points", 5.0), 5.0, 0.0, 100.0) : -1.0,
@@ -365,6 +393,7 @@ final class Filters {
         ymls.put("punishments", p);
         decay = boundedDouble(p.getDouble("decay-per-minute", 1.0), 1.0, 0.0, 1000.0);
         logToFile = p.getBoolean("log-to-file", true);
+        filterLogMaxBytes = Math.max(1L, Math.min(2048L, plugin.getConfig().getLong("logs.max-file-mb", 20L))) * 1024L * 1024L;
         historyMax = Math.max(10, Math.min(500, p.getInt("history-size", 100)));
         historyRetentionDays = Math.max(0, Math.min(3650, p.getInt("history-retention-days", 90)));
         List<Threshold> th = new ArrayList<>();
@@ -417,9 +446,102 @@ final class Filters {
     }
 
     private static Set<String> lower(List<String> l) {
-        Set<String> s = new HashSet<>();
-        for (String x : l) if (x != null && !x.isBlank()) s.add(x.toLowerCase(Locale.ROOT).replaceFirst("^/", ""));
-        return Set.copyOf(s);
+        Set<String> normalized = new HashSet<>();
+        if (l == null) return Set.of();
+        for (String value : l.stream().limit(1000).toList()) {
+            if (value == null || value.isBlank()) continue;
+            String command = value.strip().toLowerCase(Locale.ROOT);
+            while (command.startsWith("/")) command = command.substring(1);
+            int end = 0;
+            while (end < command.length() && !Character.isWhitespace(command.charAt(end))) end++;
+            String root = command.substring(0, end);
+            int namespace = root.lastIndexOf(':');
+            if (namespace >= 0) root = root.substring(namespace + 1);
+            if (!root.isBlank()) normalized.add(root);
+        }
+        return Set.copyOf(normalized);
+    }
+
+    private Set<String> lowerCommandRoots(List<String> values) {
+        Set<String> normalized = new HashSet<>();
+        if (values == null) return Set.of();
+        for (String value : values.stream().limit(1000).toList()) {
+            String root = resolveCommandRoot(value);
+            if (!root.isBlank()) normalized.add(root);
+        }
+        return Set.copyOf(normalized);
+    }
+
+    private Set<String> lowerCommandPaths(List<String> values) {
+        Set<String> normalized = new HashSet<>();
+        if (values == null) return Set.of();
+        for (String value : values.stream().limit(1000).toList()) {
+            if (value == null || value.strip().split("\\s+").length != 2) continue;
+            String path = normalizeCommandPath(value);
+            if (!path.isBlank()) normalized.add(path);
+        }
+        return Set.copyOf(normalized);
+    }
+
+    private String normalizeCommandPath(String value) {
+        if (value == null || value.isBlank()) return "";
+        String[] parts = value.strip().split("\\s+");
+        if (parts.length < 2) return "";
+        String root = resolveCommandRoot(parts[0]);
+        String subcommand = parts[1].toLowerCase(Locale.ROOT);
+        if (!subcommand.matches("[a-z0-9:_-]{1,64}")) return "";
+        int namespace = subcommand.lastIndexOf(':');
+        if (namespace >= 0) subcommand = subcommand.substring(namespace + 1);
+        return root.isBlank() ? "" : root + " " + subcommand;
+    }
+
+    private String commandSubcommandPath(String message) {
+        return normalizeCommandPath(message);
+    }
+
+    private String resolveCommandRoot(String message) {
+        String root = commandRoot(message);
+        Set<String> seen = new HashSet<>();
+        for (int i = 0; i < 5 && !root.isBlank() && seen.add(root); i++) {
+            String target = commandAliases.get(root);
+            if (target == null || target.equals(root)) break;
+            root = target;
+        }
+        return root;
+    }
+
+    private void rebuildCommandAliases() {
+        Map<String, String> aliases = new HashMap<>();
+        try {
+            plugin.getServer().getCommandAliases().forEach((alias, targets) -> {
+                if (alias == null || targets == null || targets.length == 0) return;
+                String key = commandRoot(alias);
+                String target = commandRoot(targets[0]);
+                if (!key.isBlank() && !target.isBlank()) aliases.put(key, target);
+            });
+        } catch (RuntimeException ex) {
+            plugin.getLogger().warning("Command Guard: no se pudieron leer los aliases globales del servidor.");
+        }
+        for (org.bukkit.plugin.Plugin loaded : plugin.getServer().getPluginManager().getPlugins()) {
+            Map<String, Map<String, Object>> definitions = loaded.getDescription().getCommands();
+            if (definitions == null) continue;
+            for (Map.Entry<String, Map<String, Object>> entry : definitions.entrySet()) {
+                String target = commandRoot(entry.getKey());
+                if (target.isBlank() || entry.getValue() == null) continue;
+                Object rawAliases = entry.getValue().get("aliases");
+                if (rawAliases instanceof String alias) {
+                    String key = commandRoot(alias);
+                    if (!key.isBlank()) aliases.putIfAbsent(key, target);
+                } else if (rawAliases instanceof List<?> list) {
+                    for (Object raw : list) {
+                        String key = commandRoot(raw == null ? "" : String.valueOf(raw));
+                        if (!key.isBlank()) aliases.putIfAbsent(key, target);
+                    }
+                }
+            }
+        }
+        commandAliases = Map.copyOf(aliases);
+        GLOBAL_COMMAND_ALIASES = commandAliases;
     }
 
     private static String boundedText(String value, int maxLength) {
@@ -1261,15 +1383,17 @@ final class Filters {
             hit(p, oversized, message, "block", false, null);
             return plugin.settings().msg(p, "filter-cmd-blocked");
         }
-        String bare = commandRoot(message);
+        String bare = resolveCommandRoot(message);
+        String subcommandPath = commandSubcommandPath(message);
         if (enabled("security")) {
             CommandPolicy policy = commandPolicy(p);
-            if (commandDenied(policy, bare) && !p.hasPermission("sourcechat.bypass.commands")) {
+            if (commandDenied(policy, bare, subcommandPath) && !p.hasPermission("sourcechat.bypass.commands")) {
                 Rule r = new Rule("security", "filters/security.yml", "blocked-command", null, View.RAW,
                         Act.BLOCK, "", policy.points(), policy.message(), policy.alert(), policy.commands(),
                         Set.of(), "", List.of(), 0, false);
-                hit(p, r, "/" + bare, "block", false, null);
-                commandFeedback(p, policy, bare);
+                String blockedPath = subcommandPath.isBlank() ? bare : subcommandPath;
+                hit(p, r, "/" + blockedPath, "block", false, null);
+                commandFeedback(p, policy, blockedPath);
                 return policy.message().isBlank() ? plugin.settings().msg(p, "filter-cmd-blocked")
                         : Text.MM.deserialize(policy.message(), Placeholder.unparsed("player", p.getName()), Placeholder.unparsed("command", bare));
             }
@@ -1386,7 +1510,9 @@ final class Filters {
     }
 
     static boolean isCommandSpyIgnored(Set<String> ignoredCommands, String message) {
-        return ignoredCommands != null && ignoredCommands.contains(commandRoot(message));
+        String root = commandRoot(message);
+        return Logs.isExcludedCommand(null, message)
+                || (ignoredCommands != null && ignoredCommands.contains(root));
     }
 
     static String commandRoot(String message) {
@@ -1397,7 +1523,14 @@ final class Filters {
         while (end < command.length() && !Character.isWhitespace(command.charAt(end))) end++;
         String root = command.substring(0, end).toLowerCase(Locale.ROOT);
         int namespace = root.lastIndexOf(':');
-        return namespace >= 0 ? root.substring(namespace + 1) : root;
+        if (namespace >= 0) root = root.substring(namespace + 1);
+        Set<String> seen = new HashSet<>();
+        for (int i = 0; i < 5 && seen.add(root); i++) {
+            String canonical = GLOBAL_COMMAND_ALIASES.get(root);
+            if (canonical == null || canonical.equals(root)) break;
+            root = canonical;
+        }
+        return root;
     }
 
     boolean dangerousBuffer(String buffer) {
@@ -1410,16 +1543,43 @@ final class Filters {
         if (player == null || commands == null || commands.isEmpty()) return;
         CommandPolicy policy = commandPolicy(player);
         commands.removeIf(command -> {
-            String root = commandRoot(command);
+            String root = resolveCommandRoot(command);
             return shouldHideTab(policy.hideBlocked(), commandDenied(policy, root), policy.hidden(), root);
         });
     }
 
     boolean hideTabCommandName(Player player, String buffer) {
         requireMainThread("Tab completion filtering");
-        String bare = commandRoot(buffer);
+        String bare = resolveCommandRoot(buffer);
+        String path = commandSubcommandPath(buffer);
         CommandPolicy policy = commandPolicy(player);
-        return shouldHideTab(policy.hideBlocked(), commandDenied(policy, bare), policy.hidden(), bare);
+        return shouldHideTab(policy.hideBlocked(), commandDenied(policy, bare), policy.hidden(), bare)
+                || (policy.hideBlocked() && subcommandDenied(policy, bare, path))
+                || subcommandHidden(policy, path);
+    }
+
+    void filterTabCompletions(Player player, String buffer, List<String> completions) {
+        requireMainThread("Subcommand tab filtering");
+        if (player == null || buffer == null || completions == null || completions.isEmpty()) return;
+        CommandPolicy policy = commandPolicy(player);
+        String root = resolveCommandRoot(buffer);
+        if (root.isBlank()) return;
+        if (shouldHideTab(policy.hideBlocked(), commandDenied(policy, root), policy.hidden(), root)) {
+            completions.clear();
+            return;
+        }
+        String path = commandSubcommandPath(buffer);
+        if (!path.isBlank()) {
+            if ((policy.hideBlocked() && subcommandDenied(policy, root, path)) || subcommandHidden(policy, path)) completions.clear();
+            return;
+        }
+        completions.removeIf(completion -> {
+            if (completion == null || completion.isBlank()) return false;
+            String candidate = normalizeCommandPath(root + " " + completion.strip().split("\\s+", 2)[0]);
+            return !candidate.isBlank()
+                    && ((policy.hideBlocked() && subcommandDenied(policy, root, candidate))
+                    || subcommandHidden(policy, candidate));
+        });
     }
 
     private CommandPolicy commandPolicy(Player player) {
@@ -1427,6 +1587,9 @@ final class Filters {
         Set<String> blocked = new HashSet<>(blockedCommands);
         Set<String> allowed = new HashSet<>(allowedCommands);
         Set<String> hidden = new HashSet<>(hiddenTabCommands);
+        Set<String> blockedSubs = new HashSet<>(blockedSubcommands);
+        Set<String> allowedSubs = new HashSet<>(allowedSubcommands);
+        Set<String> hiddenSubs = new HashSet<>(hiddenTabSubcommands);
         String mode = commandMode;
         boolean hide = hideBlockedTab;
         String message = "";
@@ -1451,18 +1614,39 @@ final class Filters {
                 plugin.getLogger().warning("filters/security.yml · herencia de command-groups inválida; se usa la política global.");
             }
             return new CommandPolicy(commandMode, Set.copyOf(blockedCommands), Set.copyOf(allowedCommands),
-                    Set.copyOf(hiddenTabCommands), hideBlockedTab, "", 5.0, List.of(), true, null, "", "");
+                    Set.copyOf(hiddenTabCommands), Set.copyOf(blockedSubcommands), Set.copyOf(allowedSubcommands),
+                    Set.copyOf(hiddenTabSubcommands), hideBlockedTab, "", 5.0, List.of(), true, null, "", "");
         }
 
         for (int i = chain.size() - 1; i >= 0; i--) {
             CommandGroup group = chain.get(i);
             if (!group.mode().isBlank()) mode = group.mode();
-            blocked.addAll(group.blocked());
-            blocked.removeAll(group.unblocked());
-            allowed.addAll(group.allowed());
-            allowed.removeAll(group.denied());
+            if ("allowlist".equals(mode)) {
+                allowed.addAll(group.allowed());
+                allowed.addAll(group.unblocked());
+                allowed.removeAll(group.denied());
+                allowed.removeAll(group.blocked());
+            } else {
+                blocked.addAll(group.blocked());
+                blocked.addAll(group.denied());
+                blocked.removeAll(group.unblocked());
+                blocked.removeAll(group.allowed());
+            }
             hidden.addAll(group.hidden());
             hidden.removeAll(group.unhidden());
+            if ("allowlist".equals(mode)) {
+                allowedSubs.addAll(group.allowedSubcommands());
+                allowedSubs.addAll(group.unblockedSubcommands());
+                allowedSubs.removeAll(group.deniedSubcommands());
+                allowedSubs.removeAll(group.blockedSubcommands());
+            } else {
+                blockedSubs.addAll(group.blockedSubcommands());
+                blockedSubs.addAll(group.deniedSubcommands());
+                blockedSubs.removeAll(group.unblockedSubcommands());
+                blockedSubs.removeAll(group.allowedSubcommands());
+            }
+            hiddenSubs.addAll(group.hiddenSubcommands());
+            hiddenSubs.removeAll(group.unhiddenSubcommands());
             if (group.hideBlocked() != null) hide = group.hideBlocked();
             if (!group.message().isBlank()) message = group.message();
             if (group.points() >= 0.0) pointsValue = group.points();
@@ -1473,6 +1657,7 @@ final class Filters {
             if (!group.subtitle().isBlank()) subtitle = group.subtitle();
         }
         return new CommandPolicy(mode, Set.copyOf(blocked), Set.copyOf(allowed), Set.copyOf(hidden),
+                Set.copyOf(blockedSubs), Set.copyOf(allowedSubs), Set.copyOf(hiddenSubs),
                 hide, message, pointsValue, commands, alert, sound, title, subtitle);
     }
 
@@ -1512,6 +1697,44 @@ final class Filters {
 
     private static boolean commandDenied(CommandPolicy policy, String root) {
         return isCommandDenied(policy.mode(), policy.blocked(), policy.allowed(), root);
+    }
+
+    private boolean commandDenied(CommandPolicy policy, String root, String path) {
+        if (commandDenied(policy, root)) return true;
+        if (path == null || path.isBlank()) return false;
+        if ("allowlist".equals(policy.mode())) {
+            boolean rootHasSubcommandAllowlist = policy.allowedSubcommands().stream()
+                    .anyMatch(entry -> entry.startsWith(root + " "));
+            return rootHasSubcommandAllowlist && !pathAllowed(policy.allowedSubcommands(), path);
+        }
+        return pathMatches(policy.blockedSubcommands(), path);
+    }
+
+    private boolean subcommandDenied(CommandPolicy policy, String root, String path) {
+        return path != null && !path.isBlank() && !commandDenied(policy, root)
+                && commandDenied(policy, root, path);
+    }
+
+    private static boolean subcommandHidden(CommandPolicy policy, String path) {
+        return path != null && !path.isBlank() && pathMatches(policy.hiddenSubcommands(), path);
+    }
+
+    private static boolean pathMatches(Set<String> patterns, String path) {
+        if (patterns == null || patterns.isEmpty() || path == null || path.isBlank()) return false;
+        for (String pattern : patterns) {
+            if (pattern.equals("*") || pattern.equals(path) || path.startsWith(pattern + " ")) return true;
+            if (pattern.endsWith("*") && pattern.length() > 1
+                    && path.startsWith(pattern.substring(0, pattern.length() - 1))) return true;
+        }
+        return false;
+    }
+
+    private static boolean pathAllowed(Set<String> allowed, String path) {
+        if (allowed == null || allowed.isEmpty() || path == null || path.isBlank()) return false;
+        for (String pattern : allowed) {
+            if (pattern.equals(path) || path.startsWith(pattern + " ") || pattern.startsWith(path + " ")) return true;
+        }
+        return false;
     }
 
     static boolean isCommandDenied(String mode, Set<String> blocked, Set<String> allowed, String root) {
@@ -1663,10 +1886,19 @@ final class Filters {
         try {
             synchronized (filterLogWriteLock) {
                 Files.createDirectories(logFile.toPath().getParent());
+                if (logFile.isFile() && logFile.length() > filterLogMaxBytes) {
+                    File rotated = new File(logFile.getParentFile(), "filters.old.log");
+                    try {
+                        Files.move(logFile.toPath(), rotated.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                                java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+                    } catch (java.nio.file.AtomicMoveNotSupportedException ignored) {
+                        Files.move(logFile.toPath(), rotated.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                    }
+                }
                 Files.writeString(logFile.toPath(), content, StandardCharsets.UTF_8,
                         StandardOpenOption.CREATE, StandardOpenOption.APPEND);
             }
-        } catch (IOException ex) {
+        } catch (IOException | SecurityException ex) {
             filterLogDropped.addAndGet(batch.size());
             if (warned.add("filter-log")) {
                 plugin.getLogger().warning("No se pudo escribir logs/filters.log: " + ex.getMessage());
@@ -1757,7 +1989,7 @@ final class Filters {
         }
         plugin.getLogger().info("[Filtro] " + i.player() + " · " + i.module() + "/" + i.rule() + " (" + i.file() + ") → " + i.action());
         Discord d = plugin.discord();
-        if (d != null) d.alert("Filtro · " + i.module(), "**" + i.player() + "** · `" + i.rule() + "` → " + i.action() + "\n`" + i.content().replace('`', '\'') + "`");
+        if (d != null) d.alert("Filtro · " + i.module(), "**" + Discord.escape(i.player()) + "** · `" + Discord.escape(i.rule()) + "` → " + Discord.escape(i.action()) + "\n`" + Discord.escape(i.content()) + "`");
     }
 
     // ------------------------------------------------------------ persistencia del historial
@@ -1770,6 +2002,11 @@ final class Filters {
 
     private void loadHistory() {
         if (!histFile.exists()) return;
+        if (histFile.length() > 50L * 1024L * 1024L) {
+            historyStorageHealthy = false;
+            plugin.getLogger().severe("infractions.yml supera 50 MiB; se conserva sin sobrescribir y se desactiva su persistencia.");
+            return;
+        }
         YamlConfiguration y;
         try {
             y = loadHistoryYaml(histFile);
@@ -1777,6 +2014,13 @@ final class Filters {
             historyStorageHealthy = false;
             plugin.getLogger().severe("infractions.yml está dañado o no se puede leer; se conserva sin sobrescribir y se desactiva su persistencia: " + ex.getMessage());
             return;
+        }
+        for (String key : y.getKeys(false)) {
+            if (!key.equals("players") && !key.equals("points")) {
+                historyStorageHealthy = false;
+                plugin.getLogger().severe("infractions.yml contiene una sección desconocida; se conserva intacto y se desactiva su persistencia.");
+                break;
+            }
         }
         Object playersNode = y.get("players");
         Object pointsNode = y.get("points");
@@ -1788,54 +2032,104 @@ final class Filters {
             return;
         }
         ConfigurationSection s = y.getConfigurationSection("players");
-        if (s != null) for (String k : s.getKeys(false)) {
-            UUID id;
-            try {
-                id = UUID.fromString(k);
-            } catch (IllegalArgumentException ex) {
-                continue;
+        if (s != null) {
+            if (s.getKeys(false).size() > 50_000) {
+                historyStorageHealthy = false;
+                plugin.getLogger().severe("infractions.yml contiene demasiados perfiles; se conserva intacto y se desactiva su persistencia.");
+                return;
             }
-            Deque<Inf> d = new ConcurrentLinkedDeque<>();
-            for (Map<?, ?> m : s.getMapList(k)) {
+            for (String key : s.getKeys(false)) {
+                UUID id;
                 try {
-                    long time = ((Number) m.get("t")).longValue();
-                    double infractionPoints = ((Number) m.get("x")).doubleValue();
-                    if (time <= 0 || !Double.isFinite(infractionPoints) || infractionPoints < 0.0) continue;
-                    d.addLast(new Inf(time, id, String.valueOf(m.get("p")), String.valueOf(m.get("m")), String.valueOf(m.get("r")),
-                            String.valueOf(m.get("f")), String.valueOf(m.get("c")), String.valueOf(m.get("a")), infractionPoints));
-                } catch (RuntimeException ignored) {
-                    // entrada corrupta: se omite
+                    id = UUID.fromString(key);
+                } catch (IllegalArgumentException ex) {
+                    historyStorageHealthy = false;
+                    continue;
                 }
+                Object rawEntries = s.get(key);
+                if (!(rawEntries instanceof List<?> entries)) {
+                    historyStorageHealthy = false;
+                    continue;
+                }
+                Deque<Inf> playerEntries = new ConcurrentLinkedDeque<>();
+                int first = Math.max(0, entries.size() - historyMax);
+                for (int index = first; index < entries.size(); index++) {
+                    Object raw = entries.get(index);
+                    if (!(raw instanceof Map<?, ?> entry)) {
+                        historyStorageHealthy = false;
+                        continue;
+                    }
+                    Object rawTime = entry.get("t");
+                    Object rawPoints = entry.get("x");
+                    Object rawPlayer = entry.get("p");
+                    Object rawModule = entry.get("m");
+                    Object rawRule = entry.get("r");
+                    Object rawFile = entry.get("f");
+                    Object rawContent = entry.get("c");
+                    Object rawAction = entry.get("a");
+                    if (!(rawTime instanceof Number timeValue) || !(rawPoints instanceof Number pointsValue)
+                            || !(rawPlayer instanceof String playerName) || !(rawModule instanceof String moduleName)
+                            || !(rawRule instanceof String ruleName) || !(rawFile instanceof String fileName)
+                            || !(rawContent instanceof String content) || !(rawAction instanceof String action)) {
+                        historyStorageHealthy = false;
+                        continue;
+                    }
+                    long time = timeValue.longValue();
+                    double infractionPoints = pointsValue.doubleValue();
+                    if (time <= 0L || !Double.isFinite(infractionPoints) || infractionPoints < 0.0
+                            || time > System.currentTimeMillis() + 300_000L) {
+                        historyStorageHealthy = false;
+                        continue;
+                    }
+                    playerEntries.addLast(new Inf(time, id, boundedText(playerName, 64), boundedText(moduleName, 64),
+                            boundedText(ruleName, 128), boundedText(fileName, 128), boundedText(content, 512),
+                            boundedText(action, 64), infractionPoints));
+                }
+                while (playerEntries.size() > historyMax) playerEntries.pollFirst();
+                if (!playerEntries.isEmpty()) history.put(id, playerEntries);
             }
-            while (d.size() > historyMax) d.pollFirst();
-            if (!d.isEmpty()) history.put(id, d);
         }
         long now = System.currentTimeMillis();
         pruneHistory(now);
         Set<UUID> snapshotIds = new HashSet<>();
         ConfigurationSection pointSnapshots = y.getConfigurationSection("points");
         if (pointSnapshots != null) {
+            if (pointSnapshots.getKeys(false).size() > 50_000) {
+                historyStorageHealthy = false;
+                plugin.getLogger().severe("infractions.yml contiene demasiados snapshots; se conserva intacto y se desactiva su persistencia.");
+                return;
+            }
             for (String key : pointSnapshots.getKeys(false)) {
+                UUID id;
                 try {
-                    UUID id = UUID.fromString(key);
-                    ConfigurationSection snapshot = pointSnapshots.getConfigurationSection(key);
-                    if (snapshot == null) continue;
-                    double savedPoints = snapshot.getDouble("value", Double.NaN);
-                    long savedAt = snapshot.getLong("time", 0L);
-                    if (!Double.isFinite(savedPoints) || savedPoints < 0.0 || savedPoints > 1_000_000.0 || savedAt <= 0L) continue;
-                    snapshotIds.add(id);
-                    double restored = restorePointSnapshot(savedPoints, savedAt, now, decay);
-                    if (restored <= 0.01) {
-                        points.remove(id);
-                        continue;
-                    }
-                    PState state = new PState();
-                    state.points = restored;
-                    state.last = now;
-                    points.put(id, state);
-                } catch (RuntimeException ignored) {
-                    // snapshot corrupto: se usa la reconstrucción del historial
+                    id = UUID.fromString(key);
+                } catch (IllegalArgumentException ex) {
+                    historyStorageHealthy = false;
+                    continue;
                 }
+                ConfigurationSection snapshot = pointSnapshots.getConfigurationSection(key);
+                if (snapshot == null || !(snapshot.get("value") instanceof Number savedValue)
+                        || !(snapshot.get("time") instanceof Number savedTime)) {
+                    historyStorageHealthy = false;
+                    continue;
+                }
+                double savedPoints = savedValue.doubleValue();
+                long savedAt = savedTime.longValue();
+                if (!Double.isFinite(savedPoints) || savedPoints < 0.0 || savedPoints > 1_000_000.0
+                        || savedAt <= 0L || savedAt > now + 300_000L) {
+                    historyStorageHealthy = false;
+                    continue;
+                }
+                snapshotIds.add(id);
+                double restored = restorePointSnapshot(savedPoints, savedAt, now, decay);
+                if (restored <= 0.01) {
+                    points.remove(id);
+                    continue;
+                }
+                PState state = new PState();
+                state.points = restored;
+                state.last = now;
+                points.put(id, state);
             }
         }
         for (Map.Entry<UUID, Deque<Inf>> entry : history.entrySet()) {
@@ -1854,6 +2148,9 @@ final class Filters {
             state.points = total;
             state.last = now;
             points.put(entry.getKey(), state);
+        }
+        if (!historyStorageHealthy) {
+            plugin.getLogger().severe("infractions.yml contiene registros incompletos o inválidos; se conserva intacto y no se volverá a guardar hasta el próximo arranque.");
         }
     }
 
@@ -1941,21 +2238,20 @@ final class Filters {
             }
             if (!l.isEmpty()) y.set("players." + e.getKey(), l);
         }
-        Runnable w = () -> {
+        File tmp = new File(histFile.getParentFile(), "infractions.yml.tmp");
+        try {
+            y.save(tmp);
             try {
-                File tmp = new File(histFile.getParentFile(), "infractions.yml.tmp");
-                y.save(tmp);
-                try {
-                    Files.move(tmp.toPath(), histFile.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING,
-                            java.nio.file.StandardCopyOption.ATOMIC_MOVE);
-                } catch (java.nio.file.AtomicMoveNotSupportedException ignored) {
-                    Files.move(tmp.toPath(), histFile.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-                }
-            } catch (IOException ex) {
-                plugin.getLogger().warning("No se pudo guardar infractions.yml: " + ex.getMessage());
+                Files.move(tmp.toPath(), histFile.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                        java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+            } catch (java.nio.file.AtomicMoveNotSupportedException ignored) {
+                Files.move(tmp.toPath(), histFile.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
             }
-        };
-        w.run();
+        } catch (IOException | SecurityException ex) {
+            historyStorageHealthy = false;
+            try { Files.deleteIfExists(tmp.toPath()); } catch (IOException | SecurityException ignored) { }
+            plugin.getLogger().severe("No se pudo guardar infractions.yml; se conserva el archivo anterior y se desactiva la persistencia hasta el próximo arranque: " + ex.getMessage());
+        }
         }
     }
 
@@ -1969,7 +2265,18 @@ final class Filters {
         File target = new File(plugin.getDataFolder(), "filters/" + module + ".yml");
         File temp = new File(target.getParentFile(), target.getName() + ".tmp");
         try {
-            ymls.get(module).save(temp);
+            if (target.isFile()) {
+                YamlConfiguration existing = new YamlConfiguration();
+                try {
+                    existing.load(target);
+                } catch (IOException | InvalidConfigurationException damaged) {
+                    plugin.getLogger().severe("No se sobrescribe filters/" + module + ".yml porque el archivo existente está dañado; se conserva intacto.");
+                    return false;
+                }
+            }
+            YamlConfiguration current = ymls.get(module);
+            if (current == null) return false;
+            current.save(temp);
             try {
                 Files.move(temp.toPath(), target.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING,
                         java.nio.file.StandardCopyOption.ATOMIC_MOVE);
@@ -1978,8 +2285,8 @@ final class Filters {
             }
             load();
             return true;
-        } catch (IOException ex) {
-            try { Files.deleteIfExists(temp.toPath()); } catch (IOException ignored) { }
+        } catch (IOException | SecurityException ex) {
+            try { Files.deleteIfExists(temp.toPath()); } catch (IOException | SecurityException ignored) { }
             plugin.getLogger().warning("No se pudo guardar filters/" + module + ".yml: " + ex.getMessage());
             return false;
         }

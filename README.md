@@ -28,7 +28,7 @@ La documentación está organizada por tareas. Si es tu primera instalación, si
 3. **[Módulos](docs/MODULOS.md)** — qué hace cada módulo, cómo activarlo, configurarlo y probarlo.
 4. **[Menús y permisos](docs/MENUS-Y-PERMISOS.md)** — personalizar interfaces, acciones, permisos y acceso seguro.
 5. **[Operación y soporte](docs/OPERACION-Y-SOPORTE.md)** — comandos, copias de seguridad, diagnóstico, mantenimiento y solución de problemas.
-6. **[Pruebas de preproducción](PREPRODUCTION_CHECKLIST.md)** — verificaciones que deben realizarse en un servidor de staging antes de abrir al público.
+6. **[API pública](docs/API-PUBLICA.md)** — integrar plugins externos con los canales de SourceChat.\n7. **[Pruebas de preproducción](PREPRODUCTION_CHECKLIST.md)** — verificaciones que deben realizarse en un servidor de staging antes de abrir al público.
 
 **[Abrir el índice completo de documentación](docs/README.md)**
 
@@ -39,12 +39,12 @@ La documentación está organizada por tareas. Si es tu primera instalación, si
 - Moderación, filtros y protección contra spam.
 - Anuncios programados y mensajes de entrada/salida.
 - Minijuegos y funciones sociales en el chat.
-- Menciones, emojis y respuestas automáticas.
+- Menciones, emojis, FAQ interactivas y flujos conversacionales con variables persistentes.
 - SourceMail para correo entre jugadores.
 - Integración opcional con Discord.
 - Sincronización de nombres, apodos y tab.
 - Menús configurables y mensajes en español e inglés.
-- Integración opcional con Vault y PlaceholderAPI.
+- Integración opcional con Vault y PlaceholderAPI.\n- API Java pública y versionada para integraciones con canales.
 
 Los cosméticos y la economía no se gestionan como sistemas propios de SourceChat: los cosméticos corresponden a **SourceCosmetics** y la economía se integra mediante Vault con el proveedor instalado.
 
