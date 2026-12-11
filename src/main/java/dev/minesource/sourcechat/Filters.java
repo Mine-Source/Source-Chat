@@ -101,6 +101,9 @@ final class Filters {
     record Verdict(boolean blocked, String text, Component message) {
     }
 
+    private record NormalizedView(String text, int[] sourceStarts, int[] sourceEnds) {
+    }
+
     record Inf(long time, UUID id, String player, String module, String rule, String file, String content,
                String action, double points) {
     }
@@ -849,11 +852,23 @@ final class Filters {
             Map.entry('ı', 'i'), Map.entry('ſ', 's'));
 
     static String fold(String s, boolean leet) {
-        if (s == null || s.isEmpty()) return "";
+        return normalizeFold(s, leet, false).text();
+    }
+
+    private static NormalizedView foldWithOffsets(String s, boolean leet) {
+        return normalizeFold(s, leet, true);
+    }
+
+    private static NormalizedView normalizeFold(String s, boolean leet, boolean withOffsets) {
+        if (s == null || s.isEmpty()) return new NormalizedView("", new int[0], new int[0]);
         StringBuilder result = new StringBuilder(s.length());
+        List<Integer> starts = withOffsets ? new ArrayList<>(s.length()) : null;
+        List<Integer> ends = withOffsets ? new ArrayList<>(s.length()) : null;
         for (int offset = 0; offset < s.length();) {
+            int sourceStart = offset;
             int sourceCodePoint = s.codePointAt(offset);
             offset += Character.charCount(sourceCodePoint);
+            int sourceEnd = offset;
             String decomposed = Normalizer.normalize(
                     new String(Character.toChars(sourceCodePoint)), Normalizer.Form.NFKD).toLowerCase(Locale.ROOT);
             for (int index = 0; index < decomposed.length();) {
@@ -866,7 +881,7 @@ final class Filters {
                 }
                 // Java lowercasing does not perform full Unicode case folding for sharp-s.
                 if (codePoint == 0x00DF) {
-                    result.append("ss");
+                    appendMapped(result, starts, ends, "ss", sourceStart, sourceEnd);
                     continue;
                 }
                 if (codePoint <= Character.MAX_VALUE) {
@@ -877,12 +892,28 @@ final class Filters {
                         if (replacement != null) codePoint = replacement;
                     }
                 }
-                result.appendCodePoint(codePoint);
+                appendMapped(result, starts, ends, new String(Character.toChars(codePoint)), sourceStart, sourceEnd);
             }
         }
-        return result.toString();
+        return new NormalizedView(result.toString(), toIntArray(starts), toIntArray(ends));
     }
 
+    private static void appendMapped(StringBuilder result, List<Integer> starts, List<Integer> ends,
+                                     String output, int sourceStart, int sourceEnd) {
+        result.append(output);
+        if (starts == null || ends == null) return;
+        for (int i = 0; i < output.length(); i++) {
+            starts.add(sourceStart);
+            ends.add(sourceEnd);
+        }
+    }
+
+    private static int[] toIntArray(List<Integer> values) {
+        if (values == null || values.isEmpty()) return new int[0];
+        int[] result = new int[values.size()];
+        for (int i = 0; i < values.size(); i++) result[i] = values.get(i);
+        return result;
+    }
     private static final Pattern DOT_BRACKET = Pattern.compile("[(\\[{]\\s*(?:dot|punto)\\s*[)\\]}]", Pattern.CASE_INSENSITIVE);
     private static final Pattern DOT_SYMBOL_BRACKET = Pattern.compile("[(\\[{]\\s*\\.\\s*[)\\]}]");
     static final Pattern IPV4_ENDPOINT = Pattern.compile(
@@ -932,13 +963,45 @@ final class Filters {
         return DOT_SPACES.matcher(t).replaceAll(".");
     }
 
-    private static String view(String s, View v) {
-        return switch (v) {
-            case RAW -> s;
-            case FOLD -> fold(s, false);
-            case LEET -> fold(s, true);
-            case ADS -> ads(s);
+    private static NormalizedView viewWithOffsets(String s, View view) {
+        return switch (view) {
+            case RAW -> {
+                int[] starts = new int[s.length()];
+                int[] ends = new int[s.length()];
+                for (int offset = 0; offset < s.length();) {
+                    int sourceStart = offset;
+                    offset += Character.charCount(s.codePointAt(offset));
+                    for (int index = sourceStart; index < offset; index++) {
+                        starts[index] = sourceStart;
+                        ends[index] = offset;
+                    }
+                }
+                yield new NormalizedView(s, starts, ends);
+            }
+            case FOLD -> foldWithOffsets(s, false);
+            case LEET -> foldWithOffsets(s, true);
+            // ADS rules are blocking rules; no source offsets are needed for replacement.
+            case ADS -> new NormalizedView(ads(s), new int[0], new int[0]);
         };
+    }
+
+    private static List<int[]> sourceSpans(NormalizedView normalized, List<int[]> spans) {
+        List<int[]> mapped = new ArrayList<>(spans.size());
+        int[] starts = normalized.sourceStarts();
+        int[] ends = normalized.sourceEnds();
+        for (int[] span : spans) {
+            if (span[0] < 0 || span[1] <= span[0] || span[1] > starts.length || span[1] > ends.length) continue;
+            int start = starts[span[0]];
+            int end = ends[span[1] - 1];
+            if (end <= start) continue;
+            if (!mapped.isEmpty() && start <= mapped.get(mapped.size() - 1)[1]) {
+                int[] previous = mapped.get(mapped.size() - 1);
+                previous[1] = Math.max(previous[1], end);
+            } else {
+                mapped.add(new int[]{start, end});
+            }
+        }
+        return mapped;
     }
 
     // ------------------------------------------------------------ regex seguras
@@ -1229,7 +1292,7 @@ final class Filters {
             return user(p, text, dry, trace, privateContent);
         }
         String cur = text;
-        EnumMap<View, String> normalizedViews = new EnumMap<>(View.class);
+        EnumMap<View, NormalizedView> normalizedViews = new EnumMap<>(View.class);
         int[] regexBudget = {regexBudgetBase + Math.min(text.length(), 512) * regexBudgetPerChar};
         for (String mod : mods) {
             if (!enabled(mod)) continue;
@@ -1243,20 +1306,16 @@ final class Filters {
                 if (!r.worlds().isEmpty() && !r.worlds().contains(p.getWorld().getName())) continue;
                 if (!r.exceptPerm().isEmpty() && !dry && p.hasPermission(r.exceptPerm())) continue;
                 String currentText = cur;
-                String v = normalizedViews.computeIfAbsent(r.view(), key -> view(currentText, key));
+                NormalizedView normalized = normalizedViews.computeIfAbsent(r.view(),
+                        key -> viewWithOffsets(currentText, key));
+                String v = normalized.text();
                 List<int[]> spans = find(r, v, regexBudget);
                 if (spans == null) {
                     Rule budgetRule = synthetic(mod, "regex-budget-" + r.id(), 10, true);
                     hit(p, budgetRule, cur, "block", dry, trace, privateContent);
-                    if (dry && trace != null) trace.add("Regla omitida por límite de accesos: " + r.id());
+                    if (dry && trace != null) trace.add("Regla omitida por límite de accesos/coincidencias: " + r.id());
                     return new Verdict(true, cur, plugin.settings().msg(p, "filter-regex-budget"));
                 }
-                spans.removeIf(sp -> {
-                    String matched = v.substring(sp[0], sp[1]);
-                    return allowed(r, matched)
-                            || (r.module().equals("advertisement") && r.id().equals("ip") && !validIpv4Endpoint(matched))
-                            || (r.module().equals("advertisement") && r.id().equals("ipv6") && !validIpv6Endpoint(matched));
-                });
                 if (spans.isEmpty()) continue;
                 String content = v.substring(spans.get(0)[0], spans.get(0)[1]);
                 Act act = r.act() == Act.REPLACE && r.view() == View.ADS ? Act.BLOCK : r.act();
@@ -1267,11 +1326,14 @@ final class Filters {
                         return new Verdict(true, cur, blockMessage(p, r));
                     }
                     case REPLACE -> {
+                        List<int[]> originalSpans = sourceSpans(normalized, spans);
+                        if (originalSpans.isEmpty()) continue;
                         StringBuilder sb = new StringBuilder(cur);
-                        for (int i = spans.size() - 1; i >= 0; i--) {
-                            int[] sp = spans.get(i);
-                            String rep = r.replace().isEmpty() && !r.module().equals("security") ? "*".repeat(sp[1] - sp[0]) : r.replace();
-                            sb.replace(sp[0], sp[1], rep);
+                        for (int i = originalSpans.size() - 1; i >= 0; i--) {
+                            int[] span = originalSpans.get(i);
+                            String rep = r.replace().isEmpty() && !r.module().equals("security")
+                                    ? "*".repeat(cur.codePointCount(span[0], span[1])) : r.replace();
+                            sb.replace(span[0], span[1], rep);
                         }
                         cur = sb.toString();
                         normalizedViews.clear();
