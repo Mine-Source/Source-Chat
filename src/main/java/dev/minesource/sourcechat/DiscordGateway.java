@@ -200,7 +200,15 @@ final class DiscordGateway implements WebSocket.Listener {
 
     @Override
     public CompletionStage<?> onClose(WebSocket w, int code, String reason) {
-        if (ws == w) retry();
+        if (ws != w) return null;
+        if (code == 4004 || code == 4010 || code == 4011 || code == 4012 || code == 4013 || code == 4014) {
+            stopped = true;
+            if (heartbeat != null) heartbeat.cancel(false);
+            sched.shutdownNow();
+            plugin.getLogger().warning("Discord entrante: el Gateway rechazó la autenticación, versión o intents; revisa el token y los intents del bot. No se reintentará automáticamente.");
+        } else {
+            retry();
+        }
         return null;
     }
 
