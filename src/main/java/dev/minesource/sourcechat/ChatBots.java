@@ -59,8 +59,12 @@ final class ChatBots {
     }
 
     void load() {
-        if (!file.exists() && plugin.getResource("chat-bots.yml") != null) {
-            plugin.saveResource("chat-bots.yml", false);
+        if (!file.exists()) {
+            try {
+                plugin.saveResource("chat-bots.yml", false);
+            } catch (IllegalArgumentException ex) {
+                plugin.getLogger().warning("No se encontró el recurso chat-bots.yml; los ChatBots permanecerán desactivados hasta configurarlo.");
+            }
         }
         YamlConfiguration next = new YamlConfiguration();
         try {
