@@ -49,7 +49,7 @@ final class ChatBotFlows {
     private record Action(String type, String key, String value) { }
     private record Button(String label, String hover, String command) { }
     private record Step(String id, List<String> response, List<String> completeResponse, String capture,
-                        String next, List<Route> routes, List<Action> actions, List<Button> buttons) { }
+                        String next, boolean terminal, List<Route> routes, List<Action> actions, List<Button> buttons) { }
     private record Flow(String id, String permission, boolean persistent, String mode, List<Match> matches,
                         int cooldownSeconds, String initial, Map<String, Step> steps) { }
     private record Session(String flow, String step, Map<String, String> variables, long updatedAt) {
@@ -75,6 +75,7 @@ final class ChatBotFlows {
     private volatile boolean storageHealthy = true;
     private volatile boolean storageLoaded;
     private volatile int maxAgeDays = 30;
+    private volatile Set<String> allowedSuggestions = Set.of();
     private volatile boolean stopped;
 
     ChatBotFlows(SourceChat plugin) {
@@ -102,6 +103,9 @@ final class ChatBotFlows {
         }
 
         ConfigurationSection storage = yaml.getConfigurationSection("storage");
+        allowedSuggestions = yaml.getStringList("allowed-suggest-commands").stream().limit(100)
+                .map(ChatBots::normalizeClickCommand).filter(value -> !value.isBlank())
+                .collect(java.util.stream.Collectors.toUnmodifiableSet());
         storageEnabled = storage == null || storage.getBoolean("enabled", true);
         maxAgeDays = storage == null ? 30 : Math.max(1, Math.min(365, storage.getInt("max-age-days", 30)));
 
@@ -205,7 +209,7 @@ final class ChatBotFlows {
             String next = value(step.getString("next", ""), 48).toLowerCase(Locale.ROOT);
             steps.put(stepId.toLowerCase(Locale.ROOT), new Step(stepId.toLowerCase(Locale.ROOT),
                     boundedLines(step.getStringList("response")), boundedLines(step.getStringList("complete-response")),
-                    capture, next, List.copyOf(routes), List.copyOf(actions), List.copyOf(buttons)));
+                    capture, next, step.getBoolean("end", false), List.copyOf(routes), List.copyOf(actions), List.copyOf(buttons)));
         }
 
         if (steps.isEmpty()) return null;
@@ -340,8 +344,6 @@ final class ChatBotFlows {
             }
             variables.put(step.capture(), input);
         }
-        applyActions(step.actions(), variables, input, player.getName());
-
         String next = routeNext(player, step, variables, input);
         if (next.isBlank() || next.equals("end") || !flow.steps().containsKey(next)) {
             sendLines(player, step.completeResponse(), variables, input);
@@ -396,10 +398,12 @@ final class ChatBotFlows {
         }
         Map<String, String> variables = new HashMap<>(session.variables());
         applyActions(step.actions(), variables, input, player.getName());
+        applyActions(step.actions(), variables, input, player.getName());
         Session updated = new Session(flow.id(), step.id(), variables, System.currentTimeMillis());
         sessions.put(player.getUniqueId(), updated);
         sendLines(player, step.response(), variables, input);
         sendButtons(player, step.buttons());
+        if (step.terminal()) sessions.remove(player.getUniqueId());
         persist();
     }
 
@@ -438,16 +442,7 @@ final class ChatBotFlows {
     }
 
     private Set<String> configAllowedSuggestions() {
-        YamlConfiguration yaml = new YamlConfiguration();
-        try {
-            if (configFile.isFile()) yaml.load(configFile);
-        } catch (IOException | InvalidConfigurationException ignored) {
-            return Set.of();
-        }
-        return yaml.getStringList("allowed-suggest-commands").stream().limit(100)
-                .map(ChatBots::normalizeClickCommand)
-                .filter(value -> !value.isBlank())
-                .collect(java.util.stream.Collectors.toUnmodifiableSet());
+        return allowedSuggestions;
     }
 
     private boolean matches(Flow flow, String input) {
