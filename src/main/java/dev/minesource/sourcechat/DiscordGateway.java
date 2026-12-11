@@ -36,8 +36,9 @@ final class DiscordGateway implements WebSocket.Listener {
 
     private final SourceChat plugin;
     private final String token;
-    private final Map<String, String> channels = new HashMap<>();
-    private final HttpClient http = HttpClient.newHttpClient();
+    private record ChannelRoute(String label, String permission, boolean console) { }
+    private final Map<String, ChannelRoute> channels = new HashMap<>();
+    private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
     private final ScheduledExecutorService sched = Executors.newSingleThreadScheduledExecutor(r -> {
         Thread t = new Thread(r, "SourceChat-DiscordGateway");
         t.setDaemon(true);
@@ -74,7 +75,24 @@ final class DiscordGateway implements WebSocket.Listener {
     DiscordGateway(SourceChat plugin, String token, ConfigurationSection ch) {
         this.plugin = plugin;
         this.token = token;
-        for (String id : ch.getKeys(false)) channels.put(id, ch.getString(id, id));
+        for (String id : ch.getKeys(false)) {
+            if (!id.matches("[0-9]{15,22}")) {
+                plugin.getLogger().warning("Discord entrante: se ignora un ID de canal no válido.");
+                continue;
+            }
+            ConfigurationSection route = ch.getConfigurationSection(id);
+            if (route == null) {
+                String label = clean(ch.getString(id, id), 48);
+                if (!label.isEmpty()) channels.put(id, new ChannelRoute(label, "", true));
+                continue;
+            }
+            String label = clean(route.getString("label", id), 48);
+            String permission = route.getString("permission", "").trim();
+            boolean console = route.getBoolean("console", permission.isBlank());
+            if (!label.isEmpty() && permission.length() <= 128) {
+                channels.put(id, new ChannelRoute(label, permission, console));
+            }
+        }
     }
 
     void start() {
@@ -94,6 +112,7 @@ final class DiscordGateway implements WebSocket.Listener {
         http.newWebSocketBuilder().connectTimeout(Duration.ofSeconds(10)).buildAsync(GATEWAY, this)
                 .whenComplete((w, ex) -> {
                     if (ex != null) retry();
+                    else if (stopped) w.abort();
                     else ws = w;
                 });
     }
@@ -118,11 +137,20 @@ final class DiscordGateway implements WebSocket.Listener {
 
     @Override
     public void onOpen(WebSocket w) {
+        if (stopped) {
+            w.abort();
+            return;
+        }
+        ws = w;
         w.request(1);
     }
 
     @Override
     public CompletionStage<?> onText(WebSocket w, CharSequence data, boolean last) {
+        if (stopped || ws != w) {
+            w.request(1);
+            return null;
+        }
         buf.append(data);
         if (buf.length() > 2_000_000) buf.setLength(0);
         if (last) {
@@ -140,13 +168,13 @@ final class DiscordGateway implements WebSocket.Listener {
 
     @Override
     public CompletionStage<?> onClose(WebSocket w, int code, String reason) {
-        retry();
+        if (ws == w) retry();
         return null;
     }
 
     @Override
     public void onError(WebSocket w, Throwable error) {
-        retry();
+        if (ws == w) retry();
     }
 
     private void handle(WebSocket w, JsonObject o) {
@@ -181,7 +209,7 @@ final class DiscordGateway implements WebSocket.Listener {
     }
 
     private void heartbeatTick(WebSocket w) {
-        if (stopped || (ws != null && ws != w)) return;
+        if (stopped || ws != w) return;
         if (heartbeatPending) {
             retry();
             w.abort();
@@ -197,13 +225,13 @@ final class DiscordGateway implements WebSocket.Listener {
     }
 
     private void message(JsonObject d) {
-        String label = channels.get(str(d, "channel_id"));
-        if (label == null) return;
+        ChannelRoute route = channels.get(str(d, "channel_id"));
+        if (route == null) return;
         if (d.has("webhook_id") && !d.get("webhook_id").isJsonNull()) return;
         JsonObject author = d.getAsJsonObject("author");
         if (author == null || (author.has("bot") && author.get("bot").getAsBoolean())) return;
         String name = clean(!str(author, "global_name").isEmpty() ? str(author, "global_name") : str(author, "username"), 32);
-        String text = clean(str(d, "content"), 256);
+        String text = clean(str(d, "content"), 2000);
         if (text.isEmpty() || name.isEmpty()) return;
         String reply = "";
         if (d.has("referenced_message") && d.get("referenced_message").isJsonObject()) {
@@ -216,15 +244,19 @@ final class DiscordGateway implements WebSocket.Listener {
 
         final String fReply = reply;
         Bukkit.getScheduler().runTask(plugin, () -> {
+            if (stopped || !plugin.isEnabled()) return;
             Settings st = plugin.settings();
             String key = fReply.isEmpty() ? "discord-in" : "discord-in-reply";
             for (Player p : Bukkit.getOnlinePlayers()) {
+                if (!route.permission().isBlank() && !p.hasPermission(route.permission())) continue;
                 p.sendMessage(st.fmt(p, key, Placeholder.unparsed("author", name), Placeholder.unparsed("message", text),
-                        Placeholder.unparsed("channel", label), Placeholder.unparsed("reply", fReply)));
+                        Placeholder.unparsed("channel", route.label()), Placeholder.unparsed("reply", fReply)));
             }
-            Bukkit.getConsoleSender().sendMessage(st.fmt(key, Placeholder.unparsed("author", name),
-                    Placeholder.unparsed("message", text), Placeholder.unparsed("channel", label),
-                    Placeholder.unparsed("reply", fReply)));
+            if (route.console()) {
+                Bukkit.getConsoleSender().sendMessage(st.fmt(key, Placeholder.unparsed("author", name),
+                        Placeholder.unparsed("message", text), Placeholder.unparsed("channel", route.label()),
+                        Placeholder.unparsed("reply", fReply)));
+            }
         });
     }
 
@@ -234,7 +266,9 @@ final class DiscordGateway implements WebSocket.Listener {
     }
 
     private static String clean(String s, int max) {
-        String t = s.replaceAll("<@[!&]?\\d+>|<#\\d+>|@everyone|@here", "").replaceAll("[\\p{Cc}\\u202A-\\u202E\\u2066-\\u2069\\u200B-\\u200F]", " ")
+        String bounded = s.length() > max * 4 ? s.substring(0, max * 4) : s;
+        String t = bounded.replaceAll("<@[!&]?\\d+>|<#\\d+>|@everyone|@here", "")
+                .replaceAll("[\\p{Cc}\\p{Cf}\\u202A-\\u202E\\u2066-\\u2069]", " ")
                 .replaceAll("\\s+", " ").trim();
         return t.length() > max ? t.substring(0, max) : t;
     }
