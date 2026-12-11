@@ -181,8 +181,16 @@ final class Logs implements Listener {
         String bounded = text.length() > 2000 ? text.substring(0, 2000) : text;
         String clean = bounded.replaceAll("[\\p{Cc}\\u202A-\\u202E\\u2066-\\u2069]", " ");
         if (clean.length() > 600) clean = clean.substring(0, 600);
-        Line l = new Line(kind, LocalDate.now().toString(), LocalDateTime.now().format(TIME) + " | " + clean);
-        if (!queue.offer(l)) dropped.incrementAndGet();
+        Line line = new Line(kind, LocalDate.now().toString(), LocalDateTime.now().format(TIME) + " | " + clean);
+        boolean direct;
+        synchronized (writerLock) {
+            direct = !running;
+            if (!direct) {
+                if (writer == null || !writer.isAlive()) startWriterLocked();
+                if (!queue.offer(line)) dropped.incrementAndGet();
+            }
+        }
+        if (direct) write(line);
     }
 
     static boolean shouldContinueWriter(boolean enabled, boolean ownsWriter, boolean queueHasEntries) {
