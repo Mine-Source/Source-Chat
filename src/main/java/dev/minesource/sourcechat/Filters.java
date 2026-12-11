@@ -541,6 +541,7 @@ final class Filters {
             }
         }
         commandAliases = Map.copyOf(aliases);
+        GLOBAL_COMMAND_ALIASES = commandAliases;
     }
 
     private static String boundedText(String value, int maxLength) {
@@ -1522,7 +1523,14 @@ final class Filters {
         while (end < command.length() && !Character.isWhitespace(command.charAt(end))) end++;
         String root = command.substring(0, end).toLowerCase(Locale.ROOT);
         int namespace = root.lastIndexOf(':');
-        return namespace >= 0 ? root.substring(namespace + 1) : root;
+        if (namespace >= 0) root = root.substring(namespace + 1);
+        Set<String> seen = new HashSet<>();
+        for (int i = 0; i < 5 && seen.add(root); i++) {
+            String canonical = GLOBAL_COMMAND_ALIASES.get(root);
+            if (canonical == null || canonical.equals(root)) break;
+            root = canonical;
+        }
+        return root;
     }
 
     boolean dangerousBuffer(String buffer) {
