@@ -193,6 +193,13 @@ final class ChatListener implements Listener {
                     fv = fl.checkChat(p, plain);
                 } catch (RuntimeException ex) {
                     plugin.failModule("filters", ex);
+                    e.setCancelled(true);
+                    try {
+                        p.sendMessage(s.msg(p, "blocked"));
+                    } catch (RuntimeException ignored) {
+                        p.sendMessage(Component.text("Este mensaje no se pudo verificar y fue bloqueado por seguridad."));
+                    }
+                    return;
                 }
                 if (fv != null) {
                     if (fv.blocked()) {
