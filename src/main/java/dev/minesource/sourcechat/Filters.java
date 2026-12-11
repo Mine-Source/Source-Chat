@@ -1430,6 +1430,25 @@ final class Filters {
 
     // ------------------------------------------------------------ comandos (spam, restringidos)
 
+    private void sendLexiconStats(CommandSender sender) {
+        Settings st = plugin.settings();
+        String bySource = offenseSourceCounts.entrySet().stream()
+                .sorted(Map.Entry.comparingByKey())
+                .map(entry -> entry.getKey() + "=" + entry.getValue())
+                .collect(java.util.stream.Collectors.joining(", "));
+        sender.sendMessage(st.msg(sender, "filter-stats-header"));
+        sender.sendMessage(st.msg(sender, "filter-stats-terms",
+                Placeholder.unparsed("terms", String.valueOf(offenseTermCount)),
+                Placeholder.unparsed("patterns", String.valueOf(offensePatternCount))));
+        sender.sendMessage(st.msg(sender, "filter-stats-sources",
+                Placeholder.unparsed("sources", bySource.isBlank() ? "-" : bySource)));
+        sender.sendMessage(st.msg(sender, "filter-stats-quality",
+                Placeholder.unparsed("duplicates", String.valueOf(offenseDuplicates)),
+                Placeholder.unparsed("rejected", String.valueOf(offenseRejected)),
+                Placeholder.unparsed("truncated", String.valueOf(offenseTruncated))));
+        sender.sendMessage(st.msg(sender, "filter-stats-note"));
+    }
+
     /** @return null si el comando puede ejecutarse; si no, el mensaje a mostrar. */
     Component checkCommand(Player p, String message) {
         requireMainThread("Command filtering");
@@ -2388,6 +2407,12 @@ final class Filters {
                     }
                 });
             }
+            List<Component> lexiconLore = new ArrayList<>(plugin.settings().lines(player, "filter-gui-lexicon-lore"));
+            lexiconLore.add(Component.text(offenseTermCount + " términos · " + offensePatternCount + " bloques Regex",
+                    net.kyori.adventure.text.format.NamedTextColor.GRAY));
+            g.set(20, Items.of(Material.BOOK,
+                    Text.MM.deserialize(plugin.settings().raw(player, "filter-gui-lexicon-title")), lexiconLore),
+                    click -> sendLexiconStats(player));
             g.set(22, Items.of(Material.BARRIER, Text.MM.deserialize(plugin.settings().raw(player, "filter-gui-close")), List.of()),
                     click -> player.closeInventory());
         }).background(Material.BLACK_STAINED_GLASS_PANE).border(Material.PURPLE_STAINED_GLASS_PANE)
@@ -2485,22 +2510,7 @@ final class Filters {
                 load();
                 s.sendMessage(st.msg(s, "filter-reloaded"));
             }
-            case "stats" -> {
-                String bySource = offenseSourceCounts.entrySet().stream()
-                        .sorted(Map.Entry.comparingByKey())
-                        .map(entry -> entry.getKey() + "=" + entry.getValue())
-                        .collect(java.util.stream.Collectors.joining(", "));
-                s.sendMessage(Component.text("SourceChat · estadísticas del diccionario", net.kyori.adventure.text.format.NamedTextColor.GOLD));
-                s.sendMessage(Component.text("Términos únicos: " + offenseTermCount + " · bloques Regex: "
-                        + offensePatternCount, net.kyori.adventure.text.format.NamedTextColor.YELLOW));
-                s.sendMessage(Component.text("Paquetes: " + (bySource.isBlank() ? "ninguno" : bySource),
-                        net.kyori.adventure.text.format.NamedTextColor.GRAY));
-                s.sendMessage(Component.text("Duplicados: " + offenseDuplicates + " · rechazados: " + offenseRejected
-                        + " · fuera del límite: " + offenseTruncated,
-                        net.kyori.adventure.text.format.NamedTextColor.GRAY));
-                s.sendMessage(Component.text("Las variantes de evasión reconocidas no se cuentan como términos.",
-                        net.kyori.adventure.text.format.NamedTextColor.DARK_GRAY));
-            }
+            case "stats" -> sendLexiconStats(s);
             case "log" -> {
                 List<Inf> list = new ArrayList<>();
                 if (a.length > 1) {
