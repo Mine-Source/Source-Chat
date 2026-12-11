@@ -112,7 +112,7 @@ final class DiscordGateway implements WebSocket.Listener {
         http.newWebSocketBuilder().connectTimeout(Duration.ofSeconds(10)).buildAsync(GATEWAY, this)
                 .whenComplete((w, ex) -> {
                     if (ex != null) retry();
-                    else if (stopped) w.abort();
+                    else if (stopped || (ws != null && ws != w)) w.abort();
                     else ws = w;
                 });
     }
@@ -142,6 +142,7 @@ final class DiscordGateway implements WebSocket.Listener {
             return;
         }
         ws = w;
+        synchronized (buf) { buf.setLength(0); }
         w.request(1);
     }
 
@@ -151,15 +152,22 @@ final class DiscordGateway implements WebSocket.Listener {
             w.request(1);
             return null;
         }
-        buf.append(data);
-        if (buf.length() > 2_000_000) buf.setLength(0);
-        if (last) {
-            String s = buf.toString();
-            buf.setLength(0);
+        String payload = null;
+        synchronized (buf) {
+            buf.append(data);
+            if (buf.length() > 2_000_000) {
+                buf.setLength(0);
+                if (last) payload = "";
+            } else if (last) {
+                payload = buf.toString();
+                buf.setLength(0);
+            }
+        }
+        if (payload != null && !payload.isEmpty()) {
             try {
-                handle(w, JsonParser.parseString(s).getAsJsonObject());
+                handle(w, JsonParser.parseString(payload).getAsJsonObject());
             } catch (RuntimeException ex) {
-                // mensaje malformado: se ignora
+                // paquete malformado: se ignora sin registrar contenido ni credenciales
             }
         }
         w.request(1);
