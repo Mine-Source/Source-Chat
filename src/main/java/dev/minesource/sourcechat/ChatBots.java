@@ -127,7 +127,7 @@ final class ChatBots {
         if (triggers == null) return false;
         String input = message.strip().toLowerCase(Locale.ROOT);
         long now = System.nanoTime();
-        for (String id : triggers.getKeys(false).stream().limit(MAX_TRIGGERS).toList()) {
+        for (String id : triggerIds) {
             ConfigurationSection bot = triggers.getConfigurationSection(id);
             if (bot == null || !bot.getBoolean("enabled", true)
                     || bot.getStringList("match").isEmpty() || bot.getStringList("response").isEmpty()) continue;
