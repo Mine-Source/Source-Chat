@@ -156,6 +156,7 @@ final class Filters {
     private volatile double decay = 1.0;
     private volatile boolean notifyReplace = true;
     private volatile boolean logToFile = true;
+    private volatile long filterLogMaxBytes = 20L * 1024L * 1024L;
     private volatile int maxLen = 256;
     private volatile int maxCommandLength = 1024;
     private volatile int symMin = 8;
@@ -365,6 +366,7 @@ final class Filters {
         ymls.put("punishments", p);
         decay = boundedDouble(p.getDouble("decay-per-minute", 1.0), 1.0, 0.0, 1000.0);
         logToFile = p.getBoolean("log-to-file", true);
+        filterLogMaxBytes = Math.max(1L, Math.min(2048L, plugin.getConfig().getLong("logs.max-file-mb", 20L))) * 1024L * 1024L;
         historyMax = Math.max(10, Math.min(500, p.getInt("history-size", 100)));
         historyRetentionDays = Math.max(0, Math.min(3650, p.getInt("history-retention-days", 90)));
         List<Threshold> th = new ArrayList<>();
@@ -1665,6 +1667,15 @@ final class Filters {
         try {
             synchronized (filterLogWriteLock) {
                 Files.createDirectories(logFile.toPath().getParent());
+                if (logFile.isFile() && logFile.length() > filterLogMaxBytes) {
+                    File rotated = new File(logFile.getParentFile(), "filters.old.log");
+                    try {
+                        Files.move(logFile.toPath(), rotated.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                                java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+                    } catch (java.nio.file.AtomicMoveNotSupportedException ignored) {
+                        Files.move(logFile.toPath(), rotated.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                    }
+                }
                 Files.writeString(logFile.toPath(), content, StandardCharsets.UTF_8,
                         StandardOpenOption.CREATE, StandardOpenOption.APPEND);
             }
