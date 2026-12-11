@@ -398,7 +398,7 @@ logs:
   signs: true
   keep-days: 30                   # borra los registros diarios con más días (0 = nunca borrar)
   max-file-mb: 20                 # filters.log y actions.log se rotan a .old.log al pasar este tamaño
-  excluded-commands: [login, l, log, logout, register, reg, unregister, auth, authme, nlogin, loginsecurity, librelogin, xauth, advancedlogin, fastlogin, loginplugin, password, changepassword, changepass, changepw, setpassword, setpw, resetpassword, resetpw, passwd, pass, pw, premium, cracked, 2fa, totp, otp, pin, captcha, verify, verification, recovery, recover, email, changeemail, setemail, verifyemail, emailverify, msg, m, w, tell, whisper, reply, r, conv, mail, correo, mailbox]   # Nunca se registran (credenciales, recuperación ni mensajes privados)
+  excluded-commands: [login, l, log, logout, register, reg, unregister, auth, authme, nlogin, loginsecurity, librelogin, xauth, advancedlogin, fastlogin, loginplugin, password, changepassword, changepass, changepw, setpassword, setpw, resetpassword, resetpw, passwd, pass, pw, premium, cracked, 2fa, totp, otp, pin, captcha, verify, verification, recovery, recover, email, changeemail, setemail, verifyemail, emailverify, msg, m, w, tell, whisper, reply, r, conv, mail, correo, mailbox, helpop, staffchat, sc, chatspy, spy]   # Nunca se registran (credenciales, recuperación, soporte privado ni canales de staff)
 
 # ── Anuncios ──────────────────────────────────────────────────────────
 # Se administran con /announce y se guardan en announcements.yml
