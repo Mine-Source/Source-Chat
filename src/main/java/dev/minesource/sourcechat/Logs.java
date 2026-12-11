@@ -81,7 +81,7 @@ final class Logs implements Listener {
         signs = on && c.getBoolean("logs.signs", true);
         keepDays = Math.max(0, Math.min(3650, c.getInt("logs.keep-days", 30)));
         Set<String> ex = new HashSet<>();
-        for (String s : c.getStringList("logs.excluded-commands")) {
+        for (String s : c.getStringList("logs.excluded-commands").stream().limit(1000).toList()) {
             String t = s.trim().toLowerCase(Locale.ROOT);
             if (t.startsWith("/")) t = t.substring(1);
             if (!t.isEmpty()) ex.add(t);
