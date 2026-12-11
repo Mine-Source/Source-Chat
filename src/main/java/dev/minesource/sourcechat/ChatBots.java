@@ -184,14 +184,11 @@ final class ChatBots {
         }
     }
 
-    static boolean isSafeClickCommand(String command, Set<String> allowedRoots) {
-        if (command == null || command.isBlank() || command.length() > 120
-                || command.startsWith("/") || command.startsWith(":")
-                || command.contains(":") || command.contains(";")
-                || command.contains("\n") || command.contains("\r")
-                || !command.matches("[A-Za-z0-9_ -]+")) return false;
-        String root = command.strip().split("\\s+", 2)[0].toLowerCase(Locale.ROOT);
-        return allowedRoots != null && allowedRoots.contains(root) && !NEVER_ALLOWED.contains(root);
+    static boolean isSafeClickCommand(String command, Set<String> allowedCommands) {
+        String normalized = normalizeClickCommand(command);
+        if (normalized.isEmpty() || normalized.length() > 120 || allowedCommands == null) return false;
+        String root = normalized.split(" ", 2)[0];
+        return !NEVER_ALLOWED.contains(root) && allowedCommands.contains(normalized);
     }
 
     private static String normalizeClickCommand(String command) {
