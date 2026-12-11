@@ -199,6 +199,7 @@ final class Filters {
     private volatile int offenseRejected;
     private volatile int offenseTruncated;
     private volatile Map<String, Integer> offenseSourceCounts = Map.of();
+    private volatile Set<String> offenseCanonicalTerms = Set.of();
 
     private final Map<UUID, PState> points = new ConcurrentHashMap<>();
     private final Map<UUID, Rate> rates = new ConcurrentHashMap<>();
@@ -664,6 +665,8 @@ final class Filters {
                 offenseRejected = lexiconSnapshot.rejected();
                 offenseTruncated = lexiconSnapshot.truncated();
                 offenseSourceCounts = lexiconSnapshot.acceptedBySource();
+                offenseCanonicalTerms = offensiveWords.stream().map(FilterLexicon::canonicalKey)
+                        .collect(java.util.stream.Collectors.toUnmodifiableSet());
                 for (int i = 0; i < offenseChunks.size(); i++) {
                     addOffenseChunk(out, y, mod, file, offenseChunks.get(i), i + 1);
                 }
@@ -2555,6 +2558,10 @@ final class Filters {
         gui.open();
     }
 
+    static boolean lexiconCapacityAllows(int currentTerms, int maxTerms, boolean alreadyLoaded) {
+        return alreadyLoaded || currentTerms < maxTerms;
+    }
+
     private boolean canEditLexicon(CommandSender sender) {
         return sender.hasPermission("sourcechat.filter.lexicon") || sender.hasPermission("sourcechat.admin");
     }
@@ -2646,7 +2653,7 @@ final class Filters {
                 return;
             }
             int max = offense == null ? 6000 : boundedInt(offense.getInt("max-words", 6000), 500, 6000);
-            if (offenseTermCount >= max) {
+            if (!lexiconCapacityAllows(offenseTermCount, max, offenseCanonicalTerms.contains(key))) {
                 player.sendMessage(plugin.settings().msg(player, "filter-gui-lexicon-save-failed"));
                 openLexiconGui(player);
                 return;
