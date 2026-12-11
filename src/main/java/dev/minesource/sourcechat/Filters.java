@@ -101,7 +101,7 @@ final class Filters {
     record Verdict(boolean blocked, String text, Component message) {
     }
 
-    private record NormalizedView(String text, int[] sourceStarts, int[] sourceEnds) {
+    record NormalizedView(String text, int[] sourceStarts, int[] sourceEnds) {
     }
 
     record Inf(long time, UUID id, String player, String module, String rule, String file, String content,
@@ -963,7 +963,7 @@ final class Filters {
         return DOT_SPACES.matcher(t).replaceAll(".");
     }
 
-    private static NormalizedView viewWithOffsets(String s, View view) {
+    static NormalizedView viewWithOffsets(String s, View view) {
         return switch (view) {
             case RAW -> {
                 int[] starts = new int[s.length()];
@@ -985,7 +985,7 @@ final class Filters {
         };
     }
 
-    private static List<int[]> sourceSpans(NormalizedView normalized, List<int[]> spans) {
+    static List<int[]> sourceSpans(NormalizedView normalized, List<int[]> spans) {
         List<int[]> mapped = new ArrayList<>(spans.size());
         int[] starts = normalized.sourceStarts();
         int[] ends = normalized.sourceEnds();
