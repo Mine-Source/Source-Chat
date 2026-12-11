@@ -163,3 +163,5 @@ La compilación y las pruebas automatizadas del repositorio son necesarias, pero
 
 - [ ] Probar flujos de `chat-bot-flows.yml`: Regex con presupuesto, condiciones, variables, rutas encadenadas y botones de sugerencia con allowlist exacta.
 - [ ] Probar persistencia de `chat-bot-data.yml`, TTL, límites, archivo corrupto y apagado durante guardado pendiente.
+
+- [ ] Verificar servicios Bukkit de SourceChatAPI/SourceMailAPI, límites de hilo y entrega de canal respetando permisos y privacidad.
