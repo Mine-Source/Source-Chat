@@ -304,6 +304,13 @@ class FiltersRegexTest {
     }
 
     @Test
+    void unicodeNormalizationPreservesSupplementaryCharactersAndExpandsCompatibilityLetters() {
+        assertEquals("ffi", Filters.fold("ﬃ", false));
+        assertEquals("a😀b", Filters.fold("A😀B", false));
+        assertEquals("ab", Filters.fold("a\\u200B\\u0301b", false));
+    }
+
+    @Test
     void offenseNormalizationCatchesCommonLeetspeakHomoglyphsAndInvisibleSeparators() {
         assertEquals("idiota", Filters.fold("1d10t4", true));
         assertEquals("bitch", Filters.fold("bιtch", false));
