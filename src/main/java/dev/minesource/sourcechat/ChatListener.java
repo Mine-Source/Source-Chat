@@ -302,18 +302,20 @@ final class ChatListener implements Listener {
         }
         final String text = plain;
 
-        // 5) Los intentos de minijuego tienen prioridad sobre las respuestas automáticas.
+        // 5) Una conversación activa conserva el control de la respuesta antes de los minijuegos.
+        ChatBots bots = plugin.chatBots();
+        if (bots != null && bots.hasActiveSession(p) && bots.respond(p, text)) {
+            e.setCancelled(true);
+            return;
+        }
+        // Los intentos de minijuego tienen prioridad sobre las nuevas respuestas FAQ.
         final GameManager games = plugin.games();
         boolean gameAttempt = games != null && games.interested(text);
         if (gameAttempt) {
             Bukkit.getScheduler().runTask(plugin, () -> games.attempt(p, text));
-        } else {
-            // Las respuestas FAQ consumen el mensaje y se envían en privado.
-            ChatBots bots = plugin.chatBots();
-            if (bots != null && bots.respond(p, text)) {
-                e.setCancelled(true);
-                return;
-            }
+        } else if (bots != null && bots.respond(p, text)) {
+            e.setCancelled(true);
+            return;
         }
 
         // 6) Cosméticos publicados por SourceCosmetics (u otro plugin compatible); sin ellos, el chat es el mismo.
