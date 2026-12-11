@@ -79,7 +79,7 @@ final class ChatBots {
                 }
                 ConfigurationSection bot = triggers.getConfigurationSection(id);
                 if (bot == null) continue;
-                String mode = bot.getString("mode", "contains").toLowerCase(Locale.ROOT);
+                String mode = java.util.Objects.requireNonNullElse(bot.getString("mode", "contains"), "contains").toLowerCase(Locale.ROOT);
                 if (!mode.equals("exact") && !mode.equals("starts-with") && !mode.equals("contains")) {
                     plugin.getLogger().warning("chat-bots.yml: modo inválido para '" + id + "'; se usa contains.");
                     bot.set("mode", "contains");
