@@ -1,8 +1,17 @@
-# SourceChat · Asistentes de chat de demostración
-# Respuestas privadas al jugador; no hablan en público ni ejecutan comandos.
-# Los textos y nombres son ejemplos ficticios. Personaliza enlaces y normas para tu servidor.
+# SourceChat · Asistentes de chat configurables
+# Respuestas privadas; nunca publican mensajes ni ejecutan comandos automáticamente.
 # Modos: exact, contains, starts-with. Coincidencias literales: no se evalúan regex.
+# Los botones solo ejecutan comandos al hacer clic y requieren allowlist global.
 enabled: true
+
+# Raíces permitidas para botones. Añade solo comandos de jugador que quieras ofrecer.
+# No se aceptan namespaces, separadores de comandos ni comandos administrativos peligrosos.
+allowed-click-commands:
+  - rules
+  - games
+  - mail
+  - sourcechat
+  - channel
 
 triggers:
   discord:
@@ -12,7 +21,7 @@ triggers:
     permission: ""
     cooldown-seconds: 20
     response:
-      - "<dark_gray>[<aqua>Asistente</aqua>] <gray>La comunidad de demostración todavía no tiene un enlace configurado. Consulta los anuncios del servidor."
+      - "<dark_gray>[<aqua>Asistente</aqua>] <gray>La comunidad todavía no tiene un enlace configurado. Consulta los anuncios del servidor."
   help:
     enabled: true
     mode: exact
@@ -21,8 +30,17 @@ triggers:
     cooldown-seconds: 20
     response:
       - "<gradient:#8B5CF6:#22D3EE><bold>ASISTENTE · AYUDA</bold></gradient>"
-      - "<gray>Menú: <aqua>/sourcechat</aqua> <dark_gray>·</dark_gray> <gray>Canales: <aqua>/channel</aqua> <dark_gray>·</dark_gray> <gray>Reglas: <aqua>/rules</aqua>"
-      - "<gray>Si necesitas al staff, usa <aqua>/helpop <mensaje></aqua>."
+      - "<gray>Selecciona una opción para abrirla:"
+    buttons:
+      - label: "<aqua>[Abrir menú]"
+        command: "sourcechat"
+        hover: "<gray>Abrir el menú de SourceChat"
+      - label: "<light_purple>[Ver juegos]"
+        command: "games"
+        hover: "<gray>Abrir el menú de SourceGames"
+      - label: "<green>[Consultar reglas]"
+        command: "rules"
+        hover: "<gray>Consultar las reglas del servidor"
   rules:
     enabled: true
     mode: contains
@@ -30,7 +48,11 @@ triggers:
     permission: ""
     cooldown-seconds: 25
     response:
-      - "<dark_gray>[<aqua>Asistente</aqua>] <gray>Consulta las reglas completas con <aqua>/rules</aqua>."
+      - "<dark_gray>[<aqua>Asistente</aqua>] <gray>Consulta las reglas del servidor:"
+    buttons:
+      - label: "<green>[Abrir reglas]"
+        command: "rules"
+        hover: "<gray>Ver las reglas completas"
   games:
     enabled: true
     mode: contains
@@ -38,7 +60,11 @@ triggers:
     permission: ""
     cooldown-seconds: 20
     response:
-      - "<dark_gray>[<light_purple>Asistente</light_purple>] <gray>Los minijuegos aparecen automáticamente. Usa <aqua>/chatgame stats</aqua> para consultar tus estadísticas."
+      - "<dark_gray>[<light_purple>Asistente</light_purple>] <gray>Los minijuegos aparecen automáticamente:"
+    buttons:
+      - label: "<light_purple>[Abrir juegos]"
+        command: "games"
+        hover: "<gray>Abrir el menú de SourceGames"
   mail:
     enabled: true
     mode: contains
@@ -46,7 +72,11 @@ triggers:
     permission: ""
     cooldown-seconds: 20
     response:
-      - "<dark_gray>[<aqua>Asistente</aqua>] <gray>Abre tu buzón con <aqua>/mail inbox</aqua>. Puedes consultar recibidos y enviados."
+      - "<dark_gray>[<aqua>Asistente</aqua>] <gray>Abre tu buzón:"
+    buttons:
+      - label: "<aqua>[Abrir bandeja]"
+        command: "mail inbox"
+        hover: "<gray>Consultar mensajes recibidos"
   staff:
     enabled: true
     mode: contains
