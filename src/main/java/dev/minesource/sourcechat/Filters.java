@@ -1183,8 +1183,7 @@ final class Filters {
 
     private static Pattern wordWhitelistPattern(String entry) {
         if (entry == null || entry.isBlank()) return null;
-        String key = FilterLexicon.canonicalKey(entry);
-        if (key.isEmpty()) return null;
+        String key = entry;
         Pattern cached = WORD_WHITELIST_PATTERNS.get(key);
         if (cached != null) return cached;
         String expression = wordRegex(entry);
