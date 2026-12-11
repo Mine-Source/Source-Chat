@@ -860,6 +860,11 @@ final class Filters {
                         || type == Character.COMBINING_SPACING_MARK || type == Character.ENCLOSING_MARK) {
                     continue;
                 }
+                // Java lowercasing does not perform full Unicode case folding for sharp-s.
+                if (codePoint == 0x00DF) {
+                    result.append("ss");
+                    continue;
+                }
                 if (codePoint <= Character.MAX_VALUE) {
                     Character mapped = HOMOGLYPH.get((char) codePoint);
                     if (mapped != null) codePoint = mapped;
