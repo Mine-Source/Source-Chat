@@ -431,6 +431,8 @@ class FiltersRegexTest {
     @Test
     void canonicalUnicodeKeysFoldSharpSAndGreekFinalSigma() {
         assertEquals(FilterLexicon.canonicalKey("strasse"), FilterLexicon.canonicalKey("straße"));
+        assertEquals(FilterLexicon.canonicalKey("puta"), FilterLexicon.canonicalKey("p.u.t.a"));
+        assertNotEquals(FilterLexicon.canonicalKey("hijo de puta"), FilterLexicon.canonicalKey("hijodeputa"));
         assertEquals(Filters.fold("οσ οσ", false), Filters.fold("οσ ος", false));
     }
 
