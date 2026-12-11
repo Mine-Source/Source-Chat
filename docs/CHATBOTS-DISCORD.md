@@ -8,7 +8,7 @@ Archivo: `plugins/SourceChat/chat-bots.yml`
 
 - `enabled`: activa o desactiva el motor.
 - `triggers.<id>.match`: frases o palabras que activan una respuesta.
-- `mode`: `exact`, `contains` o `starts-with`. Son coincidencias literales; no se ejecutan expresiones regulares.
+- `mode`: `exact`, `contains`, `starts-with` o `regex`. Regex pasa por el validador de SourceChat y un presupuesto de análisis; no se aceptan patrones inseguros.
 - `permission`: permiso opcional requerido para que el jugador reciba esa respuesta.
 - `cooldown-seconds`: intervalo por jugador y regla, limitado a una hora.
 - `response`: hasta diez líneas privadas con formato MiniMessage y placeholder `<player>`.
