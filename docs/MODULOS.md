@@ -171,7 +171,7 @@ triggers:
       - "<aqua>Web</aqua> <gray>Visita https://mi-servidor.example"
 ```
 
-Modos admitidos: `exact`, `contains` y `starts-with`. Usa `permission` si una respuesta debe ser visible solo para cierto rango. Las respuestas son privadas, no ejecutan comandos y tienen cooldown por jugador. Sustituye la URL de ejemplo por una dirección real.
+Modos admitidos para FAQ: `exact`, `contains` y `starts-with`. Usa `permission` si una respuesta debe ser visible solo para cierto rango. Las respuestas son privadas y tienen cooldown por jugador. Para botones y allowlist exacta de comandos, consulta [ChatBots y privacidad de Discord](CHATBOTS-DISCORD.md).\n\nLos flujos conversacionales avanzados se configuran por separado en `chat-bot-flows.yml`: permiten Regex validada, pasos encadenados, variables por jugador, rutas condicionales, acciones seguras (`set`, `unset`, `clear`) y botones que solo sugieren comandos. La persistencia se activa por flujo con `persistent: true`; los datos se guardan en `chat-bot-data.yml`. Revisa la sección de privacidad antes de almacenar respuestas de jugadores. Consulta [la guía completa de ChatBots](CHATBOTS-DISCORD.md).ituye la URL de ejemplo por una dirección real.
 
 ## 8. SourceMail — correo offline
 
