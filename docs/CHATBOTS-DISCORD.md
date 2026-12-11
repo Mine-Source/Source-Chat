@@ -87,3 +87,49 @@ Antes de producción comprueba:
 7. Los canales privados de Discord entrantes usan una ruta con permiso explícito y `console: false`; no se configuran como cadenas públicas.
 
 La integración no debe utilizarse para publicar conversaciones privadas ni datos de autenticación. La existencia de un webhook no convierte un canal privado en público.
+
+
+## Flujos conversacionales
+
+Archivo: `plugins/SourceChat/chat-bot-flows.yml`
+
+Los flujos complementan las FAQ y permiten mantener una conversación privada de varios pasos:
+
+- Inician con frases exactas, contenidas, por prefijo o mediante Regex validada.
+- Cada paso puede enviar varias respuestas, capturar el texto del jugador en una variable y continuar a otro paso.
+- Las rutas se evalúan en orden y pueden depender de permisos, valores de variables, contenido de variables o Regex de la respuesta.
+- Las variables se pueden usar en respuestas MiniMessage como `<var_tema>`; también existe `<input>` y `<player>`.
+- Las acciones disponibles son únicamente `set`, `unset` y `clear`. No hay ejecución de comandos de consola ni acciones arbitrarias.
+- Los botones de flujo solo sugieren comandos con `suggest-command`; cada comando completo debe estar en `allowed-suggest-commands`. Sugerir no ejecuta.
+- Escribe `cancelar`, `cancel` o `salir` para cerrar una conversación activa.
+
+Ejemplo mínimo:
+
+```yaml
+flows:
+  soporte:
+    enabled: true
+    persistent: true
+    start-mode: exact
+    start-match: ["ayuda guiada"]
+    initial: pregunta
+    steps:
+      pregunta:
+        response:
+          - "<aqua>¿Qué necesitas?</aqua>"
+        capture: tema
+        next: final
+      final:
+        response:
+          - "<gray>Recibido: <white><var_tema></white>"
+        end: true
+```
+
+### Persistencia y privacidad
+
+- La persistencia se activa por flujo con `persistent: true`; si es `false`, la sesión solo existe mientras el servidor está encendido.
+- Las respuestas capturadas pueden contener texto escrito por jugadores. Las sesiones persistentes se guardan en `chat-bot-data.yml`; informa a tu comunidad y no solicites contraseñas, códigos de autenticación ni datos sensibles.
+- El almacenamiento tiene límites de 2 MiB, 1.000 sesiones, 12 variables por sesión y 256 caracteres por valor. La caducidad se configura en `storage.max-age-days`.
+- Si el archivo de datos está dañado o supera el límite, SourceChat lo conserva sin sobrescribirlo y desactiva su escritura.
+- Regex utiliza el validador de seguridad de SourceChat y un presupuesto de análisis; evita patrones innecesariamente complejos.
+- El flujo de ejemplo incluido está desactivado. Actívalo solo después de personalizar textos, permisos y sugerencias.
