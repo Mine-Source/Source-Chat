@@ -281,7 +281,7 @@ final class Discord {
                 }
                 pendingBatch = List.of();
             }
-            for (int i = 0; i < 3; i++) {
+            for (int i = 0; i < 2; i++) {
                 pendingEmbed = embeds.poll();
                 if (pendingEmbed == null) break;
                 if (!post(base() + ",\"embeds\":[" + pendingEmbed + "],\"allowed_mentions\":{\"parse\":[]}}")) {
