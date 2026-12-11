@@ -124,10 +124,10 @@ final class ChatBotFlows {
         }
         flows = Map.copyOf(loaded);
 
-        if (!storageLoaded) {
+        if (!storageLoaded && storageEnabled) {
             loadStorage();
             storageLoaded = true;
-        } else {
+        } else if (storageLoaded) {
             sessions.entrySet().removeIf(entry -> {
                 Flow flow = flows.get(entry.getValue().flow());
                 return flow == null || !flow.steps().containsKey(entry.getValue().step());
@@ -137,7 +137,12 @@ final class ChatBotFlows {
     }
 
     private Flow loadFlow(String id, ConfigurationSection section) {
-        String permission = value(section.getString("permission", ""), 128);
+        String rawPermission = value(section.getString("permission", ""), 129);
+        if (rawPermission.length() > 128) {
+            plugin.getLogger().warning("ChatBots: permiso demasiado largo en flujo '" + id + "'.");
+            return null;
+        }
+        String permission = rawPermission;
         String mode = value(section.getString("start-mode", "contains"), 16).toLowerCase(Locale.ROOT);
         if (!Set.of("exact", "contains", "starts-with", "regex").contains(mode)) {
             plugin.getLogger().warning("ChatBots: modo de inicio inválido en flujo '" + id + "'.");
@@ -166,13 +171,16 @@ final class ChatBotFlows {
             if (step == null || !stepId.matches("[a-zA-Z0-9_-]{1,48}")) continue;
             List<Route> routes = new ArrayList<>();
             for (Map<?, ?> raw : step.getMapList("routes").stream().limit(MAX_ROUTES).toList()) {
-                String next = value(raw.get("next"), 48);
+                String next = value(raw.get("next"), 48).toLowerCase(Locale.ROOT);
                 if (next.isBlank()) continue;
-                String routePermission = value(raw.get("permission"), 128);
+                String rawPermission = value(raw.get("permission"), 129);
+                if (rawPermission.length() > 128) continue;
+                String routePermission = rawPermission;
                 String variable = safeKey(value(raw.get("variable"), 24));
                 String equals = value(raw.get("equals"), MAX_VALUE_LENGTH);
                 String contains = value(raw.get("contains"), MAX_VALUE_LENGTH);
                 Pattern inputRegex = null;
+                boolean invalidInputRegex = false;
                 Object regexRaw = raw.get("input-regex");
                 if (regexRaw != null) {
                     String regex = String.valueOf(regexRaw);
@@ -180,9 +188,10 @@ final class ChatBotFlows {
                         inputRegex = Filters.Rx.compile(regex, true,
                                 why -> plugin.getLogger().warning("ChatBots: condición regex inválida en " + id + "/" + stepId + ": " + why));
                     }
+                    invalidInputRegex = inputRegex == null;
                 }
-                if (!routePermission.isBlank() || !variable.isBlank() || !equals.isBlank()
-                        || !contains.isBlank() || inputRegex != null) {
+                if (!invalidInputRegex && !(variable.isBlank() && (!equals.isBlank() || !contains.isBlank()))
+                        && (!routePermission.isBlank() || !variable.isBlank() || inputRegex != null)) {
                     routes.add(new Route(routePermission, variable, equals, contains, inputRegex, next));
                 }
             }
