@@ -1,7 +1,5 @@
 package dev.minesource.sourcechat;
 
-import org.bukkit.Bukkit;
-
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -12,6 +10,10 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 
 /** Registro de acciones de moderación: memoria (consultable en el juego) + archivo logs/actions.log. */
 final class ModLog {
@@ -24,12 +26,19 @@ final class ModLog {
     private final SourceChat plugin;
     private final ArrayDeque<Entry> ring = new ArrayDeque<>();
     private final File file;
+    private final BlockingQueue<String> queue = new ArrayBlockingQueue<>(2048);
+    private final AtomicLong dropped = new AtomicLong();
+    private volatile boolean running = true;
+    private final Thread writer;
 
     ModLog(SourceChat plugin) {
         this.plugin = plugin;
         File dir = new File(plugin.getDataFolder(), "logs");
         if (!dir.exists() && !dir.mkdirs()) plugin.getLogger().warning("No se pudo crear la carpeta logs/");
         this.file = new File(dir, "actions.log");
+        writer = new Thread(this::writeLoop, "SourceChat-moderation-log");
+        writer.setDaemon(true);
+        writer.start();
     }
 
     static int boundedMemory(int configured) {
@@ -50,17 +59,44 @@ final class ModLog {
         }
         if (!plugin.getConfig().getBoolean("moderation.log-to-file", true)) return;
         final String line = FMT.format(LocalDateTime.now()) + " | " + e.actor() + " | " + e.action() + " | " + e.target()
-                + " | " + e.detail() + System.lineSeparator();
+                + " | " + e.detail();
         if (!plugin.isEnabled()) {
             write(line);
-            return;
+        } else if (!queue.offer(line)) {
+            dropped.incrementAndGet();
         }
-        Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> write(line));
+    }
+
+    private void writeLoop() {
+        while (running || !queue.isEmpty()) {
+            try {
+                String line = queue.poll(250, TimeUnit.MILLISECONDS);
+                if (line != null) write(line);
+            } catch (InterruptedException ignored) {
+                // stop() despierta al escritor; se vacía la cola antes de salir.
+            }
+        }
+        long lost = dropped.getAndSet(0L);
+        if (lost > 0L) plugin.getLogger().warning("ModLog: se descartaron " + lost + " acciones porque la cola alcanzó su capacidad.");
+    }
+
+    void stop() {
+        running = false;
+        writer.interrupt();
+        try {
+            writer.join(2000L);
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+        }
+        if (writer.isAlive()) {
+            plugin.getLogger().warning("ModLog: el escritor sigue vaciando la cola en segundo plano.");
+        }
     }
 
     private synchronized void write(String line) {
         try {
-            Files.writeString(file.toPath(), line, StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+            Files.writeString(file.toPath(), line + System.lineSeparator(), StandardCharsets.UTF_8,
+                    StandardOpenOption.CREATE, StandardOpenOption.APPEND);
         } catch (IOException ex) {
             plugin.getLogger().warning("No se pudo escribir logs/actions.log: " + ex.getMessage());
         }
