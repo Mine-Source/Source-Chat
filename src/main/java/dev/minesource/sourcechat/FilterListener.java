@@ -134,7 +134,7 @@ final class FilterListener implements Listener {
     @EventHandler(priority = EventPriority.LOWEST)
     public void onAnvil(PrepareAnvilEvent e) {
         if (!(e.getView().getPlayer() instanceof Player p)) return;
-        if (!filters.hasContentWork(p)) return;
+        if (!safeHasContentWork(p)) return;
         String name = e.getView().getRenameText();
         if (name == null || name.isBlank()) return;
         safeSpyContent("anvil", p, name);
