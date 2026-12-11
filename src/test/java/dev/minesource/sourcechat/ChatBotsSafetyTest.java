@@ -13,7 +13,10 @@ class ChatBotsSafetyTest {
     @Test
     void allowsConfiguredPlayerCommandsAndArguments() {
         assertTrue(ChatBots.isSafeClickCommand("rules", ALLOWED));
-        assertTrue(ChatBots.isSafeClickCommand("mail inbox", ALLOWED));\n        assertFalse(ChatBots.isSafeClickCommand("mail send Steve hola", ALLOWED));\n        assertFalse(ChatBots.isSafeClickCommand("chatgame stop", ALLOWED));\n        assertFalse(ChatBots.isSafeClickCommand("sourcechat reload", ALLOWED));
+        assertTrue(ChatBots.isSafeClickCommand("mail inbox", ALLOWED));
+        assertFalse(ChatBots.isSafeClickCommand("mail send Steve hola", ALLOWED));
+        assertFalse(ChatBots.isSafeClickCommand("chatgame stop", ALLOWED));
+        assertFalse(ChatBots.isSafeClickCommand("sourcechat reload", ALLOWED));
         assertTrue(ChatBots.isSafeClickCommand("chatgame stats", ALLOWED));
     }
 
