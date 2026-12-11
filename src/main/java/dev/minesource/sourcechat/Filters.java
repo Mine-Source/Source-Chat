@@ -1067,7 +1067,7 @@ final class Filters {
         if (r.allow().isEmpty()) return false;
         String m = matched.toLowerCase(Locale.ROOT).replaceAll("\\s+", "");
         if (r.host()) return hostAllowed(m, r.allow());
-        if (r.module().equals("offense") && r.id().equals("word")) return wordAllowed(matched, r.allow());
+        if (r.module().equals("offense") && (r.id().equals("word") || r.id().startsWith("word-"))) return wordAllowed(matched, r.allow());
         for (String w : r.allow()) if (m.contains(w)) return true;
         return false;
     }
