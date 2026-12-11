@@ -1436,8 +1436,8 @@ final class Filters {
 
     /** Coeficiente de Dice sobre bigramas (0..1). */
     static double similarity(String a, String b) {
-        if (a.equals(b)) return 1;
         if (a == null || b == null) return 0;
+        if (a.equals(b)) return 1;
         int[] left = a.codePoints().toArray();
         int[] right = b.codePoints().toArray();
         if (left.length < 2 || right.length < 2) return 0;
