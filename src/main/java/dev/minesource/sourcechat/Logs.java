@@ -245,6 +245,8 @@ final class Logs implements Listener {
                     }
                 } catch (java.time.format.DateTimeParseException ignored) {
                     // no es un log nuestro: se deja
+                } catch (SecurityException ex) {
+                    plugin.getLogger().warning("No se pudo limpiar el log antiguo " + n + ": " + ex.getMessage());
                 }
             }
         }
