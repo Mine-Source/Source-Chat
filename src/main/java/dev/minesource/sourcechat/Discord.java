@@ -41,12 +41,12 @@ final class Discord {
     private volatile boolean retryScheduled;
     private final AtomicLong consecutiveFailures = new AtomicLong();
     private volatile boolean stopped;
-    private BukkitTask task;
+    private volatile BukkitTask task;
     private BukkitTask statsTask;
     private volatile int onlinePlayers;
     private volatile int maxPlayers;
     private volatile String serverName = "server";
-    private URI uri;
+    private volatile URI uri;
     private String username = "Source Chat";
     private String avatarUrl = "";
     private String chatFormat = "**{player}** › {message}";
@@ -347,8 +347,12 @@ final class Discord {
                 plugin.getLogger().warning("Discord respondió HTTP " + status + "; se reintentará.");
                 return false;
             }
+            if (status == 401 || status == 403 || status == 404 || status == 410) {
+                disableOutgoing(status);
+                return true;
+            }
             if (status >= 300) {
-                plugin.getLogger().warning("Discord respondió HTTP " + status);
+                plugin.getLogger().warning("Discord respondió HTTP " + status + "; el evento actual no se reintentará.");
             } else {
                 consecutiveFailures.set(0);
                 retryScheduled = false;
@@ -360,6 +364,20 @@ final class Discord {
             plugin.getLogger().warning("No se pudo enviar a Discord (" + ex.getClass().getSimpleName() + "); se reintentará.");
             return false;
         }
+    }
+
+    private void disableOutgoing(int status) {
+        uri = null;
+        BukkitTask current = task;
+        task = null;
+        if (current != null) current.cancel();
+        BukkitTask stats = statsTask;
+        statsTask = null;
+        if (stats != null) stats.cancel();
+        long pending = queue.size() + embeds.size();
+        queue.clear();
+        embeds.clear();
+        plugin.getLogger().severe("Discord webhook rechazado con HTTP " + status + "; se desactivó el envío saliente. Pendientes descartados: " + pending + ".");
     }
 
     private void scheduleRetry(long delayNanos) {
