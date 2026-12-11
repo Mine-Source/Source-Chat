@@ -1381,15 +1381,17 @@ final class Filters {
             hit(p, oversized, message, "block", false, null);
             return plugin.settings().msg(p, "filter-cmd-blocked");
         }
-        String bare = commandRoot(message);
+        String bare = resolveCommandRoot(message);
+        String subcommandPath = commandSubcommandPath(message);
         if (enabled("security")) {
             CommandPolicy policy = commandPolicy(p);
-            if (commandDenied(policy, bare) && !p.hasPermission("sourcechat.bypass.commands")) {
+            if (commandDenied(policy, bare, subcommandPath) && !p.hasPermission("sourcechat.bypass.commands")) {
                 Rule r = new Rule("security", "filters/security.yml", "blocked-command", null, View.RAW,
                         Act.BLOCK, "", policy.points(), policy.message(), policy.alert(), policy.commands(),
                         Set.of(), "", List.of(), 0, false);
-                hit(p, r, "/" + bare, "block", false, null);
-                commandFeedback(p, policy, bare);
+                String blockedPath = subcommandPath.isBlank() ? bare : subcommandPath;
+                hit(p, r, "/" + blockedPath, "block", false, null);
+                commandFeedback(p, policy, blockedPath);
                 return policy.message().isBlank() ? plugin.settings().msg(p, "filter-cmd-blocked")
                         : Text.MM.deserialize(policy.message(), Placeholder.unparsed("player", p.getName()), Placeholder.unparsed("command", bare));
             }
@@ -1532,16 +1534,42 @@ final class Filters {
         if (player == null || commands == null || commands.isEmpty()) return;
         CommandPolicy policy = commandPolicy(player);
         commands.removeIf(command -> {
-            String root = commandRoot(command);
+            String root = resolveCommandRoot(command);
             return shouldHideTab(policy.hideBlocked(), commandDenied(policy, root), policy.hidden(), root);
         });
     }
 
     boolean hideTabCommandName(Player player, String buffer) {
         requireMainThread("Tab completion filtering");
-        String bare = commandRoot(buffer);
+        String bare = resolveCommandRoot(buffer);
+        String path = commandSubcommandPath(buffer);
         CommandPolicy policy = commandPolicy(player);
-        return shouldHideTab(policy.hideBlocked(), commandDenied(policy, bare), policy.hidden(), bare);
+        return shouldHideTab(policy.hideBlocked(), commandDenied(policy, bare), policy.hidden(), bare)
+                || commandDenied(policy, bare, path) && !path.isBlank()
+                || subcommandHidden(policy, path);
+    }
+
+    void filterTabCompletions(Player player, String buffer, List<String> completions) {
+        requireMainThread("Subcommand tab filtering");
+        if (player == null || buffer == null || completions == null || completions.isEmpty()) return;
+        CommandPolicy policy = commandPolicy(player);
+        String root = resolveCommandRoot(buffer);
+        if (root.isBlank()) return;
+        if (shouldHideTab(policy.hideBlocked(), commandDenied(policy, root), policy.hidden(), root)) {
+            completions.clear();
+            return;
+        }
+        String path = commandSubcommandPath(buffer);
+        if (!path.isBlank()) {
+            if (commandDenied(policy, root, path) || subcommandHidden(policy, path)) completions.clear();
+            return;
+        }
+        completions.removeIf(completion -> {
+            if (completion == null || completion.isBlank()) return false;
+            String candidate = normalizeCommandPath(root + " " + completion.strip().split("\\s+", 2)[0]);
+            return !candidate.isBlank()
+                    && (commandDenied(policy, root, candidate) || subcommandHidden(policy, candidate));
+        });
     }
 
     private CommandPolicy commandPolicy(Player player) {
@@ -1659,6 +1687,39 @@ final class Filters {
 
     private static boolean commandDenied(CommandPolicy policy, String root) {
         return isCommandDenied(policy.mode(), policy.blocked(), policy.allowed(), root);
+    }
+
+    private boolean commandDenied(CommandPolicy policy, String root, String path) {
+        if (commandDenied(policy, root)) return true;
+        if (path == null || path.isBlank()) return false;
+        if ("allowlist".equals(policy.mode())) {
+            boolean rootHasSubcommandAllowlist = policy.allowedSubcommands().stream()
+                    .anyMatch(entry -> entry.startsWith(root + " "));
+            return rootHasSubcommandAllowlist && !pathAllowed(policy.allowedSubcommands(), path);
+        }
+        return pathMatches(policy.blockedSubcommands(), path);
+    }
+
+    private static boolean subcommandHidden(CommandPolicy policy, String path) {
+        return path != null && !path.isBlank() && pathMatches(policy.hiddenSubcommands(), path);
+    }
+
+    private static boolean pathMatches(Set<String> patterns, String path) {
+        if (patterns == null || patterns.isEmpty() || path == null || path.isBlank()) return false;
+        for (String pattern : patterns) {
+            if (pattern.equals("*") || pattern.equals(path) || path.startsWith(pattern + " ")) return true;
+            if (pattern.endsWith("*") && pattern.length() > 1
+                    && path.startsWith(pattern.substring(0, pattern.length() - 1))) return true;
+        }
+        return false;
+    }
+
+    private static boolean pathAllowed(Set<String> allowed, String path) {
+        if (allowed == null || allowed.isEmpty() || path == null || path.isBlank()) return false;
+        for (String pattern : allowed) {
+            if (pattern.equals(path) || path.startsWith(pattern + " ") || pattern.startsWith(path + " ")) return true;
+        }
+        return false;
     }
 
     static boolean isCommandDenied(String mode, Set<String> blocked, Set<String> allowed, String root) {
