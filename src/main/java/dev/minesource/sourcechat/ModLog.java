@@ -69,7 +69,7 @@ final class ModLog {
         if (!logToFile) return;
         final String line = FMT.format(LocalDateTime.now()) + " | " + e.actor() + " | " + e.action() + " | " + e.target()
                 + " | " + e.detail();
-        if (!plugin.isEnabled()) {
+        if (!running || !plugin.isEnabled()) {
             write(line);
         } else if (!queue.offer(line)) {
             dropped.incrementAndGet();
