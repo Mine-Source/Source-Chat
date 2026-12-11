@@ -45,6 +45,7 @@ final class DiscordGateway implements WebSocket.Listener {
         return t;
     });
     private final StringBuilder buf = new StringBuilder();
+    private boolean discardFrame;
     private final AtomicBoolean reconnecting = new AtomicBoolean();
     private volatile boolean stopped;
     private volatile WebSocket ws;
@@ -122,7 +123,11 @@ final class DiscordGateway implements WebSocket.Listener {
         if (heartbeat != null) heartbeat.cancel(false);
         heartbeat = null;
         heartbeatPending = false;
-        ws = null;
+        synchronized (buf) {
+            ws = null;
+            buf.setLength(0);
+            discardFrame = false;
+        }
         int wait = backoff;
         backoff = Math.min(backoff * 2, 120);
         try {
@@ -141,26 +146,37 @@ final class DiscordGateway implements WebSocket.Listener {
             w.abort();
             return;
         }
-        ws = w;
-        synchronized (buf) { buf.setLength(0); }
+        synchronized (buf) {
+            if (stopped) {
+                w.abort();
+                return;
+            }
+            ws = w;
+            buf.setLength(0);
+            discardFrame = false;
+        }
         w.request(1);
     }
 
     @Override
     public CompletionStage<?> onText(WebSocket w, CharSequence data, boolean last) {
-        if (stopped || ws != w) {
-            w.request(1);
-            return null;
-        }
         String payload = null;
         synchronized (buf) {
-            buf.append(data);
-            if (buf.length() > 2_000_000) {
-                buf.setLength(0);
-                if (last) payload = "";
-            } else if (last) {
-                payload = buf.toString();
-                buf.setLength(0);
+            if (stopped || ws != w) {
+                w.request(1);
+                return null;
+            }
+            if (discardFrame) {
+                if (last) discardFrame = false;
+            } else {
+                buf.append(data);
+                if (buf.length() > 2_000_000) {
+                    buf.setLength(0);
+                    discardFrame = !last;
+                } else if (last) {
+                    payload = buf.toString();
+                    buf.setLength(0);
+                }
             }
         }
         if (payload != null && !payload.isEmpty()) {
