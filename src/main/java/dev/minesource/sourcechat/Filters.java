@@ -1157,9 +1157,19 @@ final class Filters {
         return evaluate(p, text, MODULES, false, null);
     }
 
-    /** Textos que no son chat (carteles, libros, yunque, apodos): sin el módulo "user". */
+    /** Analiza chat privado con las mismas reglas y spam, pero redacta el contenido en historial y alertas. */
+    Verdict checkPrivateChat(Player p, String text) {
+        return evaluate(p, text, MODULES, false, null, true);
+    }
+
+    /** Textos no chat (carteles, libros, yunque, apodos): sin el módulo "user". */
     Verdict checkContent(Player p, String text) {
         return evaluate(p, text, List.of("security", "client", "advertisement", "offense", "toxicity"), false, null);
+    }
+
+    /** Contenido privado sin rate-limit de chat; el historial conserva solo el tipo de infracción. */
+    Verdict checkPrivateContent(Player p, String text) {
+        return evaluate(p, text, List.of("security", "client", "advertisement", "offense", "toxicity"), false, null, true);
     }
 
     /** true si el texto (p. ej. un apodo) no activa ninguna regla. Sin efectos secundarios. */
@@ -1184,11 +1194,15 @@ final class Filters {
     }
 
     private Verdict evaluate(Player p, String text, List<String> mods, boolean dry, List<String> trace) {
+        return evaluate(p, text, mods, dry, trace, false);
+    }
+
+    private Verdict evaluate(Player p, String text, List<String> mods, boolean dry, List<String> trace, boolean privateContent) {
         requireMainThread("Filter evaluation");
         if (text == null) return null;
         boolean userBypassed = !dry && p.hasPermission("sourcechat.bypass.filter.user");
         if (mods.contains("user") && enabled("user") && !userBypassed && text.length() > maxLen) {
-            return user(p, text, dry, trace);
+            return user(p, text, dry, trace, privateContent);
         }
         String cur = text;
         EnumMap<View, String> normalizedViews = new EnumMap<>(View.class);
@@ -1197,7 +1211,7 @@ final class Filters {
             if (!enabled(mod)) continue;
             if (!dry && p.hasPermission("sourcechat.bypass.filter." + mod)) continue;
             if (mod.equals("user")) {
-                Verdict v = user(p, cur, dry, trace);
+                Verdict v = user(p, cur, dry, trace, privateContent);
                 if (v != null) return v;
                 continue;
             }
@@ -1209,7 +1223,7 @@ final class Filters {
                 List<int[]> spans = find(r, v, regexBudget);
                 if (spans == null) {
                     Rule budgetRule = synthetic(mod, "regex-budget-" + r.id(), 10, true);
-                    hit(p, budgetRule, cur, "block", dry, trace);
+                    hit(p, budgetRule, cur, "block", dry, trace, privateContent);
                     if (dry && trace != null) trace.add("Regla omitida por límite de accesos: " + r.id());
                     return new Verdict(true, cur, plugin.settings().msg(p, "filter-regex-budget"));
                 }
@@ -1223,9 +1237,9 @@ final class Filters {
                 String content = v.substring(spans.get(0)[0], spans.get(0)[1]);
                 Act act = r.act() == Act.REPLACE && r.view() == View.ADS ? Act.BLOCK : r.act();
                 switch (act) {
-                    case WARN -> hit(p, r, content, "warn", dry, trace);
+                    case WARN -> hit(p, r, content, "warn", dry, trace, privateContent);
                     case BLOCK -> {
-                        hit(p, r, content, "block", dry, trace);
+                        hit(p, r, content, "block", dry, trace, privateContent);
                         return new Verdict(true, cur, blockMessage(p, r));
                     }
                     case REPLACE -> {
@@ -1237,7 +1251,7 @@ final class Filters {
                         }
                         cur = sb.toString();
                         normalizedViews.clear();
-                        hit(p, r, content, "replace", dry, trace);
+                        hit(p, r, content, "replace", dry, trace, privateContent);
                         if (notifyReplace && !dry && r.module().equals("offense")) {
                             p.sendActionBar(plugin.settings().fmt(p, "filter-censored"));
                         }
@@ -1277,6 +1291,10 @@ final class Filters {
     }
 
     private Verdict user(Player p, String text, boolean dry, List<String> trace) {
+        return user(p, text, dry, trace, false);
+    }
+
+    private Verdict user(Player p, String text, boolean dry, List<String> trace, boolean privateContent) {
         long now = rateClockMillis();
         long pointNow = System.currentTimeMillis();
         String rule;
@@ -1306,7 +1324,7 @@ final class Filters {
         if (rule == null) return null;
         Rule r = new Rule("user", "filters/user.yml", rule, null, View.RAW, Act.BLOCK, "", userPoints(rule), "", userAlerts,
                 List.of(), Set.of(), "", List.of(), 0, false);
-        hit(p, r, text, "block", dry, trace);
+        hit(p, r, text, "block", dry, trace, privateContent);
         return new Verdict(true, text, plugin.settings().msg(p, "filter-user-" + rule));
     }
 
@@ -1844,12 +1862,17 @@ final class Filters {
     // ------------------------------------------------------------ infracciones
 
     private void hit(Player p, Rule r, String content, String action, boolean dry, List<String> trace) {
+        hit(p, r, content, action, dry, trace, false);
+    }
+
+    private void hit(Player p, Rule r, String content, String action, boolean dry, List<String> trace, boolean privateContent) {
+        String recordedContent = privateContent ? "[private content redacted]" : content;
         if (dry) {
-            if (trace != null) trace.add(r.module() + "/" + r.id() + " → " + action + " (" + Styler.plain(content, 40) + ")");
+            if (trace != null) trace.add(r.module() + "/" + r.id() + " → " + action + " (" + Styler.plain(recordedContent, 40) + ")");
             return;
         }
         Inf inf = new Inf(System.currentTimeMillis(), p.getUniqueId(), p.getName(), r.module(), r.id(), r.file(),
-                content.length() > 120 ? content.substring(0, 120) : content, action, r.points());
+                recordedContent.length() > 120 ? recordedContent.substring(0, 120) : recordedContent, action, r.points());
         record(inf);
         List<String> acts = r.points() > 0 ? addPoints(p.getUniqueId(), r.points()) : null;
         if (!plugin.isEnabled()) return;
