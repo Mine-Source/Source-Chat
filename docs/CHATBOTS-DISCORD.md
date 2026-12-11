@@ -46,7 +46,7 @@ No añadas comandos que concedan permisos, ejecuten acciones de consola, adminis
 Archivo: `plugins/SourceChat/config.yml`, sección `discord`.
 
 - `channels` selecciona los canales del juego que pueden publicarse en Discord.
-- `include-restricted: false` es el valor seguro predeterminado: los canales privados/restringidos no se reenvían aunque su ID aparezca en `channels`.
+- `include-restricted: false` es el valor seguro predeterminado: los canales privados/restringidos no se reenvían aunque su ID aparezca en `channels`. Se consideran restringidos los canales con permiso, radio, mundo fijo, lista de mundos o separación por grupos de mundos.
 - Para publicar deliberadamente un canal restringido, establece `include-restricted: true` y revisa antes los canales incluidos. Esa opción afecta a todos los canales restringidos seleccionados; no es una allowlist individual de canales privados.
 - `command-logs.enabled` está desactivado por defecto. Si se activa, los comandos no excluidos se envían al webhook; SourceChat bloquea siempre los comandos de autenticación, recuperación, mensajes privados, correo, soporte privado y canales de staff. Revisa también los comandos de autenticación añadidos por otros plugins.
 - Las alertas de moderación usan el canal de eventos `alerts`.
