@@ -252,3 +252,6 @@ Los mensajes privados, SourceMail, solicitudes `/helpop` y canales restringidos 
 
 
 La normalización del diccionario y la generación de patrones procesan letras Unicode por puntos de código, además de los caracteres latinos básicos. La detección de homoglifos cubre sustituciones comunes del alfabeto cirílico, griego y variantes latinas compatibles; no equivale a una transliteración completa de todos los alfabetos.
+
+
+El detector de spam normaliza y compara texto por puntos de código Unicode; el porcentaje de símbolos no cuenta por separado los pares sustitutos de caracteres suplementarios.
