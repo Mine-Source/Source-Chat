@@ -46,3 +46,88 @@ rules:
     action: warn
     points: 0
     alert: true
+
+  explicit-threat-pt:
+    enabled: true
+    regex: "\\b(?:vou te matar|eu vou te matar|vou acabar com voce|vou te machucar|vou te encontrar e matar)\\b"
+    view: fold
+    action: warn
+    points: 0
+    alert: true
+  explicit-threat-fr:
+    enabled: true
+    regex: "\\b(?:je vais te tuer|je vais te faire du mal|je vais te retrouver et te tuer|je vais te frapper)\\b"
+    view: fold
+    action: warn
+    points: 0
+    alert: true
+  explicit-threat-de:
+    enabled: true
+    regex: "\\b(?:ich werde dich toeten|ich bringe dich um|ich werde dich verletzen|ich werde dich finden und toeten)\\b"
+    view: fold
+    action: warn
+    points: 0
+    alert: true
+  explicit-threat-ru:
+    enabled: true
+    regex: "\\b(?:я тебя убью|я убью тебя|я найду тебя и убью|я причиню тебе вред)\\b"
+    view: fold
+    action: warn
+    points: 0
+    alert: true
+  intimidation-pt:
+    enabled: true
+    regex: "\\b(?:sei onde voce mora|eu sei onde te encontrar|voce vai pagar por isso)\\b"
+    view: fold
+    action: warn
+    points: 0
+    alert: true
+  intimidation-fr:
+    enabled: true
+    regex: "\\b(?:je sais ou tu habites|je sais ou te trouver|tu vas le payer)\\b"
+    view: fold
+    action: warn
+    points: 0
+    alert: true
+  intimidation-de:
+    enabled: true
+    regex: "\\b(?:ich weiss wo du wohnst|ich weiss wo ich dich finde|du wirst dafuer bezahlen)\\b"
+    view: fold
+    action: warn
+    points: 0
+    alert: true
+  intimidation-ru:
+    enabled: true
+    regex: "\\b(?:я знаю где ты живешь|я знаю где тебя найти|ты за это заплатишь)\\b"
+    view: fold
+    action: warn
+    points: 0
+    alert: true
+  self-harm-encouragement-pt:
+    enabled: true
+    regex: "\\b(?:se mata|voce deveria se matar|tomara que voce morra|vai se matar)\\b"
+    view: fold
+    action: warn
+    points: 0
+    alert: true
+  self-harm-encouragement-fr:
+    enabled: true
+    regex: "\\b(?:suicide toi|tu devrais te suicider|j espere que tu meures|va te tuer)\\b"
+    view: fold
+    action: warn
+    points: 0
+    alert: true
+  self-harm-encouragement-de:
+    enabled: true
+    regex: "\\b(?:bring dich um|du solltest dich umbringen|ich hoffe du stirbst|geh dich umbringen)\\b"
+    view: fold
+    action: warn
+    points: 0
+    alert: true
+  self-harm-encouragement-ru:
+    enabled: true
+    regex: "\\b(?:убей себя|тебе нужно покончить с собой|лучше бы ты умер|иди умри)\\b"
+    view: fold
+    action: warn
+    points: 0
+    alert: true
