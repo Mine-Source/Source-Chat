@@ -55,7 +55,7 @@ import java.util.regex.PatternSyntaxException;
  */
 final class Filters {
 
-    static final List<String> MODULES = List.of("security", "client", "advertisement", "offense", "user");
+    static final List<String> MODULES = List.of("security", "client", "advertisement", "offense", "toxicity", "user");
 
     static final String CLIENT_AD_REGEX =
             "\\b(?:meteor|rusherhack|wurst|aristois|liquidbounce|vape|future|impact|sigma|inertia|thunderhack|bleachhack|fdp|raven|rise|tenacity|astolfo|novoline|exhibition|drip|wolfram|ares|kami)\\b\\s+(?:client|hack|hacks|hacked|cheat|cheats|v?\\d+)\\b";
@@ -1142,7 +1142,7 @@ final class Filters {
         if (contentSpyEnabled && (contentSpyIgnorePermission.isBlank()
                 || !source.hasPermission(contentSpyIgnorePermission))) return true;
         if (source.hasPermission("sourcechat.bypass.filter")) return false;
-        for (String module : List.of("security", "client", "advertisement", "offense")) {
+        for (String module : List.of("security", "client", "advertisement", "offense", "toxicity")) {
             if (enabled(module) && !source.hasPermission("sourcechat.bypass.filter." + module)) return true;
         }
         return false;
@@ -1165,7 +1165,7 @@ final class Filters {
     /** true si el texto (p. ej. un apodo) no activa ninguna regla. Sin efectos secundarios. */
     boolean clean(Player p, String text) {
         List<String> trace = new ArrayList<>();
-        Verdict v = evaluate(p, text, List.of("security", "advertisement", "offense"), true, trace);
+        Verdict v = evaluate(p, text, List.of("security", "advertisement", "offense", "toxicity"), true, trace);
         return !v.blocked() && v.text().equals(text) && trace.isEmpty();
     }
 
