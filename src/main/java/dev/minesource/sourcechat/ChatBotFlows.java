@@ -216,9 +216,14 @@ final class ChatBotFlows {
 
             String capture = safeKey(step.getString("capture", ""));
             String next = value(step.getString("next", ""), 48).toLowerCase(Locale.ROOT);
+            boolean terminal = step.getBoolean("end", false);
+            if (terminal && !capture.isBlank()) {
+                plugin.getLogger().warning("ChatBots: el paso terminal '" + id + "/" + stepId + "' no puede capturar una respuesta; se ignora capture.");
+                capture = "";
+            }
             steps.put(stepId.toLowerCase(Locale.ROOT), new Step(stepId.toLowerCase(Locale.ROOT),
                     boundedLines(step.getStringList("response")), boundedLines(step.getStringList("complete-response")),
-                    capture, next, step.getBoolean("end", false), List.copyOf(routes), List.copyOf(actions), List.copyOf(buttons)));
+                    capture, next, terminal, List.copyOf(routes), List.copyOf(actions), List.copyOf(buttons)));
         }
 
         if (steps.isEmpty()) return null;
@@ -296,7 +301,16 @@ final class ChatBotFlows {
         if (player == null || message == null || message.isBlank()) return false;
         UUID uuid = player.getUniqueId();
         Session active = sessions.get(uuid);
-        if (active != null) return continueFlow(player, uuid, active, message);
+        if (active != null) {
+            long expiry = TimeUnit.DAYS.toMillis(maxAgeDays);
+            if (System.currentTimeMillis() - active.updatedAt() > expiry) {
+                sessions.remove(uuid);
+                persist();
+                player.sendMessage(Component.text("La conversación anterior ha caducado. Puedes iniciar una nueva."));
+                return true;
+            }
+            return continueFlow(player, uuid, active, message);
+        }
 
         String input = message.strip();
         if (input.length() > 256) return false;
