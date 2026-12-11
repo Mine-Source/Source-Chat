@@ -194,7 +194,8 @@ final class Discord {
         boolean discordHost = Set.of("discord.com", "canary.discord.com", "ptb.discord.com",
                 "discordapp.com", "canary.discordapp.com", "ptb.discordapp.com").contains(host);
         String path = uri.getPath();
-        return discordHost && path != null && path.matches("^/api/webhooks/[0-9]+/[^/]+/?$");
+        return discordHost && uri.getFragment() == null && path != null
+                && path.matches("^/api/webhooks/[0-9]{15,22}/[A-Za-z0-9._-]{20,160}/?$");
     }
 
     private static String bounded(String value, int max, String fallback) {
