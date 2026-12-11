@@ -36,7 +36,7 @@ La documentación está organizada por tareas. Si es tu primera instalación, si
 
 - Formatos de chat configurables y mensajes interactivos.
 - Canales y mensajería privada.
-- Moderación, filtros y protección contra spam, amenazas e intimidación.
+- Moderación, filtros y protección contra spam, amenazas e intimidación; diez paquetes de vocabulario configurables.
 - Anuncios programados y mensajes de entrada/salida.
 - Minijuegos y funciones sociales en el chat.
 - Menciones, emojis, FAQ interactivas y flujos conversacionales con variables persistentes.
