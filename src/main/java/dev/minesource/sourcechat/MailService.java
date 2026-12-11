@@ -690,6 +690,21 @@ final class MailService implements TabExecutor, Listener {
             tell(sender, "mail-invalid-content", Placeholder.unparsed("max", String.valueOf(maxBody())));
             return true;
         }
+        Filters filters = plugin.filters();
+        if (filters != null && !sender.hasPermission("sourcechat.bypass.filter")) {
+            Filters.Verdict subjectVerdict = filters.checkContent(sender, safeSubject);
+            if (subjectVerdict.blocked()) {
+                sender.sendMessage(subjectVerdict.message());
+                return true;
+            }
+            Filters.Verdict bodyVerdict = filters.checkContent(sender, safeBody);
+            if (bodyVerdict.blocked()) {
+                sender.sendMessage(bodyVerdict.message());
+                return true;
+            }
+            safeSubject = subjectVerdict.text();
+            safeBody = bodyVerdict.text();
+        }
         long now = System.nanoTime();
         long cooldown = cooldownNanos();
         long retention = Math.max(cooldown, 60_000_000_000L);
