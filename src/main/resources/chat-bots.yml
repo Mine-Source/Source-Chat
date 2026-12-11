@@ -1,6 +1,6 @@
 # SourceChat · Asistentes de chat configurables
 # Respuestas privadas; nunca publican mensajes ni ejecutan comandos automáticamente.
-# Modos: exact, contains, starts-with. Coincidencias literales: no se evalúan regex.
+# Modos: exact, contains, starts-with y regex (validada y con presupuesto de análisis).
 # Los botones solo ejecutan comandos al hacer clic y requieren allowlist global.
 enabled: true
 
