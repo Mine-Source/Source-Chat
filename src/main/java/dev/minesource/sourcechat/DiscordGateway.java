@@ -155,7 +155,7 @@ final class DiscordGateway implements WebSocket.Listener {
             return;
         }
         synchronized (buf) {
-            if (stopped) {
+            if (stopped || (ws != null && ws != w)) {
                 w.abort();
                 return;
             }
