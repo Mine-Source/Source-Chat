@@ -164,9 +164,19 @@ final class Discord {
         String embedDescription = cut(safeDescription, 1800);
         String embedFooter = cut(footer, 200);
         int remainingEmbedChars = Math.max(0, 6000 - embedTitle.length() - embedDescription.length() - embedFooter.length());
-        StringBuilder sb = new StringBuilder("{\"title\":").append(quote(embedTitle))
-                .append(",\"description\":").append(quote(embedDescription))
-                .append(",\"color\":").append(color)
+        StringBuilder sb = new StringBuilder("{");
+        boolean hasProperty = false;
+        if (!embedTitle.isBlank()) {
+            sb.append("\"title\":").append(quote(embedTitle));
+            hasProperty = true;
+        }
+        if (!embedDescription.isBlank()) {
+            if (hasProperty) sb.append(',');
+            sb.append("\"description\":").append(quote(embedDescription));
+            hasProperty = true;
+        }
+        if (hasProperty) sb.append(',');
+        sb.append("\"color\":").append(color)
                 .append(",\"timestamp\":").append(quote(Instant.now().toString()));
         if (!fields.isEmpty() && remainingEmbedChars > 1) {
             sb.append(",\"fields\":[");
