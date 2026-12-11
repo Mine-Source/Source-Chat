@@ -1182,11 +1182,12 @@ final class Filters {
     }
 
     private static Pattern wordWhitelistPattern(String entry) {
-        if (entry == null || entry.isBlank()) return null;
-        String key = entry;
+        String term = FilterLexicon.validateTerm(entry);
+        if (term == null) return null;
+        String key = term;
         Pattern cached = WORD_WHITELIST_PATTERNS.get(key);
         if (cached != null) return cached;
-        String expression = wordRegex(entry);
+        String expression = wordRegex(term);
         if (expression == null) return null;
         Pattern compiled = Pattern.compile("^(?:" + expression + ")$",
                 Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
