@@ -190,6 +190,7 @@ public final class SourceChat extends JavaPlugin {
         papi = false;
         stopModules();
         if (logs != null) logs.stop();
+        if (modLog != null) modLog.stop();
         if (customCommands != null) customCommands.stop();
         if (chatBots != null) chatBots.stop();
         if (pics != null) pics.shutdown();
