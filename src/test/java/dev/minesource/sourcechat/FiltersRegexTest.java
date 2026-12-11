@@ -323,6 +323,13 @@ class FiltersRegexTest {
         assertEquals("xay", combining.text());
         var mappedCombining = Filters.sourceSpans(combining, java.util.List.of(new int[]{1, 2}));
         assertArrayEquals(new int[]{1, 3}, mappedCombining.get(0));
+
+        Filters.NormalizedView adjacent = Filters.viewWithOffsets("badbad", Filters.View.RAW);
+        var adjacentSpans = Filters.sourceSpans(adjacent,
+                java.util.List.of(new int[]{0, 3}, new int[]{3, 6}));
+        assertEquals(2, adjacentSpans.size());
+        assertArrayEquals(new int[]{0, 3}, adjacentSpans.get(0));
+        assertArrayEquals(new int[]{3, 6}, adjacentSpans.get(1));
     }
 
     @Test
