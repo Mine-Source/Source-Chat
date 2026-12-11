@@ -195,6 +195,7 @@ La compilación y las pruebas automatizadas del repositorio son necesarias, pero
 - [ ] Comprobar normalización de homoglifos, ligaduras de compatibilidad NFKD y caracteres suplementarios Unicode sin dividir pares sustitutos.
 
 - [ ] Probar desde GUI añadir/eliminar excepciones exactas; confirmar que una excepción parcial no anula una palabra o frase más larga.
+- [ ] Confirmar que una whitelist de frase acepta sus separadores visuales pero no exime la misma secuencia concatenada como una sola palabra.
 - [ ] Cambiar el permiso `sourcechat.bypass.filter.toxicity` con un nombre de yunque sin modificar y confirmar que el resultado cacheado se invalida correctamente.
 - [ ] Recargar filtros con un nombre de yunque previamente evaluado y confirmar que la decisión usa las reglas nuevas.
 - [ ] Confirmar que la lista de excepciones respeta el límite de 500 entradas y no sobrescribe YAML dañado.
