@@ -110,11 +110,18 @@ final class Filters {
 
     record CommandGroup(String id, String permission, int priority, String inherits, String mode,
                                 Set<String> blocked, Set<String> unblocked, Set<String> allowed, Set<String> denied,
-                                Set<String> hidden, Set<String> unhidden, Boolean hideBlocked, String message, double points, List<String> commands, Boolean alert, Key sound, String title, String subtitle) {
+                                Set<String> hidden, Set<String> unhidden,
+                                Set<String> blockedSubcommands, Set<String> unblockedSubcommands,
+                                Set<String> allowedSubcommands, Set<String> deniedSubcommands,
+                                Set<String> hiddenSubcommands, Set<String> unhiddenSubcommands,
+                                Boolean hideBlocked, String message, double points, List<String> commands,
+                                Boolean alert, Key sound, String title, String subtitle) {
     }
 
     private record CommandPolicy(String mode, Set<String> blocked, Set<String> allowed, Set<String> hidden,
-                                 boolean hideBlocked, String message, double points, List<String> commands, boolean alert, Key sound, String title, String subtitle) {
+                                 Set<String> blockedSubcommands, Set<String> allowedSubcommands, Set<String> hiddenSubcommands,
+                                 boolean hideBlocked, String message, double points, List<String> commands,
+                                 boolean alert, Key sound, String title, String subtitle) {
     }
 
     private static final class PState {
@@ -147,7 +154,11 @@ final class Filters {
     private volatile Set<String> blockedCommands = Set.of();
     private volatile Set<String> allowedCommands = Set.of();
     private volatile Set<String> hiddenTabCommands = Set.of();
+    private volatile Set<String> blockedSubcommands = Set.of();
+    private volatile Set<String> allowedSubcommands = Set.of();
+    private volatile Set<String> hiddenTabSubcommands = Set.of();
     private volatile Map<String, CommandGroup> commandGroups = Map.of();
+    private volatile Map<String, String> commandAliases = Map.of();
     private volatile String commandMode = "blocklist";
     private volatile boolean hideBlockedTab = true;
     private volatile Set<String> spyIgnore = Set.of();
@@ -276,9 +287,13 @@ final class Filters {
             rl.put(m, buildRules(m, rel, y));
         }
         YamlConfiguration sec = ymls.get("security");
-        blockedCommands = lower(sec.getStringList("blocked-commands"));
-        allowedCommands = lower(sec.getStringList("allowed-commands"));
-        hiddenTabCommands = lower(sec.getStringList("hide-tab-commands"));
+        rebuildCommandAliases();
+        blockedCommands = lowerCommandRoots(sec.getStringList("blocked-commands"));
+        allowedCommands = lowerCommandRoots(sec.getStringList("allowed-commands"));
+        hiddenTabCommands = lowerCommandRoots(sec.getStringList("hide-tab-commands"));
+        blockedSubcommands = lowerCommandPaths(sec.getStringList("blocked-subcommands"));
+        allowedSubcommands = lowerCommandPaths(sec.getStringList("allowed-subcommands"));
+        hiddenTabSubcommands = lowerCommandPaths(sec.getStringList("hide-tab-subcommands"));
         Map<String, CommandGroup> groups = new HashMap<>();
         ConfigurationSection groupSection = sec.getConfigurationSection("command-groups");
         if (groupSection != null) {
@@ -310,12 +325,18 @@ final class Filters {
                         permission,
                         boundedInt(group.getInt("priority", 0), -10_000, 10_000),
                         inherits,
-                        mode, lower(group.getStringList("blocked-commands").stream().limit(1000).toList()),
-                        lower(group.getStringList("unblocked-commands").stream().limit(1000).toList()),
-                        lower(group.getStringList("allowed-commands").stream().limit(1000).toList()),
-                        lower(group.getStringList("denied-commands").stream().limit(1000).toList()),
-                        lower(group.getStringList("hide-tab-commands").stream().limit(1000).toList()),
-                        lower(group.getStringList("show-tab-commands").stream().limit(1000).toList()), hide,
+                        mode, lowerCommandRoots(group.getStringList("blocked-commands").stream().limit(1000).toList()),
+                        lowerCommandRoots(group.getStringList("unblocked-commands").stream().limit(1000).toList()),
+                        lowerCommandRoots(group.getStringList("allowed-commands").stream().limit(1000).toList()),
+                        lowerCommandRoots(group.getStringList("denied-commands").stream().limit(1000).toList()),
+                        lowerCommandRoots(group.getStringList("hide-tab-commands").stream().limit(1000).toList()),
+                        lowerCommandRoots(group.getStringList("show-tab-commands").stream().limit(1000).toList()),
+                        lowerCommandPaths(group.getStringList("blocked-subcommands").stream().limit(1000).toList()),
+                        lowerCommandPaths(group.getStringList("unblocked-subcommands").stream().limit(1000).toList()),
+                        lowerCommandPaths(group.getStringList("allowed-subcommands").stream().limit(1000).toList()),
+                        lowerCommandPaths(group.getStringList("denied-subcommands").stream().limit(1000).toList()),
+                        lowerCommandPaths(group.getStringList("hide-tab-subcommands").stream().limit(1000).toList()),
+                        lowerCommandPaths(group.getStringList("show-tab-subcommands").stream().limit(1000).toList()), hide,
                         java.util.Objects.requireNonNullElse(group.getString("message", ""), "").substring(0,
                                 Math.min(512, java.util.Objects.requireNonNullElse(group.getString("message", ""), "").length())),
                         group.contains("points") ? boundedDouble(group.getDouble("points", 5.0), 5.0, 0.0, 100.0) : -1.0,
