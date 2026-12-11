@@ -488,6 +488,7 @@ final class Filters {
             case "offense" -> {
                 Set<String> offensiveWords = new LinkedHashSet<>();
                 List<String> selectedLanguages = y.contains("languages") ? y.getStringList("languages") : List.of("es", "en");
+                int maxOffenseWords = boundedInt(y.getInt("max-words", 6000), 500, 6000);
                 for (String language : safeStrings(selectedLanguages).stream().limit(20).toList()) {
                     String code = language.toLowerCase(Locale.ROOT);
                     if (!code.matches("[a-z]{2}")) {
@@ -513,37 +514,38 @@ final class Filters {
                         plugin.getLogger().warning(file + " · paquete de idioma vacío o inexistente '" + code + "'; se ignora.");
                         continue;
                     }
-                    addLimited(offensiveWords, packWords, 500);
+                    addLimited(offensiveWords, packWords, maxOffenseWords);
                 }
-                addLimited(offensiveWords, safeStrings(y.getStringList("words")), 500);
-                StringBuilder alt = new StringBuilder();
-                int processedWords = 0;
-                // Match complete multi-word expressions before their shorter component words.
+                addLimited(offensiveWords, safeStrings(y.getStringList("words")), maxOffenseWords);
+
+                // Keep a large vocabulary while compiling bounded regex chunks.
+                // This avoids a single giant alternation and preserves the shared per-message budget.
                 List<String> orderedOffenses = offensiveWords.stream()
                         .sorted((a, b) -> Integer.compare(
                                 normalizeOffenseWhitelistTerm(b).length(),
                                 normalizeOffenseWhitelistTerm(a).length()))
                         .toList();
+                List<String> chunk = new ArrayList<>();
+                int chunkChars = 0;
+                int chunkIndex = 1;
                 for (String w : orderedOffenses) {
-                    if (processedWords >= 500 || alt.length() >= 100_000) {
-                        plugin.getLogger().warning(file + " · diccionario limitado a 500 entradas / 100000 caracteres de patrón.");
-                        break;
-                    }
-                    processedWords++;
                     String rx = wordRegex(w);
                     if (rx == null) continue;
-                    if (alt.length() > 0) alt.append('|');
-                    alt.append(rx);
-                }
-                if (alt.length() > 0) {
-                    String full = "(?<![\\p{L}\\p{N}])(?:" + alt + ")(?:e?s)?(?![\\p{L}\\p{N}])";
-                    Rule r = builtin(y, mod, file, "word", full, View.LEET, Act.REPLACE, 1, false);
-                    if (r != null) {
-                        List<String> allow = new ArrayList<>();
-                        for (String w : y.getStringList("word-whitelist")) allow.add(w.toLowerCase(Locale.ROOT));
-                        out.add(new Rule(r.module(), r.file(), r.id(), r.pattern(), r.view(), r.act(), r.replace(), r.points(),
-                                r.message(), r.alert(), r.commands(), r.worlds(), r.exceptPerm(), List.copyOf(allow), r.priority(), false));
+                    if (!chunk.isEmpty() && (chunk.size() >= 350 || chunkChars + rx.length() + 1 > 80_000)) {
+                        addOffenseChunk(out, y, mod, file, chunk, chunkIndex++);
+                        chunk.clear();
+                        chunkChars = 0;
                     }
+                    if (rx.length() > 80_000) {
+                        plugin.getLogger().warning(file + " · entrada de diccionario demasiado grande; se omite.");
+                        continue;
+                    }
+                    chunk.add(rx);
+                    chunkChars += rx.length() + 1;
+                }
+                if (!chunk.isEmpty()) addOffenseChunk(out, y, mod, file, chunk, chunkIndex);
+                if (offensiveWords.size() >= maxOffenseWords) {
+                    plugin.getLogger().warning(file + " · diccionario limitado a " + maxOffenseWords + " entradas.");
                 }
             }
             default -> {
@@ -589,6 +591,22 @@ final class Filters {
 
     private static void add(List<Rule> l, Rule r) {
         if (r != null) l.add(r);
+    }
+
+    private void addOffenseChunk(List<Rule> out, YamlConfiguration y, String mod, String file,
+                                 List<String> expressions, int chunkIndex) {
+        String full = "(?<![\\p{L}\\p{N}])(?:" + String.join("|", expressions)
+                + ")(?:e?s)?(?![\\p{L}\\p{N}])";
+        Rule base = builtin(y, mod, file, "word", full, View.LEET, Act.REPLACE, 1, false);
+        if (base == null) return;
+        List<String> allow = new ArrayList<>();
+        for (String term : safeStrings(y.getStringList("word-whitelist"))) {
+            allow.add(term.toLowerCase(Locale.ROOT));
+        }
+        String id = chunkIndex == 1 ? "word" : "word-" + chunkIndex;
+        out.add(new Rule(base.module(), base.file(), id, base.pattern(), base.view(), base.act(), base.replace(),
+                base.points(), base.message(), base.alert(), base.commands(), base.worlds(), base.exceptPerm(),
+                List.copyOf(allow), base.priority(), false));
     }
 
     private Rule builtin(YamlConfiguration y, String mod, String file, String id, String regex, View view, Act act,
