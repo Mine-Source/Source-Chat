@@ -59,7 +59,7 @@ public final class SourceChatAPI {
     /** Checks whether a player can use a channel's permission and world restrictions. */
     public boolean canUseChannel(Player player, String channelId) {
         requireServerThread();
-        if (player == null || !player.isOnline() || channelId == null) return false;
+        if (!plugin.settings().chatEnabled() || player == null || !player.isOnline() || channelId == null) return false;
         Channel channel = plugin.settings().channels().get(channelId.trim().toLowerCase(Locale.ROOT));
         return channel != null && channel.canUse(player);
     }
@@ -73,7 +73,7 @@ public final class SourceChatAPI {
      */
     public int sendToChannel(Player sender, String channelId, Component message) {
         requireServerThread();
-        if (sender == null || !sender.isOnline() || channelId == null || message == null) return 0;
+        if (!plugin.settings().chatEnabled() || sender == null || !sender.isOnline() || channelId == null || message == null) return 0;
         String id = channelId.trim().toLowerCase(Locale.ROOT);
         Channel channel = plugin.settings().channels().get(id);
         if (channel == null || !channel.canUse(sender)) return 0;
