@@ -82,9 +82,21 @@
 - [ ] Probar YAML inválido en `data.yml` e `infractions.yml`: los archivos dañados deben conservarse sin sobrescritura; perfiles deben impedir escrituras y el historial de filtros debe desactivar solo su persistencia. Probar también Regex inválida, idioma desconocido y sonido mal formado.
 - [ ] Probar Regex personalizadas con entradas adversariales largas; recordar que el límite de accesos no es un timeout de CPU.
 
+## 6.4 ChatBots
+
+- [ ] Confirmar que cada respuesta FAQ se envía solo al jugador que activó la regla.
+- [ ] Probar modos exact, contains y starts-with, permisos y cooldown por jugador/regla.
+- [ ] Probar botones configurados: solo ejecutan al hacer clic y como el jugador.
+- [ ] Rechazar botones con raíces fuera de allowed-click-commands, namespaces, separadores, saltos de línea y comandos administrativos.
+- [ ] Actualizar desde un chat-bots.yml antiguo: se incorporan valores predeterminados nuevos en memoria sin sobrescribir las personalizaciones ni reescribir un YAML dañado.
+- [ ] Enviar mensajes simultáneos desde varios jugadores y confirmar que los cooldowns no generan excepciones ni respuestas duplicadas.
+
 ## 6.5 Discord
 
 - [ ] Probar Discord Gateway desconectado, reconexión, heartbeat y apagado limpio.
+- [ ] Seleccionar el canal staff/local en discord.channels con include-restricted=false: ningún mensaje restringido debe salir al webhook.
+- [ ] Activar include-restricted=true solo en un entorno de prueba y confirmar que el envío es explícito y limitado a los canales seleccionados.
+- [ ] Confirmar que la cola reintenta HTTP 429/5xx y errores de red sin imprimir webhook ni token.
 - [ ] Confirmar que el limitador entrante usa reloj monotónico y limita a cinco mensajes por cada ventana deslizante de diez segundos, incluso si cambia la hora del sistema.
 - [ ] Confirmar que mensajes entrantes con menciones, formato o texto malicioso se muestran como texto plano y no ejecutan acciones.
 
