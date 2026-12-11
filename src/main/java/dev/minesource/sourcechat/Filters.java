@@ -2465,6 +2465,9 @@ final class Filters {
                 int slot = i < 7 ? 10 + i : 12 + i;
                 List<Component> lore = new ArrayList<>(plugin.settings().lines(player,
                         active ? "filter-gui-lexicon-language-active" : "filter-gui-lexicon-language-inactive"));
+                int loadedTerms = offenseSourceCounts.getOrDefault(language, 0);
+                lore.add(Component.text(loadedTerms + " términos cargados",
+                        net.kyori.adventure.text.format.NamedTextColor.GRAY));
                 g.set(slot, Items.of(active ? Material.LIME_DYE : Material.GRAY_DYE,
                         Component.text(language.toUpperCase(Locale.ROOT)), lore), click -> {
                     if (!canEditLexicon(player)) {
