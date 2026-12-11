@@ -214,6 +214,7 @@ final class Filters {
     private final Map<UUID, AnvilCache> anvilChecks = new ConcurrentHashMap<>();
     private final Object historyWriteLock = new Object();
     private static final int MAX_RULE_MATCHES = 128;
+    private static final ConcurrentHashMap<String, Pattern> WORD_WHITELIST_PATTERNS = new ConcurrentHashMap<>();
     private static final int FILTER_LOG_QUEUE_CAPACITY = 2048;
     private static final int FILTER_LOG_BATCH_SIZE = 256;
     private final Object filterLogWriteLock = new Object();
@@ -1171,17 +1172,31 @@ final class Filters {
 
     static boolean wordAllowed(String matched, Collection<String> allow) {
         if (matched == null || matched.isBlank() || allow == null || allow.isEmpty()) return false;
-        String normalized = normalizeOffenseWhitelistTerm(matched);
-        if (normalized.isEmpty()) return false;
+        String candidate = fold(matched, true);
+        if (candidate.isBlank()) return false;
         for (String entry : allow) {
-            if (entry == null || entry.isBlank()) continue;
-            if (normalized.equals(normalizeOffenseWhitelistTerm(entry))) return true;
+            Pattern pattern = wordWhitelistPattern(entry);
+            if (pattern != null && pattern.matcher(candidate).matches()) return true;
         }
         return false;
     }
 
-    private static String normalizeOffenseWhitelistTerm(String value) {
-        return fold(value, true).replaceAll("[^\\p{L}\\p{N}]", "").replaceAll("(.)\\1+", "$1");
+    private static Pattern wordWhitelistPattern(String entry) {
+        if (entry == null || entry.isBlank()) return null;
+        String key = FilterLexicon.canonicalKey(entry);
+        if (key.isEmpty()) return null;
+        Pattern cached = WORD_WHITELIST_PATTERNS.get(key);
+        if (cached != null) return cached;
+        String expression = wordRegex(entry);
+        if (expression == null) return null;
+        Pattern compiled = Pattern.compile("^(?:" + expression + ")$",
+                Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+        // A whitelist is capped at 500 entries; this secondary cache stays bounded across reloads.
+        if (WORD_WHITELIST_PATTERNS.size() < 1000) {
+            Pattern previous = WORD_WHITELIST_PATTERNS.putIfAbsent(key, compiled);
+            return previous == null ? compiled : previous;
+        }
+        return compiled;
     }
 
     static boolean hostAllowed(String matched, Collection<String> allow) {
