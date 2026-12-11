@@ -122,6 +122,12 @@ final class FilterLexicon {
             int type = Character.getType(cp);
             if (type == Character.NON_SPACING_MARK || type == Character.COMBINING_SPACING_MARK
                     || type == Character.ENCLOSING_MARK || type == Character.FORMAT) continue;
+            if (cp == 0x00DF) {
+                key.append("ss");
+                space = false;
+                continue;
+            }
+            if (cp == 0x03C2) cp = 0x03C3; // Greek final sigma shares the canonical sigma form.
             Character mapped = confusable(cp);
             if (mapped != null) cp = mapped;
             if (Character.isLetterOrDigit(cp)) {
