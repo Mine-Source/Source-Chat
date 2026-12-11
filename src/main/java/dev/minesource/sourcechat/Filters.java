@@ -838,7 +838,7 @@ final class Filters {
             // Greek lookalikes, including variants used in mixed-script obfuscation.
             Map.entry('α', 'a'), Map.entry('β', 'b'), Map.entry('ϐ', 'b'), Map.entry('ε', 'e'),
             Map.entry('ϵ', 'e'), Map.entry('ι', 'i'), Map.entry('κ', 'k'), Map.entry('μ', 'm'),
-            Map.entry('ν', 'v'), Map.entry('ο', 'o'), Map.entry('ρ', 'p'), Map.entry('ϱ', 'p'),
+            Map.entry('ν', 'v'), Map.entry('ο', 'o'), Map.entry('ρ', 'p'), Map.entry('ς', 'σ'), Map.entry('ϱ', 'p'),
             Map.entry('τ', 't'), Map.entry('υ', 'y'), Map.entry('χ', 'x'), Map.entry('ϲ', 'c'),
             Map.entry('ϳ', 'j'), Map.entry('ℓ', 'l'),
             // Latin variants that NFKD does not reduce to their ASCII base.
