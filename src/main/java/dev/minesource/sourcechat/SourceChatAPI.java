@@ -82,6 +82,8 @@ public final class SourceChatAPI {
         var origin = sender.getLocation();
         boolean worldSplit = settings.worldChatFor(channel.id()) && !sender.hasPermission("sourcechat.worldchat.bypass");
         String senderGroup = worldSplit ? settings.worldGroup(origin.getWorld().getName()) : null;
+        Profile senderProfile = plugin.profiles().of(sender);
+        if (!senderProfile.chat || senderProfile.muted()) return 0;
         var senderId = plugin.profiles().id(sender);
         boolean bypassIgnore = sender.hasPermission("sourcechat.bypass.ignore");
         int delivered = 0;
