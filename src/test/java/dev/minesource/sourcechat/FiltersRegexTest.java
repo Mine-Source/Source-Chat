@@ -317,6 +317,12 @@ class FiltersRegexTest {
         assertEquals("ss", sharpS.text());
         var mappedSharpS = Filters.sourceSpans(sharpS, java.util.List.of(new int[]{0, 2}));
         assertArrayEquals(new int[]{0, 1}, mappedSharpS.get(0));
+
+        String decomposed = "x" + "a" + Character.toString(0x0301) + "y";
+        Filters.NormalizedView combining = Filters.viewWithOffsets(decomposed, Filters.View.FOLD);
+        assertEquals("xay", combining.text());
+        var mappedCombining = Filters.sourceSpans(combining, java.util.List.of(new int[]{1, 2}));
+        assertArrayEquals(new int[]{1, 3}, mappedCombining.get(0));
     }
 
     @Test
