@@ -32,8 +32,17 @@ final class ChatBots {
     private static final int MAX_TRIGGERS = 200;
     private static final int MAX_MATCHES_PER_TRIGGER = 20;
     private static final Set<String> NEVER_ALLOWED = Set.of(
-            "op", "deop", "stop", "restart", "reload", "rl", "minecraft", "paper",
-            "execute", "function", "permission", "lp", "luckperms", "plugman", "papi");
+            "op", "deop", "stop", "restart", "reload", "rl", "minecraft", "paper", "bukkit", "spigot", "purpur",
+            "execute", "function", "schedule", "permission", "permissions", "perms", "lp", "luckperms", "plugman", "papi",
+            "ban", "ban-ip", "pardon", "pardon-ip", "kick", "mute", "unmute", "tempban", "tempipban", "warn", "unban",
+            "gamemode", "gm", "gms", "gmc", "gma", "gmsp", "tp", "teleport", "tphere", "tpo", "tpohere", "tppos",
+            "give", "item", "clear", "effect", "enchant", "xp", "experience", "attribute", "damage", "kill", "summon",
+            "setblock", "fill", "clone", "place", "loot", "advancement", "scoreboard", "team", "bossbar", "particle",
+            "playsound", "stopsound", "title", "tellraw", "say", "broadcast", "broadcastworld", "sudo", "console",
+            "server", "whitelist", "save-all", "save-off", "save-on", "debug", "datapack", "worldborder", "forceload",
+            "difficulty", "time", "weather", "setworldspawn", "spawnpoint", "gamerule", "recipe", "msg", "m", "w",
+            "tell", "whisper", "reply", "r", "helpop", "staffchat", "sc", "sourceadmin", "sourcecore", "multiverse",
+            "mv", "worldedit", "we", "fawe", "worldguard", "wg");
     private static final Set<String> NEVER_ALLOWED_COMMANDS = Set.of(
             "sourcechat reload", "sourcechat modules", "sourcechat module", "sourcechat admin",
             "sourcechat filter", "sourcechat logs", "sourcechat actions", "sourcechat delmsg",
