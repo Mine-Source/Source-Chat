@@ -307,7 +307,7 @@ class FiltersRegexTest {
     void unicodeNormalizationPreservesSupplementaryCharactersAndExpandsCompatibilityLetters() {
         assertEquals("ffi", Filters.fold("ﬃ", false));
         assertEquals("a😀b", Filters.fold("A😀B", false));
-        assertEquals("ab", Filters.fold("a\\u200B\\u0301b", false));
+        assertEquals("ab", Filters.fold("a" + Character.toString(0x200B) + Character.toString(0x0301) + "b", false));
     }
 
     @Test
