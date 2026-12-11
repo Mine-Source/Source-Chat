@@ -2420,11 +2420,51 @@ final class Filters {
         gui.open();
     }
 
+    private static final List<String> LEXICON_LANGUAGES = List.of("es", "en", "de", "fr", "pt", "ru", "it", "nl", "pl", "tr");
+
     private void openLexiconGui(Player player) {
-        Gui gui = new Gui(player, Text.MM.deserialize(plugin.settings().raw(player, "filter-gui-lexicon-title")), 3, g -> {
-            g.set(11, Items.of(Material.BOOK, Text.MM.deserialize(plugin.settings().raw(player, "filter-gui-lexicon-stats")),
+        Gui gui = new Gui(player, Text.MM.deserialize(plugin.settings().raw(player, "filter-gui-lexicon-title")), 4, g -> {
+            YamlConfiguration offense = ymls.get("offense");
+            Set<String> activeLanguages = new HashSet<>();
+            if (offense != null) {
+                for (String language : offense.getStringList("languages")) {
+                    if (language != null) activeLanguages.add(language.toLowerCase(Locale.ROOT));
+                }
+            }
+            for (int i = 0; i < LEXICON_LANGUAGES.size(); i++) {
+                String language = LEXICON_LANGUAGES.get(i);
+                boolean active = activeLanguages.contains(language);
+                int slot = i < 7 ? 10 + i : 12 + i;
+                List<Component> lore = new ArrayList<>(plugin.settings().lines(player,
+                        active ? "filter-gui-lexicon-language-active" : "filter-gui-lexicon-language-inactive"));
+                g.set(slot, Items.of(active ? Material.LIME_DYE : Material.GRAY_DYE,
+                        Component.text(language.toUpperCase(Locale.ROOT)), lore), click -> {
+                    if (!canEditLexicon(player)) {
+                        player.sendMessage(plugin.settings().msg(player, "no-permission"));
+                        return;
+                    }
+                    YamlConfiguration current = ymls.get("offense");
+                    if (current == null) return;
+                    List<String> previous = new ArrayList<>(current.getStringList("languages"));
+                    List<String> updated = new ArrayList<>(previous);
+                    boolean enable = updated.stream().noneMatch(value -> value.equalsIgnoreCase(language));
+                    if (enable) updated.add(language);
+                    else updated.removeIf(value -> value.equalsIgnoreCase(language));
+                    current.set("languages", updated);
+                    if (!saveFilterFile("offense")) {
+                        current.set("languages", previous);
+                        player.sendMessage(plugin.settings().msg(player, "filter-gui-save-failed"));
+                        return;
+                    }
+                    player.sendMessage(plugin.settings().msg(player, "filter-gui-lexicon-language-toggled",
+                            Placeholder.unparsed("language", language),
+                            Placeholder.parsed("state", plugin.settings().raw(player, enable ? "state-on" : "state-off"))));
+                    openLexiconGui(player);
+                });
+            }
+            g.set(28, Items.of(Material.BOOK, Text.MM.deserialize(plugin.settings().raw(player, "filter-gui-lexicon-stats")),
                     plugin.settings().lines(player, "filter-gui-lexicon-lore")), click -> sendLexiconStats(player));
-            g.set(13, Items.of(Material.WRITABLE_BOOK, Text.MM.deserialize(plugin.settings().raw(player, "filter-gui-lexicon-add")),
+            g.set(30, Items.of(Material.WRITABLE_BOOK, Text.MM.deserialize(plugin.settings().raw(player, "filter-gui-lexicon-add")),
                     plugin.settings().lines(player, "filter-gui-lexicon-add-lore")), click -> {
                 if (!canEditLexicon(player)) {
                     player.sendMessage(plugin.settings().msg(player, "no-permission"));
@@ -2433,7 +2473,7 @@ final class Filters {
                 plugin.prompts().ask(player, "filter-gui-lexicon-add-prompt",
                         input -> editLexicon(player, input, true));
             });
-            g.set(15, Items.of(Material.SHEARS, Text.MM.deserialize(plugin.settings().raw(player, "filter-gui-lexicon-remove")),
+            g.set(32, Items.of(Material.SHEARS, Text.MM.deserialize(plugin.settings().raw(player, "filter-gui-lexicon-remove")),
                     plugin.settings().lines(player, "filter-gui-lexicon-remove-lore")), click -> {
                 if (!canEditLexicon(player)) {
                     player.sendMessage(plugin.settings().msg(player, "no-permission"));
@@ -2442,9 +2482,9 @@ final class Filters {
                 plugin.prompts().ask(player, "filter-gui-lexicon-remove-prompt",
                         input -> editLexicon(player, input, false));
             });
-            g.set(18, Items.of(Material.ARROW, Text.MM.deserialize(plugin.settings().raw(player, "filter-gui-back")), List.of()),
+            g.set(27, Items.of(Material.ARROW, Text.MM.deserialize(plugin.settings().raw(player, "filter-gui-back")), List.of()),
                     click -> openAdminGui(player));
-            g.set(22, Items.of(Material.BARRIER, Text.MM.deserialize(plugin.settings().raw(player, "filter-gui-close")), List.of()),
+            g.set(31, Items.of(Material.BARRIER, Text.MM.deserialize(plugin.settings().raw(player, "filter-gui-close")), List.of()),
                     click -> player.closeInventory());
         }).background(Material.BLACK_STAINED_GLASS_PANE).border(Material.PURPLE_STAINED_GLASS_PANE)
                 .openSound("ui.button.click 0.7 1.0");
