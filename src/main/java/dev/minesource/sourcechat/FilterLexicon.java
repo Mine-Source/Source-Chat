@@ -42,10 +42,6 @@ final class FilterLexicon {
         String label = source == null || source.isBlank() ? "custom" : source;
         int accepted = 0;
         for (String raw : values) {
-            if (terms.size() >= limit) {
-                truncated++;
-                continue;
-            }
             String term = validateTerm(raw);
             if (term == null) {
                 rejected++;
@@ -58,6 +54,10 @@ final class FilterLexicon {
             }
             if (terms.containsKey(key)) {
                 duplicates++;
+                continue;
+            }
+            if (terms.size() >= limit) {
+                truncated++;
                 continue;
             }
             terms.put(key, term);
