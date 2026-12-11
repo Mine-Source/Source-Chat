@@ -230,7 +230,7 @@ final class Commands implements TabExecutor {
         if (s instanceof Player sender) {
             Filters filters = plugin.filters();
             if (filters != null && !sender.hasPermission("sourcechat.bypass.filter")) {
-                Filters.Verdict verdict = filters.checkChat(sender, message);
+                Filters.Verdict verdict = filters.checkPrivateChat(sender, message);
                 if (verdict.blocked()) {
                     sender.sendMessage(verdict.message());
                     return true;
