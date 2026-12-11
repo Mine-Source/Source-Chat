@@ -27,6 +27,9 @@
 
 - [ ] Conversación normal en español e inglés; verificar expresiones de varias palabras y falsos positivos en contexto benigno.
 - [ ] Palabras ofensivas directas y variantes con mayúsculas/minúsculas.
+- [ ] Verificar los seis paquetes disponibles (es/en/de/fr/pt/ru), activar solo los idiomas de la comunidad y comprobar que el límite configurable `filters/offense.yml → max-words` no descarta silenciosamente entradas antes de llegar a 6000.
+- [ ] Probar diccionarios de 500, 2000 y 6000 entradas: confirmar compilación en bloques acotados, detección de una palabra situada en el último bloque, whitelist exacta en todos los bloques y ausencia de pérdida de entradas.
+- [ ] Medir tiempo de arranque, memoria y coste por mensaje con cada tamaño de diccionario; el límite de 6000 es capacidad máxima, no una recomendación de activar vocabulario irrelevante para el servidor.
 - [ ] Evasiones con números, símbolos, separadores, caracteres invisibles y homoglifos.
 - [ ] Revisar falsos positivos con nombres, palabras comunes, URLs legítimas y mensajes técnicos.
 - [ ] Spam repetido, flood, similitud y alternancia A-B-A-B.
