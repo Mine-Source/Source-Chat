@@ -430,11 +430,11 @@ class FiltersRegexTest {
     @Test
     void lexiconStatisticsDistinguishDuplicatesInvalidTermsAndCapacityOverflow() {
         FilterLexicon lexicon = new FilterLexicon(1);
-        lexicon.addAll("es", java.util.List.of("palabra", "palabra", "xx", "segundo"));
+        lexicon.addAll("es", java.util.List.of("palabra", "palabra", "xx", "segundo", "segundo"));
 
         FilterLexicon.Snapshot snapshot = lexicon.snapshot();
         assertEquals(java.util.List.of("palabra"), snapshot.terms());
-        assertEquals(1, snapshot.duplicates());
+        assertEquals(2, snapshot.duplicates());
         assertEquals(1, snapshot.rejected());
         assertEquals(1, snapshot.truncated());
         assertEquals(1, snapshot.acceptedBySource().get("es"));
