@@ -142,7 +142,7 @@ final class ModLog {
 
     private static String clean(String s) {
         if (s == null) return "";
-        String t = s.replace('\n', ' ').replace('\r', ' ').replace('|', '/');
+        String t = s.replaceAll("[\\p{Cc}\\u202A-\\u202E\\u2066-\\u2069]", " ").replace('|', '/');
         return t.length() > 200 ? t.substring(0, 200) : t;
     }
 }
