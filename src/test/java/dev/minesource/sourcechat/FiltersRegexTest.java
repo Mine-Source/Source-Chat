@@ -422,6 +422,12 @@ class FiltersRegexTest {
     }
 
     @Test
+    void canonicalUnicodeKeysFoldSharpSAndGreekFinalSigma() {
+        assertEquals(FilterLexicon.canonicalKey("strasse"), FilterLexicon.canonicalKey("straße"));
+        assertEquals(Filters.fold("οσ οσ", false), Filters.fold("οσ ος", false));
+    }
+
+    @Test
     void lexiconStatisticsDistinguishDuplicatesInvalidTermsAndCapacityOverflow() {
         FilterLexicon lexicon = new FilterLexicon(1);
         lexicon.addAll("es", java.util.List.of("palabra", "palabra", "xx", "segundo"));
