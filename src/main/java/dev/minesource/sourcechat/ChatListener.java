@@ -190,7 +190,7 @@ final class ChatListener implements Listener {
             if (fl != null && fl.hasChatWork(p)) {
                 Filters.Verdict fv = null;
                 try {
-                    fv = fl.checkChat(p, plain);
+                    fv = restricted ? fl.checkPrivateChat(p, plain) : fl.checkChat(p, plain);
                 } catch (RuntimeException ex) {
                     plugin.failModule("filters", ex);
                     e.setCancelled(true);
