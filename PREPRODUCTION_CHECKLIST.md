@@ -181,3 +181,7 @@ La compilación y las pruebas automatizadas del repositorio son necesarias, pero
 - [ ] Verificar permisos independientes `sourcechat.bypass.filter.toxicity`.
 - [ ] Verificar que amenazas e intimidación solo generen alertas por defecto.
 - [ ] Verificar cobertura en chat, mensajes privados, libros, carteles y yunques.
+
+- [ ] Probar añadir/eliminar términos desde la GUI con permisos y formato `idioma:término`.
+- [ ] Confirmar que un paquete YAML dañado no se sobrescribe al editar el diccionario.
+- [ ] Confirmar que no se pueden añadir términos inválidos, duplicados ni superar `max-words`.
