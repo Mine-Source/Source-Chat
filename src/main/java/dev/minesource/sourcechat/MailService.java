@@ -697,7 +697,7 @@ final class MailService implements TabExecutor, Listener {
                 sender.sendMessage(subjectVerdict.message());
                 return true;
             }
-            Filters.Verdict bodyVerdict = filters.checkContent(sender, safeBody);
+            Filters.Verdict bodyVerdict = filters.checkPrivateContent(sender, safeBody);
             if (bodyVerdict.blocked()) {
                 sender.sendMessage(bodyVerdict.message());
                 return true;
