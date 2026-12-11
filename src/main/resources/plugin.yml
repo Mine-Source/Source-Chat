@@ -206,6 +206,9 @@ permissions:
     default: op
   sourcechat.bypass.filter.offense:
     default: op
+  sourcechat.bypass.filter.toxicity:
+    default: op
+    description: Ignorar el módulo de amenazas y acoso
   sourcechat.games.start:
     default: op
     description: Iniciar partidas desde el Games Hub
