@@ -606,7 +606,11 @@ final class ChatBotFlows {
                     while (dirty.getAndSet(false)) writeSnapshot();
                 } finally {
                     writing.set(false);
-                    if (dirty.get() && !writer.isShutdown()) persist();
+                    if (dirty.get() && writer.isShutdown()) {
+                        if (dirty.getAndSet(false)) writeSnapshot();
+                    } else if (dirty.get()) {
+                        persist();
+                    }
                 }
             });
         } catch (RuntimeException ex) {
