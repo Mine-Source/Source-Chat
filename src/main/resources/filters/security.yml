@@ -73,7 +73,7 @@ regex-budget:
 # Estos comandos NUNCA se muestran (contraseñas en servidores no premium).
 command-spy:
   # Nunca registrar el contenido de mensajes privados aquí. Para eso existe el SocialSpy explícito (/chatspy) con su permiso.
-  ignore: [login, l, register, reg, changepassword, passwd, unregister, 2fa, msg, m, w, tell, whisper, reply, r, conv, mail, correo, mailbox]
+  ignore: [login, l, register, reg, changepassword, passwd, unregister, 2fa, msg, m, w, tell, whisper, reply, r, conv, mail, correo, mailbox, helpop, staffchat, sc, chatspy, spy]
 
 # Reglas propias (regex validadas: se rechazan las demasiado largas y algunos patrones sospechosos).
 #   regex: expresión · action: block | replace | warn · replace: texto (vacío = ***)
