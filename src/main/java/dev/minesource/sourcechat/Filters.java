@@ -1757,7 +1757,7 @@ final class Filters {
         }
         plugin.getLogger().info("[Filtro] " + i.player() + " · " + i.module() + "/" + i.rule() + " (" + i.file() + ") → " + i.action());
         Discord d = plugin.discord();
-        if (d != null) d.alert("Filtro · " + i.module(), "**" + i.player() + "** · `" + i.rule() + "` → " + i.action() + "\n`" + i.content().replace('`', '\'') + "`");
+        if (d != null) d.alert("Filtro · " + i.module(), "**" + Discord.escape(i.player()) + "** · `" + Discord.escape(i.rule()) + "` → " + Discord.escape(i.action()) + "\n`" + Discord.escape(i.content()) + "`");
     }
 
     // ------------------------------------------------------------ persistencia del historial
