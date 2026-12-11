@@ -216,7 +216,7 @@ final class ChatBots {
             Object rawAction = suggest ? rawSuggestion : rawCommand;
             if (rawLabel == null || rawAction == null) continue;
             String label = String.valueOf(rawLabel);
-            String command = String.valueOf(rawAction).trim();
+            String command = normalizeClickCommand(String.valueOf(rawAction));
             Set<String> allowed = config.getStringList(suggest ? "allowed-suggest-commands" : "allowed-click-commands").stream().limit(100)
                     .map(ChatBots::normalizeClickCommand)
                     .filter(s -> !s.isEmpty() && !NEVER_ALLOWED.contains(s.split(" ", 2)[0]))
