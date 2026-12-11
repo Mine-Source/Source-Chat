@@ -54,14 +54,17 @@ final class FilterLexicon {
                 rejected++;
                 continue;
             }
-            if (!seenKeys.add(key)) {
+            if (seenKeys.contains(key)) {
                 duplicates++;
                 continue;
             }
             if (terms.size() >= limit) {
                 truncated++;
+                // Keep overflow duplicate accounting bounded even for oversized admin YAML files.
+                if (seenKeys.size() < Math.min(12_000, limit * 2)) seenKeys.add(key);
                 continue;
             }
+            seenKeys.add(key);
             terms.put(key, term);
             accepted++;
         }
