@@ -926,6 +926,15 @@ final class Filters {
         for (int i = 0; i < values.size(); i++) result[i] = values.get(i);
         return result;
     }
+
+    static String truncateUtf16(String value, int maxChars) {
+        if (value == null || value.isEmpty() || maxChars <= 0) return "";
+        if (value.length() <= maxChars) return value;
+        int end = maxChars;
+        if (end < value.length() && Character.isHighSurrogate(value.charAt(end - 1))
+                && Character.isLowSurrogate(value.charAt(end))) end--;
+        return value.substring(0, end);
+    }
     private static final Pattern DOT_BRACKET = Pattern.compile("[(\\[{]\\s*(?:dot|punto)\\s*[)\\]}]", Pattern.CASE_INSENSITIVE);
     private static final Pattern DOT_SYMBOL_BRACKET = Pattern.compile("[(\\[{]\\s*\\.\\s*[)\\]}]");
     static final Pattern IPV4_ENDPOINT = Pattern.compile(
@@ -1705,7 +1714,7 @@ final class Filters {
         if (!contentSpyEnabled || source == null || !plugin.isEnabled()) return;
         if (!contentSpyIgnorePermission.isBlank() && source.hasPermission(contentSpyIgnorePermission)) return;
         String safe = content == null ? "" : content.replaceAll("[\\r\\n]+", " ");
-        if (safe.length() > 120) safe = safe.substring(0, 120) + "…";
+        if (safe.length() > 120) safe = truncateUtf16(safe, 120) + "…";
         List<Player> recipients = new ArrayList<>();
         for (UUID id : plugin.state().contentSpies) {
             Player staff = Bukkit.getPlayer(id);
@@ -2018,7 +2027,7 @@ final class Filters {
             return;
         }
         Inf inf = new Inf(System.currentTimeMillis(), p.getUniqueId(), p.getName(), r.module(), r.id(), r.file(),
-                recordedContent.length() > 120 ? recordedContent.substring(0, 120) : recordedContent, action, r.points());
+                truncateUtf16(recordedContent, 120), action, r.points());
         record(inf);
         List<String> acts = r.points() > 0 ? addPoints(p.getUniqueId(), r.points()) : null;
         if (!plugin.isEnabled()) return;
