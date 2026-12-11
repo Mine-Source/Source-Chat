@@ -1004,7 +1004,7 @@ final class Filters {
             int start = starts[span[0]];
             int end = ends[span[1] - 1];
             if (end <= start) continue;
-            if (!mapped.isEmpty() && start <= mapped.get(mapped.size() - 1)[1]) {
+            if (!mapped.isEmpty() && start < mapped.get(mapped.size() - 1)[1]) {
                 int[] previous = mapped.get(mapped.size() - 1);
                 previous[1] = Math.max(previous[1], end);
             } else {
