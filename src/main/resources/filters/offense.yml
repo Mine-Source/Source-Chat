@@ -3,6 +3,7 @@
 enabled: true
 notify-replace: true
 
+# Paquetes disponibles: es, en, de, fr, pt, ru, it, nl, pl y tr.
 # Activa únicamente los idiomas usados por la comunidad.
 languages: [es, en]
 
