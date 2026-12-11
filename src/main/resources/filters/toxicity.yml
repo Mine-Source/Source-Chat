@@ -1,0 +1,34 @@
+# Filtro TOXICITY: amenazas dirigidas, intimidación y acoso grave.
+# Se mantiene separado del diccionario de profanidad para permitir permisos y políticas distintas.
+# Los ejemplos predeterminados solo alertan; no aplican sanciones automáticas.
+enabled: true
+
+rules:
+  explicit-threat-es:
+    enabled: true
+    regex: "\\b(?:te voy a matar|voy a matarte|te voy a hacer dano|te voy a golpear|te voy a romper la cara|te voy a buscar y matar|voy a ir por ti|te voy a encontrar y matar)\\b"
+    view: fold
+    action: warn
+    points: 0
+    alert: true
+  explicit-threat-en:
+    enabled: true
+    regex: "\\b(?:i will kill you|i am going to kill you|i'm going to kill you|i'll kill you|i will hurt you|i'll hurt you|i will find you and kill you|i am coming for you)\\b"
+    view: fold
+    action: warn
+    points: 0
+    alert: true
+  intimidation-es:
+    enabled: true
+    regex: "\\b(?:se donde vives y voy por ti|se donde encontrarte|te voy a encontrar|vas a pagar por esto)\\b"
+    view: fold
+    action: warn
+    points: 0
+    alert: true
+  intimidation-en:
+    enabled: true
+    regex: "\\b(?:i know where you live|i know where to find you|you will pay for this)\\b"
+    view: fold
+    action: warn
+    points: 0
+    alert: true
