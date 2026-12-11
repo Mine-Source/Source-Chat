@@ -92,6 +92,8 @@ En `filters/security.yml`:
 
 El modo allowlist puede impedir comandos legítimos de otros plugins. Construye y prueba la lista con cuentas de cada rango antes de activarlo. `sourcechat.bypass.commands` permite al personal autorizado saltarse la restricción.
 
+El Command Guard también normaliza namespaces y aliases declarados por Bukkit (`commands.yml`) y por los `plugin.yml` de los plugins cargados. Para restringir el primer subcomando usa `blocked-subcommands`, `allowed-subcommands` y `hide-tab-subcommands` en `filters/security.yml`; por ejemplo, `lp user` controla esa ruta. Los grupos admiten `blocked-subcommands`, `unblocked-subcommands`, `allowed-subcommands`, `denied-subcommands`, `hide-tab-subcommands` y `show-tab-subcommands`, con herencia igual que las listas de comandos raíz. La ocultación de TAB es independiente del bloqueo de ejecución. Después de instalar o actualizar plugins que registren aliases, recarga los filtros para reconstruir el mapa de aliases.
+
 ## 4. Minijuegos de chat
 
 Los juegos automáticos se configuran en `chatgames/games.yml`; los datos de preguntas, palabras y acertijos viven en otros archivos de `chatgames/`. El Arcade visual tiene configuración separada.
