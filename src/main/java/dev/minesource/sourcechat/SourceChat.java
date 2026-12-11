@@ -4,6 +4,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.command.TabCompleter;
+import org.bukkit.plugin.ServicePriority;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.File;
@@ -47,6 +48,7 @@ public final class SourceChat extends JavaPlugin {
     private Commands commands;
     private MailService mail;
     private SourceMailAPI mailApi;
+    private SourceChatAPI chatApi;
     private Logs logs;
     private Deaths deaths;
     private Extras extras;
@@ -80,6 +82,8 @@ public final class SourceChat extends JavaPlugin {
         modLog = new ModLog(this);
         mail = new MailService(this);
         mailApi = new SourceMailAPI(mail);
+        chatApi = new SourceChatAPI(this);
+        getServer().getServicesManager().register(SourceChatAPI.class, chatApi, this, ServicePriority.Normal);
 
         papi = getServer().getPluginManager().isPluginEnabled("PlaceholderAPI");
         if (papi) {
@@ -173,6 +177,9 @@ public final class SourceChat extends JavaPlugin {
     /** Public API for other plugins that integrate with SourceMail. */
     public SourceMailAPI mailApi() { return mailApi; }
 
+    /** Public, versioned API for trusted integrations with SourceChat channels. */
+    public SourceChatAPI api() { return chatApi; }
+
     Commands commands() { return commands; }
 
     @Override
@@ -188,6 +195,8 @@ public final class SourceChat extends JavaPlugin {
         }
         sourceExpansion = null;
         papi = false;
+        getServer().getServicesManager().unregisterAll(this);
+        chatApi = null;
         stopModules();
         if (logs != null) logs.stop();
         if (modLog != null) modLog.stop();
