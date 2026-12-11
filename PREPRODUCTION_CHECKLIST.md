@@ -191,3 +191,6 @@ La compilación y las pruebas automatizadas del repositorio son necesarias, pero
 
 - [ ] Revisar falsos positivos de reglas de amenazas e intimidación en ES/EN/PT/FR/DE/RU con contexto conversacional real.
 - [ ] Comprobar normalización de homoglifos y términos Unicode fuera del plano multilingüe básico.
+
+- [ ] Probar desde GUI añadir/eliminar excepciones exactas; confirmar que una excepción parcial no anula una palabra o frase más larga.
+- [ ] Confirmar que la lista de excepciones respeta el límite de 500 entradas y no sobrescribe YAML dañado.
