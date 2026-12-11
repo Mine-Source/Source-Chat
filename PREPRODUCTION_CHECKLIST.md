@@ -174,3 +174,10 @@ La compilación y las pruebas automatizadas del repositorio son necesarias, pero
 - [ ] Medir evasiones con separadores, repetición, acentos, Unicode y leetspeak.
 - [ ] Confirmar que las excepciones de `word-whitelist` no anulan coincidencias parciales.
 - [ ] Confirmar que el número de términos fuente no se presenta como número de variantes detectadas.
+
+
+## Módulo de toxicidad
+
+- [ ] Verificar permisos independientes `sourcechat.bypass.filter.toxicity`.
+- [ ] Verificar que amenazas e intimidación solo generen alertas por defecto.
+- [ ] Verificar cobertura en chat, mensajes privados, libros, carteles y yunques.
