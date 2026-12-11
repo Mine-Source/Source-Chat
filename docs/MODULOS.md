@@ -54,7 +54,7 @@ Para usar una imagen local, coloca el archivo en `plugins/SourceChat/images/` y 
 
 ## 3. Filtros y moderación automática
 
-Los archivos se encuentran en `filters/`. Entre los módulos de filtro hay controles de seguridad, clientes, publicidad, ofensas y reglas propias. El archivo `filters/security.yml` contiene la protección de comandos y reglas relacionadas con contenido peligroso.
+Los archivos se encuentran en `filters/`. Entre los módulos de filtro hay controles de seguridad, clientes, publicidad, ofensas, toxicidad/amenazas y reglas propias. El archivo `filters/security.yml` contiene la protección de comandos y reglas relacionadas con contenido peligroso. `filters/toxicity.yml` separa amenazas, intimidación y acoso grave del diccionario de profanidad.
 
 Administración:
 
