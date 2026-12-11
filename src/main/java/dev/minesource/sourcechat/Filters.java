@@ -462,6 +462,86 @@ final class Filters {
         return Set.copyOf(normalized);
     }
 
+    private Set<String> lowerCommandRoots(List<String> values) {
+        Set<String> normalized = new HashSet<>();
+        if (values == null) return Set.of();
+        for (String value : values.stream().limit(1000).toList()) {
+            String root = resolveCommandRoot(value);
+            if (!root.isBlank()) normalized.add(root);
+        }
+        return Set.copyOf(normalized);
+    }
+
+    private Set<String> lowerCommandPaths(List<String> values) {
+        Set<String> normalized = new HashSet<>();
+        if (values == null) return Set.of();
+        for (String value : values.stream().limit(1000).toList()) {
+            String path = normalizeCommandPath(value);
+            if (!path.isBlank()) normalized.add(path);
+        }
+        return Set.copyOf(normalized);
+    }
+
+    private String normalizeCommandPath(String value) {
+        if (value == null || value.isBlank()) return "";
+        String[] parts = value.strip().split("\\s+");
+        if (parts.length < 2) return "";
+        String root = resolveCommandRoot(parts[0]);
+        String subcommand = parts[1].toLowerCase(Locale.ROOT);
+        if (!subcommand.matches("[a-z0-9:_-]{1,64}")) return "";
+        int namespace = subcommand.lastIndexOf(':');
+        if (namespace >= 0) subcommand = subcommand.substring(namespace + 1);
+        return root.isBlank() ? "" : root + " " + subcommand;
+    }
+
+    private String commandSubcommandPath(String message) {
+        return normalizeCommandPath(message);
+    }
+
+    private String resolveCommandRoot(String message) {
+        String root = commandRoot(message);
+        Set<String> seen = new HashSet<>();
+        for (int i = 0; i < 5 && !root.isBlank() && seen.add(root); i++) {
+            String target = commandAliases.get(root);
+            if (target == null || target.equals(root)) break;
+            root = target;
+        }
+        return root;
+    }
+
+    private void rebuildCommandAliases() {
+        Map<String, String> aliases = new HashMap<>();
+        try {
+            plugin.getServer().getCommandAliases().forEach((alias, targets) -> {
+                if (alias == null || targets == null || targets.length == 0) return;
+                String key = commandRoot(alias);
+                String target = commandRoot(targets[0]);
+                if (!key.isBlank() && !target.isBlank()) aliases.put(key, target);
+            });
+        } catch (RuntimeException ex) {
+            plugin.getLogger().warning("Command Guard: no se pudieron leer los aliases globales del servidor.");
+        }
+        for (org.bukkit.plugin.Plugin loaded : plugin.getServer().getPluginManager().getPlugins()) {
+            Map<String, Map<String, Object>> definitions = loaded.getDescription().getCommands();
+            if (definitions == null) continue;
+            for (Map.Entry<String, Map<String, Object>> entry : definitions.entrySet()) {
+                String target = commandRoot(entry.getKey());
+                if (target.isBlank() || entry.getValue() == null) continue;
+                Object rawAliases = entry.getValue().get("aliases");
+                if (rawAliases instanceof String alias) {
+                    String key = commandRoot(alias);
+                    if (!key.isBlank()) aliases.putIfAbsent(key, target);
+                } else if (rawAliases instanceof List<?> list) {
+                    for (Object raw : list) {
+                        String key = commandRoot(raw == null ? "" : String.valueOf(raw));
+                        if (!key.isBlank()) aliases.putIfAbsent(key, target);
+                    }
+                }
+            }
+        }
+        commandAliases = Map.copyOf(aliases);
+    }
+
     private static String boundedText(String value, int maxLength) {
         if (value == null) return "";
         return value.length() <= maxLength ? value : value.substring(0, maxLength);
