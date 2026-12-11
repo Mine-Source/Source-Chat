@@ -1943,21 +1943,20 @@ final class Filters {
             }
             if (!l.isEmpty()) y.set("players." + e.getKey(), l);
         }
-        Runnable w = () -> {
+        File tmp = new File(histFile.getParentFile(), "infractions.yml.tmp");
+        try {
+            y.save(tmp);
             try {
-                File tmp = new File(histFile.getParentFile(), "infractions.yml.tmp");
-                y.save(tmp);
-                try {
-                    Files.move(tmp.toPath(), histFile.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING,
-                            java.nio.file.StandardCopyOption.ATOMIC_MOVE);
-                } catch (java.nio.file.AtomicMoveNotSupportedException ignored) {
-                    Files.move(tmp.toPath(), histFile.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-                }
-            } catch (IOException ex) {
-                plugin.getLogger().warning("No se pudo guardar infractions.yml: " + ex.getMessage());
+                Files.move(tmp.toPath(), histFile.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                        java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+            } catch (java.nio.file.AtomicMoveNotSupportedException ignored) {
+                Files.move(tmp.toPath(), histFile.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
             }
-        };
-        w.run();
+        } catch (IOException ex) {
+            historyStorageHealthy = false;
+            try { Files.deleteIfExists(tmp.toPath()); } catch (IOException ignored) { }
+            plugin.getLogger().severe("No se pudo guardar infractions.yml; se conserva el archivo anterior y se desactiva la persistencia hasta el próximo arranque: " + ex.getMessage());
+        }
         }
     }
 
@@ -1971,7 +1970,18 @@ final class Filters {
         File target = new File(plugin.getDataFolder(), "filters/" + module + ".yml");
         File temp = new File(target.getParentFile(), target.getName() + ".tmp");
         try {
-            ymls.get(module).save(temp);
+            if (target.isFile()) {
+                YamlConfiguration existing = new YamlConfiguration();
+                try {
+                    existing.load(target);
+                } catch (IOException | InvalidConfigurationException damaged) {
+                    plugin.getLogger().severe("No se sobrescribe filters/" + module + ".yml porque el archivo existente está dañado; se conserva intacto.");
+                    return false;
+                }
+            }
+            YamlConfiguration current = ymls.get(module);
+            if (current == null) return false;
+            current.save(temp);
             try {
                 Files.move(temp.toPath(), target.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING,
                         java.nio.file.StandardCopyOption.ATOMIC_MOVE);
