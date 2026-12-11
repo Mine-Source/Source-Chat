@@ -1,7 +1,7 @@
 # SourceChat · Asistentes de chat configurables
 # Respuestas privadas; nunca publican mensajes ni ejecutan comandos automáticamente.
 # Modos: exact, contains, starts-with y regex (validada y con presupuesto de análisis).
-# Los botones solo ejecutan comandos al hacer clic y requieren allowlist global.
+# command ejecuta al hacer clic; suggest-command solo rellena el chat. Ambos requieren allowlist exacta.
 enabled: true
 
 # Comandos completos permitidos. Cada combinación exacta debe aprobarse individualmente.
@@ -47,6 +47,9 @@ triggers:
       - label: "<green>[Consultar reglas]"
         command: "rules"
         hover: "<gray>Consultar las reglas del servidor"
+      - label: "<yellow>[Sugerir /rules]"
+        suggest-command: "rules"
+        hover: "<gray>Rellena /rules sin ejecutarlo"
   rules:
     enabled: true
     mode: contains
