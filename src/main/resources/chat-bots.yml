@@ -4,14 +4,14 @@
 # Los botones solo ejecutan comandos al hacer clic y requieren allowlist global.
 enabled: true
 
-# Raíces permitidas para botones. Añade solo comandos de jugador que quieras ofrecer.
+# Comandos completos permitidos. Cada combinación exacta debe aprobarse individualmente.
 # No se aceptan namespaces, separadores de comandos ni comandos administrativos peligrosos.
 allowed-click-commands:
   - rules
-  - games
-  - mail
+  - 'chatgame stats'
+  - 'mail inbox'
+  - rules
   - sourcechat
-  - channel
 
 triggers:
   discord:
@@ -36,7 +36,7 @@ triggers:
         command: "sourcechat"
         hover: "<gray>Abrir el menú de SourceChat"
       - label: "<light_purple>[Ver juegos]"
-        command: "games"
+        command: "chatgame stats"
         hover: "<gray>Abrir el menú de SourceGames"
       - label: "<green>[Consultar reglas]"
         command: "rules"
