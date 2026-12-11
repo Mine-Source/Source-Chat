@@ -24,32 +24,3 @@ words: []
 # No permite excepciones parciales: "ass" NO permite "asshole".
 # Para una expresión compuesta, escribe la expresión completa: "hijo de puta".
 word-whitelist: []
-
-
-    enabled: true
-    regex: "\\b(?:te voy a matar|voy a matarte|te voy a hacer dano|te voy a golpear|te voy a romper la cara|te voy a buscar y matar)\\b"
-    view: fold
-    action: warn
-    points: 0
-    alert: true
-  explicit-threat-en:
-    enabled: true
-    regex: "\\b(?:i will kill you|i am going to kill you|i'm going to kill you|i'll kill you|i will hurt you|i'll hurt you)\\b"
-    view: fold
-    action: warn
-    points: 0
-    alert: true
-  self-harm-encouragement-es:
-    enabled: true
-    regex: "\\b(?:matate|suicidate|ojala te mueras|deberias matarte)\\b"
-    view: fold
-    action: warn
-    points: 0
-    alert: true
-  self-harm-encouragement-en:
-    enabled: true
-    regex: "\\b(?:go kill yourself|you should kill yourself|you deserve to die|go hurt yourself)\\b"
-    view: fold
-    action: warn
-    points: 0
-    alert: true
