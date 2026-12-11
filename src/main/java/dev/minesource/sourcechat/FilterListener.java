@@ -166,9 +166,10 @@ final class FilterListener implements Listener {
                 e.setCancelled(true);
                 return;
             }
-            if (!player.hasPermission("sourcechat.bypass.tab")
-                    && filters.hideTabCommandName(player, buffer)) {
-                e.setCompletions(List.of());
+            if (!player.hasPermission("sourcechat.bypass.tab")) {
+                List<String> completions = new ArrayList<>(e.getCompletions());
+                filters.filterTabCompletions(player, buffer, completions);
+                e.setCompletions(completions);
             }
         } catch (RuntimeException ex) {
             reportFailure("tab-completion", ex);
