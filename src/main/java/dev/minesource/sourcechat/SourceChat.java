@@ -84,6 +84,7 @@ public final class SourceChat extends JavaPlugin {
         mailApi = new SourceMailAPI(mail);
         chatApi = new SourceChatAPI(this);
         getServer().getServicesManager().register(SourceChatAPI.class, chatApi, this, ServicePriority.Normal);
+        getServer().getServicesManager().register(SourceMailAPI.class, mailApi, this, ServicePriority.Normal);
 
         papi = getServer().getPluginManager().isPluginEnabled("PlaceholderAPI");
         if (papi) {
