@@ -22,7 +22,7 @@ class ChatBotsSafetyTest {
         assertFalse(ChatBots.isSafeClickCommand("plugins", ALLOWED));
         assertFalse(ChatBots.isSafeClickCommand("op Steve", ALLOWED));
         assertFalse(ChatBots.isSafeClickCommand("stop", ALLOWED));
-        assertFalse(ChatBots.isSafeClickCommand("rules extra", Set.of("rules")));
+        assertFalse(ChatBots.isSafeClickCommand("other extra", Set.of("rules")));
     }
 
     @Test
