@@ -20,7 +20,10 @@ Ejemplo:
 
 ```yaml
 enabled: true
-allowed-click-commands:\n  - rules\n  - 'chatgame stats'\n  - 'mail inbox'
+allowed-click-commands:
+  - rules
+  - 'chatgame stats'
+  - 'mail inbox'
 triggers:
   rules:
     enabled: true
