@@ -26,6 +26,12 @@ allowed-commands: [help, sourcechat, schat, msg, reply, ignore, togglemsg, chann
 hide-blocked-tab-completions: true
 # Oculta sugerencias sin bloquear la ejecución (independiente de blocked-commands).
 hide-tab-commands: [plugins, pl, version, ver]
+# Controla el primer subcomando de rutas como 'lp user' o 'essentials kit'.
+# En allowlist, solo restringe un comando raíz cuando exista al menos una ruta para ese raíz.
+blocked-subcommands: []
+allowed-subcommands: []
+# Oculta subcomandos en TAB sin bloquear su ejecución.
+hide-tab-subcommands: []
 
 # Grupos por permiso: gana el de mayor prioridad. Las políticas se heredan del padre.
 # blocked/unblocked y allowed/denied permiten excepciones; show-tab-commands revierte ocultaciones heredadas.
@@ -39,6 +45,12 @@ command-groups:
     inherits: default
     blocked-commands: [plugins, pl, version, ver]
     hide-tab-commands: [plugins, pl, version, ver]
+    blocked-subcommands: []
+    unblocked-subcommands: []
+    allowed-subcommands: []
+    denied-subcommands: []
+    hide-tab-subcommands: []
+    show-tab-subcommands: []
     message: "<red>Ese comando no está disponible para tu rango."
     sound: minecraft:block.note_block.bass
     title: "<red>Comando bloqueado"
@@ -51,6 +63,8 @@ command-groups:
     inherits: vip
     unblocked-commands: [plugins, pl, version, ver]
     show-tab-commands: [plugins, pl, version, ver]
+    unblocked-subcommands: []
+    show-tab-subcommands: []
     blocked-commands: [stop, reload]
     hide-tab-commands: [stop, reload]
     message: "<red>Ese comando está restringido incluso para el staff."
