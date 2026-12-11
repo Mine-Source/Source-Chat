@@ -428,9 +428,15 @@ final class ChatListener implements Listener {
             });
         }
         Discord discord = plugin.discord();
-        if (discord != null && s.discordChannels().contains(ch.id())) {
+        boolean discordChannelSelected = s.discordChannels().contains(ch.id());
+        boolean includeRestrictedInDiscord = plugin.getConfig().getBoolean("discord.include-restricted", false);
+        if (discord != null && shouldForwardToDiscord(discordChannelSelected, restricted, includeRestrictedInDiscord)) {
             discord.send(p.getName(), text);
         }
+    }
+
+    static boolean shouldForwardToDiscord(boolean selectedChannel, boolean restricted, boolean includeRestricted) {
+        return selectedChannel && (!restricted || includeRestricted);
     }
 
     private Boolean hasBadLink(String text, Settings s, int[] budget) {
