@@ -39,7 +39,7 @@ La documentación está organizada por tareas. Si es tu primera instalación, si
 - Moderación, filtros y protección contra spam.
 - Anuncios programados y mensajes de entrada/salida.
 - Minijuegos y funciones sociales en el chat.
-- Menciones, emojis y respuestas automáticas.
+- Menciones, emojis, FAQ interactivas y flujos conversacionales con variables persistentes.
 - SourceMail para correo entre jugadores.
 - Integración opcional con Discord.
 - Sincronización de nombres, apodos y tab.
