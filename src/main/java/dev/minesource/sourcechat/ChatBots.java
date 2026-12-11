@@ -53,6 +53,8 @@ final class ChatBots {
     private final ConcurrentMap<String, Long> cooldowns = new ConcurrentHashMap<>();
     private volatile YamlConfiguration config = new YamlConfiguration();
     private volatile List<String> triggerIds = List.of();
+    private volatile java.util.Map<String, List<java.util.regex.Pattern>> triggerPatterns = java.util.Map.of();
+    private final Set<String> warnedRegex = ConcurrentHashMap.newKeySet();
 
     ChatBots(SourceChat plugin) {
         this.plugin = plugin;
@@ -81,6 +83,7 @@ final class ChatBots {
             plugin.getLogger().severe("chat-bots.yml está dañado o no se puede leer; se conserva intacto y se desactivan los ChatBots: " + ex.getMessage());
             config = new YamlConfiguration();
             triggerIds = List.of();
+            triggerPatterns = java.util.Map.of();
             cooldowns.clear();
             return;
         }
@@ -88,6 +91,7 @@ final class ChatBots {
         ConfigurationSection triggers = next.getConfigurationSection("triggers");
         triggerIds = triggers == null ? List.of() : triggers.getKeys(false).stream()
                 .filter(id -> id != null && id.length() <= 64).limit(MAX_TRIGGERS).toList();
+        java.util.Map<String, List<java.util.regex.Pattern>> compiledPatterns = new java.util.HashMap<>();
         if (triggers != null) {
             if (triggers.getKeys(false).size() > MAX_TRIGGERS) {
                 plugin.getLogger().warning("chat-bots.yml: máximo " + MAX_TRIGGERS + " reglas; las restantes se ignoran.");
@@ -100,9 +104,20 @@ final class ChatBots {
                 ConfigurationSection bot = triggers.getConfigurationSection(id);
                 if (bot == null) continue;
                 String mode = java.util.Objects.requireNonNullElse(bot.getString("mode", "contains"), "contains").toLowerCase(Locale.ROOT);
-                if (!mode.equals("exact") && !mode.equals("starts-with") && !mode.equals("contains")) {
+                if (!mode.equals("exact") && !mode.equals("starts-with") && !mode.equals("contains") && !mode.equals("regex")) {
                     plugin.getLogger().warning("chat-bots.yml: modo inválido para '" + id + "'; se usa contains.");
                     bot.set("mode", "contains");
+                    mode = "contains";
+                }
+                if (mode.equals("regex")) {
+                    List<java.util.regex.Pattern> patterns = new java.util.ArrayList<>();
+                    for (String expression : bot.getStringList("match").stream().limit(MAX_MATCHES_PER_TRIGGER).toList()) {
+                        if (expression == null || expression.isBlank() || expression.length() > 128) continue;
+                        java.util.regex.Pattern pattern = Filters.Rx.compile(expression, true,
+                                why -> plugin.getLogger().warning("chat-bots.yml: Regex inválida en '" + id + "': " + why));
+                        if (pattern != null) patterns.add(pattern);
+                    }
+                    compiledPatterns.put(id, List.copyOf(patterns));
                 }
                 if (bot.getStringList("match").isEmpty() || bot.getStringList("response").isEmpty()) {
                     plugin.getLogger().warning("chat-bots.yml: '" + id + "' no tiene match o response; se ignora.");
@@ -116,6 +131,7 @@ final class ChatBots {
             }
         }
         config = next;
+        triggerPatterns = java.util.Map.copyOf(compiledPatterns);
         cooldowns.clear();
     }
 
@@ -155,15 +171,29 @@ final class ChatBots {
             if (permission.length() > 128 || (!permission.isBlank() && !player.hasPermission(permission))) continue;
             boolean match = false;
             String mode = java.util.Objects.requireNonNullElse(bot.getString("mode", "contains"), "contains").toLowerCase(Locale.ROOT);
-            for (String candidate : bot.getStringList("match").stream().limit(MAX_MATCHES_PER_TRIGGER).toList()) {
-                if (candidate == null || candidate.length() > 128) continue;
-                String needle = candidate.strip().toLowerCase(Locale.ROOT);
-                if (needle.isEmpty()) continue;
-                if ((mode.equals("exact") && input.equals(needle))
-                        || (mode.equals("starts-with") && input.startsWith(needle))
-                        || (mode.equals("contains") && input.contains(needle))) {
-                    match = true;
-                    break;
+            if (mode.equals("regex")) {
+                for (java.util.regex.Pattern pattern : triggerPatterns.getOrDefault(id, List.of())) {
+                    int[] budget = {50_000 + Math.min(input.length(), 4096) * 200};
+                    try {
+                        if (pattern.matcher(new Filters.Guard(input, budget)).find()) {
+                            match = true;
+                            break;
+                        }
+                    } catch (IllegalStateException | StackOverflowError ex) {
+                        if (warnedRegex.add(id)) plugin.getLogger().warning("chat-bots.yml: Regex de '" + id + "' agotó su presupuesto; se ignora la coincidencia.");
+                    }
+                }
+            } else {
+                for (String candidate : bot.getStringList("match").stream().limit(MAX_MATCHES_PER_TRIGGER).toList()) {
+                    if (candidate == null || candidate.length() > 128) continue;
+                    String needle = candidate.strip().toLowerCase(Locale.ROOT);
+                    if (needle.isEmpty()) continue;
+                    if ((mode.equals("exact") && input.equals(needle))
+                            || (mode.equals("starts-with") && input.startsWith(needle))
+                            || (mode.equals("contains") && input.contains(needle))) {
+                        match = true;
+                        break;
+                    }
                 }
             }
             if (!match) continue;
@@ -272,6 +302,7 @@ final class ChatBots {
     void stop() {
         cooldowns.clear();
         triggerIds = List.of();
+        triggerPatterns = java.util.Map.of();
         flows.stop();
     }
 }
