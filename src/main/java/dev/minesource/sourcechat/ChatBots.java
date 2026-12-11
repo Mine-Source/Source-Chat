@@ -144,7 +144,8 @@ final class ChatBots {
                 plugin.getLogger().warning("chat-bots.yml: botón inválido o comando no permitido en '" + id + "'.");
                 continue;
             }
-            String hover = String.valueOf(button.getOrDefault("hover", "Haz clic para ejecutar el comando."));
+            Object rawHover = button.get("hover");
+            String hover = rawHover == null ? "Haz clic para ejecutar el comando." : String.valueOf(rawHover);
             if (hover.length() > 160) hover = hover.substring(0, 160);
             try {
                 Component component = Text.MM.deserialize(label,
