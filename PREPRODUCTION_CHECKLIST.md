@@ -53,6 +53,9 @@
 - [ ] Probar reglas exactas y comodines de prefijo.
 - [ ] Confirmar que las listas globales y por grupo normalizan aliases y namespaces al mismo comando raíz (`minecraft:op`, `plugin:op`, `/op`).
 - [ ] Probar `allowlist` y `blocklist`: `unblocked/allowed` deben abrir excepciones solo en blocklist; `blocked/denied` deben retirarlas solo en allowlist.
+- [ ] Verificar resolución dinámica de aliases desde `commands.yml` y `plugin.yml`, incluidos aliases con namespace y conflictos entre plugins.
+- [ ] Probar `blocked-subcommands`, `allowed-subcommands` y sus excepciones por grupo; confirmar que el bloqueo de una ruta no altera otras.
+- [ ] Probar TAB dinámico: ocultar rutas raíz y primer subcomando sin confundir ocultación con bloqueo de ejecución; probar `sourcechat.bypass.tab`.
 - [ ] Probar comandos vanilla, aliases y namespaces como `minecraft:op`.
 - [ ] Probar bloqueo de ejecución separado de ocultación TAB.
 - [ ] Probar `sourcechat.bypass.commands` y `sourcechat.bypass.tab`.
