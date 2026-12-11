@@ -207,6 +207,7 @@ final class ChatBots {
         String root = normalized.split(" ", 2)[0];
         return !NEVER_ALLOWED.contains(root) && !NEVER_ALLOWED_COMMANDS.contains(normalized)
                 && !(root.equals("sourcechat") && !normalized.equals("sourcechat"))
+                && !(root.equals("chatgame") && !normalized.equals("chatgame stats"))
                 && allowedCommands.contains(normalized);
     }
 
