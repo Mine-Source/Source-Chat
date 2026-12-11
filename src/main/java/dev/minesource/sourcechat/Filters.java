@@ -1281,7 +1281,7 @@ final class Filters {
         if (text.length() > maxLen) {
             rule = "length";
         } else {
-            String norm = fold(text, false).replaceAll("[^\\p{L}\\p{N}]", "");
+            String norm = normalizeSpamText(text);
             UUID playerId = p.getUniqueId();
             AtomicReference<String> violation = new AtomicReference<>();
             if (dry) {
@@ -1306,6 +1306,32 @@ final class Filters {
                 List.of(), Set.of(), "", List.of(), 0, false);
         hit(p, r, text, "block", dry, trace);
         return new Verdict(true, text, plugin.settings().msg(p, "filter-user-" + rule));
+    }
+
+    /**
+     * Canonical form used only for spam similarity. It folds common leetspeak and
+     * mixed-script lookalikes, removes separators/format controls, and caps long
+     * repeated runs at two characters so "heyyyy" and "heyy" compare similarly.
+     */
+    static String normalizeSpamText(String text) {
+        if (text == null || text.isEmpty()) return "";
+        String folded = fold(text, true);
+        StringBuilder normalized = new StringBuilder(folded.length());
+        char previous = 0;
+        int run = 0;
+        for (int i = 0; i < folded.length(); i++) {
+            char c = folded.charAt(i);
+            if (!Character.isLetterOrDigit(c)) continue;
+            if (c == previous) {
+                run++;
+                if (run > 2) continue;
+            } else {
+                previous = c;
+                run = 1;
+            }
+            normalized.append(c);
+        }
+        return normalized.toString();
     }
 
     private String userViolation(Rate state, long now, long pointNow, UUID playerId, String text, String norm, boolean record) {
