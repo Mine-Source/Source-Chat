@@ -300,6 +300,8 @@ class FiltersRegexTest {
         assertFalse(Filters.wordAllowed("asshole", Set.of("ass")));
         assertFalse(Filters.wordAllowed("puta", Set.of("put")));
         assertFalse(Filters.wordAllowed("puta", Set.of("disputa")));
+        assertTrue(Filters.wordAllowed("hijo-de-puta", Set.of("hijo de puta")));
+        assertFalse(Filters.wordAllowed("hijodeputa", Set.of("hijo de puta")));
         assertFalse(Filters.wordAllowed("puta", Set.of("")));
     }
 
