@@ -1182,18 +1182,18 @@ final class Filters {
     }
 
     private static Pattern wordWhitelistPattern(String entry) {
+        if (entry == null || entry.isBlank()) return null;
+        Pattern cached = WORD_WHITELIST_PATTERNS.get(entry);
+        if (cached != null) return cached;
         String term = FilterLexicon.validateTerm(entry);
         if (term == null) return null;
-        String key = term;
-        Pattern cached = WORD_WHITELIST_PATTERNS.get(key);
-        if (cached != null) return cached;
         String expression = wordRegex(term);
         if (expression == null) return null;
         Pattern compiled = Pattern.compile("^(?:" + expression + ")$",
                 Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
         // A whitelist is capped at 500 entries; this secondary cache stays bounded across reloads.
         if (WORD_WHITELIST_PATTERNS.size() < 1000) {
-            Pattern previous = WORD_WHITELIST_PATTERNS.putIfAbsent(key, compiled);
+            Pattern previous = WORD_WHITELIST_PATTERNS.putIfAbsent(entry, compiled);
             return previous == null ? compiled : previous;
         }
         return compiled;
