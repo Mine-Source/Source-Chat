@@ -244,3 +244,8 @@ No pegues tokens en capturas, tickets ni repositorios. Prueba reconexión y apag
 - Conserva los logs y una copia de los archivos antes de cambiar varias opciones a la vez.
 
 El README principal incluye detalles adicionales de cada subsistema y sus límites conocidos.
+
+
+### Privacidad de la moderación
+
+Los mensajes privados, SourceMail, solicitudes `/helpop` y canales restringidos siguen pasando por las reglas de moderación, pero el contenido original se redacta en el historial y las alertas de filtros. Se conserva el jugador, módulo, regla y acción para auditoría sin copiar el texto privado.
