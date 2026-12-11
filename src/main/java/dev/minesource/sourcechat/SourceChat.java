@@ -335,6 +335,7 @@ public final class SourceChat extends JavaPlugin {
             return false;
         }
         reloadConfig();
+        if (modLog != null) modLog.reload();
         settings.reload();
         lang.load();
         if (mail != null) mail.reloadStorage();
