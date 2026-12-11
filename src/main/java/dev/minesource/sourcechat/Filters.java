@@ -1035,16 +1035,20 @@ final class Filters {
             Matcher m = r.pattern().matcher(new Guard(text, budget));
             while (m.find()) {
                 if (m.end() <= m.start()) continue;
+                String matched = text.substring(m.start(), m.end());
+                boolean invalidAddress = (r.module().equals("advertisement") && r.id().equals("ip") && !validIpv4Endpoint(matched))
+                        || (r.module().equals("advertisement") && r.id().equals("ipv6") && !validIpv6Endpoint(matched));
+                if (allowed(r, matched) || invalidAddress) continue;
                 if (out.size() >= MAX_RULE_MATCHES) {
                     if (warned.add(r.module() + "/" + r.id() + "/matches")) {
                         plugin.getLogger().warning("La regla " + r.module() + "/" + r.id()
                                 + " superó el límite de " + MAX_RULE_MATCHES
-                                + " coincidencias; el mensaje se bloqueó por seguridad.");
+                                + " coincidencias no permitidas; el mensaje se bloqueó por seguridad.");
                     }
                     return null;
                 }
                 out.add(new int[]{m.start(), m.end()});
-                // BLOCK/WARN and advertisement rules need only one match; replacement rules must sanitize all.
+                // BLOCK/WARN need only the first disallowed match; replacement rules must sanitize all.
                 if (!replaceAll) break;
             }
         } catch (IllegalStateException | StackOverflowError ex) {
