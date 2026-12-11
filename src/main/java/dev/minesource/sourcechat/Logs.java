@@ -44,7 +44,8 @@ final class Logs implements Listener {
             "auth", "authme", "nlogin", "loginsecurity", "librelogin", "xauth", "advancedlogin", "fastlogin", "loginplugin",
             "password", "changepassword", "changepass", "changepw", "setpassword", "setpw", "resetpassword", "resetpw", "passwd", "pass", "pw",
             "premium", "cracked", "2fa", "totp", "otp", "pin", "captcha", "verify", "verification", "recovery", "recover",
-            "email", "changeemail", "setemail", "verifyemail", "emailverify", "msg", "m", "w", "tell", "whisper", "reply", "r", "conv", "mail", "correo", "mailbox");
+            "email", "changeemail", "setemail", "verifyemail", "emailverify", "msg", "m", "w", "tell", "whisper", "reply", "r", "conv", "mail", "correo", "mailbox",
+            "helpop", "staffchat", "sc", "chatspy", "spy");
 
     private record Line(String kind, String date, String text) {
     }
@@ -136,12 +137,9 @@ final class Logs implements Listener {
 
     static boolean isExcludedCommand(Set<String> excludedCommands, String message) {
         if (message == null || message.isBlank()) return false;
-        String base = message.startsWith("/") ? message.substring(1) : message;
-        String first = base.split("\\s+", 2)[0].toLowerCase(Locale.ROOT);
-        int colon = first.indexOf(':');
-        String bare = colon >= 0 ? first.substring(colon + 1) : first;
-        return SENSITIVE_COMMANDS.contains(bare)
-                || (excludedCommands != null && (excludedCommands.contains(bare) || excludedCommands.contains(first)));
+        String root = Filters.commandRoot(message);
+        return SENSITIVE_COMMANDS.contains(root)
+                || (excludedCommands != null && excludedCommands.contains(root));
     }
 
     // ------------------------------------------------------------ eventos
