@@ -2462,9 +2462,9 @@ final class Filters {
                     openLexiconGui(player);
                 });
             }
-            g.set(28, Items.of(Material.BOOK, Text.MM.deserialize(plugin.settings().raw(player, "filter-gui-lexicon-stats")),
+            g.set(29, Items.of(Material.BOOK, Text.MM.deserialize(plugin.settings().raw(player, "filter-gui-lexicon-stats")),
                     plugin.settings().lines(player, "filter-gui-lexicon-lore")), click -> sendLexiconStats(player));
-            g.set(30, Items.of(Material.WRITABLE_BOOK, Text.MM.deserialize(plugin.settings().raw(player, "filter-gui-lexicon-add")),
+            g.set(31, Items.of(Material.WRITABLE_BOOK, Text.MM.deserialize(plugin.settings().raw(player, "filter-gui-lexicon-add")),
                     plugin.settings().lines(player, "filter-gui-lexicon-add-lore")), click -> {
                 if (!canEditLexicon(player)) {
                     player.sendMessage(plugin.settings().msg(player, "no-permission"));
@@ -2473,7 +2473,7 @@ final class Filters {
                 plugin.prompts().ask(player, "filter-gui-lexicon-add-prompt",
                         input -> editLexicon(player, input, true));
             });
-            g.set(32, Items.of(Material.SHEARS, Text.MM.deserialize(plugin.settings().raw(player, "filter-gui-lexicon-remove")),
+            g.set(33, Items.of(Material.SHEARS, Text.MM.deserialize(plugin.settings().raw(player, "filter-gui-lexicon-remove")),
                     plugin.settings().lines(player, "filter-gui-lexicon-remove-lore")), click -> {
                 if (!canEditLexicon(player)) {
                     player.sendMessage(plugin.settings().msg(player, "no-permission"));
@@ -2482,9 +2482,9 @@ final class Filters {
                 plugin.prompts().ask(player, "filter-gui-lexicon-remove-prompt",
                         input -> editLexicon(player, input, false));
             });
-            g.set(27, Items.of(Material.ARROW, Text.MM.deserialize(plugin.settings().raw(player, "filter-gui-back")), List.of()),
+            g.set(28, Items.of(Material.ARROW, Text.MM.deserialize(plugin.settings().raw(player, "filter-gui-back")), List.of()),
                     click -> openAdminGui(player));
-            g.set(31, Items.of(Material.BARRIER, Text.MM.deserialize(plugin.settings().raw(player, "filter-gui-close")), List.of()),
+            g.set(34, Items.of(Material.BARRIER, Text.MM.deserialize(plugin.settings().raw(player, "filter-gui-close")), List.of()),
                     click -> player.closeInventory());
         }).background(Material.BLACK_STAINED_GLASS_PANE).border(Material.PURPLE_STAINED_GLASS_PANE)
                 .openSound("ui.button.click 0.7 1.0");
