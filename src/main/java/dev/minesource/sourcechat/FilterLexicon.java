@@ -46,7 +46,7 @@ final class FilterLexicon {
                 truncated++;
                 continue;
             }
-            String term = sanitize(raw);
+            String term = validateTerm(raw);
             if (term == null) {
                 rejected++;
                 continue;
