@@ -298,12 +298,18 @@ final class Filters {
                     plugin.getLogger().warning("filters/security.yml · grupo '" + id + "': mode inválido; se hereda el modo padre.");
                     mode = "";
                 }
+                String permission = java.util.Objects.requireNonNullElse(group.getString("permission", ""), "").trim();
+                String inherits = java.util.Objects.requireNonNullElse(group.getString("inherits", "default"), "default").trim().toLowerCase(Locale.ROOT);
+                if (permission.length() > 128 || inherits.length() > 64) {
+                    plugin.getLogger().warning("filters/security.yml · grupo '" + id + "': permission o inherits demasiado largo; se ignora.");
+                    continue;
+                }
                 Boolean hide = group.contains("hide-blocked-tab-completions")
                         ? group.getBoolean("hide-blocked-tab-completions") : null;
                 groups.put(id, new CommandGroup(id,
-                        java.util.Objects.requireNonNullElse(group.getString("permission", ""), "").trim(),
+                        permission,
                         boundedInt(group.getInt("priority", 0), -10_000, 10_000),
-                        java.util.Objects.requireNonNullElse(group.getString("inherits", "default"), "default").toLowerCase(Locale.ROOT),
+                        inherits,
                         mode, lower(group.getStringList("blocked-commands").stream().limit(1000).toList()),
                         lower(group.getStringList("unblocked-commands").stream().limit(1000).toList()),
                         lower(group.getStringList("allowed-commands").stream().limit(1000).toList()),
