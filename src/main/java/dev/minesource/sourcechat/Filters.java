@@ -809,12 +809,21 @@ final class Filters {
             Map.entry('7', 't'), Map.entry('2', 'z'), Map.entry('6', 'g'), Map.entry('8', 'b'), Map.entry('9', 'g'),
             Map.entry('@', 'a'), Map.entry('$', 's'), Map.entry('!', 'i'), Map.entry('|', 'l'));
     private static final Map<Character, Character> HOMOGLYPH = Map.ofEntries(
-            Map.entry('а', 'a'), Map.entry('е', 'e'), Map.entry('о', 'o'), Map.entry('р', 'p'), Map.entry('с', 'c'),
-            Map.entry('х', 'x'), Map.entry('у', 'y'), Map.entry('і', 'i'), Map.entry('ѕ', 's'),
-            Map.entry('в', 'b'), Map.entry('м', 'm'), Map.entry('т', 't'), Map.entry('к', 'k'), Map.entry('н', 'h'),
-            Map.entry('α', 'a'), Map.entry('β', 'b'), Map.entry('ε', 'e'), Map.entry('ι', 'i'), Map.entry('κ', 'k'),
-            Map.entry('μ', 'm'), Map.entry('ν', 'v'), Map.entry('ο', 'o'), Map.entry('ρ', 'p'), Map.entry('τ', 't'),
-            Map.entry('υ', 'y'), Map.entry('χ', 'x'));
+            // Cyrillic characters commonly substituted for visually similar Latin letters.
+            Map.entry('а', 'a'), Map.entry('ә', 'a'), Map.entry('е', 'e'), Map.entry('ё', 'e'),
+            Map.entry('о', 'o'), Map.entry('ө', 'o'), Map.entry('р', 'p'), Map.entry('с', 'c'),
+            Map.entry('х', 'x'), Map.entry('у', 'y'), Map.entry('ү', 'y'), Map.entry('і', 'i'),
+            Map.entry('ї', 'i'), Map.entry('ј', 'j'), Map.entry('ѕ', 's'), Map.entry('в', 'b'),
+            Map.entry('м', 'm'), Map.entry('т', 't'), Map.entry('к', 'k'), Map.entry('н', 'h'),
+            Map.entry('ԁ', 'd'), Map.entry('ԛ', 'q'), Map.entry('ӏ', 'l'),
+            // Greek lookalikes, including variants used in mixed-script obfuscation.
+            Map.entry('α', 'a'), Map.entry('β', 'b'), Map.entry('ϐ', 'b'), Map.entry('ε', 'e'),
+            Map.entry('ϵ', 'e'), Map.entry('ι', 'i'), Map.entry('κ', 'k'), Map.entry('μ', 'm'),
+            Map.entry('ν', 'v'), Map.entry('ο', 'o'), Map.entry('ρ', 'p'), Map.entry('ϱ', 'p'),
+            Map.entry('τ', 't'), Map.entry('υ', 'y'), Map.entry('χ', 'x'), Map.entry('ϲ', 'c'),
+            Map.entry('ϳ', 'j'), Map.entry('ℓ', 'l'),
+            // Latin variants that NFKD does not reduce to their ASCII base.
+            Map.entry('ı', 'i'), Map.entry('ſ', 's'));
 
     private static boolean isInvisibleOrCombining(char c) {
         int type = Character.getType(c);
