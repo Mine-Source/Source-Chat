@@ -207,7 +207,7 @@ final class FilterListener implements Listener {
             return filters.checkContent(player, text);
         } catch (RuntimeException ex) {
             reportFailure("content-check", ex);
-            return new Filters.Verdict(true, text, plugin.settings().msg(player, "blocked"));
+            return new Filters.Verdict(true, text, blockedMessage(player));
         }
     }
 
@@ -225,7 +225,15 @@ final class FilterListener implements Listener {
             return filters.checkCommand(player, command);
         } catch (RuntimeException ex) {
             reportFailure("command-check", ex);
+            return blockedMessage(player);
+        }
+    }
+
+    private Component blockedMessage(Player player) {
+        try {
             return plugin.settings().msg(player, "blocked");
+        } catch (RuntimeException ignored) {
+            return Component.text("Este contenido o comando no está permitido.");
         }
     }
 
