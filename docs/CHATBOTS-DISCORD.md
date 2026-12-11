@@ -14,7 +14,7 @@ Archivo: `plugins/SourceChat/chat-bots.yml`
 - `response`: hasta diez líneas privadas con formato MiniMessage y placeholder `<player>`.
 - `buttons`: hasta cinco botones por regla. Cada botón acepta `label`, `hover` y `command`.
 
-Los botones ejecutan un comando **solo cuando el jugador hace clic**. Nunca se ejecutan automáticamente por escribir una frase. El comando completo debe coincidir exactamente con una entrada de `allowed-click-commands`; no basta con permitir la raíz. Así, permitir `mail inbox` no habilita `mail send`, y permitir `chatgame stats` no habilita `chatgame stop`. Los namespaces, separadores de comandos, saltos de línea y raíces administrativas sensibles se rechazan. Bukkit y el plugin que registra el comando siguen comprobando los permisos del jugador.
+Los botones ejecutan un comando **solo cuando el jugador hace clic**. Nunca se ejecutan automáticamente por escribir una frase. El comando completo debe coincidir exactamente con una entrada de `allowed-click-commands`; no basta con permitir la raíz. Así, permitir `mail inbox` no habilita `mail send`, y permitir `chatgame stats` no habilita `chatgame stop`. Los namespaces, separadores de comandos, saltos de línea y raíces administrativas sensibles se rechazan. Por seguridad, `sourcechat` solo se permite sin argumentos y `chatgame` solo admite `chatgame stats`; los permisos del jugador siguen siendo comprobados por Bukkit y el plugin que registra cada comando.
 
 Ejemplo:
 
