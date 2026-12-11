@@ -14,13 +14,13 @@ Archivo: `plugins/SourceChat/chat-bots.yml`
 - `response`: hasta diez líneas privadas con formato MiniMessage y placeholder `<player>`.
 - `buttons`: hasta cinco botones por regla. Cada botón acepta `label`, `hover` y `command`.
 
-Los botones ejecutan un comando **solo cuando el jugador hace clic**. Nunca se ejecutan automáticamente por escribir una frase. El comando debe pertenecer a `allowed-click-commands`, que contiene las raíces permitidas. Los namespaces, separadores de comandos, saltos de línea y raíces administrativas sensibles se rechazan. Bukkit y el plugin que registra el comando siguen comprobando los permisos del jugador.
+Los botones ejecutan un comando **solo cuando el jugador hace clic**. Nunca se ejecutan automáticamente por escribir una frase. El comando completo debe coincidir exactamente con una entrada de `allowed-click-commands`; no basta con permitir la raíz. Así, permitir `mail inbox` no habilita `mail send`, y permitir `chatgame stats` no habilita `chatgame stop`. Los namespaces, separadores de comandos, saltos de línea y raíces administrativas sensibles se rechazan. Bukkit y el plugin que registra el comando siguen comprobando los permisos del jugador.
 
 Ejemplo:
 
 ```yaml
 enabled: true
-allowed-click-commands: [rules, games, mail]
+allowed-click-commands:\n  - rules\n  - 'chatgame stats'\n  - 'mail inbox'
 triggers:
   rules:
     enabled: true
@@ -36,7 +36,7 @@ triggers:
         command: "rules"
 ```
 
-No añadas a la allowlist comandos que concedan permisos, ejecuten acciones de consola, administren plugins o permitan a un jugador actuar sobre otros. La allowlist limita las raíces, no sustituye la revisión de los subcomandos de cada plugin.
+No añadas comandos que concedan permisos, ejecuten acciones de consola, administren plugins o permitan actuar sobre otros. La allowlist exacta reduce la superficie de ataque; revisa también los permisos que el servidor asigne al comando permitido.
 
 ## Discord
 
