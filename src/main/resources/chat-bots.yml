@@ -10,7 +10,6 @@ allowed-click-commands:
   - rules
   - 'chatgame stats'
   - 'mail inbox'
-  - rules
   - sourcechat
 
 triggers:
@@ -37,7 +36,7 @@ triggers:
         hover: "<gray>Abrir el menú de SourceChat"
       - label: "<light_purple>[Ver juegos]"
         command: "chatgame stats"
-        hover: "<gray>Abrir el menú de SourceGames"
+        hover: "<gray>Consultar los minijuegos de SourceChat"
       - label: "<green>[Consultar reglas]"
         command: "rules"
         hover: "<gray>Consultar las reglas del servidor"
@@ -63,8 +62,8 @@ triggers:
       - "<dark_gray>[<light_purple>Asistente</light_purple>] <gray>Los minijuegos aparecen automáticamente:"
     buttons:
       - label: "<light_purple>[Abrir juegos]"
-        command: "games"
-        hover: "<gray>Abrir el menú de SourceGames"
+        command: "chatgame stats"
+        hover: "<gray>Consultar los minijuegos de SourceChat"
   mail:
     enabled: true
     mode: contains
