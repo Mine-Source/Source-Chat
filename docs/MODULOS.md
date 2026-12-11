@@ -92,7 +92,8 @@ El módulo `offense` carga los paquetes locales `filters/languages/{idioma}.yml`
 - `words` permite agregar términos propios del servidor.
 - Los términos repetidos entre paquetes se deduplican; los términos inválidos se rechazan.
 - La consola informa cuántos términos únicos se cargaron por paquete, además de duplicados, entradas rechazadas y entradas que excedieron el límite. Usa `/sourcechat filter stats` para consultar esas cifras en cualquier momento. Desde la GUI principal de filtros abre el diccionario para activar/desactivar los diez paquetes, consultar estadísticas, añadir/eliminar términos con el formato `idioma:término` (por ejemplo `es:palabra`) y gestionar excepciones exactas con `add:término` o `remove:término`. La edición requiere `sourcechat.filter.lexicon`; el paquete debe estar habilitado en `languages`.
-- El motor genera patrones acotados por bloques y tolera acentos, separadores, letras repetidas, ciertas sustituciones visuales y leetspeak.
+- La normalización usa puntos de código Unicode y NFKD: conserva caracteres suplementarios, expande ligaduras de compatibilidad y elimina marcas combinantes/formato; también tolera separadores, letras repetidas, ciertas sustituciones visuales y leetspeak.
+- Los patrones se compilan en bloques acotados; las estadísticas distinguen términos duplicados, inválidos y únicos que exceden el límite configurado.
 - `word-whitelist` permite excepciones por término completo normalizado; no uses excepciones parciales.
 
 El diccionario actual es una base curada, no una promesa de 6000 términos ni de cobertura perfecta. Añade vocabulario regional con cuidado y revisa los falsos positivos antes de activar reglas más estrictas. No descargues ni combines listas sin revisar su licencia, idioma, calidad y contexto.
