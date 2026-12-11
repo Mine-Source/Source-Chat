@@ -42,7 +42,7 @@ final class Discord {
     private final AtomicLong consecutiveFailures = new AtomicLong();
     private volatile boolean stopped;
     private volatile BukkitTask task;
-    private BukkitTask statsTask;
+    private volatile BukkitTask statsTask;
     private volatile int onlinePlayers;
     private volatile int maxPlayers;
     private volatile String serverName = "server";
