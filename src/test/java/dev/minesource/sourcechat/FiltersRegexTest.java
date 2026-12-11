@@ -12,6 +12,16 @@ import static org.junit.jupiter.api.Assertions.*;
 class FiltersRegexTest {
 
     @Test
+    void anvilCachePermissionMaskIncludesEveryContentFilterModule() {
+        int withoutToxicity = Filters.anvilPermissionMask(false, false, false, false, false);
+        int withToxicity = Filters.anvilPermissionMask(false, false, false, false, true);
+        assertEquals(0, withoutToxicity);
+        assertEquals(16, withToxicity);
+        assertNotEquals(withoutToxicity, withToxicity);
+        assertEquals(31, Filters.anvilPermissionMask(true, true, true, true, true));
+    }
+
+    @Test
     void filterLogQueueIsBoundedAndRejectsOverflowWithoutBlocking() {
         var queue = new java.util.concurrent.ArrayBlockingQueue<String>(2);
         assertTrue(Filters.offerFilterLogLine(queue, "first"));
@@ -254,7 +264,7 @@ class FiltersRegexTest {
 
     @Test
     void explicitThreatRulesLoadAsNonBlockingStaffWarnings() throws Exception {
-        try (var input = getClass().getClassLoader().getResourceAsStream("filters/offense.yml")) {
+        try (var input = getClass().getClassLoader().getResourceAsStream("filters/toxicity.yml")) {
             assertNotNull(input);
             var yaml = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(
                     new java.io.InputStreamReader(input, java.nio.charset.StandardCharsets.UTF_8));
@@ -431,9 +441,9 @@ class FiltersRegexTest {
     }
 
     @Test
-    void allSixBundledLanguageDictionariesContainUsableEntries() throws Exception {
+    void allTenBundledLanguageDictionariesContainUsableEntries() throws Exception {
         int totalEntries = 0;
-        for (String language : java.util.List.of("es", "en", "de", "fr", "pt", "ru")) {
+        for (String language : java.util.List.of("es", "en", "de", "fr", "pt", "ru", "it", "nl", "pl", "tr")) {
             String resource = "filters/languages/" + language + ".yml";
             try (var input = getClass().getClassLoader().getResourceAsStream(resource)) {
                 assertNotNull(input, resource);
