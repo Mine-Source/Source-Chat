@@ -73,6 +73,10 @@ final class ChatBots {
                 plugin.getLogger().warning("chat-bots.yml: máximo " + MAX_TRIGGERS + " reglas; las restantes se ignoran.");
             }
             for (String id : triggers.getKeys(false).stream().limit(MAX_TRIGGERS).toList()) {
+                if (id == null || id.length() > 64) {
+                    plugin.getLogger().warning("chat-bots.yml: se ignora una regla con identificador demasiado largo.");
+                    continue;
+                }
                 ConfigurationSection bot = triggers.getConfigurationSection(id);
                 if (bot == null) continue;
                 String mode = bot.getString("mode", "contains").toLowerCase(Locale.ROOT);
@@ -82,6 +86,9 @@ final class ChatBots {
                 }
                 if (bot.getStringList("match").isEmpty() || bot.getStringList("response").isEmpty()) {
                     plugin.getLogger().warning("chat-bots.yml: '" + id + "' no tiene match o response; se ignora.");
+                }
+                if (bot.getStringList("match").size() > MAX_MATCHES_PER_TRIGGER) {
+                    plugin.getLogger().warning("chat-bots.yml: '" + id + "' supera el máximo de " + MAX_MATCHES_PER_TRIGGER + " frases; las restantes se ignoran.");
                 }
                 if (bot.getMapList("buttons").size() > 5) {
                     plugin.getLogger().warning("chat-bots.yml: '" + id + "' supera el máximo de 5 botones; solo se mostrarán los primeros 5.");
@@ -122,7 +129,7 @@ final class ChatBots {
             if (bot == null || !bot.getBoolean("enabled", true)
                     || bot.getStringList("match").isEmpty() || bot.getStringList("response").isEmpty()) continue;
             String permission = bot.getString("permission", "");
-            if (!permission.isBlank() && !player.hasPermission(permission)) continue;
+            if (permission.length() > 128 || (!permission.isBlank() && !player.hasPermission(permission))) continue;
             boolean match = false;
             String mode = bot.getString("mode", "contains").toLowerCase(Locale.ROOT);
             for (String candidate : bot.getStringList("match").stream().limit(MAX_MATCHES_PER_TRIGGER).toList()) {
