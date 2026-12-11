@@ -608,9 +608,9 @@ final class Filters {
                 }
             }
             case "offense" -> {
-                Set<String> offensiveWords = new LinkedHashSet<>();
                 List<String> selectedLanguages = y.contains("languages") ? y.getStringList("languages") : List.of("es", "en");
                 int maxOffenseWords = boundedInt(y.getInt("max-words", 6000), 500, 6000);
+                FilterLexicon lexicon = new FilterLexicon(maxOffenseWords);
                 for (String language : safeStrings(selectedLanguages).stream().limit(20).toList()) {
                     String code = language.toLowerCase(Locale.ROOT);
                     if (!code.matches("[a-z]{2}")) {
@@ -636,12 +636,14 @@ final class Filters {
                         plugin.getLogger().warning(file + " · paquete de idioma vacío o inexistente '" + code + "'; se ignora.");
                         continue;
                     }
-                    addLimited(offensiveWords, packWords, maxOffenseWords);
+                    lexicon.addAll(code, packWords);
                 }
-                addLimited(offensiveWords, safeStrings(y.getStringList("words")), maxOffenseWords);
+                lexicon.addAll("custom", safeStrings(y.getStringList("words")));
+                FilterLexicon.Snapshot lexiconSnapshot = lexicon.snapshot();
+                List<String> offensiveWords = lexiconSnapshot.terms();
 
-                // Keep a large vocabulary while compiling bounded regex chunks.
-                // This avoids a single giant alternation and preserves the shared per-message budget.
+                // Terms are validated and deduplicated before bounded regex compilation.
+                // The configured cap counts distinct source terms, not generated evasions.
                 List<String> orderedOffenses = offensiveWords.stream()
                         .sorted((a, b) -> Integer.compare(
                                 normalizeOffenseWhitelistTerm(b).length(),
@@ -651,8 +653,15 @@ final class Filters {
                 for (int i = 0; i < offenseChunks.size(); i++) {
                     addOffenseChunk(out, y, mod, file, offenseChunks.get(i), i + 1);
                 }
-                if (offensiveWords.size() >= maxOffenseWords) {
-                    plugin.getLogger().warning(file + " · diccionario limitado a " + maxOffenseWords + " entradas.");
+                if (!offensiveWords.isEmpty()) {
+                    plugin.getLogger().info(file + " · " + offensiveWords.size() + "/" + maxOffenseWords
+                            + " términos únicos cargados; por idioma: " + lexiconSnapshot.acceptedBySource()
+                            + "; duplicados: " + lexiconSnapshot.duplicates()
+                            + "; rechazados: " + lexiconSnapshot.rejected()
+                            + "; descartados por límite: " + lexiconSnapshot.truncated() + ".");
+                }
+                if (lexiconSnapshot.truncated() > 0) {
+                    plugin.getLogger().warning(file + " · diccionario limitado a " + maxOffenseWords + " términos únicos.");
                 }
             }
             default -> {
