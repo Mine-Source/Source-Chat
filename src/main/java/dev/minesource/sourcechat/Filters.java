@@ -476,6 +476,7 @@ final class Filters {
         Set<String> normalized = new HashSet<>();
         if (values == null) return Set.of();
         for (String value : values.stream().limit(1000).toList()) {
+            if (value == null || value.strip().split("\\s+").length != 2) continue;
             String path = normalizeCommandPath(value);
             if (!path.isBlank()) normalized.add(path);
         }
