@@ -1,26 +1,34 @@
 package dev.minesource.sourcechat;
 
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.event.ClickEvent;
+import net.kyori.adventure.text.event.HoverEvent;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 
 import java.io.File;
-import java.util.HashMap;
-import java.util.Locale;
 import java.util.List;
-import java.util.Map;
+import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Respuestas automáticas y ligeras para preguntas frecuentes.
- * Usa coincidencias literales (no regex) para evitar patrones costosos o ReDoS.
+ * Las coincidencias siguen siendo literales para evitar regex costosas o ReDoS.
+ * Los botones solo ejecutan comandos al hacer clic y pasan por una allowlist explícita.
  */
 final class ChatBots {
+    private static final Set<String> NEVER_ALLOWED = Set.of(
+            "op", "deop", "stop", "restart", "reload", "rl", "minecraft", "paper",
+            "execute", "function", "permission", "lp", "luckperms", "plugman", "papi");
     private final SourceChat plugin;
     private final File file;
-    private final Map<String, Long> cooldowns = new HashMap<>();
+    private final ConcurrentMap<String, Long> cooldowns = new ConcurrentHashMap<>();
     private volatile YamlConfiguration config = new YamlConfiguration();
 
     ChatBots(SourceChat plugin) {
@@ -46,6 +54,9 @@ final class ChatBots {
                 if (bot.getStringList("match").isEmpty() || bot.getStringList("response").isEmpty()) {
                     plugin.getLogger().warning("chat-bots.yml: '" + id + "' no tiene match o response; se ignora.");
                 }
+                if (bot.getMapList("buttons").size() > 5) {
+                    plugin.getLogger().warning("chat-bots.yml: '" + id + "' supera el máximo de 5 botones; solo se mostrarán los primeros 5.");
+                }
             }
         }
         config = next;
@@ -66,10 +77,10 @@ final class ChatBots {
             String permission = bot.getString("permission", "");
             if (!permission.isBlank() && !player.hasPermission(permission)) continue;
             boolean match = false;
+            String mode = bot.getString("mode", "contains").toLowerCase(Locale.ROOT);
             for (String candidate : bot.getStringList("match")) {
                 String needle = candidate.strip().toLowerCase(Locale.ROOT);
                 if (needle.isEmpty()) continue;
-                String mode = bot.getString("mode", "contains").toLowerCase(Locale.ROOT);
                 if ((mode.equals("exact") && input.equals(needle))
                         || (mode.equals("starts-with") && input.startsWith(needle))
                         || (mode.equals("contains") && input.contains(needle))) {
@@ -80,25 +91,81 @@ final class ChatBots {
             if (!match) continue;
             long wait = Math.max(0, Math.min(3600, bot.getLong("cooldown-seconds", 5))) * 1000L;
             String key = player.getUniqueId() + ":" + id.toLowerCase(Locale.ROOT);
-            Long previous = cooldowns.get(key);
-            if (previous != null && now - previous < wait) return true;
-            cooldowns.put(key, now);
+            AtomicBoolean accepted = new AtomicBoolean();
+            cooldowns.compute(key, (ignored, previous) -> {
+                if (previous == null || now - previous >= wait) {
+                    accepted.set(true);
+                    return now;
+                }
+                return previous;
+            });
+            if (!accepted.get()) return true;
+            if (cooldowns.size() > 8192) cooldowns.entrySet().removeIf(entry -> now - entry.getValue() > 3_600_000L);
+
             List<String> response = bot.getStringList("response");
             int sent = 0;
             for (String line : response) {
                 if (sent++ >= 10) break;
-                String safeLine = line.length() > 1000 ? line.substring(0, 1000) : line;
-                try {
-                    Component component = Text.MM.deserialize(safeLine, Placeholder.unparsed("player", player.getName()));
-                    player.sendMessage(component);
-                } catch (RuntimeException ex) {
-                    player.sendMessage(Component.text(safeLine.replaceAll("<[^>]*>", "")));
-                    plugin.getLogger().warning("chat-bots.yml: no se pudo interpretar una respuesta del bot '" + id + "'.");
-                }
+                sendLine(player, id, line);
             }
+            sendButtons(player, id, bot);
             return true;
         }
         return false;
+    }
+
+    private void sendLine(Player player, String id, String line) {
+        String safeLine = line.length() > 1000 ? line.substring(0, 1000) : line;
+        try {
+            Component component = Text.MM.deserialize(safeLine, Placeholder.unparsed("player", player.getName()));
+            player.sendMessage(component);
+        } catch (RuntimeException ex) {
+            player.sendMessage(Component.text(safeLine.replaceAll("<[^>]*>", "")));
+            plugin.getLogger().warning("chat-bots.yml: no se pudo interpretar una respuesta del bot '" + id + "'.");
+        }
+    }
+
+    private void sendButtons(Player player, String id, ConfigurationSection bot) {
+        List<java.util.Map<?, ?>> buttons = bot.getMapList("buttons");
+        if (buttons.isEmpty()) return;
+        Set<String> allowed = config.getStringList("allowed-click-commands").stream()
+                .map(s -> s.toLowerCase(Locale.ROOT).trim())
+                .filter(s -> s.matches("[a-z0-9_]{1,32}") && !NEVER_ALLOWED.contains(s))
+                .collect(java.util.stream.Collectors.toUnmodifiableSet());
+        int sent = 0;
+        for (java.util.Map<?, ?> button : buttons) {
+            if (sent++ >= 5) break;
+            Object rawLabel = button.get("label");
+            Object rawCommand = button.get("command");
+            if (rawLabel == null || rawCommand == null) continue;
+            String label = String.valueOf(rawLabel);
+            String command = String.valueOf(rawCommand).trim();
+            if (label.isBlank() || label.length() > 80 || !isSafeClickCommand(command, allowed)) {
+                plugin.getLogger().warning("chat-bots.yml: botón inválido o comando no permitido en '" + id + "'.");
+                continue;
+            }
+            String hover = String.valueOf(button.getOrDefault("hover", "Haz clic para ejecutar el comando."));
+            if (hover.length() > 160) hover = hover.substring(0, 160);
+            try {
+                Component component = Text.MM.deserialize(label,
+                        Placeholder.unparsed("player", player.getName()))
+                        .clickEvent(ClickEvent.runCommand("/" + command))
+                        .hoverEvent(HoverEvent.showText(Text.MM.deserialize(hover)));
+                player.sendMessage(component);
+            } catch (RuntimeException ex) {
+                plugin.getLogger().warning("chat-bots.yml: no se pudo interpretar un botón del bot '" + id + "'.");
+            }
+        }
+    }
+
+    static boolean isSafeClickCommand(String command, Set<String> allowedRoots) {
+        if (command == null || command.isBlank() || command.length() > 120
+                || command.startsWith("/") || command.startsWith(":")
+                || command.contains(":") || command.contains(";")
+                || command.contains("\n") || command.contains("\r")
+                || !command.matches("[A-Za-z0-9_ -]+")) return false;
+        String root = command.strip().split("\\s+", 2)[0].toLowerCase(Locale.ROOT);
+        return allowedRoots != null && allowedRoots.contains(root) && !NEVER_ALLOWED.contains(root);
     }
 
     void forget(UUID playerId) {
