@@ -1801,6 +1801,11 @@ final class Filters {
 
     private void loadHistory() {
         if (!histFile.exists()) return;
+        if (histFile.length() > 50L * 1024L * 1024L) {
+            historyStorageHealthy = false;
+            plugin.getLogger().severe("infractions.yml supera 50 MiB; se conserva sin sobrescribir y se desactiva su persistencia.");
+            return;
+        }
         YamlConfiguration y;
         try {
             y = loadHistoryYaml(histFile);
@@ -1808,6 +1813,13 @@ final class Filters {
             historyStorageHealthy = false;
             plugin.getLogger().severe("infractions.yml está dañado o no se puede leer; se conserva sin sobrescribir y se desactiva su persistencia: " + ex.getMessage());
             return;
+        }
+        for (String key : y.getKeys(false)) {
+            if (!key.equals("players") && !key.equals("points")) {
+                historyStorageHealthy = false;
+                plugin.getLogger().severe("infractions.yml contiene una sección desconocida; se conserva intacto y se desactiva su persistencia.");
+                break;
+            }
         }
         Object playersNode = y.get("players");
         Object pointsNode = y.get("points");
@@ -1819,54 +1831,104 @@ final class Filters {
             return;
         }
         ConfigurationSection s = y.getConfigurationSection("players");
-        if (s != null) for (String k : s.getKeys(false)) {
-            UUID id;
-            try {
-                id = UUID.fromString(k);
-            } catch (IllegalArgumentException ex) {
-                continue;
+        if (s != null) {
+            if (s.getKeys(false).size() > 50_000) {
+                historyStorageHealthy = false;
+                plugin.getLogger().severe("infractions.yml contiene demasiados perfiles; se conserva intacto y se desactiva su persistencia.");
+                return;
             }
-            Deque<Inf> d = new ConcurrentLinkedDeque<>();
-            for (Map<?, ?> m : s.getMapList(k)) {
+            for (String key : s.getKeys(false)) {
+                UUID id;
                 try {
-                    long time = ((Number) m.get("t")).longValue();
-                    double infractionPoints = ((Number) m.get("x")).doubleValue();
-                    if (time <= 0 || !Double.isFinite(infractionPoints) || infractionPoints < 0.0) continue;
-                    d.addLast(new Inf(time, id, String.valueOf(m.get("p")), String.valueOf(m.get("m")), String.valueOf(m.get("r")),
-                            String.valueOf(m.get("f")), String.valueOf(m.get("c")), String.valueOf(m.get("a")), infractionPoints));
-                } catch (RuntimeException ignored) {
-                    // entrada corrupta: se omite
+                    id = UUID.fromString(key);
+                } catch (IllegalArgumentException ex) {
+                    historyStorageHealthy = false;
+                    continue;
                 }
+                Object rawEntries = s.get(key);
+                if (!(rawEntries instanceof List<?> entries)) {
+                    historyStorageHealthy = false;
+                    continue;
+                }
+                Deque<Inf> playerEntries = new ConcurrentLinkedDeque<>();
+                int first = Math.max(0, entries.size() - historyMax);
+                for (int index = first; index < entries.size(); index++) {
+                    Object raw = entries.get(index);
+                    if (!(raw instanceof Map<?, ?> entry)) {
+                        historyStorageHealthy = false;
+                        continue;
+                    }
+                    Object rawTime = entry.get("t");
+                    Object rawPoints = entry.get("x");
+                    Object rawPlayer = entry.get("p");
+                    Object rawModule = entry.get("m");
+                    Object rawRule = entry.get("r");
+                    Object rawFile = entry.get("f");
+                    Object rawContent = entry.get("c");
+                    Object rawAction = entry.get("a");
+                    if (!(rawTime instanceof Number timeValue) || !(rawPoints instanceof Number pointsValue)
+                            || !(rawPlayer instanceof String playerName) || !(rawModule instanceof String moduleName)
+                            || !(rawRule instanceof String ruleName) || !(rawFile instanceof String fileName)
+                            || !(rawContent instanceof String content) || !(rawAction instanceof String action)) {
+                        historyStorageHealthy = false;
+                        continue;
+                    }
+                    long time = timeValue.longValue();
+                    double infractionPoints = pointsValue.doubleValue();
+                    if (time <= 0L || !Double.isFinite(infractionPoints) || infractionPoints < 0.0
+                            || time > System.currentTimeMillis() + 300_000L) {
+                        historyStorageHealthy = false;
+                        continue;
+                    }
+                    playerEntries.addLast(new Inf(time, id, boundedText(playerName, 64), boundedText(moduleName, 64),
+                            boundedText(ruleName, 128), boundedText(fileName, 128), boundedText(content, 512),
+                            boundedText(action, 64), infractionPoints));
+                }
+                while (playerEntries.size() > historyMax) playerEntries.pollFirst();
+                if (!playerEntries.isEmpty()) history.put(id, playerEntries);
             }
-            while (d.size() > historyMax) d.pollFirst();
-            if (!d.isEmpty()) history.put(id, d);
         }
         long now = System.currentTimeMillis();
         pruneHistory(now);
         Set<UUID> snapshotIds = new HashSet<>();
         ConfigurationSection pointSnapshots = y.getConfigurationSection("points");
         if (pointSnapshots != null) {
+            if (pointSnapshots.getKeys(false).size() > 50_000) {
+                historyStorageHealthy = false;
+                plugin.getLogger().severe("infractions.yml contiene demasiados snapshots; se conserva intacto y se desactiva su persistencia.");
+                return;
+            }
             for (String key : pointSnapshots.getKeys(false)) {
+                UUID id;
                 try {
-                    UUID id = UUID.fromString(key);
-                    ConfigurationSection snapshot = pointSnapshots.getConfigurationSection(key);
-                    if (snapshot == null) continue;
-                    double savedPoints = snapshot.getDouble("value", Double.NaN);
-                    long savedAt = snapshot.getLong("time", 0L);
-                    if (!Double.isFinite(savedPoints) || savedPoints < 0.0 || savedPoints > 1_000_000.0 || savedAt <= 0L) continue;
-                    snapshotIds.add(id);
-                    double restored = restorePointSnapshot(savedPoints, savedAt, now, decay);
-                    if (restored <= 0.01) {
-                        points.remove(id);
-                        continue;
-                    }
-                    PState state = new PState();
-                    state.points = restored;
-                    state.last = now;
-                    points.put(id, state);
-                } catch (RuntimeException ignored) {
-                    // snapshot corrupto: se usa la reconstrucción del historial
+                    id = UUID.fromString(key);
+                } catch (IllegalArgumentException ex) {
+                    historyStorageHealthy = false;
+                    continue;
                 }
+                ConfigurationSection snapshot = pointSnapshots.getConfigurationSection(key);
+                if (snapshot == null || !(snapshot.get("value") instanceof Number savedValue)
+                        || !(snapshot.get("time") instanceof Number savedTime)) {
+                    historyStorageHealthy = false;
+                    continue;
+                }
+                double savedPoints = savedValue.doubleValue();
+                long savedAt = savedTime.longValue();
+                if (!Double.isFinite(savedPoints) || savedPoints < 0.0 || savedPoints > 1_000_000.0
+                        || savedAt <= 0L || savedAt > now + 300_000L) {
+                    historyStorageHealthy = false;
+                    continue;
+                }
+                snapshotIds.add(id);
+                double restored = restorePointSnapshot(savedPoints, savedAt, now, decay);
+                if (restored <= 0.01) {
+                    points.remove(id);
+                    continue;
+                }
+                PState state = new PState();
+                state.points = restored;
+                state.last = now;
+                points.put(id, state);
             }
         }
         for (Map.Entry<UUID, Deque<Inf>> entry : history.entrySet()) {
@@ -1885,6 +1947,9 @@ final class Filters {
             state.points = total;
             state.last = now;
             points.put(entry.getKey(), state);
+        }
+        if (!historyStorageHealthy) {
+            plugin.getLogger().severe("infractions.yml contiene registros incompletos o inválidos; se conserva intacto y no se volverá a guardar hasta el próximo arranque.");
         }
     }
 
