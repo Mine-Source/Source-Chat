@@ -12,9 +12,10 @@ Archivo: `plugins/SourceChat/chat-bots.yml`
 - `permission`: permiso opcional requerido para que el jugador reciba esa respuesta.
 - `cooldown-seconds`: intervalo por jugador y regla, limitado a una hora.
 - `response`: hasta diez líneas privadas con formato MiniMessage y placeholder `<player>`.
-- `buttons`: hasta cinco botones por regla. Cada botón acepta `label`, `hover` y `command`.
+- `buttons`: hasta cinco botones por regla. Cada botón acepta `label`, `hover` y `command` (ejecuta al hacer clic) o `suggest-command` (solo rellena el comando en el chat).
+- `allowed-click-commands` y `allowed-suggest-commands`: allowlists exactas e independientes; una sugerencia tampoco se muestra si no está aprobada.
 
-Los botones ejecutan un comando **solo cuando el jugador hace clic**. Nunca se ejecutan automáticamente por escribir una frase. El comando completo debe coincidir exactamente con una entrada de `allowed-click-commands`; no basta con permitir la raíz. Así, permitir `mail inbox` no habilita `mail send`, y permitir `chatgame stats` no habilita `chatgame stop`. Los namespaces, separadores de comandos, saltos de línea y raíces administrativas sensibles se rechazan. Por seguridad, `sourcechat` solo se permite sin argumentos y `chatgame` solo admite `chatgame stats`; los permisos del jugador siguen siendo comprobados por Bukkit y el plugin que registra cada comando.
+Los botones que usan `command` ejecutan un comando **solo cuando el jugador hace clic** y como el jugador. Nunca se ejecutan automáticamente por escribir una frase. El comando completo debe coincidir exactamente con una entrada de `allowed-click-commands`; no basta con permitir la raíz. Los botones `suggest-command` solo proponen el comando y usan `allowed-suggest-commands`; nunca lo ejecutan. Así, permitir `mail inbox` no habilita `mail send`, y permitir `chatgame stats` no habilita `chatgame stop`. Los namespaces, separadores de comandos, saltos de línea y raíces administrativas sensibles se rechazan. Por seguridad, `sourcechat` solo se permite sin argumentos y `chatgame` solo admite `chatgame stats`; los permisos del jugador siguen siendo comprobados por Bukkit y el plugin que registra cada comando.
 
 Ejemplo:
 
