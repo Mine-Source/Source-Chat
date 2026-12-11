@@ -86,7 +86,7 @@ Acciones documentadas: `block`, `replace` y `warn`. Usa expresiones regulares se
 
 ### Diccionario de moderación y evasiones
 
-El módulo `offense` carga los paquetes locales `filters/languages/{idioma}.yml`. Los idiomas disponibles son español (`es`), inglés (`en`), alemán (`de`), francés (`fr`), portugués (`pt`) y ruso (`ru`). Activa solo los idiomas relevantes para tu comunidad en `filters/offense.yml`.
+El módulo `offense` carga los paquetes locales `filters/languages/{idioma}.yml`. Los paquetes disponibles son español (`es`), inglés (`en`), alemán (`de`), francés (`fr`), portugués (`pt`), ruso (`ru`), italiano (`it`), neerlandés (`nl`), polaco (`pl`) y turco (`tr`). Activa solo los idiomas relevantes para tu comunidad en `filters/offense.yml`.
 
 - `max-words` limita a 500–6000 **términos fuente únicos** combinados; no equivale al número de variantes que se pueden detectar.
 - `words` permite agregar términos propios del servidor.
