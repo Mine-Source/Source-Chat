@@ -188,3 +188,6 @@ La compilación y las pruebas automatizadas del repositorio son necesarias, pero
 
 - [ ] Confirmar que `/helpop`, mensajes privados y SourceMail aplican los módulos de moderación correspondientes.
 - [ ] Confirmar que los filtros censuran contenido privado sin reenviarlo a logs/Discord ni exponerlo a otros jugadores.
+
+- [ ] Revisar falsos positivos de reglas de amenazas e intimidación en ES/EN/PT/FR/DE/RU con contexto conversacional real.
+- [ ] Comprobar normalización de homoglifos y términos Unicode fuera del plano multilingüe básico.
