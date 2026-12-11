@@ -336,6 +336,12 @@ final class ChatBotFlows {
         String input = message.strip();
         if (input.length() > 256) return false;
         long now = System.currentTimeMillis();
+        PlayerVariables savedVariables = persistentVariables.get(uuid);
+        if (savedVariables != null && now - savedVariables.updatedAt() > TimeUnit.DAYS.toMillis(maxAgeDays)) {
+            persistentVariables.remove(uuid);
+            persist();
+            savedVariables = null;
+        }
         for (Flow flow : flows.values()) {
             if (!flow.permission().isBlank() && !player.hasPermission(flow.permission())) continue;
             if (!matches(flow, input)) continue;
@@ -343,7 +349,7 @@ final class ChatBotFlows {
             Long previous = cooldowns.get(key);
             if (previous != null && now - previous < TimeUnit.SECONDS.toMillis(flow.cooldownSeconds())) return true;
             cooldowns.put(key, now);
-            PlayerVariables saved = flow.persistent() ? persistentVariables.get(uuid) : null;
+            PlayerVariables saved = flow.persistent() ? savedVariables : null;
             Map<String, String> initialVariables = saved == null ? Map.of() : saved.values();
             Session session = new Session(flow.id(), flow.initial(), initialVariables, now);
             putSession(uuid, session);
