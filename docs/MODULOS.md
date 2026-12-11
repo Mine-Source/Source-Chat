@@ -91,7 +91,7 @@ El módulo `offense` carga los paquetes locales `filters/languages/{idioma}.yml`
 - `max-words` limita a 500–6000 **términos fuente únicos** combinados; no equivale al número de variantes que se pueden detectar.
 - `words` permite agregar términos propios del servidor.
 - Los términos repetidos entre paquetes se deduplican; los términos inválidos se rechazan.
-- La consola informa cuántos términos únicos se cargaron por paquete, además de duplicados, entradas rechazadas y entradas que excedieron el límite. Usa `/sourcechat filter stats` para consultar esas cifras en cualquier momento.
+- La consola informa cuántos términos únicos se cargaron por paquete, además de duplicados, entradas rechazadas y entradas que excedieron el límite. Usa `/sourcechat filter stats` para consultar esas cifras en cualquier momento. Desde la GUI principal de filtros abre el diccionario para consultar estadísticas, añadir o eliminar términos con el formato `idioma:término` (por ejemplo `es:palabra`). La edición requiere `sourcechat.filter.lexicon`; el paquete debe estar habilitado en `languages`.
 - El motor genera patrones acotados por bloques y tolera acentos, separadores, letras repetidas, ciertas sustituciones visuales y leetspeak.
 - `word-whitelist` permite excepciones por término completo normalizado; no uses excepciones parciales.
 
