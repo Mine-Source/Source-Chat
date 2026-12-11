@@ -72,12 +72,12 @@ final class Discord {
                 plugin.getLogger().warning("discord.webhook-url no es una URL válida.");
             }
         }
-        username = c.getString("discord.username", "Source Chat");
-        avatarUrl = c.getString("discord.avatar-url", "");
-        chatFormat = c.getString("discord.chat-format", "**{player}** › {message}");
-        footer = c.getString("discord.embed.footer", "");
-        thumbnail = c.getString("discord.embed.thumbnail-url", "");
-        titleFormat = c.getString("discord.embed.title", "{title}");
+        username = bounded(c.getString("discord.username", "Source Chat"), 80, "Source Chat");
+        avatarUrl = safeHttpsUrl(c.getString("discord.avatar-url", ""));
+        chatFormat = bounded(c.getString("discord.chat-format", "**{player}** › {message}"), 500, "**{player}** › {message}");
+        footer = bounded(c.getString("discord.embed.footer", ""), 200, "");
+        thumbnail = safeHttpsUrl(c.getString("discord.embed.thumbnail-url", ""));
+        titleFormat = bounded(c.getString("discord.embed.title", "{title}"), 200, "{title}");
         fields = c.getMapList("discord.embed.fields");
         try {
             color = Integer.parseInt(c.getString("discord.embed.color", "#8B5CF6").replace("#", ""), 16) & 0xFFFFFF;
@@ -127,14 +127,16 @@ final class Discord {
     /** Evento (entrada/salida, etc.). */
     void event(String type, String text) {
         if (task == null || !events.contains(type)) return;
-        if (!queue.offer(text)) dropped.incrementAndGet();
+        if (!queue.offer(escape(text))) dropped.incrementAndGet();
     }
 
     /** Alerta (moderación/seguridad) como embed. */
     void alert(String title, String description) {
         if (task == null || !events.contains("alerts")) return;
-        StringBuilder sb = new StringBuilder("{\"title\":").append(quote(cut(titleFormat.replace("{title}", title), 200)))
-                .append(",\"description\":").append(quote(cut(description, 1800)))
+        String safeTitle = title == null ? "" : title;
+        String safeDescription = description == null ? "" : description;
+        StringBuilder sb = new StringBuilder("{\"title\":").append(quote(cut(titleFormat.replace("{title}", safeTitle), 200)))
+                .append(",\"description\":").append(quote(cut(safeDescription, 1800)))
                 .append(",\"color\":").append(color)
                 .append(",\"timestamp\":").append(quote(Instant.now().toString()));
         if (!fields.isEmpty()) {
@@ -154,7 +156,7 @@ final class Discord {
             sb.append(']');
         }
         if (!footer.isEmpty()) sb.append(",\"footer\":{\"text\":").append(quote(cut(footer, 200))).append('}');
-        if (thumbnail.startsWith("https://")) sb.append(",\"thumbnail\":{\"url\":").append(quote(thumbnail)).append('}');
+        if (!thumbnail.isEmpty()) sb.append(",\"thumbnail\":{\"url\":").append(quote(thumbnail)).append('}');
         if (!embeds.offer(sb.append('}').toString())) dropped.incrementAndGet();
     }
 
@@ -170,7 +172,27 @@ final class Discord {
         return discordHost && path != null && path.matches("^/api/webhooks/[0-9]+/[^/]+/?$");
     }
 
+    private static String bounded(String value, int max, String fallback) {
+        if (value == null) return fallback;
+        String clean = value.replaceAll("[\\p{Cc}\\p{Cf}]", "").trim();
+        return clean.length() > max ? clean.substring(0, max) : clean;
+    }
+
+    private static String safeHttpsUrl(String value) {
+        if (value == null || value.isBlank()) return "";
+        try {
+            URI parsed = URI.create(value.trim());
+            if (!"https".equalsIgnoreCase(parsed.getScheme()) || parsed.getHost() == null
+                    || parsed.getUserInfo() != null || (parsed.getPort() != -1 && parsed.getPort() != 443)
+                    || parsed.getFragment() != null) return "";
+            return parsed.toASCIIString();
+        } catch (IllegalArgumentException ex) {
+            return "";
+        }
+    }
+
     private static String cut(String s, int max) {
+        if (s == null || s.isEmpty()) return "";
         return s.length() > max ? s.substring(0, max) : s;
     }
 
@@ -193,7 +215,7 @@ final class Discord {
 
     private String base() {
         StringBuilder sb = new StringBuilder("{\"username\":").append(quote(username));
-        if (avatarUrl.startsWith("https://")) sb.append(",\"avatar_url\":").append(quote(avatarUrl));
+        if (!avatarUrl.isEmpty()) sb.append(",\"avatar_url\":").append(quote(avatarUrl));
         return sb.toString();
     }
 
