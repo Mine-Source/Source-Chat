@@ -304,6 +304,22 @@ class FiltersRegexTest {
     }
 
     @Test
+    void normalizedReplacementOffsetsMapExpandedUnicodeBackToOriginalText() {
+        Filters.NormalizedView ligature = Filters.viewWithOffsets("ﬃ", Filters.View.FOLD);
+        assertEquals("ffi", ligature.text());
+        assertArrayEquals(new int[]{0, 0, 0}, ligature.sourceStarts());
+        assertArrayEquals(new int[]{1, 1, 1}, ligature.sourceEnds());
+        var mappedLigature = Filters.sourceSpans(ligature, java.util.List.of(new int[]{0, 3}));
+        assertEquals(1, mappedLigature.size());
+        assertArrayEquals(new int[]{0, 1}, mappedLigature.get(0));
+
+        Filters.NormalizedView sharpS = Filters.viewWithOffsets("ß", Filters.View.FOLD);
+        assertEquals("ss", sharpS.text());
+        var mappedSharpS = Filters.sourceSpans(sharpS, java.util.List.of(new int[]{0, 2}));
+        assertArrayEquals(new int[]{0, 1}, mappedSharpS.get(0));
+    }
+
+    @Test
     void unicodeNormalizationPreservesSupplementaryCharactersAndExpandsCompatibilityLetters() {
         assertEquals("ffi", Filters.fold("ﬃ", false));
         assertEquals("strasse", Filters.fold("Straße", false));
