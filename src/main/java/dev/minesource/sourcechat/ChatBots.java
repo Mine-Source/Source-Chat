@@ -192,13 +192,9 @@ final class ChatBots {
     }
 
     private static String normalizeClickCommand(String command) {
-        if (command == null) return "";
-        String normalized = command.strip().toLowerCase(Locale.ROOT).replaceAll("\\s+", " ");
-        if (normalized.isEmpty() || normalized.startsWith("/") || normalized.startsWith(":")
-                || normalized.contains(":") || normalized.contains(";")
-                || normalized.contains("\\n") || normalized.contains("\\r")
-                || !normalized.matches("[a-z0-9_ -]+")) return "";
-        return normalized;
+        if (command == null || command.isBlank() || command.length() > 120
+                || !command.matches("[A-Za-z0-9_ -]+")) return "";
+        return command.strip().toLowerCase(Locale.ROOT).replaceAll(" +", " ");
     }
 
     void forget(UUID playerId) {
