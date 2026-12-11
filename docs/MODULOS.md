@@ -83,6 +83,19 @@ rules:
 
 Acciones documentadas: `block`, `replace` y `warn`. Usa expresiones regulares sencillas, prueba falsos positivos y revisa el comportamiento en staging. No pegues patrones complejos sin entenderlos.
 
+### Diccionario de moderación y evasiones
+
+El módulo `offense` carga los paquetes locales `filters/languages/{idioma}.yml`. Los idiomas disponibles son español (`es`), inglés (`en`), alemán (`de`), francés (`fr`), portugués (`pt`) y ruso (`ru`). Activa solo los idiomas relevantes para tu comunidad en `filters/offense.yml`.
+
+- `max-words` limita a 500–6000 **términos fuente únicos** combinados; no equivale al número de variantes que se pueden detectar.
+- `words` permite agregar términos propios del servidor.
+- Los términos repetidos entre paquetes se deduplican; los términos inválidos se rechazan.
+- La consola informa cuántos términos únicos se cargaron por paquete, además de duplicados, entradas rechazadas y entradas que excedieron el límite.
+- El motor genera patrones acotados por bloques y tolera acentos, separadores, letras repetidas, ciertas sustituciones visuales y leetspeak.
+- `word-whitelist` permite excepciones por término completo normalizado; no uses excepciones parciales.
+
+El diccionario actual es una base curada, no una promesa de 6000 términos ni de cobertura perfecta. Añade vocabulario regional con cuidado y revisa los falsos positivos antes de activar reglas más estrictas. No descargues ni combines listas sin revisar su licencia, idioma, calidad y contexto.
+
 ### Protección de comandos
 
 En `filters/security.yml`:
