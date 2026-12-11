@@ -88,7 +88,7 @@ final class DiscordGateway implements WebSocket.Listener {
                 continue;
             }
             String label = clean(route.getString("label", id), 48);
-            String permission = route.getString("permission", "").trim();
+            String permission = java.util.Objects.requireNonNullElse(route.getString("permission", ""), "").trim();
             boolean console = route.getBoolean("console", permission.isBlank());
             if (!label.isEmpty() && permission.length() <= 128) {
                 channels.put(id, new ChannelRoute(label, permission, console));
