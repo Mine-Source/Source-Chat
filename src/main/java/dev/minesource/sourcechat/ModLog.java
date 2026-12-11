@@ -30,12 +30,16 @@ final class ModLog {
     private final AtomicLong dropped = new AtomicLong();
     private volatile boolean running = true;
     private final Thread writer;
+    private volatile int memoryLimit;
+    private volatile boolean logToFile;
+    private volatile long maxFileBytes;
 
     ModLog(SourceChat plugin) {
         this.plugin = plugin;
         File dir = new File(plugin.getDataFolder(), "logs");
         if (!dir.exists() && !dir.mkdirs()) plugin.getLogger().warning("No se pudo crear la carpeta logs/");
         this.file = new File(dir, "actions.log");
+        reload();
         writer = new Thread(this::writeLoop, "SourceChat-moderation-log");
         writer.setDaemon(true);
         writer.start();
@@ -45,19 +49,24 @@ final class ModLog {
         return Math.max(50, Math.min(5000, configured));
     }
 
+    void reload() {
+        memoryLimit = boundedMemory(plugin.getConfig().getInt("moderation.log-memory", 300));
+        logToFile = plugin.getConfig().getBoolean("moderation.log-to-file", true);
+        maxFileBytes = Math.max(1L, Math.min(2048L, plugin.getConfig().getLong("logs.max-file-mb", 20L))) * 1024L * 1024L;
+    }
+
     /** Registra una acción. Seguro desde cualquier hilo. */
     void record(String actor, String action, String target, String detail) {
         Entry e = new Entry(System.currentTimeMillis(), clean(actor), clean(action), clean(target), clean(detail));
         synchronized (ring) {
             ring.addLast(e);
-            int max = boundedMemory(plugin.getConfig().getInt("moderation.log-memory", 300));
-            while (ring.size() > max) ring.removeFirst();
+            while (ring.size() > memoryLimit) ring.removeFirst();
         }
         if (plugin.discord() != null && java.util.Set.of("channel-mute", "channel-unmute", "delete-message", "lockchat-on", "lockchat-off",
                 "clearchat").contains(e.action())) {
             plugin.discord().alert("Moderación · " + e.action(), "**" + Discord.escape(e.actor()) + "** → " + Discord.escape(e.target()) + " " + Discord.escape(e.detail()));
         }
-        if (!plugin.getConfig().getBoolean("moderation.log-to-file", true)) return;
+        if (!logToFile) return;
         final String line = FMT.format(LocalDateTime.now()) + " | " + e.actor() + " | " + e.action() + " | " + e.target()
                 + " | " + e.detail();
         if (!plugin.isEnabled()) {
@@ -95,6 +104,19 @@ final class ModLog {
 
     private synchronized void write(String line) {
         try {
+            File parent = file.getParentFile();
+            if (parent != null && !parent.isDirectory() && !parent.mkdirs()) {
+                throw new IOException("no se pudo crear logs/");
+            }
+            if (file.isFile() && file.length() > maxFileBytes) {
+                File rotated = new File(parent, "actions.old.log");
+                try {
+                    Files.move(file.toPath(), rotated.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                            java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+                } catch (java.nio.file.AtomicMoveNotSupportedException ignored) {
+                    Files.move(file.toPath(), rotated.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                }
+            }
             Files.writeString(file.toPath(), line + System.lineSeparator(), StandardCharsets.UTF_8,
                     StandardOpenOption.CREATE, StandardOpenOption.APPEND);
         } catch (IOException ex) {
