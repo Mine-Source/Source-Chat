@@ -53,6 +53,27 @@ Archivo: `plugins/SourceChat/config.yml`, sección `discord`.
 
 No configures webhooks en repositorios públicos ni compartas sus URLs. Usa canales de prueba y revisa los permisos de Discord antes de activar el módulo.
 
+### Discord entrante
+
+`discord.inbound.channels` admite dos formatos:
+
+- `ID: "etiqueta"` conserva compatibilidad y retransmite a todos los jugadores y a la consola.
+- `ID: { label, permission, console }` permite restringir la recepción. Si se configura `permission`, solo los jugadores con ese permiso reciben los mensajes y la consola queda excluida por defecto. `console: true` habilita la consola explícitamente.
+
+Ejemplo de canal privado:
+
+```yaml
+inbound:
+  enabled: true
+  channels:
+    "123456789012345678":
+      label: "Discord Staff"
+      permission: "sourcechat.discord.inbound.staff"
+      console: false
+```
+
+No agregues canales privados como rutas públicas de cadena. Configura permisos separados para cada ruta y verifica que el ID sea el del canal correcto.
+
 ## Privacidad y staging
 
 Antes de producción comprueba:
@@ -63,5 +84,6 @@ Antes de producción comprueba:
 4. Los comandos de login, contraseñas, 2FA, recuperación, mensajes privados y correo nunca aparecen en los logs de comandos.
 5. Los botones FAQ no permiten `op`, `stop`, `reload`, namespaces ni comandos fuera de la allowlist.
 6. Las respuestas de los bots se entregan solo al jugador que activó la regla.
+7. Los canales privados de Discord entrantes usan una ruta con permiso explícito y `console: false`; no se configuran como cadenas públicas.
 
 La integración no debe utilizarse para publicar conversaciones privadas ni datos de autenticación. La existencia de un webhook no convierte un canal privado en público.
