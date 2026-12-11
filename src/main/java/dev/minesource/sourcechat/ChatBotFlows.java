@@ -134,10 +134,11 @@ final class ChatBotFlows {
             loadStorage();
             storageLoaded = true;
         } else if (storageLoaded) {
-            sessions.entrySet().removeIf(entry -> {
+            boolean pruned = sessions.entrySet().removeIf(entry -> {
                 Flow flow = flows.get(entry.getValue().flow());
                 return flow == null || !flow.steps().containsKey(entry.getValue().step());
             });
+            if (pruned) persist();
         }
         plugin.getLogger().info("ChatBots: " + flows.size() + " flujos conversacionales cargados.");
     }
@@ -326,7 +327,8 @@ final class ChatBotFlows {
             long expiry = TimeUnit.DAYS.toMillis(maxAgeDays);
             if (System.currentTimeMillis() - active.updatedAt() > expiry) {
                 sessions.remove(uuid);
-                persist();
+                Flow expiredFlow = flows.get(active.flow());
+                if (expiredFlow == null || expiredFlow.persistent()) persist();
                 player.sendMessage(Component.text("La conversación anterior ha caducado. Puedes iniciar una nueva."));
                 return true;
             }
@@ -363,14 +365,14 @@ final class ChatBotFlows {
         Flow flow = flows.get(active.flow());
         if (flow == null || !flow.permission().isBlank() && !player.hasPermission(flow.permission())) {
             sessions.remove(uuid);
-            persist();
+            if (flow == null || flow.persistent()) persist();
             player.sendMessage(Component.text("La conversación se cerró porque el flujo ya no está disponible."));
             return true;
         }
         String input = message.strip();
         if (input.equalsIgnoreCase("cancelar") || input.equalsIgnoreCase("cancel") || input.equalsIgnoreCase("salir")) {
             sessions.remove(uuid);
-            persist();
+            if (flow.persistent()) persist();
             player.sendMessage(Component.text("Has cancelado la conversación."));
             return true;
         }
@@ -383,7 +385,7 @@ final class ChatBotFlows {
         Step step = flow.steps().get(active.step());
         if (step == null) {
             sessions.remove(uuid);
-            persist();
+            if (flow.persistent()) persist();
             return true;
         }
         Map<String, String> variables = new HashMap<>(active.variables());
@@ -401,7 +403,7 @@ final class ChatBotFlows {
         if (next.isBlank() || next.equals("end") || !flow.steps().containsKey(next)) {
             sendLines(player, step.completeResponse(), variables, input);
             sessions.remove(uuid);
-            persist();
+            if (flow.persistent()) persist();
             return true;
         }
 
@@ -458,7 +460,7 @@ final class ChatBotFlows {
         sendLines(player, step.response(), variables, input);
         sendButtons(player, step.buttons());
         if (step.terminal()) sessions.remove(player.getUniqueId());
-        persist();
+        if (flow.persistent()) persist();
     }
 
     private void sendLines(Player player, List<String> lines, Map<String, String> variables, String input) {
@@ -560,15 +562,18 @@ final class ChatBotFlows {
             if (oldest != null) sessions.remove(oldest);
         }
         sessions.put(uuid, session);
-        persist();
+        Flow flow = flows.get(session.flow());
+        if (flow != null && flow.persistent()) persist();
     }
 
     void forget(UUID playerId) {
         Session session = sessions.get(playerId);
         if (session != null) {
             Flow flow = flows.get(session.flow());
-            if (flow == null || !flow.persistent()) sessions.remove(playerId);
-            persist();
+            if (flow == null || !flow.persistent()) {
+                sessions.remove(playerId);
+                if (flow == null) persist();
+            }
         }
         String prefix = playerId + ":";
         cooldowns.keySet().removeIf(key -> key.startsWith(prefix));
