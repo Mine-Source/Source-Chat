@@ -113,8 +113,12 @@ final class DiscordGateway implements WebSocket.Listener {
         http.newWebSocketBuilder().connectTimeout(Duration.ofSeconds(10)).buildAsync(GATEWAY, this)
                 .whenComplete((w, ex) -> {
                     if (ex != null) retry();
-                    else if (stopped || (ws != null && ws != w)) w.abort();
-                    else ws = w;
+                    else {
+                        synchronized (buf) {
+                            if (stopped || (ws != null && ws != w)) w.abort();
+                            else ws = w;
+                        }
+                    }
                 });
     }
 
