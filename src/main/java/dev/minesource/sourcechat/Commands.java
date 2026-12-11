@@ -227,6 +227,17 @@ final class Commands implements TabExecutor {
             s.sendMessage(st.msg(s, "helpop-too-long", Placeholder.unparsed("max", String.valueOf(maxLength))));
             return true;
         }
+        if (s instanceof Player sender) {
+            Filters filters = plugin.filters();
+            if (filters != null && !sender.hasPermission("sourcechat.bypass.filter")) {
+                Filters.Verdict verdict = filters.checkChat(sender, message);
+                if (verdict.blocked()) {
+                    sender.sendMessage(verdict.message());
+                    return true;
+                }
+                message = verdict.text();
+            }
+        }
 
         List<Player> receivers = new ArrayList<>();
         for (Player online : Bukkit.getOnlinePlayers()) {
