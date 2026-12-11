@@ -90,7 +90,7 @@ final class Discord {
         }
         Set<String> configuredEvents = new java.util.HashSet<>(c.getStringList("discord.events").stream()
                 .map(s -> s.toLowerCase(Locale.ROOT)).collect(Collectors.toSet()));
-        if (c.getBoolean("discord.command-logs.enabled", true)) configuredEvents.add("commands");
+        if (c.getBoolean("discord.command-logs.enabled", false)) configuredEvents.add("commands");
         else configuredEvents.remove("commands");
         events = Set.copyOf(configuredEvents);
         if (uri != null) {
