@@ -451,7 +451,6 @@ final class ChatBotFlows {
         }
         Map<String, String> variables = new HashMap<>(session.variables());
         applyActions(step.actions(), variables, input, player.getName());
-        applyActions(step.actions(), variables, input, player.getName());
         long now = System.currentTimeMillis();
         Session updated = new Session(flow.id(), step.id(), variables, now);
         sessions.put(player.getUniqueId(), updated);
