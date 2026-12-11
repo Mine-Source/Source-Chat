@@ -96,13 +96,17 @@ final class FilterLexicon {
         if (value.isEmpty() || value.length() > 96) return null;
         String[] tokens = value.split(" ");
         if (tokens.length > 6) return null;
+        int letters = 0;
         int lettersOrDigits = 0;
         for (int i = 0; i < value.length();) {
             int cp = value.codePointAt(i);
             i += Character.charCount(cp);
+            if (Character.isLetter(cp)) letters++;
             if (Character.isLetterOrDigit(cp)) lettersOrDigits++;
         }
-        if (lettersOrDigits < 3 || lettersOrDigits > 30) return null;
+        // A profanity term must contain letters; pure numeric tokens are not useful
+        // dictionary entries and can create avoidable false positives.
+        if (letters < 3 || lettersOrDigits > 30) return null;
         return Filters.wordRegex(value) == null ? null : value;
     }
 
