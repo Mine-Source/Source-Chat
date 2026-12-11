@@ -193,6 +193,12 @@ final class Filters {
     private volatile boolean userAlerts = false;
     private volatile int historyMax = 100;
     private volatile int historyRetentionDays = 90;
+    private volatile int offenseTermCount;
+    private volatile int offensePatternCount;
+    private volatile int offenseDuplicates;
+    private volatile int offenseRejected;
+    private volatile int offenseTruncated;
+    private volatile Map<String, Integer> offenseSourceCounts = Map.of();
 
     private final Map<UUID, PState> points = new ConcurrentHashMap<>();
     private final Map<UUID, Rate> rates = new ConcurrentHashMap<>();
@@ -650,6 +656,12 @@ final class Filters {
                                 normalizeOffenseWhitelistTerm(a).length()))
                         .toList();
                 List<List<String>> offenseChunks = offenseRegexChunks(orderedOffenses, 350, 80_000);
+                offenseTermCount = offensiveWords.size();
+                offensePatternCount = offenseChunks.size();
+                offenseDuplicates = lexiconSnapshot.duplicates();
+                offenseRejected = lexiconSnapshot.rejected();
+                offenseTruncated = lexiconSnapshot.truncated();
+                offenseSourceCounts = lexiconSnapshot.acceptedBySource();
                 for (int i = 0; i < offenseChunks.size(); i++) {
                     addOffenseChunk(out, y, mod, file, offenseChunks.get(i), i + 1);
                 }
@@ -2445,6 +2457,22 @@ final class Filters {
                 load();
                 s.sendMessage(st.msg(s, "filter-reloaded"));
             }
+            case "stats" -> {
+                String bySource = offenseSourceCounts.entrySet().stream()
+                        .sorted(Map.Entry.comparingByKey())
+                        .map(entry -> entry.getKey() + "=" + entry.getValue())
+                        .collect(java.util.stream.Collectors.joining(", "));
+                s.sendMessage(Component.text("SourceChat · estadísticas del diccionario", net.kyori.adventure.text.format.NamedTextColor.GOLD));
+                s.sendMessage(Component.text("Términos únicos: " + offenseTermCount + " · bloques Regex: "
+                        + offensePatternCount, net.kyori.adventure.text.format.NamedTextColor.YELLOW));
+                s.sendMessage(Component.text("Paquetes: " + (bySource.isBlank() ? "ninguno" : bySource),
+                        net.kyori.adventure.text.format.NamedTextColor.GRAY));
+                s.sendMessage(Component.text("Duplicados: " + offenseDuplicates + " · rechazados: " + offenseRejected
+                        + " · fuera del límite: " + offenseTruncated,
+                        net.kyori.adventure.text.format.NamedTextColor.GRAY));
+                s.sendMessage(Component.text("Las variantes de evasión reconocidas no se cuentan como términos.",
+                        net.kyori.adventure.text.format.NamedTextColor.DARK_GRAY));
+            }
             case "log" -> {
                 List<Inf> list = new ArrayList<>();
                 if (a.length > 1) {
@@ -2511,7 +2539,7 @@ final class Filters {
 
     List<String> tab(CommandSender s, String[] a) {
         List<String> out = new ArrayList<>();
-        if (a.length == 1) out.addAll(List.of("gui", "list", "toggle", "reload", "log", "points", "clear", "test"));
+        if (a.length == 1) out.addAll(List.of("gui", "list", "stats", "toggle", "reload", "log", "points", "clear", "test"));
         else if (a.length == 2 && a[0].equalsIgnoreCase("toggle")) out.addAll(MODULES);
         else if (a.length == 2 && List.of("log", "points", "clear").contains(a[0].toLowerCase(Locale.ROOT))) {
             for (Player p : Bukkit.getOnlinePlayers()) out.add(p.getName());
