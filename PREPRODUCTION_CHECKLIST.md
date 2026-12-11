@@ -31,6 +31,8 @@
 - [ ] Probar diccionarios de 500, 2000 y 6000 entradas: confirmar compilación en bloques acotados, detección de una palabra situada en el último bloque, whitelist exacta en todos los bloques y ausencia de pérdida de entradas.
 - [ ] Medir tiempo de arranque, memoria y coste por mensaje con cada tamaño de diccionario; el límite de 6000 es capacidad máxima, no una recomendación de activar vocabulario irrelevante para el servidor.
 - [ ] Evasiones con números, símbolos, separadores, caracteres invisibles y homoglifos.
+- [ ] Enviar un mensaje con más de 128 coincidencias no permitidas en una regla de reemplazo: debe bloquearse por seguridad, nunca censurar solo las primeras coincidencias.
+- [ ] Confirmar que la censura de ligaduras, `ß/ss`, homoglifos y texto con marcas combinantes reemplaza el tramo original correcto sin alterar caracteres vecinos.
 - [ ] Revisar falsos positivos con nombres, palabras comunes, URLs legítimas y mensajes técnicos.
 - [ ] Spam repetido, flood, similitud y alternancia A-B-A-B.
 - [ ] Ciclos A-B-C-A-B-C con el máximo de repeticiones configurado.
