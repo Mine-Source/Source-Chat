@@ -8,13 +8,13 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class ChatBotsSafetyTest {
 
-    private static final Set<String> ALLOWED = Set.of("rules", "games", "mail", "sourcechat", "channel");
+    private static final Set<String> ALLOWED = Set.of("rules", "chatgame stats", "mail inbox", "sourcechat");
 
     @Test
     void allowsConfiguredPlayerCommandsAndArguments() {
         assertTrue(ChatBots.isSafeClickCommand("rules", ALLOWED));
-        assertTrue(ChatBots.isSafeClickCommand("mail inbox", ALLOWED));
-        assertTrue(ChatBots.isSafeClickCommand("games", ALLOWED));
+        assertTrue(ChatBots.isSafeClickCommand("mail inbox", ALLOWED));\n        assertFalse(ChatBots.isSafeClickCommand("mail send Steve hola", ALLOWED));\n        assertFalse(ChatBots.isSafeClickCommand("chatgame stop", ALLOWED));\n        assertFalse(ChatBots.isSafeClickCommand("sourcechat reload", ALLOWED));
+        assertTrue(ChatBots.isSafeClickCommand("chatgame stats", ALLOWED));
     }
 
     @Test
