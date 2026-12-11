@@ -39,6 +39,7 @@ final class Discord {
     private final AtomicLong dropped = new AtomicLong();
     private volatile long retryAfterNanos;
     private volatile boolean retryScheduled;
+    private final AtomicLong consecutiveFailures = new AtomicLong();
     private BukkitTask task;
     private URI uri;
     private String username = "Source Chat";
@@ -259,36 +260,56 @@ final class Discord {
             HttpResponse<Void> res = http.send(req, HttpResponse.BodyHandlers.discarding());
             int status = res.statusCode();
             if (status == 429) {
-                retryAfterNanos = System.nanoTime() + retryDelayNanos(res.headers().firstValue("Retry-After").orElse(null));
-                retryScheduled = true;
+                scheduleRetry(retryDelayNanos(res.headers().firstValue("Retry-After").orElse(null)));
                 return false;
             }
             if (status >= 500) {
-                retryAfterNanos = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
-                retryScheduled = true;
+                scheduleRetry(backoffDelayNanos());
                 plugin.getLogger().warning("Discord respondió HTTP " + status + "; se reintentará.");
                 return false;
             }
-            if (status >= 300) plugin.getLogger().warning("Discord respondió HTTP " + status);
+            if (status >= 300) {
+                plugin.getLogger().warning("Discord respondió HTTP " + status);
+            } else {
+                consecutiveFailures.set(0);
+                retryScheduled = false;
+            }
             return true;
         } catch (IOException ex) {
-            retryAfterNanos = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
-            retryScheduled = true;
+            scheduleRetry(backoffDelayNanos());
             // sin URL ni detalles: el mensaje de la excepción podría contener el webhook
             plugin.getLogger().warning("No se pudo enviar a Discord (" + ex.getClass().getSimpleName() + "); se reintentará.");
             return false;
         }
     }
 
+    private void scheduleRetry(long delayNanos) {
+        retryAfterNanos = System.nanoTime() + Math.max(TimeUnit.SECONDS.toNanos(1), delayNanos);
+        retryScheduled = true;
+    }
+
+    private long backoffDelayNanos() {
+        long failures = Math.min(6, consecutiveFailures.incrementAndGet());
+        return TimeUnit.SECONDS.toNanos(Math.min(60, 1L << failures));
+    }
+
     static long retryDelayNanos(String retryAfter) {
         if (retryAfter == null || retryAfter.isBlank()) return TimeUnit.SECONDS.toNanos(2);
+        String value = retryAfter.trim();
         try {
-            double seconds = Double.parseDouble(retryAfter.trim());
+            double seconds = Double.parseDouble(value);
             if (!Double.isFinite(seconds)) return TimeUnit.SECONDS.toNanos(2);
             long boundedSeconds = (long) Math.ceil(Math.max(1.0, Math.min(60.0, seconds)));
             return TimeUnit.SECONDS.toNanos(boundedSeconds);
-        } catch (NumberFormatException ex) {
-            return TimeUnit.SECONDS.toNanos(2);
+        } catch (NumberFormatException ignored) {
+            try {
+                Instant retryAt = java.time.ZonedDateTime.parse(value,
+                        java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME).toInstant();
+                long millis = Duration.between(Instant.now(), retryAt).toMillis();
+                return TimeUnit.MILLISECONDS.toNanos(Math.max(1000L, Math.min(60_000L, millis)));
+            } catch (java.time.format.DateTimeParseException ex) {
+                return TimeUnit.SECONDS.toNanos(2);
+            }
         }
     }
 
