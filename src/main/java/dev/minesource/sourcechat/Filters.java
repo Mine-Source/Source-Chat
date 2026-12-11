@@ -525,25 +525,10 @@ final class Filters {
                                 normalizeOffenseWhitelistTerm(b).length(),
                                 normalizeOffenseWhitelistTerm(a).length()))
                         .toList();
-                List<String> chunk = new ArrayList<>();
-                int chunkChars = 0;
-                int chunkIndex = 1;
-                for (String w : orderedOffenses) {
-                    String rx = wordRegex(w);
-                    if (rx == null) continue;
-                    if (!chunk.isEmpty() && (chunk.size() >= 350 || chunkChars + rx.length() + 1 > 80_000)) {
-                        addOffenseChunk(out, y, mod, file, chunk, chunkIndex++);
-                        chunk.clear();
-                        chunkChars = 0;
-                    }
-                    if (rx.length() > 80_000) {
-                        plugin.getLogger().warning(file + " · entrada de diccionario demasiado grande; se omite.");
-                        continue;
-                    }
-                    chunk.add(rx);
-                    chunkChars += rx.length() + 1;
+                List<List<String>> offenseChunks = offenseRegexChunks(orderedOffenses, 350, 80_000);
+                for (int i = 0; i < offenseChunks.size(); i++) {
+                    addOffenseChunk(out, y, mod, file, offenseChunks.get(i), i + 1);
                 }
-                if (!chunk.isEmpty()) addOffenseChunk(out, y, mod, file, chunk, chunkIndex);
                 if (offensiveWords.size() >= maxOffenseWords) {
                     plugin.getLogger().warning(file + " · diccionario limitado a " + maxOffenseWords + " entradas.");
                 }
@@ -591,6 +576,28 @@ final class Filters {
 
     private static void add(List<Rule> l, Rule r) {
         if (r != null) l.add(r);
+    }
+
+    static List<List<String>> offenseRegexChunks(Collection<String> words, int maxEntries, int maxChars) {
+        if (words == null || words.isEmpty()) return List.of();
+        int entryLimit = Math.max(1, Math.min(1000, maxEntries));
+        int charLimit = Math.max(256, Math.min(100_000, maxChars));
+        List<List<String>> chunks = new ArrayList<>();
+        List<String> current = new ArrayList<>();
+        int currentChars = 0;
+        for (String word : words) {
+            String expression = wordRegex(word);
+            if (expression == null || expression.length() > charLimit) continue;
+            if (!current.isEmpty() && (current.size() >= entryLimit || currentChars + expression.length() + 1 > charLimit)) {
+                chunks.add(List.copyOf(current));
+                current.clear();
+                currentChars = 0;
+            }
+            current.add(expression);
+            currentChars += expression.length() + 1;
+        }
+        if (!current.isEmpty()) chunks.add(List.copyOf(current));
+        return List.copyOf(chunks);
     }
 
     private void addOffenseChunk(List<Rule> out, YamlConfiguration y, String mod, String file,
