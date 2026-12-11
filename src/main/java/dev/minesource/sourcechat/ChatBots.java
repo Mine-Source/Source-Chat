@@ -49,6 +49,7 @@ final class ChatBots {
             "chatgame start", "chatgame stop", "chatgame restart");
     private final SourceChat plugin;
     private final File file;
+    private final ChatBotFlows flows;
     private final ConcurrentMap<String, Long> cooldowns = new ConcurrentHashMap<>();
     private volatile YamlConfiguration config = new YamlConfiguration();
     private volatile List<String> triggerIds = List.of();
@@ -56,9 +57,11 @@ final class ChatBots {
     ChatBots(SourceChat plugin) {
         this.plugin = plugin;
         this.file = new File(plugin.getDataFolder(), "chat-bots.yml");
+        this.flows = new ChatBotFlows(plugin);
     }
 
     void load() {
+        flows.load();
         if (!file.exists()) {
             try {
                 plugin.saveResource("chat-bots.yml", false);
@@ -136,7 +139,10 @@ final class ChatBots {
 
     /** Devuelve true cuando el mensaje se consume y se responde de forma privada al jugador. */
     boolean respond(Player player, String message) {
-        if (!plugin.settings().module("chatbots") || !config.getBoolean("enabled", false) || message == null || message.isBlank()) return false;
+        if (!plugin.settings().module("chatbots") || message == null || message.isBlank()) return false;
+        if (flows.hasActiveSession(player) && flows.respond(player, message)) return true;
+        if (!config.getBoolean("enabled", false)) return false;
+        if (flows.respond(player, message)) return true;
         ConfigurationSection triggers = config.getConfigurationSection("triggers");
         if (triggers == null) return false;
         String input = message.strip().toLowerCase(Locale.ROOT);
@@ -243,13 +249,18 @@ final class ChatBots {
                 && allowedCommands.contains(normalized);
     }
 
-    private static String normalizeClickCommand(String command) {
+    static String normalizeClickCommand(String command) {
         if (command == null || command.isBlank() || command.length() > 120
                 || !command.matches("[A-Za-z0-9_ -]+")) return "";
         return command.strip().toLowerCase(Locale.ROOT).replaceAll(" +", " ");
     }
 
+    boolean hasActiveSession(Player player) {
+        return flows.hasActiveSession(player);
+    }
+
     void forget(UUID playerId) {
+        flows.forget(playerId);
         String prefix = playerId + ":";
         cooldowns.keySet().removeIf(key -> key.startsWith(prefix));
     }
@@ -257,5 +268,6 @@ final class ChatBots {
     void stop() {
         cooldowns.clear();
         triggerIds = List.of();
+        flows.stop();
     }
 }
