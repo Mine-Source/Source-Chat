@@ -1461,10 +1461,17 @@ final class Filters {
         for (int i = chain.size() - 1; i >= 0; i--) {
             CommandGroup group = chain.get(i);
             if (!group.mode().isBlank()) mode = group.mode();
-            blocked.addAll(group.blocked());
-            blocked.removeAll(group.unblocked());
-            allowed.addAll(group.allowed());
-            allowed.removeAll(group.denied());
+            if ("allowlist".equals(mode)) {
+                allowed.addAll(group.allowed());
+                allowed.addAll(group.unblocked());
+                allowed.removeAll(group.denied());
+                allowed.removeAll(group.blocked());
+            } else {
+                blocked.addAll(group.blocked());
+                blocked.addAll(group.denied());
+                blocked.removeAll(group.unblocked());
+                blocked.removeAll(group.allowed());
+            }
             hidden.addAll(group.hidden());
             hidden.removeAll(group.unhidden());
             if (group.hideBlocked() != null) hide = group.hideBlocked();
