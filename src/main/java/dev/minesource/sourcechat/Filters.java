@@ -974,6 +974,15 @@ final class Filters {
         return DOT_SPACES.matcher(t).replaceAll(".");
     }
 
+    private static String view(String s, View view) {
+        return switch (view) {
+            case RAW -> s;
+            case FOLD -> fold(s, false);
+            case LEET -> fold(s, true);
+            case ADS -> ads(s);
+        };
+    }
+
     static NormalizedView viewWithOffsets(String s, View view) {
         return switch (view) {
             case RAW -> {
@@ -1317,7 +1326,8 @@ final class Filters {
             return user(p, text, dry, trace, privateContent);
         }
         String cur = text;
-        EnumMap<View, NormalizedView> normalizedViews = new EnumMap<>(View.class);
+        EnumMap<View, String> normalizedViews = new EnumMap<>(View.class);
+        EnumMap<View, NormalizedView> mappedViews = new EnumMap<>(View.class);
         int[] regexBudget = {regexBudgetBase + Math.min(text.length(), 512) * regexBudgetPerChar};
         for (String mod : mods) {
             if (!enabled(mod)) continue;
@@ -1331,9 +1341,7 @@ final class Filters {
                 if (!r.worlds().isEmpty() && !r.worlds().contains(p.getWorld().getName())) continue;
                 if (!r.exceptPerm().isEmpty() && !dry && p.hasPermission(r.exceptPerm())) continue;
                 String currentText = cur;
-                NormalizedView normalized = normalizedViews.computeIfAbsent(r.view(),
-                        key -> viewWithOffsets(currentText, key));
-                String v = normalized.text();
+                String v = normalizedViews.computeIfAbsent(r.view(), key -> view(currentText, key));
                 List<int[]> spans = find(r, v, regexBudget);
                 if (spans == null) {
                     Rule budgetRule = synthetic(mod, "regex-budget-" + r.id(), 10, true);
@@ -1351,6 +1359,8 @@ final class Filters {
                         return new Verdict(true, cur, blockMessage(p, r));
                     }
                     case REPLACE -> {
+                        NormalizedView normalized = mappedViews.computeIfAbsent(r.view(),
+                                key -> viewWithOffsets(currentText, key));
                         List<int[]> originalSpans = sourceSpans(normalized, spans);
                         if (originalSpans.isEmpty()) continue;
                         StringBuilder sb = new StringBuilder(cur);
@@ -1362,6 +1372,7 @@ final class Filters {
                         }
                         cur = sb.toString();
                         normalizedViews.clear();
+                        mappedViews.clear();
                         hit(p, r, content, "replace", dry, trace, privateContent);
                         if (notifyReplace && !dry && r.module().equals("offense")) {
                             p.sendActionBar(plugin.settings().fmt(p, "filter-censored"));
