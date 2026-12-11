@@ -65,7 +65,7 @@ final class Discord {
     void start() {
         stopped = false;
         FileConfiguration c = plugin.getConfig();
-        String url = c.getString("discord.webhook-url", "").trim();
+        String url = bounded(c.getString("discord.webhook-url", ""), 2048, "").trim();
         if (!url.isEmpty()) {
             try {
                 URI u = URI.create(url);
@@ -84,14 +84,15 @@ final class Discord {
         footer = bounded(c.getString("discord.embed.footer", ""), 200, "");
         thumbnail = safeHttpsUrl(c.getString("discord.embed.thumbnail-url", ""));
         titleFormat = bounded(c.getString("discord.embed.title", "{title}"), 200, "{title}");
-        fields = c.getMapList("discord.embed.fields");
+        fields = c.getMapList("discord.embed.fields").stream().limit(10).toList();
         try {
             color = Integer.parseInt(c.getString("discord.embed.color", "#8B5CF6").replace("#", ""), 16) & 0xFFFFFF;
         } catch (NumberFormatException ex) {
             color = 0x8B5CF6;
         }
         Set<String> configuredEvents = new java.util.HashSet<>(c.getStringList("discord.events").stream()
-                .map(s -> s.toLowerCase(Locale.ROOT)).collect(Collectors.toSet()));
+                .limit(20).map(s -> s.toLowerCase(Locale.ROOT))
+                .filter(s -> Set.of("chat", "alerts", "joins", "commands").contains(s)).collect(Collectors.toSet()));
         if (c.getBoolean("discord.command-logs.enabled", false)) configuredEvents.add("commands");
         else configuredEvents.remove("commands");
         events = Set.copyOf(configuredEvents);
@@ -225,7 +226,7 @@ final class Discord {
     }
 
     private static String safeHttpsUrl(String value) {
-        if (value == null || value.isBlank()) return "";
+        if (value == null || value.isBlank() || value.length() > 2048) return "";
         try {
             URI parsed = URI.create(value.trim());
             if (!"https".equalsIgnoreCase(parsed.getScheme()) || parsed.getHost() == null
