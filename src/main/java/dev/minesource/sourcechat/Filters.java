@@ -210,6 +210,7 @@ final class Filters {
     private record AnvilCache(String text, String world, int permissionMask, Verdict verdict) {}
     private final Map<UUID, AnvilCache> anvilChecks = new ConcurrentHashMap<>();
     private final Object historyWriteLock = new Object();
+    private static final int MAX_RULE_MATCHES = 128;
     private static final int FILTER_LOG_QUEUE_CAPACITY = 2048;
     private static final int FILTER_LOG_BATCH_SIZE = 256;
     private final Object filterLogWriteLock = new Object();
@@ -1029,16 +1030,28 @@ final class Filters {
 
     private List<int[]> find(Rule r, String text, int[] budget) {
         List<int[]> out = new ArrayList<>();
+        boolean replaceAll = r.act() == Act.REPLACE && r.view() != View.ADS;
         try {
             Matcher m = r.pattern().matcher(new Guard(text, budget));
-            while (m.find() && out.size() < 16) {
-                if (m.end() > m.start()) out.add(new int[]{m.start(), m.end()});
+            while (m.find()) {
+                if (m.end() <= m.start()) continue;
+                if (out.size() >= MAX_RULE_MATCHES) {
+                    if (warned.add(r.module() + "/" + r.id() + "/matches")) {
+                        plugin.getLogger().warning("La regla " + r.module() + "/" + r.id()
+                                + " superó el límite de " + MAX_RULE_MATCHES
+                                + " coincidencias; el mensaje se bloqueó por seguridad.");
+                    }
+                    return null;
+                }
+                out.add(new int[]{m.start(), m.end()});
+                // BLOCK/WARN and advertisement rules need only one match; replacement rules must sanitize all.
+                if (!replaceAll) break;
             }
         } catch (IllegalStateException | StackOverflowError ex) {
             if (warned.add(r.module() + "/" + r.id())) {
                 plugin.getLogger().warning("La regla " + r.module() + "/" + r.id() + " agotó el límite de accesos a caracteres; el mensaje se bloqueó por seguridad.");
             }
-            return null; // A rule that exceeds its CPU budget must fail closed, never silently allow the input.
+            return null; // A rule that exceeds its analysis budget must fail closed, never silently allow the input.
         }
         return out;
     }
