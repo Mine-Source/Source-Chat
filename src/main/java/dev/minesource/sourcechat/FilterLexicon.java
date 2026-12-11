@@ -139,21 +139,25 @@ final class FilterLexicon {
 
     private static Character confusable(int cp) {
         return switch (cp) {
-            case 0x0430, 0x03B1 -> 'a'; // Cyrillic/Greek a
-            case 0x0435, 0x03B5 -> 'e';
-            case 0x043E, 0x03BF -> 'o';
-            case 0x0440, 0x03C1 -> 'p';
-            case 0x0441, 0x03F2 -> 'c';
+            case 0x0430, 0x04D9, 0x03B1 -> 'a'; // Cyrillic/Greek a
+            case 0x0435, 0x0451, 0x03B5, 0x03F5 -> 'e';
+            case 0x043E, 0x04E9, 0x03BF -> 'o';
+            case 0x0440, 0x03C1, 0x03F1 -> 'p';
+            case 0x0441, 0x03F2, 0x03F2 -> 'c';
             case 0x0445, 0x03C7 -> 'x';
-            case 0x0443, 0x03C5 -> 'y';
-            case 0x0456, 0x03B9 -> 'i';
+            case 0x0443, 0x04AF, 0x03C5 -> 'y';
+            case 0x0456, 0x0457, 0x03B9 -> 'i';
             case 0x0455 -> 's';
-            case 0x0432 -> 'b';
+            case 0x0432, 0x03B2, 0x03D0 -> 'b';
             case 0x043C, 0x03BC -> 'm';
             case 0x0442, 0x03C4 -> 't';
             case 0x043A, 0x03BA -> 'k';
             case 0x043D, 0x03B7 -> 'h';
             case 0x03BD -> 'v';
+            case 0x0458, 0x03F3 -> 'j';
+            case 0x04CF, 0x2113 -> 'l';
+            case 0x0131 -> 'i';
+            case 0x017F -> 's';
             default -> null;
         };
     }
