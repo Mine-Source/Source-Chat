@@ -206,29 +206,33 @@ final class ChatBots {
     private void sendButtons(Player player, String id, ConfigurationSection bot) {
         List<java.util.Map<?, ?>> buttons = bot.getMapList("buttons");
         if (buttons.isEmpty()) return;
-        Set<String> allowed = config.getStringList("allowed-click-commands").stream().limit(100)
-                .map(ChatBots::normalizeClickCommand)
-                .filter(s -> !s.isEmpty() && !NEVER_ALLOWED.contains(s.split(" ", 2)[0]))
-                .collect(java.util.stream.Collectors.toUnmodifiableSet());
         int sent = 0;
         for (java.util.Map<?, ?> button : buttons) {
             if (sent++ >= 5) break;
             Object rawLabel = button.get("label");
             Object rawCommand = button.get("command");
-            if (rawLabel == null || rawCommand == null) continue;
+            Object rawSuggestion = button.get("suggest-command");
+            boolean suggest = rawCommand == null && rawSuggestion != null;
+            Object rawAction = suggest ? rawSuggestion : rawCommand;
+            if (rawLabel == null || rawAction == null) continue;
             String label = String.valueOf(rawLabel);
-            String command = String.valueOf(rawCommand).trim();
+            String command = String.valueOf(rawAction).trim();
+            Set<String> allowed = config.getStringList(suggest ? "allowed-suggest-commands" : "allowed-click-commands").stream().limit(100)
+                    .map(ChatBots::normalizeClickCommand)
+                    .filter(s -> !s.isEmpty() && !NEVER_ALLOWED.contains(s.split(" ", 2)[0]))
+                    .collect(java.util.stream.Collectors.toUnmodifiableSet());
             if (label.isBlank() || label.length() > 80 || !isSafeClickCommand(command, allowed)) {
                 plugin.getLogger().warning("chat-bots.yml: botón inválido o comando no permitido en '" + id + "'.");
                 continue;
             }
             Object rawHover = button.get("hover");
-            String hover = rawHover == null ? "Haz clic para ejecutar el comando." : String.valueOf(rawHover);
+            String hover = rawHover == null ? "Haz clic para ejecutar o sugerir el comando." : String.valueOf(rawHover);
             if (hover.length() > 160) hover = hover.substring(0, 160);
             try {
                 Component component = Text.MM.deserialize(label,
-                        Placeholder.unparsed("player", player.getName()))
-                        .clickEvent(ClickEvent.runCommand("/" + command))
+                        Placeholder.unparsed("player", player.getName()));
+                ClickEvent click = suggest ? ClickEvent.suggestCommand("/" + command) : ClickEvent.runCommand("/" + command);
+                component = component.clickEvent(click)
                         .hoverEvent(HoverEvent.showText(Text.MM.deserialize(hover)));
                 player.sendMessage(component);
             } catch (RuntimeException ex) {
