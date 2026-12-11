@@ -138,8 +138,10 @@ final class Logs implements Listener {
     static boolean isExcludedCommand(Set<String> excludedCommands, String message) {
         if (message == null || message.isBlank()) return false;
         String root = Filters.commandRoot(message);
+        String raw = message.stripLeading().replaceFirst("^/+", "");
+        String first = raw.split("\\s+", 2)[0].toLowerCase(Locale.ROOT);
         return SENSITIVE_COMMANDS.contains(root)
-                || (excludedCommands != null && excludedCommands.contains(root));
+                || (excludedCommands != null && (excludedCommands.contains(root) || excludedCommands.contains(first)));
     }
 
     // ------------------------------------------------------------ eventos
