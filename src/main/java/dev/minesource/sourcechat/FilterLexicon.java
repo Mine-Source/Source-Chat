@@ -71,7 +71,7 @@ final class FilterLexicon {
                 duplicates, rejected, truncated);
     }
 
-    private static String sanitize(String raw) {
+    static String validateTerm(String raw) {
         if (raw == null) return null;
         String value = Normalizer.normalize(raw, Normalizer.Form.NFKC).strip();
         if (value.isEmpty() || value.length() > 96) return null;
@@ -111,7 +111,7 @@ final class FilterLexicon {
     }
 
     /** Canonical key for duplicate detection; deliberately does not apply leetspeak. */
-    private static String canonicalKey(String value) {
+    static String canonicalKey(String value) {
         String decomposed = Normalizer.normalize(value, Normalizer.Form.NFKD)
                 .toLowerCase(Locale.ROOT);
         StringBuilder key = new StringBuilder(decomposed.length());
