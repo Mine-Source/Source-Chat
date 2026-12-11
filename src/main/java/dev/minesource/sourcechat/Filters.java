@@ -870,7 +870,8 @@ final class Filters {
         return new String(c);
     }
 
-    private static final Pattern DOT_BRACKET = Pattern.compile("[(\\[{]\\s*(?:dot|punto)\\s*[)\\]}]");
+    private static final Pattern DOT_BRACKET = Pattern.compile("[(\\[{]\\s*(?:dot|punto)\\s*[)\\]}]", Pattern.CASE_INSENSITIVE);
+    private static final Pattern DOT_SYMBOL_BRACKET = Pattern.compile("[(\\[{]\\s*\\.\\s*[)\\]}]");
     static final Pattern IPV4_ENDPOINT = Pattern.compile(
             "(?<![a-z0-9_])\\d{1,3}(?:\\.\\d{1,3}){3}(?::\\d{1,5})?(?![a-z0-9_])",
             Pattern.CASE_INSENSITIVE);
@@ -918,6 +919,7 @@ final class Filters {
             if (c != '\u0000') sb.append(c);
         }
         String t = DOT_BRACKET.matcher(sb).replaceAll(".");
+        t = DOT_SYMBOL_BRACKET.matcher(t).replaceAll(".");
         t = DOT_WORD.matcher(t).replaceAll(".");
         return DOT_SPACES.matcher(t).replaceAll(".");
     }
