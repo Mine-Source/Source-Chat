@@ -57,6 +57,38 @@ final class Filters {
 
     static final List<String> MODULES = List.of("security", "client", "advertisement", "offense", "user");
 
+    static final String CLIENT_AD_REGEX =
+            "\\b(?:meteor|rusherhack|wurst|aristois|liquidbounce|vape|future|impact|sigma|inertia|thunderhack|bleachhack|fdp|raven|rise|tenacity|astolfo|novoline|exhibition|drip|wolfram|ares|kami)\\b\\s+(?:client|hack|hacks|hacked|cheat|cheats|v?\\d+)\\b";
+    static final String CLIENT_SPAM_REGEX =
+            "\\b(?:meteor|rusherhack|wurst|aristois|liquidbounce|thunderhack|bleachhack|fdp|raven|rise|tenacity|astolfo|novoline|exhibition|drip|wolfram|ares|kami)\\b.{0,15}\\b(?:download|free|cracked|best|discord)\\b";
+
+    /** Builds a bounded client-name alternation from client.yml; invalid entries are ignored. */
+    static String clientNameRegex(List<String> configuredNames) {
+        if (configuredNames == null || configuredNames.isEmpty()) return "(?!)";
+        List<String> names = configuredNames.stream()
+                .filter(java.util.Objects::nonNull)
+                .map(name -> name.trim().toLowerCase(Locale.ROOT))
+                .filter(name -> name.matches("[a-z0-9](?:[a-z0-9_-]{0,30}[a-z0-9])"))
+                .distinct()
+                .limit(100)
+                .sorted((a, b) -> Integer.compare(b.length(), a.length()))
+                .toList();
+        if (names.isEmpty()) return "(?!)";
+        return names.stream().map(Pattern::quote).collect(java.util.stream.Collectors.joining("|", "(?:", ")"));
+    }
+
+    static String clientAdvertisementRegex(List<String> configuredNames, boolean promotional) {
+        String names = clientNameRegex(configuredNames);
+        if (promotional) {
+            String promotion = "\\b(?:download|free|cracked|best|discord|join|sale|selling|buy|paid|inject|cheat)\\b";
+            return "(?:" + promotion + ".{0,24}\\b" + names + "\\b|\\b" + names + "\\b.{0,24}" + promotion + ")";
+        }
+        return "\\b" + names + "\\b\\s+(?:client|hack|hacks|hacked|cheat|cheats|mod|mods|v?\\d+(?:\\.\\d+){0,2})\\b";
+    }
+
+    static final String MINIMESSAGE_DANGEROUS_TAGS_REGEX =
+            "<\\s*/?\\s*(?:click|hover|insert|insertion|font|selector|score|nbt|key|lang|translate|tr)\\b[^>]{0,200}>";
+
     enum Act { BLOCK, REPLACE, WARN }
 
     enum View { RAW, FOLD, LEET, ADS }
@@ -415,28 +447,39 @@ final class Filters {
                 add(out, builtin(y, mod, file, "lookup", "(?:\\$|%24|&#0*36;)\\s*(?:\\{|%7b|&#0*123;)", View.RAW, Act.BLOCK, 10, false));
                 add(out, builtin(y, mod, file, "jndi", "jndi\\s*[:/]|(?:ldaps?|rmi|iiop)://", View.RAW, Act.BLOCK, 10, false));
                 add(out, builtin(y, mod, file, "control-chars", "[\\p{Cc}\\u202A-\\u202E\\u2066-\\u2069\\u200B-\\u200F\\uFEFF]", View.RAW, Act.REPLACE, 0, false));
-                add(out, builtin(y, mod, file, "minimessage-tags", "<\\s*/?\\s*(?:click|hover|insert|font|selector|score|nbt|key|lang|translate|tr)\\b[^>]{0,200}>", View.RAW, Act.REPLACE, 1, false));
+                add(out, builtin(y, mod, file, "minimessage-tags", MINIMESSAGE_DANGEROUS_TAGS_REGEX, View.RAW, Act.REPLACE, 1, false));
                 add(out, builtin(y, mod, file, "placeholders", "%[A-Za-z0-9_]{2,40}(?:[:_][^%\\s]{0,60})?%", View.RAW, Act.REPLACE, 0, false));
             }
             case "client" -> {
-                add(out, builtin(y, mod, file, "client-ad", "\\b(?:meteor|rusherhack|wurst|aristois|liquidbounce|vape|future|impact|sigma|inertia)\\b\\s+(?:client|hack|hacks|cheat|cheats|v?\\d+)\\b", View.FOLD, Act.BLOCK, 3, false));
-                add(out, builtin(y, mod, file, "client-spam", "\\b(?:meteor|rusherhack|wurst|aristois|liquidbounce)\\b.{0,15}\\b(?:download|free|cracked|best|discord)\\b", View.FOLD, Act.BLOCK, 3, false));
+                List<String> clientNames = y.getStringList("client-names");
+                String configuredAd = y.contains("client-names")
+                        ? clientAdvertisementRegex(clientNames, false) : CLIENT_AD_REGEX;
+                String configuredSpam = y.contains("client-names")
+                        ? clientAdvertisementRegex(clientNames, true) : CLIENT_SPAM_REGEX;
+                add(out, builtin(y, mod, file, "client-ad", configuredAd, View.FOLD, Act.BLOCK, 3, false));
+                add(out, builtin(y, mod, file, "client-spam", configuredSpam, View.FOLD, Act.BLOCK, 3, false));
                 add(out, builtin(y, mod, file, "buy-hacks", "\\b(?:get|buy|download|use)\\s+(?:\\w+\\s+){0,2}(?:hacks?|hacked|cheats?)\\s+client\\b", View.FOLD, Act.BLOCK, 3, false));
                 add(out, builtin(y, mod, file, "long-token", "\\S{40,}", View.RAW, Act.BLOCK, 2, false));
             }
             case "advertisement" -> {
                 add(out, builtin(y, mod, file, "ip", IPV4_ENDPOINT.pattern(), View.ADS, Act.BLOCK, 4, true));
+                add(out, builtin(y, mod, file, "ipv6", IPV6_ENDPOINT.pattern(), View.ADS, Act.BLOCK, 4, true));
                 Set<String> tldSet = new LinkedHashSet<>();
                 if (y.getBoolean("use-default-tlds", true)) {
                     YamlConfiguration defaults = Cfg.load(plugin, "filters/default-tlds.yml");
-                    tldSet.addAll(safeStrings(defaults.getStringList("tlds")));
+                    addLimited(tldSet, safeStrings(defaults.getStringList("tlds")), 500);
                 }
-                tldSet.addAll(safeStrings(y.getStringList("tlds")));
+                addLimited(tldSet, safeStrings(y.getStringList("tlds")), 500);
                 StringBuilder tlds = new StringBuilder();
-                for (String t : tldSet) {
-                    if (!t.matches("[a-zA-Z]{2,12}")) continue;
+                List<String> validTlds = tldSet.stream()
+                        .filter(t -> t.matches("[a-zA-Z]{2,24}"))
+                        .map(t -> t.toLowerCase(Locale.ROOT))
+                        .distinct()
+                        .sorted((a, b) -> Integer.compare(b.length(), a.length()))
+                        .toList();
+                for (String t : validTlds) {
                     if (tlds.length() > 0) tlds.append('|');
-                    tlds.append(t.toLowerCase(Locale.ROOT));
+                    tlds.append(t);
                 }
                 if (tlds.length() > 0) {
                     add(out, builtin(y, mod, file, "domain", "(?<![a-z0-9_-])(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+(?:" + tlds + ")(?![a-z0-9_])(?:/\\S*)?", View.ADS, Act.BLOCK, 4, true));
@@ -475,7 +518,13 @@ final class Filters {
                 addLimited(offensiveWords, safeStrings(y.getStringList("words")), 500);
                 StringBuilder alt = new StringBuilder();
                 int processedWords = 0;
-                for (String w : offensiveWords) {
+                // Match complete multi-word expressions before their shorter component words.
+                List<String> orderedOffenses = offensiveWords.stream()
+                        .sorted((a, b) -> Integer.compare(
+                                normalizeOffenseWhitelistTerm(b).length(),
+                                normalizeOffenseWhitelistTerm(a).length()))
+                        .toList();
+                for (String w : orderedOffenses) {
                     if (processedWords >= 500 || alt.length() >= 100_000) {
                         plugin.getLogger().warning(file + " · diccionario limitado a 500 entradas / 100000 caracteres de patrón.");
                         break;
@@ -575,12 +624,24 @@ final class Filters {
     /** "idiota" -> i+[\W_]*d+[\W_]*i+... (tolera símbolos entre letras y letras repetidas). */
     static String wordRegex(String w) {
         if (w == null) return null;
-        String f = fold(w.toLowerCase(Locale.ROOT), false).replaceAll("[^\\p{L}\\p{N}]", "");
-        if (f.length() < 3 || f.length() > 30) return null;
+        String folded = fold(w.toLowerCase(Locale.ROOT), false).trim();
+        String[] rawTokens = folded.split("\\s+");
+        if (rawTokens.length == 0 || rawTokens.length > 6) return null;
+        List<String> tokens = new ArrayList<>();
+        for (String raw : rawTokens) {
+            String token = raw.replaceAll("[^\\p{L}\\p{N}]", "");
+            if (token.isEmpty()) continue;
+            tokens.add(token);
+        }
+        int totalLength = tokens.stream().mapToInt(String::length).sum();
+        if (tokens.isEmpty() || totalLength < 3 || totalLength > 30) return null;
         StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < f.length(); i++) {
-            if (i > 0) sb.append("[^\\p{L}\\p{N}]{0,3}");
-            sb.append(f.charAt(i)).append('+');
+        for (String token : tokens) {
+            if (sb.length() > 0) sb.append("[^\\p{L}\\p{N}]{1,6}");
+            for (int i = 0; i < token.length(); i++) {
+                if (i > 0) sb.append("[^\\p{L}\\p{N}]{0,3}");
+                sb.append(Pattern.quote(String.valueOf(token.charAt(i)))).append('+');
+            }
         }
         return sb.toString();
     }
@@ -599,12 +660,20 @@ final class Filters {
             Map.entry('μ', 'm'), Map.entry('ν', 'v'), Map.entry('ο', 'o'), Map.entry('ρ', 'p'), Map.entry('τ', 't'),
             Map.entry('υ', 'y'), Map.entry('χ', 'x'));
 
+    private static boolean isInvisibleOrCombining(char c) {
+        int type = Character.getType(c);
+        return type == Character.FORMAT
+                || type == Character.NON_SPACING_MARK
+                || type == Character.COMBINING_SPACING_MARK
+                || type == Character.ENCLOSING_MARK;
+    }
+
     private static char fold1(char c, boolean leet) {
         char r;
         if (c >= 'a' && c <= 'z') r = c;
         else if (c >= 'A' && c <= 'Z') r = (char) (c + 32);
         else if (c < 128) r = c;
-        else if ((c >= '​' && c <= '‏') || c == '⁠' || c == '﻿' || (c >= '‪' && c <= '‮')) r = '\u0000';
+        else if (isInvisibleOrCombining(c)) r = '\u0000';
         else {
             String d = Normalizer.normalize(String.valueOf(c), Normalizer.Form.NFKD);
             r = d.isEmpty() ? c : Character.toLowerCase(d.charAt(0));
@@ -628,8 +697,39 @@ final class Filters {
     static final Pattern IPV4_ENDPOINT = Pattern.compile(
             "(?<![a-z0-9_])\\d{1,3}(?:\\.\\d{1,3}){3}(?::\\d{1,5})?(?![a-z0-9_])",
             Pattern.CASE_INSENSITIVE);
+    static final Pattern IPV6_ENDPOINT = Pattern.compile(
+            "(?<![a-z0-9_])(?:\\[[0-9a-f:]{2,45}\\](?::\\d{1,5})?|[0-9a-f:]{2,45})(?![a-z0-9_])",
+            Pattern.CASE_INSENSITIVE);
+    static boolean validIpv6Endpoint(String value) {
+        if (value == null || value.isBlank()) return false;
+        String address = value.trim();
+        if (address.startsWith("[")) {
+            int close = address.indexOf(']');
+            if (close < 0) return false;
+            String suffix = address.substring(close + 1);
+            if (!suffix.isEmpty()) {
+                if (!suffix.matches(":\\d{1,5}")) return false;
+                try {
+                    int port = Integer.parseInt(suffix.substring(1));
+                    if (port < 1 || port > 65535) return false;
+                } catch (NumberFormatException ex) {
+                    return false;
+                }
+            }
+            address = address.substring(1, close);
+        } else if (address.indexOf('[') >= 0 || address.indexOf(']') >= 0) {
+            return false;
+        }
+        if (!address.contains(":") || address.indexOf('%') >= 0) return false;
+        try {
+            return java.net.InetAddress.getByName(address) instanceof java.net.Inet6Address;
+        } catch (java.net.UnknownHostException ex) {
+            return false;
+        }
+    }
+
     private static final Pattern DOT_WORD = Pattern.compile(
-            "(?<=[a-z0-9])\\s+(?:dot|punto)\\s+(?=[a-z]{2,12}\\b)");
+            "(?<=[a-z0-9])\\s+(?:dot|punto)\\s+(?=[a-z]{2,24}\\b)");
     /** Espacios a ambos lados del punto, o solo antes ("a . com", "a .com"); nunca solo después (frases normales). */
     private static final Pattern DOT_SPACES = Pattern.compile("\\s+\\.\\s+|\\s+\\.(?=\\S)");
 
@@ -788,29 +888,64 @@ final class Filters {
         if (r.allow().isEmpty()) return false;
         String m = matched.toLowerCase(Locale.ROOT).replaceAll("\\s+", "");
         if (r.host()) return hostAllowed(m, r.allow());
+        if (r.module().equals("offense") && r.id().equals("word")) return wordAllowed(matched, r.allow());
         for (String w : r.allow()) if (m.contains(w)) return true;
         return false;
     }
 
+    static boolean wordAllowed(String matched, Collection<String> allow) {
+        if (matched == null || matched.isBlank() || allow == null || allow.isEmpty()) return false;
+        String normalized = normalizeOffenseWhitelistTerm(matched);
+        if (normalized.isEmpty()) return false;
+        for (String entry : allow) {
+            if (entry == null || entry.isBlank()) continue;
+            if (normalized.equals(normalizeOffenseWhitelistTerm(entry))) return true;
+        }
+        return false;
+    }
+
+    private static String normalizeOffenseWhitelistTerm(String value) {
+        return fold(value, true).replaceAll("[^\\p{L}\\p{N}]", "").replaceAll("(.)\\1+", "$1");
+    }
+
     static boolean hostAllowed(String matched, Collection<String> allow) {
         if (matched == null || allow == null || allow.isEmpty()) return false;
-        String full = matched.toLowerCase(Locale.ROOT).replaceAll("\\s+", "")
-                .replaceFirst("^[a-z]+://", "").replaceFirst("^www\\.", "");
-        while (!full.isEmpty() && ".,!;:)]}".indexOf(full.charAt(full.length() - 1)) >= 0) {
-            full = full.substring(0, full.length() - 1);
+        String full = normalizeAllowedUrl(matched);
+        if (full.isEmpty()) return false;
+        int endHost = full.length();
+        for (char separator : new char[]{'/', '?', '#'}) {
+            int at = full.indexOf(separator);
+            if (at >= 0) endHost = Math.min(endHost, at);
         }
-        int slash = full.indexOf('/');
-        String host = slash >= 0 ? full.substring(0, slash) : full;
+        String host = full.substring(0, endHost);
+        // A domain allowlist entry also permits an explicit standard/non-standard port.
+        int colon = host.lastIndexOf(':');
+        if (colon > 0 && host.indexOf(':') == colon && host.substring(colon + 1).matches("\\d{1,5}")) {
+            host = host.substring(0, colon);
+        }
         for (String raw : allow) {
-            String whitelist = raw.toLowerCase(Locale.ROOT).replaceFirst("^[a-z]+://", "").replaceFirst("^www\\.", "");
+            if (raw == null || raw.isBlank()) continue;
+            String whitelist = normalizeAllowedUrl(raw);
+            if (whitelist.isEmpty()) continue;
             if (whitelist.contains("/")) {
                 if (full.equals(whitelist) || full.startsWith(whitelist + "/")
                         || full.startsWith(whitelist + "?") || full.startsWith(whitelist + "#")) return true;
-            } else if (host.equals(whitelist) || host.endsWith("." + whitelist)) {
-                return true;
+            } else {
+                int suffix = whitelist.indexOf('?');
+                if (suffix >= 0) whitelist = whitelist.substring(0, suffix);
+                if (host.equals(whitelist) || host.endsWith("." + whitelist)) return true;
             }
         }
         return false;
+    }
+
+    private static String normalizeAllowedUrl(String value) {
+        String normalized = value.toLowerCase(Locale.ROOT).replaceAll("\\s+", "")
+                .replaceFirst("^[a-z][a-z0-9+.-]*://", "").replaceFirst("^www\\.", "");
+        while (!normalized.isEmpty() && ".,!;:)]}".indexOf(normalized.charAt(normalized.length() - 1)) >= 0) {
+            normalized = normalized.substring(0, normalized.length() - 1);
+        }
+        return normalized;
     }
 
     // ------------------------------------------------------------ API pública
@@ -902,7 +1037,8 @@ final class Filters {
                 spans.removeIf(sp -> {
                     String matched = v.substring(sp[0], sp[1]);
                     return allowed(r, matched)
-                            || (r.module().equals("advertisement") && r.id().equals("ip") && !validIpv4Endpoint(matched));
+                            || (r.module().equals("advertisement") && r.id().equals("ip") && !validIpv4Endpoint(matched))
+                            || (r.module().equals("advertisement") && r.id().equals("ipv6") && !validIpv6Endpoint(matched));
                 });
                 if (spans.isEmpty()) continue;
                 String content = v.substring(spans.get(0)[0], spans.get(0)[1]);

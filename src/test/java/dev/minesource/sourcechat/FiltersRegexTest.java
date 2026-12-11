@@ -86,10 +86,24 @@ class FiltersRegexTest {
     }
 
     @Test
+    void advertisementWhitelistHandlesPortsQueriesAndSubdomainsSafely() {
+        assertTrue(Filters.hostAllowed("youtube.com:25565", Set.of("youtube.com")));
+        assertTrue(Filters.hostAllowed("m.youtube.com?feature=share", Set.of("youtube.com")));
+        assertTrue(Filters.hostAllowed("https://youtube.com/watch?v=abc", Set.of("youtube.com")));
+        assertTrue(Filters.hostAllowed("discord.com/invite/abc123?ref=server", Set.of("discord.com/invite/abc123")));
+        assertFalse(Filters.hostAllowed("youtube.com.evil.example/path", Set.of("youtube.com")));
+        assertFalse(Filters.hostAllowed("discord.com/invite/abc1234", Set.of("discord.com/invite/abc123")));
+    }
+
+    @Test
     void advertisementNormalizationHandlesDotWordsBracketsSpacesAndInvisibleCharacters() {
         assertEquals("play.example.com", Filters.ads("play punto example punto com"));
         assertEquals("play.example.com", Filters.ads("play (dot) example . com"));
         assertEquals("play.example.com", Filters.ads("play\u200B.example.com"));
+        assertEquals("play.example.com", Filters.ads("play\u00AD.example.com"));
+        assertEquals("play.example.com", Filters.ads("play\uFE0F.example.com"));
+        assertEquals("play.example.com", Filters.ads("play.e\u0301xample.com"));
+        assertEquals("play.international", Filters.ads("play punto international"));
     }
 
     @Test
@@ -109,6 +123,16 @@ class FiltersRegexTest {
         assertFalse(Filters.validIpv4Endpoint("192.168.1.10:0"));
         assertFalse(Filters.validIpv4Endpoint("192.168.1"));
         assertFalse(Filters.validIpv4Endpoint("192.168.1.10:abc"));
+    }
+
+    @Test
+    void ipv6AdvertisementDetectorValidatesLiteralAddressesAndPorts() {
+        assertTrue(Filters.IPV6_ENDPOINT.matcher("server [2001:db8::1]:25565").find());
+        assertTrue(Filters.validIpv6Endpoint("[2001:db8::1]:25565"));
+        assertTrue(Filters.validIpv6Endpoint("2001:db8:0:0:0:0:0:1"));
+        assertFalse(Filters.validIpv6Endpoint("[2001:db8::1]:99999"));
+        assertFalse(Filters.validIpv6Endpoint("dead:beef"));
+        assertFalse(Filters.validIpv6Endpoint("2001:db8::xyz"));
     }
 
     @Test
@@ -157,6 +181,14 @@ class FiltersRegexTest {
                 java.util.regex.Pattern.CASE_INSENSITIVE | java.util.regex.Pattern.UNICODE_CASE);
         assertTrue(spanishPattern.matcher("PUTAAA").find());
         assertFalse(spanishPattern.matcher("disputa").find(), spanishPattern.pattern());
+
+        String phrase = Filters.wordRegex("hijo de puta");
+        var phrasePattern = Pattern.compile(
+                "(?<![\\p{L}\\p{N}])(?:" + phrase + ")(?:e?s)?(?![\\p{L}\\p{N}])",
+                Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+        assertTrue(phrasePattern.matcher("vete HIJO DE PUTA").find());
+        assertTrue(phrasePattern.matcher("hijo-de-puta").find());
+        assertFalse(phrasePattern.matcher("hijodeputa").find());
     }
 
     @Test
@@ -174,6 +206,91 @@ class FiltersRegexTest {
                 "(?<![\\p{L}\\p{N}])(?:" + regex + ")(?:e?s)?(?![\\p{L}\\p{N}])",
                 java.util.regex.Pattern.CASE_INSENSITIVE | java.util.regex.Pattern.UNICODE_CASE);
         return pattern.matcher(Filters.fold(input, true)).find();
+    }
+
+    @Test
+    void securityFilterRecognizesMiniMessageInteractiveAndDynamicTags() {
+        Pattern dangerous = Pattern.compile(Filters.MINIMESSAGE_DANGEROUS_TAGS_REGEX, Pattern.CASE_INSENSITIVE);
+        assertTrue(dangerous.matcher("<click:run_command:'/op'>click me</click>").find());
+        assertTrue(dangerous.matcher("<hover:show_text:'hello'>text</hover>").find());
+        assertTrue(dangerous.matcher("<insertion:'copy this'>text</insertion>").find());
+        assertTrue(dangerous.matcher("<font:uniform>text</font>").find());
+        assertTrue(dangerous.matcher("<selector:@a>").find());
+        assertFalse(dangerous.matcher("<gradient:red:blue>safe formatting</gradient>").find());
+        assertFalse(dangerous.matcher("<bold>safe formatting</bold>").find());
+    }
+
+    @Test
+    void clientCatalogCanBeConfiguredWithoutRegexInjectionOrUnboundedEntries() {
+        String regex = Filters.clientAdvertisementRegex(
+                java.util.List.of("Meteor", "RusherHack", "invalid client!", "x", "meteor", "Ares"),
+                false);
+        Pattern configured = Pattern.compile(regex, Pattern.CASE_INSENSITIVE);
+        assertTrue(configured.matcher("RusherHack client").find());
+        assertTrue(configured.matcher("Ares hacked").find());
+        assertFalse(configured.matcher("invalid client! client").find());
+        assertFalse(configured.matcher("meteorological client").find());
+        String promo = Filters.clientAdvertisementRegex(java.util.List.of("Meteor"), true);
+        assertTrue(Pattern.compile(promo, Pattern.CASE_INSENSITIVE).matcher("Meteor free download").find());
+        assertTrue(Pattern.compile(promo, Pattern.CASE_INSENSITIVE).matcher("Get free Meteor download").find());
+        assertFalse(Pattern.compile(promo, Pattern.CASE_INSENSITIVE).matcher("meteorological app").find());
+        assertFalse(Pattern.compile(Filters.clientAdvertisementRegex(java.util.List.of(), false),
+                Pattern.CASE_INSENSITIVE).matcher("Meteor client").find());
+    }
+
+    @Test
+    void hackedClientRulesCatchPromotionalPhrasesWithoutFlaggingNamesAlone() {
+        Pattern clientAd = Pattern.compile(Filters.CLIENT_AD_REGEX, Pattern.CASE_INSENSITIVE);
+        Pattern clientSpam = Pattern.compile(Filters.CLIENT_SPAM_REGEX, Pattern.CASE_INSENSITIVE);
+
+        assertTrue(clientAd.matcher("Download ThunderHack client").find());
+        assertTrue(clientAd.matcher("ThunderHack client").find());
+        assertTrue(clientAd.matcher("Rise hacked client").find());
+        assertTrue(clientSpam.matcher("Get free Raven download").find());
+        assertFalse(clientAd.matcher("The weather is bright today").find());
+        assertFalse(clientSpam.matcher("I use a meteorological app").find());
+        assertFalse(clientAd.matcher("Rise to the challenge").find());
+    }
+
+    @Test
+    void explicitThreatRulesLoadAsNonBlockingStaffWarnings() throws Exception {
+        try (var input = getClass().getClassLoader().getResourceAsStream("filters/offense.yml")) {
+            assertNotNull(input);
+            var yaml = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(
+                    new java.io.InputStreamReader(input, java.nio.charset.StandardCharsets.UTF_8));
+            var rules = yaml.getConfigurationSection("rules");
+            assertNotNull(rules);
+            for (String id : rules.getKeys(false)) {
+                var rule = rules.getConfigurationSection(id);
+                assertNotNull(rule, id);
+                assertDoesNotThrow(() -> Pattern.compile(rule.getString("regex")), id);
+                assertEquals("warn", rule.getString("action"), id);
+                assertEquals(0.0, rule.getDouble("points"), 0.0001, id);
+                assertTrue(rule.getBoolean("alert"), id);
+            }
+            Pattern spanish = Pattern.compile(rules.getConfigurationSection("explicit-threat-es").getString("regex"), Pattern.CASE_INSENSITIVE);
+            Pattern english = Pattern.compile(rules.getConfigurationSection("explicit-threat-en").getString("regex"), Pattern.CASE_INSENSITIVE);
+            Pattern selfHarm = Pattern.compile(rules.getConfigurationSection("self-harm-encouragement-en").getString("regex"), Pattern.CASE_INSENSITIVE);
+            assertTrue(spanish.matcher("te voy a matar").find());
+            assertTrue(spanish.matcher(Filters.fold("te voy a hacer daño", false)).find());
+            assertTrue(english.matcher("I'm going to kill you").find());
+            assertTrue(selfHarm.matcher("go kill yourself").find());
+            assertFalse(english.matcher("I will kill the process").find());
+        }
+    }
+
+    @Test
+    void offenseWhitelistOnlyExemptsAnExactMatchedWord() {
+        assertTrue(Filters.wordAllowed("puta", Set.of("puta")));
+        assertTrue(Filters.wordAllowed("hijo de puta", Set.of("hijo de puta")));
+        assertFalse(Filters.wordAllowed("puta", Set.of("hijo de puta")));
+        assertTrue(Filters.wordAllowed("p.u.t.a", Set.of("puta")));
+        assertTrue(Filters.wordAllowed("pUUTAAA", Set.of("puta")));
+        assertTrue(Filters.wordAllowed("1d10t4", Set.of("idiota")));
+        assertFalse(Filters.wordAllowed("asshole", Set.of("ass")));
+        assertFalse(Filters.wordAllowed("puta", Set.of("put")));
+        assertFalse(Filters.wordAllowed("puta", Set.of("disputa")));
+        assertFalse(Filters.wordAllowed("puta", Set.of("")));
     }
 
     @Test

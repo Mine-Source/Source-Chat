@@ -1,36 +1,52 @@
-# Filtro OFFENSE: palabras ofensivas. Tolera símbolos entre letras, letras repetidas, leetspeak (1d10t4) y acentos.
+# Filtro OFFENSE: insultos y expresiones ofensivas.
+# Tolera mayúsculas, acentos, leetspeak, homoglifos, separadores y letras repetidas.
 enabled: true
-notify-replace: true     # aviso en la actionbar cuando se censura
+notify-replace: true
 
-# Paquetes de palabras independientes. Desactiva o añade idiomas según la comunidad del servidor.
+# Activa únicamente los idiomas usados por la comunidad.
 languages: [es, en]
 
-# action de la regla integrada: replace (censura con ***) | block | warn  -> builtin.word.action
 builtin:
   word:
     action: replace
     points: 1
 
-# Lista base (edítala libremente). Una palabra = una entrada.
-words:
-  - idiota
-  - imbecil
-  - estupido
-  - estupida
-  - pendejo
-  - pendeja
-  - gilipollas
-  - mierda
-  - cabron
-  - puta
-  - joder
-  - fuck
-  - shit
-  - bitch
-  - asshole
-  - bastard
+# Palabras/frases adicionales propias del servidor (máximo 500 entradas combinadas).
+words: []
 
-# Palabras legítimas que contienen una ofensiva (no se censuran).
-word-whitelist: [computador, disputa, reputacion]
+# Excepciones exactas: se compara el término completo detectado, normalizado.
+# No permite excepciones parciales: "ass" NO permite "asshole".
+# Para una expresión compuesta, escribe la expresión completa: "hijo de puta".
+word-whitelist: []
 
-rules: {}
+# Heurísticas explícitas, no clasificación semántica. Solo alertan al staff:
+# action=warn + points=0 evita bloquear o sancionar automáticamente.
+rules:
+  explicit-threat-es:
+    enabled: true
+    regex: "\\b(?:te voy a matar|voy a matarte|te voy a hacer dano|te voy a golpear|te voy a romper la cara|te voy a buscar y matar)\\b"
+    view: fold
+    action: warn
+    points: 0
+    alert: true
+  explicit-threat-en:
+    enabled: true
+    regex: "\\b(?:i will kill you|i am going to kill you|i'm going to kill you|i'll kill you|i will hurt you|i'll hurt you)\\b"
+    view: fold
+    action: warn
+    points: 0
+    alert: true
+  self-harm-encouragement-es:
+    enabled: true
+    regex: "\\b(?:matate|suicidate|ojala te mueras|deberias matarte)\\b"
+    view: fold
+    action: warn
+    points: 0
+    alert: true
+  self-harm-encouragement-en:
+    enabled: true
+    regex: "\\b(?:go kill yourself|you should kill yourself|you deserve to die|go hurt yourself)\\b"
+    view: fold
+    action: warn
+    points: 0
+    alert: true
