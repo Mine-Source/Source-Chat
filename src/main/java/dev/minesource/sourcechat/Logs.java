@@ -223,7 +223,7 @@ final class Logs implements Listener {
         try {
             Files.writeString(f.toPath(), l.text() + System.lineSeparator(), StandardCharsets.UTF_8,
                     StandardOpenOption.CREATE, StandardOpenOption.APPEND);
-        } catch (IOException ex) {
+        } catch (IOException | SecurityException ex) {
             plugin.getLogger().log(Level.WARNING, "No se pudo escribir " + f.getName() + ": " + ex.getMessage());
         }
     }
