@@ -94,7 +94,7 @@ final class ChatBots {
         ConfigurationSection triggers = config.getConfigurationSection("triggers");
         if (triggers == null) return false;
         String input = message.strip().toLowerCase(Locale.ROOT);
-        long now = System.currentTimeMillis();
+        long now = System.nanoTime();
         for (String id : triggers.getKeys(false)) {
             ConfigurationSection bot = triggers.getConfigurationSection(id);
             if (bot == null || !bot.getBoolean("enabled", true)
@@ -114,7 +114,7 @@ final class ChatBots {
                 }
             }
             if (!match) continue;
-            long wait = Math.max(0, Math.min(3600, bot.getLong("cooldown-seconds", 5))) * 1000L;
+            long wait = java.util.concurrent.TimeUnit.SECONDS.toNanos(Math.max(0, Math.min(3600, bot.getLong("cooldown-seconds", 5))));
             String key = player.getUniqueId() + ":" + id.toLowerCase(Locale.ROOT);
             AtomicBoolean accepted = new AtomicBoolean();
             cooldowns.compute(key, (ignored, previous) -> {
@@ -125,7 +125,7 @@ final class ChatBots {
                 return previous;
             });
             if (!accepted.get()) return true;
-            if (cooldowns.size() > 8192) cooldowns.entrySet().removeIf(entry -> now - entry.getValue() > 3_600_000L);
+            if (cooldowns.size() > 8192) cooldowns.entrySet().removeIf(entry -> now - entry.getValue() > java.util.concurrent.TimeUnit.HOURS.toNanos(1));
 
             List<String> response = bot.getStringList("response");
             int sent = 0;
@@ -154,8 +154,8 @@ final class ChatBots {
         List<java.util.Map<?, ?>> buttons = bot.getMapList("buttons");
         if (buttons.isEmpty()) return;
         Set<String> allowed = config.getStringList("allowed-click-commands").stream()
-                .map(s -> s.toLowerCase(Locale.ROOT).trim())
-                .filter(s -> s.matches("[a-z0-9_]{1,32}") && !NEVER_ALLOWED.contains(s))
+                .map(ChatBots::normalizeClickCommand)
+                .filter(s -> !s.isEmpty() && !NEVER_ALLOWED.contains(s.split(" ", 2)[0]))
                 .collect(java.util.stream.Collectors.toUnmodifiableSet());
         int sent = 0;
         for (java.util.Map<?, ?> button : buttons) {
@@ -192,6 +192,16 @@ final class ChatBots {
                 || !command.matches("[A-Za-z0-9_ -]+")) return false;
         String root = command.strip().split("\\s+", 2)[0].toLowerCase(Locale.ROOT);
         return allowedRoots != null && allowedRoots.contains(root) && !NEVER_ALLOWED.contains(root);
+    }
+
+    private static String normalizeClickCommand(String command) {
+        if (command == null) return "";
+        String normalized = command.strip().toLowerCase(Locale.ROOT).replaceAll("\\s+", " ");
+        if (normalized.isEmpty() || normalized.startsWith("/") || normalized.startsWith(":")
+                || normalized.contains(":") || normalized.contains(";")
+                || normalized.contains("\\n") || normalized.contains("\\r")
+                || !normalized.matches("[a-z0-9_ -]+")) return "";
+        return normalized;
     }
 
     void forget(UUID playerId) {
