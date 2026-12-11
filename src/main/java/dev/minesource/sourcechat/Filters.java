@@ -1426,12 +1426,16 @@ final class Filters {
     }
 
     private static int symbolPercent(String s) {
-        int sym = 0;
-        for (int i = 0; i < s.length(); i++) {
-            char c = s.charAt(i);
-            if (!Character.isLetterOrDigit(c) && !Character.isWhitespace(c)) sym++;
+        if (s == null || s.isEmpty()) return 0;
+        int symbols = 0;
+        int total = 0;
+        for (int i = 0; i < s.length();) {
+            int cp = s.codePointAt(i);
+            i += Character.charCount(cp);
+            total++;
+            if (!Character.isLetterOrDigit(cp) && !Character.isWhitespace(cp)) symbols++;
         }
-        return s.isEmpty() ? 0 : sym * 100 / s.length();
+        return total == 0 ? 0 : (int) ((long) symbols * 100L / total);
     }
 
     /** Coeficiente de Dice sobre bigramas (0..1). */
