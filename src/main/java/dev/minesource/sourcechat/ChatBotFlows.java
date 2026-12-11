@@ -482,10 +482,11 @@ final class ChatBotFlows {
         if (buttons.isEmpty()) return;
         Set<String> allowed = configAllowedSuggestions();
         for (Button button : buttons) {
-            if (!ChatBots.isSafeClickCommand(button.command(), allowed)) continue;
+            String command = ChatBots.normalizeClickCommand(button.command());
+            if (!ChatBots.isSafeClickCommand(command, allowed)) continue;
             try {
                 Component component = Text.MM.deserialize(button.label())
-                        .clickEvent(ClickEvent.suggestCommand("/" + button.command()))
+                        .clickEvent(ClickEvent.suggestCommand("/" + command))
                         .hoverEvent(HoverEvent.showText(Text.MM.deserialize(button.hover().isBlank()
                                 ? "Haz clic para sugerir el comando." : button.hover())));
                 player.sendMessage(component);
