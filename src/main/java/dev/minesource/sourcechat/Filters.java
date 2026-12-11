@@ -419,9 +419,20 @@ final class Filters {
     }
 
     private static Set<String> lower(List<String> l) {
-        Set<String> s = new HashSet<>();
-        for (String x : l) if (x != null && !x.isBlank()) s.add(x.toLowerCase(Locale.ROOT).replaceFirst("^/", ""));
-        return Set.copyOf(s);
+        Set<String> normalized = new HashSet<>();
+        if (l == null) return Set.of();
+        for (String value : l) {
+            if (value == null || value.isBlank()) continue;
+            String command = value.strip().toLowerCase(Locale.ROOT);
+            while (command.startsWith("/")) command = command.substring(1);
+            int end = 0;
+            while (end < command.length() && !Character.isWhitespace(command.charAt(end))) end++;
+            String root = command.substring(0, end);
+            int namespace = root.lastIndexOf(':');
+            if (namespace >= 0) root = root.substring(namespace + 1);
+            if (!root.isBlank()) normalized.add(root);
+        }
+        return Set.copyOf(normalized);
     }
 
     private static String boundedText(String value, int maxLength) {
