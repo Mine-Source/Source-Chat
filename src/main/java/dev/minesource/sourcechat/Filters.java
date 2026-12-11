@@ -1549,6 +1549,9 @@ final class Filters {
         Set<String> blocked = new HashSet<>(blockedCommands);
         Set<String> allowed = new HashSet<>(allowedCommands);
         Set<String> hidden = new HashSet<>(hiddenTabCommands);
+        Set<String> blockedSubs = new HashSet<>(blockedSubcommands);
+        Set<String> allowedSubs = new HashSet<>(allowedSubcommands);
+        Set<String> hiddenSubs = new HashSet<>(hiddenTabSubcommands);
         String mode = commandMode;
         boolean hide = hideBlockedTab;
         String message = "";
@@ -1573,7 +1576,8 @@ final class Filters {
                 plugin.getLogger().warning("filters/security.yml · herencia de command-groups inválida; se usa la política global.");
             }
             return new CommandPolicy(commandMode, Set.copyOf(blockedCommands), Set.copyOf(allowedCommands),
-                    Set.copyOf(hiddenTabCommands), hideBlockedTab, "", 5.0, List.of(), true, null, "", "");
+                    Set.copyOf(hiddenTabCommands), Set.copyOf(blockedSubcommands), Set.copyOf(allowedSubcommands),
+                    Set.copyOf(hiddenTabSubcommands), hideBlockedTab, "", 5.0, List.of(), true, null, "", "");
         }
 
         for (int i = chain.size() - 1; i >= 0; i--) {
@@ -1592,6 +1596,19 @@ final class Filters {
             }
             hidden.addAll(group.hidden());
             hidden.removeAll(group.unhidden());
+            if ("allowlist".equals(mode)) {
+                allowedSubs.addAll(group.allowedSubcommands());
+                allowedSubs.addAll(group.unblockedSubcommands());
+                allowedSubs.removeAll(group.deniedSubcommands());
+                allowedSubs.removeAll(group.blockedSubcommands());
+            } else {
+                blockedSubs.addAll(group.blockedSubcommands());
+                blockedSubs.addAll(group.deniedSubcommands());
+                blockedSubs.removeAll(group.unblockedSubcommands());
+                blockedSubs.removeAll(group.allowedSubcommands());
+            }
+            hiddenSubs.addAll(group.hiddenSubcommands());
+            hiddenSubs.removeAll(group.unhiddenSubcommands());
             if (group.hideBlocked() != null) hide = group.hideBlocked();
             if (!group.message().isBlank()) message = group.message();
             if (group.points() >= 0.0) pointsValue = group.points();
@@ -1602,6 +1619,7 @@ final class Filters {
             if (!group.subtitle().isBlank()) subtitle = group.subtitle();
         }
         return new CommandPolicy(mode, Set.copyOf(blocked), Set.copyOf(allowed), Set.copyOf(hidden),
+                Set.copyOf(blockedSubs), Set.copyOf(allowedSubs), Set.copyOf(hiddenSubs),
                 hide, message, pointsValue, commands, alert, sound, title, subtitle);
     }
 
