@@ -422,6 +422,13 @@ class FiltersRegexTest {
     }
 
     @Test
+    void lexiconEditorAllowsExistingGlobalTermsAtCapacity() {
+        assertTrue(Filters.lexiconCapacityAllows(6000, 6000, true));
+        assertFalse(Filters.lexiconCapacityAllows(6000, 6000, false));
+        assertTrue(Filters.lexiconCapacityAllows(5999, 6000, false));
+    }
+
+    @Test
     void canonicalUnicodeKeysFoldSharpSAndGreekFinalSigma() {
         assertEquals(FilterLexicon.canonicalKey("strasse"), FilterLexicon.canonicalKey("straße"));
         assertEquals(Filters.fold("οσ οσ", false), Filters.fold("οσ ος", false));
