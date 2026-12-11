@@ -3,6 +3,7 @@ package dev.minesource.sourcechat;
 import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -28,6 +29,7 @@ final class FilterLexicon {
 
     private final int limit;
     private final LinkedHashMap<String, String> terms = new LinkedHashMap<>();
+    private final Set<String> seenKeys = new HashSet<>();
     private final Map<String, Integer> acceptedBySource = new LinkedHashMap<>();
     private int duplicates;
     private int rejected;
@@ -52,7 +54,7 @@ final class FilterLexicon {
                 rejected++;
                 continue;
             }
-            if (terms.containsKey(key)) {
+            if (!seenKeys.add(key)) {
                 duplicates++;
                 continue;
             }
