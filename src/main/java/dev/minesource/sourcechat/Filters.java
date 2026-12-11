@@ -801,14 +801,19 @@ final class Filters {
             if (token.isEmpty()) continue;
             tokens.add(token);
         }
-        int totalLength = tokens.stream().mapToInt(String::length).sum();
+        int totalLength = tokens.stream().mapToInt(value ->
+                value.codePointCount(0, value.length())).sum();
         if (tokens.isEmpty() || totalLength < 3 || totalLength > 30) return null;
         StringBuilder sb = new StringBuilder();
         for (String token : tokens) {
             if (sb.length() > 0) sb.append("[^\\p{L}\\p{N}]{1,6}");
-            for (int i = 0; i < token.length(); i++) {
-                if (i > 0) sb.append("[^\\p{L}\\p{N}]{0,3}");
-                sb.append(Pattern.quote(String.valueOf(token.charAt(i)))).append('+');
+            int position = 0;
+            int index = 0;
+            while (position < token.length()) {
+                int cp = token.codePointAt(position);
+                position += Character.charCount(cp);
+                if (index++ > 0) sb.append("[^\\p{L}\\p{N}]{0,3}");
+                sb.append(Pattern.quote(new String(Character.toChars(cp)))).append('+');
             }
         }
         return sb.toString();
