@@ -413,6 +413,8 @@ class FiltersRegexTest {
 
         assertTrue(chunks.size() >= 4, "1200 entries must be split across bounded chunks");
         assertEquals(1_200, chunks.stream().mapToInt(java.util.List::size).sum());
+        int matchingChunks = 0;
+        String targetExpression = Filters.wordRegex("blockedword1199");
         for (var chunk : chunks) {
             assertTrue(chunk.size() <= 350);
             int patternLength = chunk.stream().mapToInt(String::length).sum() + chunk.size() - 1;
@@ -420,9 +422,12 @@ class FiltersRegexTest {
             var pattern = Pattern.compile("(?<![\\\\p{L}\\\\p{N}])(?:" + String.join("|", chunk)
                     + ")(?:e?s)?(?![\\\\p{L}\\\\p{N}])",
                     Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
-            assertTrue(pattern.matcher("player says BLOCKEDWORD1199").find()
-                    || !chunk.contains(Filters.wordRegex("blockedword1199")));
+            if (chunk.contains(targetExpression)) {
+                matchingChunks++;
+                assertTrue(pattern.matcher("player says BLOCKEDWORD1199").find());
+            }
         }
+        assertEquals(1, matchingChunks, "Every valid dictionary entry must belong to exactly one chunk");
     }
 
     @Test
