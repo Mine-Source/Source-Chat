@@ -131,7 +131,7 @@ final class ChatBots {
             String permission = bot.getString("permission", "");
             if (permission.length() > 128 || (!permission.isBlank() && !player.hasPermission(permission))) continue;
             boolean match = false;
-            String mode = bot.getString("mode", "contains").toLowerCase(Locale.ROOT);
+            String mode = java.util.Objects.requireNonNullElse(bot.getString("mode", "contains"), "contains").toLowerCase(Locale.ROOT);
             for (String candidate : bot.getStringList("match").stream().limit(MAX_MATCHES_PER_TRIGGER).toList()) {
                 if (candidate == null || candidate.length() > 128) continue;
                 String needle = candidate.strip().toLowerCase(Locale.ROOT);
