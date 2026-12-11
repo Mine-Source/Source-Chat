@@ -119,7 +119,7 @@ final class ModLog {
             }
             Files.writeString(file.toPath(), line + System.lineSeparator(), StandardCharsets.UTF_8,
                     StandardOpenOption.CREATE, StandardOpenOption.APPEND);
-        } catch (IOException ex) {
+        } catch (IOException | SecurityException ex) {
             plugin.getLogger().warning("No se pudo escribir logs/actions.log: " + ex.getMessage());
         }
     }
