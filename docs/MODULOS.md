@@ -249,3 +249,6 @@ El README principal incluye detalles adicionales de cada subsistema y sus límit
 ### Privacidad de la moderación
 
 Los mensajes privados, SourceMail, solicitudes `/helpop` y canales restringidos siguen pasando por las reglas de moderación, pero el contenido original se redacta en el historial y las alertas de filtros. Se conserva el jugador, módulo, regla y acción para auditoría sin copiar el texto privado.
+
+
+La normalización del diccionario y la generación de patrones procesan letras Unicode por puntos de código, además de los caracteres latinos básicos. La detección de homoglifos cubre sustituciones comunes del alfabeto cirílico, griego y variantes latinas compatibles; no equivale a una transliteración completa de todos los alfabetos.
