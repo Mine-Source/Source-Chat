@@ -70,7 +70,8 @@ final class ChatBots {
         }
         applyBundledDefaults(next);
         ConfigurationSection triggers = next.getConfigurationSection("triggers");
-        triggerIds = triggers == null ? List.of() : triggers.getKeys(false).stream().limit(MAX_TRIGGERS).toList();
+        triggerIds = triggers == null ? List.of() : triggers.getKeys(false).stream()
+                .filter(id -> id != null && id.length() <= 64).limit(MAX_TRIGGERS).toList();
         if (triggers != null) {
             if (triggers.getKeys(false).size() > MAX_TRIGGERS) {
                 plugin.getLogger().warning("chat-bots.yml: máximo " + MAX_TRIGGERS + " reglas; las restantes se ignoran.");
