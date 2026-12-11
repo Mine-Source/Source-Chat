@@ -127,8 +127,8 @@ flows:
 
 ### Persistencia y privacidad
 
-- La persistencia se activa por flujo con `persistent: true`; si es `false`, la sesión solo existe mientras el servidor está encendido.
-- Las respuestas capturadas pueden contener texto escrito por jugadores. Las sesiones persistentes se guardan en `chat-bot-data.yml`; informa a tu comunidad y no solicites contraseñas, códigos de autenticación ni datos sensibles.
+- La persistencia se activa por flujo con `persistent: true`; si es `false`, la sesión solo existe mientras el servidor está encendido. Las variables de un flujo persistente se conservan por jugador incluso después de finalizar la conversación y pueden reutilizarse en otros flujos persistentes.
+- Las respuestas capturadas pueden contener texto escrito por jugadores. Las sesiones y variables persistentes se guardan en `chat-bot-data.yml`, incluso después de finalizar el flujo; informa a tu comunidad y no solicites contraseñas, códigos de autenticación ni datos sensibles. Usa la acción `unset` o `clear` para limpiar variables que ya no necesites.
 - El almacenamiento tiene límites de 2 MiB, 1.000 sesiones, 12 variables por sesión y 256 caracteres por valor. La caducidad se configura en `storage.max-age-days`.
 - Si el archivo de datos está dañado o supera el límite, SourceChat lo conserva sin sobrescribirlo y desactiva su escritura.
 - Regex utiliza el validador de seguridad de SourceChat y un presupuesto de análisis; evita patrones innecesariamente complejos.
