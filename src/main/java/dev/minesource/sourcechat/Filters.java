@@ -1686,7 +1686,7 @@ final class Filters {
                 Files.writeString(logFile.toPath(), content, StandardCharsets.UTF_8,
                         StandardOpenOption.CREATE, StandardOpenOption.APPEND);
             }
-        } catch (IOException ex) {
+        } catch (IOException | SecurityException ex) {
             filterLogDropped.addAndGet(batch.size());
             if (warned.add("filter-log")) {
                 plugin.getLogger().warning("No se pudo escribir logs/filters.log: " + ex.getMessage());
@@ -1970,7 +1970,7 @@ final class Filters {
             } catch (java.nio.file.AtomicMoveNotSupportedException ignored) {
                 Files.move(tmp.toPath(), histFile.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
             }
-        } catch (IOException ex) {
+        } catch (IOException | SecurityException ex) {
             historyStorageHealthy = false;
             try { Files.deleteIfExists(tmp.toPath()); } catch (IOException ignored) { }
             plugin.getLogger().severe("No se pudo guardar infractions.yml; se conserva el archivo anterior y se desactiva la persistencia hasta el próximo arranque: " + ex.getMessage());
@@ -2008,7 +2008,7 @@ final class Filters {
             }
             load();
             return true;
-        } catch (IOException ex) {
+        } catch (IOException | SecurityException ex) {
             try { Files.deleteIfExists(temp.toPath()); } catch (IOException ignored) { }
             plugin.getLogger().warning("No se pudo guardar filters/" + module + ".yml: " + ex.getMessage());
             return false;
