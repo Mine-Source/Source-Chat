@@ -160,27 +160,37 @@ final class Discord {
         if (stopped || task == null || !events.contains("alerts")) return;
         String safeTitle = title == null ? "" : title;
         String safeDescription = description == null ? "" : description;
-        StringBuilder sb = new StringBuilder("{\"title\":").append(quote(cut(titleFormat.replace("{title}", safeTitle), 200)))
-                .append(",\"description\":").append(quote(cut(safeDescription, 1800)))
+        String embedTitle = cut(titleFormat.replace("{title}", safeTitle), 200);
+        String embedDescription = cut(safeDescription, 1800);
+        String embedFooter = cut(footer, 200);
+        int remainingEmbedChars = Math.max(0, 6000 - embedTitle.length() - embedDescription.length() - embedFooter.length());
+        StringBuilder sb = new StringBuilder("{\"title\":").append(quote(embedTitle))
+                .append(",\"description\":").append(quote(embedDescription))
                 .append(",\"color\":").append(color)
                 .append(",\"timestamp\":").append(quote(Instant.now().toString()));
-        if (!fields.isEmpty()) {
+        if (!fields.isEmpty() && remainingEmbedChars > 1) {
             sb.append(",\"fields\":[");
             int n = 0;
             for (java.util.Map<?, ?> f : fields) {
-                if (n >= 10) break;
+                if (n >= 10 || remainingEmbedChars < 2) break;
                 Object nm = f.get("name"), val = f.get("value");
                 if (nm == null || val == null) continue;
                 String v = String.valueOf(val).replace("{online}", String.valueOf(onlinePlayers))
                         .replace("{max}", String.valueOf(maxPlayers)).replace("{server}", serverName);
+                String fieldName = cut(String.valueOf(nm), Math.min(250, remainingEmbedChars - 1));
+                int valueBudget = Math.min(1000, remainingEmbedChars - fieldName.length());
+                if (fieldName.isBlank() || valueBudget < 1) break;
+                String fieldValue = cut(v, valueBudget);
+                if (fieldValue.isBlank()) continue;
                 if (n++ > 0) sb.append(',');
-                sb.append("{\"name\":").append(quote(cut(String.valueOf(nm), 250))).append(",\"value\":")
-                        .append(quote(cut(v, 1000))).append(",\"inline\":")
+                sb.append("{\"name\":").append(quote(fieldName)).append(",\"value\":")
+                        .append(quote(fieldValue)).append(",\"inline\":")
                         .append(Boolean.TRUE.equals(f.get("inline")) ? "true" : "false").append('}');
+                remainingEmbedChars -= fieldName.length() + fieldValue.length();
             }
             sb.append(']');
         }
-        if (!footer.isEmpty()) sb.append(",\"footer\":{\"text\":").append(quote(cut(footer, 200))).append('}');
+        if (!embedFooter.isEmpty()) sb.append(",\"footer\":{\"text\":").append(quote(embedFooter)).append('}');
         if (!thumbnail.isEmpty()) sb.append(",\"thumbnail\":{\"url\":").append(quote(thumbnail)).append('}');
         if (!embeds.offer(sb.append('}').toString())) dropped.incrementAndGet();
     }
