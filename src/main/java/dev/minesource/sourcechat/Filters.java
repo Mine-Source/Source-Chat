@@ -2420,7 +2420,9 @@ final class Filters {
     }
 
     void openAdminGui(Player player) {
-        if (!player.hasPermission("sourcechat.filter.list") && !player.hasPermission("sourcechat.admin")) {
+        if (!player.hasPermission("sourcechat.filter.list")
+                && !player.hasPermission("sourcechat.filter.lexicon")
+                && !player.hasPermission("sourcechat.admin")) {
             player.sendMessage(plugin.settings().msg(player, "no-permission"));
             return;
         }
