@@ -448,7 +448,7 @@ final class ChatBotFlows {
     private void enterStep(Player player, Flow flow, Step step, Session session, String input) {
         if (step == null) {
             sessions.remove(player.getUniqueId());
-            persist();
+            if (flow.persistent()) persist();
             return;
         }
         Map<String, String> variables = new HashMap<>(session.variables());
@@ -581,7 +581,12 @@ final class ChatBotFlows {
 
     void stop() {
         stopped = true;
-        persist();
+        boolean hasPersistentSessions = sessions.values().stream()
+                .anyMatch(session -> {
+                    Flow flow = flows.get(session.flow());
+                    return flow != null && flow.persistent();
+                });
+        if (!persistentVariables.isEmpty() || hasPersistentSessions || dataFile.exists()) persist();
         writer.shutdown();
         try {
             if (!writer.awaitTermination(3, TimeUnit.SECONDS)) writer.shutdownNow();
