@@ -14,7 +14,8 @@ Esta documentación está dirigida a propietarios y administradores de servidore
 | 4 | [Menús y permisos](MENUS-Y-PERMISOS.md) | Para diseñar interfaces y decidir qué puede hacer cada rango. |
 | 5 | [Operación y soporte](OPERACION-Y-SOPORTE.md) | Para administrar, mantener, diagnosticar y recuperar el plugin. |
 | 6 | [ChatBots y privacidad de Discord](CHATBOTS-DISCORD.md) | Para configurar respuestas FAQ con botones y evitar filtraciones de canales privados. |
-| 7 | [Checklist de preproducción](../PREPRODUCTION_CHECKLIST.md) | Antes de abrir el servidor a jugadores reales. |
+| 7 | [API pública](API-PUBLICA.md) | Integrar otros plugins con los canales de SourceChat. |
+| 8 | [Checklist de preproducción](../PREPRODUCTION_CHECKLIST.md) | Antes de abrir el servidor a jugadores reales. |
 
 ## Referencias del proyecto
 
