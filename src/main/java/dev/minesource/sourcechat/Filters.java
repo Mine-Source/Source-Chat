@@ -1159,7 +1159,7 @@ final class Filters {
 
     /** Textos que no son chat (carteles, libros, yunque, apodos): sin el módulo "user". */
     Verdict checkContent(Player p, String text) {
-        return evaluate(p, text, List.of("security", "client", "advertisement", "offense"), false, null);
+        return evaluate(p, text, List.of("security", "client", "advertisement", "offense", "toxicity"), false, null);
     }
 
     /** true si el texto (p. ej. un apodo) no activa ninguna regla. Sin efectos secundarios. */
