@@ -29,8 +29,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * Los botones solo ejecutan comandos al hacer clic y pasan por una allowlist explícita.
  */
 final class ChatBots {
-    private static final int MAX_TRIGGERS = 500;
-    private static final int MAX_MATCHES_PER_TRIGGER = 50;
+    private static final int MAX_TRIGGERS = 200;
+    private static final int MAX_MATCHES_PER_TRIGGER = 20;
     private static final Set<String> NEVER_ALLOWED = Set.of(
             "op", "deop", "stop", "restart", "reload", "rl", "minecraft", "paper",
             "execute", "function", "permission", "lp", "luckperms", "plugman", "papi");
@@ -42,6 +42,7 @@ final class ChatBots {
     private final File file;
     private final ConcurrentMap<String, Long> cooldowns = new ConcurrentHashMap<>();
     private volatile YamlConfiguration config = new YamlConfiguration();
+    private volatile List<String> triggerIds = List.of();
 
     ChatBots(SourceChat plugin) {
         this.plugin = plugin;
@@ -63,16 +64,18 @@ final class ChatBots {
         } catch (IOException | InvalidConfigurationException ex) {
             plugin.getLogger().severe("chat-bots.yml está dañado o no se puede leer; se conserva intacto y se desactivan los ChatBots: " + ex.getMessage());
             config = new YamlConfiguration();
+            triggerIds = List.of();
             cooldowns.clear();
             return;
         }
         applyBundledDefaults(next);
         ConfigurationSection triggers = next.getConfigurationSection("triggers");
+        triggerIds = triggers == null ? List.of() : triggers.getKeys(false).stream().limit(MAX_TRIGGERS).toList();
         if (triggers != null) {
             if (triggers.getKeys(false).size() > MAX_TRIGGERS) {
                 plugin.getLogger().warning("chat-bots.yml: máximo " + MAX_TRIGGERS + " reglas; las restantes se ignoran.");
             }
-            for (String id : triggers.getKeys(false).stream().limit(MAX_TRIGGERS).toList()) {
+            for (String id : triggerIds) {
                 if (id == null || id.length() > 64) {
                     plugin.getLogger().warning("chat-bots.yml: se ignora una regla con identificador demasiado largo.");
                     continue;
@@ -237,5 +240,6 @@ final class ChatBots {
 
     void stop() {
         cooldowns.clear();
+        triggerIds = List.of();
     }
 }
