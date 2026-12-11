@@ -31,8 +31,6 @@ final class ProfileCommands implements TabExecutor {
         switch (name) {
             case "nick" -> nick(s, a);
             case "realname" -> realname(s, a);
-            case "coins" -> coins(s, a);
-            case "pay" -> pay(s, a);
             case "lang" -> lang(s, a);
             default -> {
                 return false;
@@ -100,80 +98,6 @@ final class ProfileCommands implements TabExecutor {
         }
         s.sendMessage(st.msg(s, "realname-result", Placeholder.unparsed("input", String.join(" ", a)),
                 Placeholder.unparsed("player", t.getName())));
-    }
-
-    // ---------------------------------------------------------------- monedas
-
-    private void coins(CommandSender s, String[] a) {
-        Settings st = plugin.settings();
-        if (!plugin.eco().available()) {
-            s.sendMessage(st.msg(s, "economy-error"));
-            return;
-        }
-        if (a.length == 0) {
-            Player p = player(s);
-            if (p != null) {
-                p.sendMessage(st.msg(p, "coins-balance", Placeholder.unparsed("coins", plugin.eco().fmt(plugin.eco().balance(p)))));
-            }
-            return;
-        }
-        Player t = Bukkit.getPlayerExact(a[0]);
-        if (t == null) {
-            s.sendMessage(st.msg(s, "player-not-found"));
-            return;
-        }
-        s.sendMessage(st.msg(s, "coins-balance-other", Placeholder.unparsed("player", t.getName()),
-                Placeholder.unparsed("coins", plugin.eco().fmt(plugin.eco().balance(t)))));
-    }
-
-    private void pay(CommandSender s, String[] a) {
-        Player p = player(s);
-        if (p == null) return;
-        Settings st = plugin.settings();
-        if (!plugin.eco().available()) {
-            p.sendMessage(st.msg(p, "economy-error"));
-            return;
-        }
-        if (a.length < 2) {
-            p.sendMessage(st.msg(p, "pay-usage"));
-            return;
-        }
-        Player t = Bukkit.getPlayerExact(a[0]);
-        if (t == null) {
-            p.sendMessage(st.msg(p, "player-not-found"));
-            return;
-        }
-        if (t.equals(p)) {
-            p.sendMessage(st.msg(p, "pay-self"));
-            return;
-        }
-        long amount;
-        try {
-            amount = Long.parseLong(a[1]);
-        } catch (NumberFormatException ex) {
-            amount = -1;
-        }
-        if (amount <= 0) {
-            p.sendMessage(st.msg(p, "pay-invalid"));
-            return;
-        }
-        if (!plugin.eco().withdraw(p, amount)) {
-            p.sendMessage(st.msg(p, "pay-notenough"));
-            return;
-        }
-        if (!plugin.eco().deposit(t, amount)) {
-            if (!plugin.eco().deposit(p, amount)) {
-                plugin.getLogger().severe("No se pudo completar ni reembolsar /pay de " + p.getName() + " a " + t.getName() + " por " + amount + ".");
-                p.sendMessage(st.msg(p, "pay-refund-failed"));
-            } else {
-                p.sendMessage(st.msg(p, "pay-failed"));
-            }
-            return;
-        }
-        p.sendMessage(st.msg(p, "pay-done", Placeholder.unparsed("player", t.getName()),
-                Placeholder.unparsed("coins", plugin.eco().fmt(amount))));
-        t.sendMessage(st.msg(t, "pay-received", Placeholder.unparsed("player", p.getName()),
-                Placeholder.unparsed("coins", plugin.eco().fmt(amount))));
     }
 
     // ---------------------------------------------------------------- idioma

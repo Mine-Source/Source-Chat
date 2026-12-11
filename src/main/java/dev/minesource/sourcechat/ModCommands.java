@@ -15,8 +15,8 @@ import java.util.Locale;
 import java.util.UUID;
 
 /**
- * Moderación y canales: /mute /unmute /clearchat /lockchat /slowmode /chatspy /channel /broadcast
- * /staffchat /announce /chatgame.
+ * Moderación y canales de chat: /chatmute /chatunmute /channelmute /channelunmute /clearchat
+ * /lockchat /slowmode /chatspy /channel /broadcast /announce /chatgame.
  */
 final class ModCommands implements TabExecutor {
 
@@ -33,7 +33,7 @@ final class ModCommands implements TabExecutor {
         Settings st = plugin.settings();
         String name = cmd.getName().toLowerCase(Locale.ROOT);
         boolean needsMod = switch (name) {
-            case "mute", "unmute", "clearchat", "lockchat", "slowmode", "broadcast", "channelmute", "channelunmute" -> true;
+            case "chatmute", "chatunmute", "clearchat", "lockchat", "slowmode", "broadcast", "channelmute", "channelunmute" -> true;
             default -> false;
         };
         if (needsMod && !s.hasPermission(MOD)) {
@@ -41,8 +41,8 @@ final class ModCommands implements TabExecutor {
             return true;
         }
         switch (name) {
-            case "mute" -> mute(s, a);
-            case "unmute" -> unmute(s, a);
+            case "chatmute" -> mute(s, a);
+            case "chatunmute" -> unmute(s, a);
             case "channelmute" -> channelMute(s, a);
             case "channelunmute" -> channelUnmute(s, a);
             case "clearchat" -> clear(s);
@@ -51,7 +51,6 @@ final class ModCommands implements TabExecutor {
             case "chatspy" -> spy(s, a);
             case "channel" -> channel(s, a);
             case "broadcast" -> broadcast(s, a);
-            case "staffchat" -> staff(s, a);
             case "announce" -> {
                 if (plugin.announcer() == null) s.sendMessage(st.msg(s, "module-disabled"));
                 else plugin.announcer().command(s, a);
@@ -98,8 +97,8 @@ final class ModCommands implements TabExecutor {
         pr.muteReason = reason;
         plugin.profiles().touch();
 
-        plugin.modlog().record(s.getName(), "mute", t.name(), (ms == 0 ? "perm" : Durations.format(ms)) + " · " + reason);
-        if (plugin.discord() != null) plugin.discord().alert("Mute", "**" + t.name() + "** · " + s.getName());
+        plugin.modlog().record(s.getName(), "chat-mute", t.name(), (ms == 0 ? "perm" : Durations.format(ms)) + " · " + reason);
+        if (plugin.discord() != null) plugin.discord().alert("Chat mute", "**" + t.name() + "** · " + s.getName());
         s.sendMessage(st.msg(s, "mute-done", Placeholder.unparsed("player", t.name()),
                 Placeholder.parsed("time", ms == 0 ? st.raw(s, "time-permanent") : Durations.format(ms))));
         if (t.online() != null) t.online().sendMessage(st.muted(t.online(), pr));
@@ -124,7 +123,7 @@ final class ModCommands implements TabExecutor {
         pr.muteUntil = 0;
         pr.muteReason = "";
         plugin.profiles().touch();
-        plugin.modlog().record(s.getName(), "unmute", t.name(), "");
+        plugin.modlog().record(s.getName(), "chat-unmute", t.name(), "");
         s.sendMessage(st.msg(s, "unmute-done", Placeholder.unparsed("player", t.name())));
         if (t.online() != null) t.online().sendMessage(st.msg(t.online(), "unmute-notify"));
     }
@@ -302,47 +301,6 @@ final class ModCommands implements TabExecutor {
         p.sendMessage(st.msg(p, "channel-set", Placeholder.unparsed("channel", target.id())));
     }
 
-    /** /staffchat: sin argumentos alterna el canal de staff; con texto envía un mensaje directo al staff. */
-    private void staff(CommandSender s, String[] a) {
-        Settings st = plugin.settings();
-        if (!s.hasPermission("sourcechat.staffchat")) {
-            s.sendMessage(st.msg(s, "no-permission"));
-            return;
-        }
-        if (a.length == 0) {
-            if (!(s instanceof Player p)) {
-                s.sendMessage(st.msg(s, "only-players"));
-                return;
-            }
-            String id = plugin.getConfig().getString("staffchat.channel", "staff").toLowerCase(Locale.ROOT);
-            Channel ch = st.channels().get(id);
-            if (ch == null) {
-                p.sendMessage(st.msg(p, "staffchat-nochannel"));
-                return;
-            }
-            Profile pr = plugin.profiles().of(p);
-            if (id.equals(pr.channel)) {
-                pr.channel = null;
-                p.sendMessage(st.msg(p, "staffchat-off"));
-            } else {
-                pr.channel = id;
-                p.sendMessage(st.msg(p, "staffchat-on"));
-            }
-            plugin.profiles().touch();
-            return;
-        }
-        Component body = Text.user(s, String.join(" ", a));
-        Component from = s instanceof Player sp ? plugin.names().name(sp, plugin.profiles().of(sp)) : Component.text(s.getName());
-        for (Player o : Bukkit.getOnlinePlayers()) {
-            if (o.hasPermission("sourcechat.staffchat")) {
-                o.sendMessage(st.fmt(o, "staffchat-format", Placeholder.component("player", from),
-                        Placeholder.component("message", body)));
-            }
-        }
-        Bukkit.getConsoleSender().sendMessage(st.fmt("staffchat-format", Placeholder.component("player", from),
-                Placeholder.component("message", body)));
-    }
-
     private void broadcast(CommandSender s, String[] a) {
         Settings st = plugin.settings();
         if (a.length == 0) {
@@ -362,9 +320,9 @@ final class ModCommands implements TabExecutor {
             if (a.length == 1) for (Player p : Bukkit.getOnlinePlayers()) out.add(p.getName());
             else if (a.length == 2) out.addAll(plugin.settings().channels().keySet());
             else if (a.length == 3 && name.equals("channelmute")) out.addAll(List.of("10m", "1h", "1d", "perm"));
-        } else if ((name.equals("mute") || name.equals("unmute")) && a.length == 1) {
+        } else if ((name.equals("chatmute") || name.equals("chatunmute")) && a.length == 1) {
             if (s.hasPermission(MOD)) for (Player p : Bukkit.getOnlinePlayers()) out.add(p.getName());
-        } else if (name.equals("mute") && a.length == 2) {
+        } else if (name.equals("chatmute") && a.length == 2) {
             out.addAll(List.of("10m", "1h", "1d", "perm"));
         } else if (name.equals("slowmode") && a.length == 1) {
             out.addAll(List.of("off", "3", "5", "10"));

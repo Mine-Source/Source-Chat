@@ -22,21 +22,16 @@ commands:
   togglemsg:
     description: Activa o desactiva los mensajes privados
     aliases: [tm]
-  helpop:
-    description: Pide ayuda al staff
   mail:
     description: Buzón de correo privado de SourceChat
-    aliases: [correo, mailbox]
+    aliases: [correo]
   channel:
     description: Cambia de canal de chat
     aliases: [ch]
-  staffchat:
-    description: Chat del staff (alterna el canal o envia un mensaje)
-    aliases: [sc]
-  mute:
-    description: Silencia a un jugador (tiempo opcional)
-  unmute:
-    description: Quita el silencio a un jugador
+  chatmute:
+    description: Silencia las comunicaciones de SourceChat (no es una sanción global)
+  chatunmute:
+    description: Quita el silencio local de SourceChat
   channelmute:
     description: Silencia a un jugador en un canal
     aliases: [cmute]
@@ -69,18 +64,9 @@ commands:
     aliases: [nickname]
   realname:
     description: Muestra el nombre real de un apodo
-  coins:
-    description: Consulta tus monedas
-  pay:
-    description: Envia monedas a otro jugador
   lang:
     description: Cambia tu idioma
     aliases: [idioma, language]
-  rules:
-    description: Muestra las reglas del servidor
-    aliases: [reglas]
-  ping:
-    description: Muestra tu ping o el de otro jugador
   players:
     description: Lista de jugadores en linea
     aliases: [online, plist]
@@ -108,20 +94,14 @@ permissions:
     description: Recarga, modulos, monedas y herramientas de administracion
   sourcechat.mod:
     default: op
-    description: Mute, clearchat, lockchat, slowmode, broadcast y panel de staff
+    description: "Moderación local: chatmute, chatunmute, channelmute, channelunmute, clearchat, lockchat y slowmode"
   sourcechat.spy:
     default: op
   sourcechat.staffchat:
     default: op
+    description: Permiso heredado para listar al staff en /staff
   sourcechat.announce:
     default: op
-  sourcechat.helpop:
-    default: true
-  sourcechat.helpop.receive:
-    default: op
-  sourcechat.helpop.bypass:
-    default: op
-    description: Ignora el cooldown de /helpop
   sourcechat.nick:
     default: true
   sourcechat.nick.color:
@@ -258,12 +238,7 @@ permissions:
   sourcechat.sign.color:
     default: op
     description: Colores en carteles
-  sourcechat.rules:
-    default: true
-  sourcechat.ping:
-    default: true
-  sourcechat.ping.others:
-    default: op
+
   sourcechat.list:
     default: true
   sourcechat.list.vanished:
