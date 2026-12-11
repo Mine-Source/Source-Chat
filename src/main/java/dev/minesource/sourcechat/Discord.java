@@ -40,6 +40,7 @@ final class Discord {
     private volatile long retryAfterNanos;
     private volatile boolean retryScheduled;
     private final AtomicLong consecutiveFailures = new AtomicLong();
+    private volatile boolean stopped;
     private BukkitTask task;
     private BukkitTask statsTask;
     private volatile int onlinePlayers;
@@ -62,6 +63,7 @@ final class Discord {
     }
 
     void start() {
+        stopped = false;
         FileConfiguration c = plugin.getConfig();
         String url = c.getString("discord.webhook-url", "").trim();
         if (!url.isEmpty()) {
@@ -118,12 +120,17 @@ final class Discord {
     }
 
     void stop() {
+        stopped = true;
         if (task != null) task.cancel();
         task = null;
         if (statsTask != null) statsTask.cancel();
         statsTask = null;
         if (gateway != null) gateway.stop();
         gateway = null;
+        long pending = queue.size() + embeds.size();
+        if (busy.get()) plugin.getLogger().warning("Discord: se está cerrando con una solicitud HTTP en curso; no se programarán reintentos nuevos.");
+        long lost = dropped.getAndSet(0L);
+        if (pending > 0 || lost > 0) plugin.getLogger().warning("Discord: " + pending + " eventos pendientes y " + lost + " eventos descartados no se conservaron al detener el módulo.");
         queue.clear();
         embeds.clear();
     }
@@ -136,19 +143,19 @@ final class Discord {
 
     /** Mensaje de chat hacia Discord. Seguro desde cualquier hilo. */
     void send(String player, String text) {
-        if (task == null || !events.contains("chat")) return;
+        if (stopped || task == null || !events.contains("chat")) return;
         if (!queue.offer(chatFormat.replace("{player}", escape(player)).replace("{message}", escape(text)))) dropped.incrementAndGet();
     }
 
     /** Evento (entrada/salida, etc.). */
     void event(String type, String text) {
-        if (task == null || !events.contains(type)) return;
+        if (stopped || task == null || !events.contains(type)) return;
         if (!queue.offer(escape(text))) dropped.incrementAndGet();
     }
 
     /** Alerta (moderación/seguridad) como embed. */
     void alert(String title, String description) {
-        if (task == null || !events.contains("alerts")) return;
+        if (stopped || task == null || !events.contains("alerts")) return;
         String safeTitle = title == null ? "" : title;
         String safeDescription = description == null ? "" : description;
         StringBuilder sb = new StringBuilder("{\"title\":").append(quote(cut(titleFormat.replace("{title}", safeTitle), 200)))
@@ -236,7 +243,7 @@ final class Discord {
     }
 
     private void drain() {
-        if ((retryScheduled && System.nanoTime() - retryAfterNanos < 0L) || !busy.compareAndSet(false, true)) return;
+        if (stopped || (retryScheduled && System.nanoTime() - retryAfterNanos < 0L) || !busy.compareAndSet(false, true)) return;
         List<String> pendingBatch = List.of();
         String pendingEmbed = null;
         try {
@@ -244,7 +251,7 @@ final class Discord {
             if (!pendingBatch.isEmpty()) {
                 String content = String.join("\n", pendingBatch);
                 if (!post(base() + ",\"content\":" + quote(cut(content, 1900)) + ",\"allowed_mentions\":{\"parse\":[]}}")) {
-                    requeue(pendingBatch);
+                    if (!stopped) requeue(pendingBatch);
                     pendingBatch = List.of();
                     return;
                 }
@@ -254,15 +261,15 @@ final class Discord {
                 pendingEmbed = embeds.poll();
                 if (pendingEmbed == null) break;
                 if (!post(base() + ",\"embeds\":[" + pendingEmbed + "],\"allowed_mentions\":{\"parse\":[]}}")) {
-                    if (!embeds.offer(pendingEmbed)) plugin.getLogger().warning("Se descartó una alerta de Discord porque la cola de reintento está llena.");
+                    if (!stopped && !embeds.offer(pendingEmbed)) plugin.getLogger().warning("Se descartó una alerta de Discord porque la cola de reintento está llena.");
                     pendingEmbed = null;
                     break;
                 }
                 pendingEmbed = null;
             }
         } catch (InterruptedException ex) {
-            if (!pendingBatch.isEmpty()) requeue(pendingBatch);
-            if (pendingEmbed != null && !embeds.offer(pendingEmbed)) {
+            if (!stopped && !pendingBatch.isEmpty()) requeue(pendingBatch);
+            if (!stopped && pendingEmbed != null && !embeds.offer(pendingEmbed)) {
                 plugin.getLogger().warning("Se descartó una alerta de Discord interrumpida porque la cola está llena.");
             }
             Thread.currentThread().interrupt();
