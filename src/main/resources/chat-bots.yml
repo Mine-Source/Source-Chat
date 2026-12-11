@@ -12,6 +12,13 @@ allowed-click-commands:
   - 'mail inbox'
   - sourcechat
 
+# Botones que solo sugieren comandos en el chat (no los ejecutan).
+allowed-suggest-commands:
+  - rules
+  - 'chatgame stats'
+  - 'mail inbox'
+  - sourcechat
+
 triggers:
   discord:
     enabled: true
