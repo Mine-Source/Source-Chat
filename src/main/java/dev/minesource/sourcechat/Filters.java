@@ -864,6 +864,7 @@ final class Filters {
         StringBuilder result = new StringBuilder(s.length());
         List<Integer> starts = withOffsets ? new ArrayList<>(s.length()) : null;
         List<Integer> ends = withOffsets ? new ArrayList<>(s.length()) : null;
+        int lastOutputStartIndex = -1;
         for (int offset = 0; offset < s.length();) {
             int sourceStart = offset;
             int sourceCodePoint = s.codePointAt(offset);
@@ -877,10 +878,17 @@ final class Filters {
                 int type = Character.getType(codePoint);
                 if (type == Character.FORMAT || type == Character.NON_SPACING_MARK
                         || type == Character.COMBINING_SPACING_MARK || type == Character.ENCLOSING_MARK) {
+                    // Attach dropped marks/format controls to the preceding source character for safe replacement.
+                    if (ends != null && lastOutputStartIndex >= 0) {
+                        for (int mappedIndex = lastOutputStartIndex; mappedIndex < ends.size(); mappedIndex++) {
+                            ends.set(mappedIndex, sourceEnd);
+                        }
+                    }
                     continue;
                 }
                 // Java lowercasing does not perform full Unicode case folding for sharp-s.
                 if (codePoint == 0x00DF) {
+                    lastOutputStartIndex = starts == null ? -1 : starts.size();
                     appendMapped(result, starts, ends, "ss", sourceStart, sourceEnd);
                     continue;
                 }
@@ -892,7 +900,9 @@ final class Filters {
                         if (replacement != null) codePoint = replacement;
                     }
                 }
-                appendMapped(result, starts, ends, new String(Character.toChars(codePoint)), sourceStart, sourceEnd);
+                String output = new String(Character.toChars(codePoint));
+                lastOutputStartIndex = starts == null ? -1 : starts.size();
+                appendMapped(result, starts, ends, output, sourceStart, sourceEnd);
             }
         }
         return new NormalizedView(result.toString(), toIntArray(starts), toIntArray(ends));
