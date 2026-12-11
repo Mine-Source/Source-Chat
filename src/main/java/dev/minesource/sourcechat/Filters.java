@@ -844,37 +844,34 @@ final class Filters {
             // Latin variants that NFKD does not reduce to their ASCII base.
             Map.entry('ı', 'i'), Map.entry('ſ', 's'));
 
-    private static boolean isInvisibleOrCombining(char c) {
-        int type = Character.getType(c);
-        return type == Character.FORMAT
-                || type == Character.NON_SPACING_MARK
-                || type == Character.COMBINING_SPACING_MARK
-                || type == Character.ENCLOSING_MARK;
-    }
-
-    private static char fold1(char c, boolean leet) {
-        char r;
-        if (c >= 'a' && c <= 'z') r = c;
-        else if (c >= 'A' && c <= 'Z') r = (char) (c + 32);
-        else if (c < 128) r = c;
-        else if (isInvisibleOrCombining(c)) r = '\u0000';
-        else {
-            String d = Normalizer.normalize(String.valueOf(c), Normalizer.Form.NFKD);
-            r = d.isEmpty() ? c : Character.toLowerCase(d.charAt(0));
-            Character h = HOMOGLYPH.get(r);
-            if (h != null) r = h;
-        }
-        if (leet) {
-            Character l = LEET.get(r);
-            if (l != null) r = l;
-        }
-        return r;
-    }
-
     static String fold(String s, boolean leet) {
-        char[] c = s.toCharArray();
-        for (int i = 0; i < c.length; i++) c[i] = fold1(c[i], leet);
-        return new String(c);
+        if (s == null || s.isEmpty()) return "";
+        StringBuilder result = new StringBuilder(s.length());
+        for (int offset = 0; offset < s.length();) {
+            int sourceCodePoint = s.codePointAt(offset);
+            offset += Character.charCount(sourceCodePoint);
+            String decomposed = Normalizer.normalize(
+                    new String(Character.toChars(sourceCodePoint)), Normalizer.Form.NFKD).toLowerCase(Locale.ROOT);
+            for (int index = 0; index < decomposed.length();) {
+                int codePoint = decomposed.codePointAt(index);
+                index += Character.charCount(codePoint);
+                int type = Character.getType(codePoint);
+                if (type == Character.FORMAT || type == Character.NON_SPACING_MARK
+                        || type == Character.COMBINING_SPACING_MARK || type == Character.ENCLOSING_MARK) {
+                    continue;
+                }
+                if (codePoint <= Character.MAX_VALUE) {
+                    Character mapped = HOMOGLYPH.get((char) codePoint);
+                    if (mapped != null) codePoint = mapped;
+                    if (leet) {
+                        Character replacement = LEET.get((char) codePoint);
+                        if (replacement != null) codePoint = replacement;
+                    }
+                }
+                result.appendCodePoint(codePoint);
+            }
+        }
+        return result.toString();
     }
 
     private static final Pattern DOT_BRACKET = Pattern.compile("[(\\[{]\\s*(?:dot|punto)\\s*[)\\]}]", Pattern.CASE_INSENSITIVE);
@@ -920,12 +917,7 @@ final class Filters {
 
     /** Vista para publicidad: sin acentos/ceros anchos, "(dot)" -> ".", espacios alrededor de puntos eliminados. */
     static String ads(String s) {
-        StringBuilder sb = new StringBuilder(s.length());
-        for (int i = 0; i < s.length(); i++) {
-            char c = fold1(s.charAt(i), false);
-            if (c != '\u0000') sb.append(c);
-        }
-        String t = DOT_BRACKET.matcher(sb).replaceAll(".");
+        String t = DOT_BRACKET.matcher(fold(s, false)).replaceAll(".");
         t = DOT_SYMBOL_BRACKET.matcher(t).replaceAll(".");
         t = DOT_WORD.matcher(t).replaceAll(".");
         return DOT_SPACES.matcher(t).replaceAll(".");
