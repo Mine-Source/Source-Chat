@@ -214,6 +214,7 @@ final class Filters {
     private final Map<UUID, AnvilCache> anvilChecks = new ConcurrentHashMap<>();
     private final Object historyWriteLock = new Object();
     private static final int MAX_RULE_MATCHES = 128;
+    private static final int[] NO_OFFSETS = new int[0];
     private static final ConcurrentHashMap<String, Pattern> WORD_WHITELIST_PATTERNS = new ConcurrentHashMap<>();
     private static final int FILTER_LOG_QUEUE_CAPACITY = 2048;
     private static final int FILTER_LOG_BATCH_SIZE = 256;
@@ -861,7 +862,7 @@ final class Filters {
     }
 
     private static NormalizedView normalizeFold(String s, boolean leet, boolean withOffsets) {
-        if (s == null || s.isEmpty()) return new NormalizedView("", new int[0], new int[0]);
+        if (s == null || s.isEmpty()) return new NormalizedView("", NO_OFFSETS, NO_OFFSETS);
         StringBuilder result = new StringBuilder(s.length());
         List<Integer> starts = withOffsets ? new ArrayList<>(s.length()) : null;
         List<Integer> ends = withOffsets ? new ArrayList<>(s.length()) : null;
@@ -920,7 +921,7 @@ final class Filters {
     }
 
     private static int[] toIntArray(List<Integer> values) {
-        if (values == null || values.isEmpty()) return new int[0];
+        if (values == null || values.isEmpty()) return NO_OFFSETS;
         int[] result = new int[values.size()];
         for (int i = 0; i < values.size(); i++) result[i] = values.get(i);
         return result;
