@@ -421,7 +421,7 @@ final class Filters {
     private static Set<String> lower(List<String> l) {
         Set<String> normalized = new HashSet<>();
         if (l == null) return Set.of();
-        for (String value : l) {
+        for (String value : l.stream().limit(1000).toList()) {
             if (value == null || value.isBlank()) continue;
             String command = value.strip().toLowerCase(Locale.ROOT);
             while (command.startsWith("/")) command = command.substring(1);
