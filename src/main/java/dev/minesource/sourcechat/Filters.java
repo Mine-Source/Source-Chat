@@ -2054,7 +2054,7 @@ final class Filters {
             }
         } catch (IOException | SecurityException ex) {
             historyStorageHealthy = false;
-            try { Files.deleteIfExists(tmp.toPath()); } catch (IOException ignored) { }
+            try { Files.deleteIfExists(tmp.toPath()); } catch (IOException | SecurityException ignored) { }
             plugin.getLogger().severe("No se pudo guardar infractions.yml; se conserva el archivo anterior y se desactiva la persistencia hasta el próximo arranque: " + ex.getMessage());
         }
         }
@@ -2091,7 +2091,7 @@ final class Filters {
             load();
             return true;
         } catch (IOException | SecurityException ex) {
-            try { Files.deleteIfExists(temp.toPath()); } catch (IOException ignored) { }
+            try { Files.deleteIfExists(temp.toPath()); } catch (IOException | SecurityException ignored) { }
             plugin.getLogger().warning("No se pudo guardar filters/" + module + ".yml: " + ex.getMessage());
             return false;
         }
