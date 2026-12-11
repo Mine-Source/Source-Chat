@@ -32,3 +32,17 @@ rules:
     action: warn
     points: 0
     alert: true
+  self-harm-encouragement-es:
+    enabled: true
+    regex: "\\b(?:matate|suicidate|ojala te mueras|deberias matarte)\\b"
+    view: fold
+    action: warn
+    points: 0
+    alert: true
+  self-harm-encouragement-en:
+    enabled: true
+    regex: "\\b(?:go kill yourself|you should kill yourself|you deserve to die|go hurt yourself)\\b"
+    view: fold
+    action: warn
+    points: 0
+    alert: true
