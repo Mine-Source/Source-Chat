@@ -51,7 +51,7 @@ final class FilterListener implements Listener {
             p.sendMessage(deny);
             return;
         }
-        if (filters.spyIgnored(msg)) return;
+        if (safeSpyIgnored(msg)) return;
         Settings st = plugin.settings();
         for (UUID u : plugin.state().cmdSpies) {
             Player s = Bukkit.getPlayer(u);
@@ -72,7 +72,7 @@ final class FilterListener implements Listener {
             if (signText.length() > 0) signText.append(" | ");
             signText.append(content);
         }
-        if (signText.length() > 0) filters.spyContent("sign", p, signText.toString());
+        if (signText.length() > 0) safeSpyContent("sign", p, signText.toString());
         if (p.hasPermission("sourcechat.bypass.filter")) return;
         for (int i = 0; i < lines.size(); i++) {
             String t = PLAIN.serialize(lines.get(i));
@@ -90,7 +90,7 @@ final class FilterListener implements Listener {
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onBook(PlayerEditBookEvent e) {
         Player p = e.getPlayer();
-        if (!filters.hasContentWork(p)) return;
+        if (!safeHasContentWork(p)) return;
         BookMeta meta = e.getNewBookMeta();
         List<Component> pages = meta.pages();
         if (pages.size() > 100) {
@@ -106,7 +106,7 @@ final class FilterListener implements Listener {
             if (remaining <= 0) break;
             bookText.append(content, 0, Math.min(content.length(), remaining));
         }
-        if (bookText.length() > 0) filters.spyContent("book", p, bookText.toString());
+        if (bookText.length() > 0) safeSpyContent("book", p, bookText.toString());
         if (p.hasPermission("sourcechat.bypass.filter")) return;
         List<Component> out = new ArrayList<>();
         boolean changed = false;
@@ -137,7 +137,7 @@ final class FilterListener implements Listener {
         if (!filters.hasContentWork(p)) return;
         String name = e.getView().getRenameText();
         if (name == null || name.isBlank()) return;
-        filters.spyContent("anvil", p, name);
+        safeSpyContent("anvil", p, name);
         if (p.hasPermission("sourcechat.bypass.filter")) return;
         Filters.Verdict v = safeAnvilCheck(p, name);
         if (v.blocked() || !v.text().equals(name)) e.setResult(null);
@@ -173,6 +173,23 @@ final class FilterListener implements Listener {
         } catch (RuntimeException ex) {
             reportFailure("tab-completion", ex);
             e.setCompletions(List.of());
+        }
+    }
+
+    private boolean safeSpyIgnored(String command) {
+        try {
+            return filters.spyIgnored(command);
+        } catch (RuntimeException ex) {
+            reportFailure("command-spy", ex);
+            return true;
+        }
+    }
+
+    private void safeSpyContent(String type, Player player, String text) {
+        try {
+            filters.spyContent(type, player, text);
+        } catch (RuntimeException ex) {
+            reportFailure("content-spy", ex);
         }
     }
 
