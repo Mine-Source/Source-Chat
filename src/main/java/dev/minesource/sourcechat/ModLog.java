@@ -46,7 +46,7 @@ final class ModLog {
         }
         if (plugin.discord() != null && java.util.Set.of("channel-mute", "channel-unmute", "delete-message", "lockchat-on", "lockchat-off",
                 "clearchat").contains(e.action())) {
-            plugin.discord().alert("Moderación · " + e.action(), "**" + e.actor() + "** → " + e.target() + " " + e.detail());
+            plugin.discord().alert("Moderación · " + e.action(), "**" + Discord.escape(e.actor()) + "** → " + Discord.escape(e.target()) + " " + Discord.escape(e.detail()));
         }
         if (!plugin.getConfig().getBoolean("moderation.log-to-file", true)) return;
         final String line = FMT.format(LocalDateTime.now()) + " | " + e.actor() + " | " + e.action() + " | " + e.target()
