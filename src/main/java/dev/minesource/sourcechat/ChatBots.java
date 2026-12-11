@@ -9,6 +9,12 @@ import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 
 import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.Reader;
+import java.nio.charset.StandardCharsets;
+import org.bukkit.configuration.InvalidConfigurationException;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -41,6 +47,7 @@ final class ChatBots {
             plugin.saveResource("chat-bots.yml", false);
         }
         YamlConfiguration next = YamlConfiguration.loadConfiguration(file);
+        applyBundledDefaults(next);
         ConfigurationSection triggers = next.getConfigurationSection("triggers");
         if (triggers != null) {
             for (String id : triggers.getKeys(false)) {
@@ -61,6 +68,24 @@ final class ChatBots {
         }
         config = next;
         cooldowns.clear();
+    }
+
+    /**
+     * Añade claves nuevas del recurso sin sobrescribir las personalizaciones existentes.
+     * Se hace en memoria: una configuración antigua o malformada nunca se reemplaza en disco.
+     */
+    private void applyBundledDefaults(YamlConfiguration target) {
+        try (InputStream resource = plugin.getResource("chat-bots.yml")) {
+            if (resource == null) return;
+            YamlConfiguration defaults = new YamlConfiguration();
+            try (Reader reader = new InputStreamReader(resource, StandardCharsets.UTF_8)) {
+                defaults.load(reader);
+            }
+            target.setDefaults(defaults);
+            target.options().copyDefaults(true);
+        } catch (IOException | InvalidConfigurationException ex) {
+            plugin.getLogger().warning("chat-bots.yml: no se pudieron cargar los valores predeterminados: " + ex.getMessage());
+        }
     }
 
     /** Devuelve true cuando el mensaje se consume y se responde de forma privada al jugador. */
