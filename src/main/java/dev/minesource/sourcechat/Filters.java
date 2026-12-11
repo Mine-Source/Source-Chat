@@ -1002,7 +1002,7 @@ final class Filters {
             case FOLD -> foldWithOffsets(s, false);
             case LEET -> foldWithOffsets(s, true);
             // ADS rules are blocking rules; no source offsets are needed for replacement.
-            case ADS -> new NormalizedView(ads(s), new int[0], new int[0]);
+            case ADS -> new NormalizedView(ads(s), NO_OFFSETS, NO_OFFSETS);
         };
     }
 
