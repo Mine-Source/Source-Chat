@@ -1342,19 +1342,20 @@ final class Filters {
         if (text == null || text.isEmpty()) return "";
         String folded = fold(text, true);
         StringBuilder normalized = new StringBuilder(folded.length());
-        char previous = 0;
+        int previous = -1;
         int run = 0;
-        for (int i = 0; i < folded.length(); i++) {
-            char c = folded.charAt(i);
-            if (!Character.isLetterOrDigit(c)) continue;
-            if (c == previous) {
+        for (int i = 0; i < folded.length();) {
+            int cp = folded.codePointAt(i);
+            i += Character.charCount(cp);
+            if (!Character.isLetterOrDigit(cp)) continue;
+            if (cp == previous) {
                 run++;
                 if (run > 2) continue;
             } else {
-                previous = c;
+                previous = cp;
                 run = 1;
             }
-            normalized.append(c);
+            normalized.appendCodePoint(cp);
         }
         return normalized.toString();
     }
@@ -1436,19 +1437,29 @@ final class Filters {
     /** Coeficiente de Dice sobre bigramas (0..1). */
     static double similarity(String a, String b) {
         if (a.equals(b)) return 1;
-        if (a.length() < 2 || b.length() < 2) return 0;
-        Map<String, Integer> m = new HashMap<>();
-        for (int i = 0; i < a.length() - 1; i++) m.merge(a.substring(i, i + 2), 1, Integer::sum);
-        int inter = 0;
-        for (int i = 0; i < b.length() - 1; i++) {
-            String g = b.substring(i, i + 2);
-            Integer c = m.get(g);
-            if (c != null && c > 0) {
-                inter++;
-                m.put(g, c - 1);
+        if (a == null || b == null) return 0;
+        int[] left = a.codePoints().toArray();
+        int[] right = b.codePoints().toArray();
+        if (left.length < 2 || right.length < 2) return 0;
+        Map<Long, Integer> bigrams = new HashMap<>();
+        for (int i = 0; i < left.length - 1; i++) {
+            long key = ((long) left[i] << 21) | rightShiftSafe(left[i + 1]);
+            bigrams.merge(key, 1, Integer::sum);
+        }
+        int intersection = 0;
+        for (int i = 0; i < right.length - 1; i++) {
+            long key = ((long) right[i] << 21) | rightShiftSafe(right[i + 1]);
+            Integer count = bigrams.get(key);
+            if (count != null && count > 0) {
+                intersection++;
+                bigrams.put(key, count - 1);
             }
         }
-        return 2.0 * inter / (a.length() + b.length() - 2);
+        return 2.0 * intersection / (left.length + right.length - 2);
+    }
+
+    private static long rightShiftSafe(int codePoint) {
+        return codePoint & 0x1FFFFF;
     }
 
     // ------------------------------------------------------------ comandos (spam, restringidos)
