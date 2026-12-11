@@ -306,6 +306,14 @@ class FiltersRegexTest {
     }
 
     @Test
+    void truncationNeverSplitsSupplementaryUnicodeCharacters() {
+        String value = "a😀b";
+        assertEquals("a", Filters.truncateUtf16(value, 2));
+        assertEquals("a😀", Filters.truncateUtf16(value, 3));
+        assertEquals("", Filters.truncateUtf16(value, 0));
+    }
+
+    @Test
     void normalizedReplacementOffsetsMapExpandedUnicodeBackToOriginalText() {
         Filters.NormalizedView ligature = Filters.viewWithOffsets("ﬃ", Filters.View.FOLD);
         assertEquals("ffi", ligature.text());
