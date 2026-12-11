@@ -402,4 +402,52 @@ class FiltersRegexTest {
         assertEquals(2, Filters.thresholdLevel(12.0, thresholds));
         assertEquals(0, Filters.thresholdLevel(Double.NaN, thresholds));
     }
+
+    @Test
+    void offenseDictionaryIsSplitIntoBoundedRegexChunksBeyondFiveHundredEntries() {
+        var dictionary = java.util.stream.IntStream.range(0, 1_200)
+                .mapToObj(index -> "blockedword" + index)
+                .toList();
+
+        var chunks = Filters.offenseRegexChunks(dictionary, 350, 80_000);
+
+        assertTrue(chunks.size() >= 4, "1200 entries must be split across bounded chunks");
+        assertEquals(1_200, chunks.stream().mapToInt(java.util.List::size).sum());
+        int matchingChunks = 0;
+        String targetExpression = Filters.wordRegex("blockedword1199");
+        for (var chunk : chunks) {
+            assertTrue(chunk.size() <= 350);
+            int patternLength = chunk.stream().mapToInt(String::length).sum() + chunk.size() - 1;
+            assertTrue(patternLength <= 80_000);
+            var pattern = Pattern.compile("(?<![\\\\p{L}\\\\p{N}])(?:" + String.join("|", chunk)
+                    + ")(?:e?s)?(?![\\\\p{L}\\\\p{N}])",
+                    Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+            if (chunk.contains(targetExpression)) {
+                matchingChunks++;
+                assertTrue(pattern.matcher("player says BLOCKEDWORD1199").find());
+            }
+        }
+        assertEquals(1, matchingChunks, "Every valid dictionary entry must belong to exactly one chunk");
+    }
+
+    @Test
+    void allSixBundledLanguageDictionariesContainUsableEntries() throws Exception {
+        int totalEntries = 0;
+        for (String language : java.util.List.of("es", "en", "de", "fr", "pt", "ru")) {
+            String resource = "filters/languages/" + language + ".yml";
+            try (var input = getClass().getClassLoader().getResourceAsStream(resource)) {
+                assertNotNull(input, resource);
+                var yaml = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(
+                        new java.io.InputStreamReader(input, java.nio.charset.StandardCharsets.UTF_8));
+                var words = yaml.getStringList("words");
+                assertFalse(words.isEmpty(), resource + " must not be empty");
+                for (String word : words) {
+                    assertNotNull(Filters.wordRegex(word), resource + " contains an unusable entry: " + word);
+                }
+                totalEntries += words.size();
+            }
+        }
+        assertTrue(totalEntries > 250, "Bundled dictionaries should provide substantial multilingual coverage");
+    }
+
 }

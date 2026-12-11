@@ -6,12 +6,16 @@ notify-replace: true
 # Activa únicamente los idiomas usados por la comunidad.
 languages: [es, en]
 
+# Máximo de entradas combinadas entre idiomas y palabras propias (500–6000).
+# El motor las compila en bloques limitados para evitar una única Regex gigantesca.
+max-words: 6000
+
 builtin:
   word:
     action: replace
     points: 1
 
-# Palabras/frases adicionales propias del servidor (máximo 500 entradas combinadas).
+# Palabras/frases adicionales propias del servidor (comparten el límite max-words).
 words: []
 
 # Excepciones exactas: se compara el término completo detectado, normalizado.
