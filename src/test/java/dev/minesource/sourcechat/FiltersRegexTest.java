@@ -306,6 +306,7 @@ class FiltersRegexTest {
     @Test
     void unicodeNormalizationPreservesSupplementaryCharactersAndExpandsCompatibilityLetters() {
         assertEquals("ffi", Filters.fold("ﬃ", false));
+        assertEquals("strasse", Filters.fold("Straße", false));
         assertEquals("a😀b", Filters.fold("A😀B", false));
         assertEquals("ab", Filters.fold("a" + Character.toString(0x200B) + Character.toString(0x0301) + "b", false));
     }
