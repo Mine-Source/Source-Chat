@@ -282,6 +282,8 @@ final class Filters {
     // ------------------------------------------------------------ carga
 
     void load() {
+        // A reload replaces rules and module state; cached anvil verdicts are no longer authoritative.
+        anvilChecks.clear();
         Map<String, Boolean> en = new HashMap<>();
         Map<String, List<Rule>> rl = new HashMap<>();
         for (String m : MODULES) {
@@ -1547,14 +1549,22 @@ final class Filters {
         return commandBypass || userFilterBypass || globalFilterBypass;
     }
 
+    static int anvilPermissionMask(boolean security, boolean client, boolean advertisement,
+                                   boolean offense, boolean toxicity) {
+        return (security ? 1 : 0) | (client ? 2 : 0) | (advertisement ? 4 : 0)
+                | (offense ? 8 : 0) | (toxicity ? 16 : 0);
+    }
+
     Verdict checkAnvilContent(Player player, String text) {
         requireMainThread("Anvil content filtering");
         UUID id = player.getUniqueId();
         String world = player.getWorld().getName();
-        int permissionMask = (player.hasPermission("sourcechat.bypass.filter.security") ? 1 : 0)
-                | (player.hasPermission("sourcechat.bypass.filter.client") ? 2 : 0)
-                | (player.hasPermission("sourcechat.bypass.filter.advertisement") ? 4 : 0)
-                | (player.hasPermission("sourcechat.bypass.filter.offense") ? 8 : 0);
+        int permissionMask = anvilPermissionMask(
+                player.hasPermission("sourcechat.bypass.filter.security"),
+                player.hasPermission("sourcechat.bypass.filter.client"),
+                player.hasPermission("sourcechat.bypass.filter.advertisement"),
+                player.hasPermission("sourcechat.bypass.filter.offense"),
+                player.hasPermission("sourcechat.bypass.filter.toxicity"));
         AnvilCache cached = anvilChecks.get(id);
         if (cached != null && cached.text().equals(text) && cached.world().equals(world)
                 && cached.permissionMask() == permissionMask) {
