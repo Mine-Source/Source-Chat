@@ -454,5 +454,10 @@ discord:
     enabled: false
     # Mejor usa la variable de entorno SOURCECHAT_DISCORD_TOKEN que escribir el token aquí.
     bot-token: ""
-    channels:                           # id del canal de Discord: nombre que se muestra en el juego
-      "000000000000000000": "discord"
+    channels:                           # ID de Discord: etiqueta visible; rutas privadas admiten permiso
+      "000000000000000000": "discord"   # formato antiguo: público para todos y visible en consola
+      # Formato privado opcional:
+      # "111111111111111111":
+      #   label: "discord-staff"
+      #   permission: "sourcechat.discord.inbound.staff"
+      #   console: false
