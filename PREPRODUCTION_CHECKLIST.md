@@ -165,3 +165,12 @@ La compilación y las pruebas automatizadas del repositorio son necesarias, pero
 - [ ] Probar persistencia de `chat-bot-data.yml`, TTL, límites, archivo corrupto y apagado durante guardado pendiente.
 
 - [ ] Verificar servicios Bukkit de SourceChatAPI/SourceMailAPI, límites de hilo y entrega de canal respetando permisos y privacidad.
+
+
+## Diccionario multilingüe y normalización
+
+- [ ] Revisar `/sourcechat filter stats`: términos únicos por paquete, duplicados, rechazados y límites.
+- [ ] Revisar muestras legítimas y ofensivas de cada idioma habilitado.
+- [ ] Medir evasiones con separadores, repetición, acentos, Unicode y leetspeak.
+- [ ] Confirmar que las excepciones de `word-whitelist` no anulan coincidencias parciales.
+- [ ] Confirmar que el número de términos fuente no se presenta como número de variantes detectadas.
