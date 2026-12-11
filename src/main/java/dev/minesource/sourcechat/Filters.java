@@ -2412,12 +2412,181 @@ final class Filters {
                     net.kyori.adventure.text.format.NamedTextColor.GRAY));
             g.set(20, Items.of(Material.BOOK,
                     Text.MM.deserialize(plugin.settings().raw(player, "filter-gui-lexicon-title")), lexiconLore),
-                    click -> sendLexiconStats(player));
+                    click -> openLexiconGui(player));
             g.set(22, Items.of(Material.BARRIER, Text.MM.deserialize(plugin.settings().raw(player, "filter-gui-close")), List.of()),
                     click -> player.closeInventory());
         }).background(Material.BLACK_STAINED_GLASS_PANE).border(Material.PURPLE_STAINED_GLASS_PANE)
                 .openSound("ui.button.click 0.7 1.0");
         gui.open();
+    }
+
+    private void openLexiconGui(Player player) {
+        Gui gui = new Gui(player, Text.MM.deserialize(plugin.settings().raw(player, "filter-gui-lexicon-title")), 3, g -> {
+            g.set(11, Items.of(Material.BOOK, Text.MM.deserialize(plugin.settings().raw(player, "filter-gui-lexicon-stats")),
+                    plugin.settings().lines(player, "filter-gui-lexicon-lore")), click -> sendLexiconStats(player));
+            g.set(13, Items.of(Material.WRITABLE_BOOK, Text.MM.deserialize(plugin.settings().raw(player, "filter-gui-lexicon-add")),
+                    plugin.settings().lines(player, "filter-gui-lexicon-add-lore")), click -> {
+                if (!canEditLexicon(player)) {
+                    player.sendMessage(plugin.settings().msg(player, "no-permission"));
+                    return;
+                }
+                plugin.prompts().ask(player, "filter-gui-lexicon-add-prompt",
+                        input -> editLexicon(player, input, true));
+            });
+            g.set(15, Items.of(Material.SHEARS, Text.MM.deserialize(plugin.settings().raw(player, "filter-gui-lexicon-remove")),
+                    plugin.settings().lines(player, "filter-gui-lexicon-remove-lore")), click -> {
+                if (!canEditLexicon(player)) {
+                    player.sendMessage(plugin.settings().msg(player, "no-permission"));
+                    return;
+                }
+                plugin.prompts().ask(player, "filter-gui-lexicon-remove-prompt",
+                        input -> editLexicon(player, input, false));
+            });
+            g.set(18, Items.of(Material.ARROW, Text.MM.deserialize(plugin.settings().raw(player, "filter-gui-back")), List.of()),
+                    click -> openAdminGui(player));
+            g.set(22, Items.of(Material.BARRIER, Text.MM.deserialize(plugin.settings().raw(player, "filter-gui-close")), List.of()),
+                    click -> player.closeInventory());
+        }).background(Material.BLACK_STAINED_GLASS_PANE).border(Material.PURPLE_STAINED_GLASS_PANE)
+                .openSound("ui.button.click 0.7 1.0");
+        gui.open();
+    }
+
+    private boolean canEditLexicon(CommandSender sender) {
+        return sender.hasPermission("sourcechat.filter.lexicon") || sender.hasPermission("sourcechat.admin");
+    }
+
+    private void editLexicon(Player player, String input, boolean add) {
+        if (player == null || !player.isOnline() || !canEditLexicon(player)) return;
+        int separator = input == null ? -1 : input.indexOf(':');
+        if (separator < 1 || separator == input.length() - 1) {
+            player.sendMessage(plugin.settings().msg(player, "filter-gui-lexicon-invalid"));
+            openLexiconGui(player);
+            return;
+        }
+        String language = input.substring(0, separator).trim().toLowerCase(Locale.ROOT);
+        String rawTerm = input.substring(separator + 1).trim();
+        if (!language.matches("[a-z]{2}")) {
+            player.sendMessage(plugin.settings().msg(player, "filter-gui-lexicon-invalid"));
+            openLexiconGui(player);
+            return;
+        }
+        String term = FilterLexicon.validateTerm(rawTerm);
+        if (term == null) {
+            player.sendMessage(plugin.settings().msg(player, "filter-gui-lexicon-invalid"));
+            openLexiconGui(player);
+            return;
+        }
+        String relative = "filters/languages/" + language + ".yml";
+        File target = new File(plugin.getDataFolder(), relative);
+        if (!target.isFile()) {
+            try (InputStream resource = plugin.getResource(relative)) {
+                if (resource == null) {
+                    player.sendMessage(plugin.settings().msg(player, "filter-gui-lexicon-invalid"));
+                    openLexiconGui(player);
+                    return;
+                }
+            } catch (IOException ex) {
+                player.sendMessage(plugin.settings().msg(player, "filter-gui-lexicon-save-failed"));
+                openLexiconGui(player);
+                return;
+            }
+            try {
+                plugin.saveResource(relative, false);
+            } catch (IllegalArgumentException | SecurityException ex) {
+                player.sendMessage(plugin.settings().msg(player, "filter-gui-lexicon-save-failed"));
+                openLexiconGui(player);
+                return;
+            }
+        }
+        if (!target.isFile() || target.length() > 2L * 1024L * 1024L) {
+            player.sendMessage(plugin.settings().msg(player, "filter-gui-lexicon-save-failed"));
+            openLexiconGui(player);
+            return;
+        }
+        YamlConfiguration pack = new YamlConfiguration();
+        try {
+            pack.load(target);
+        } catch (IOException | InvalidConfigurationException ex) {
+            plugin.getLogger().warning("No se modifica " + relative + " porque el paquete está dañado.");
+            player.sendMessage(plugin.settings().msg(player, "filter-gui-lexicon-save-failed"));
+            openLexiconGui(player);
+            return;
+        }
+        if (!pack.isList("words")) {
+            player.sendMessage(plugin.settings().msg(player, "filter-gui-lexicon-save-failed"));
+            openLexiconGui(player);
+            return;
+        }
+        List<String> words = new ArrayList<>(safeStrings(pack.getStringList("words")));
+        String key = FilterLexicon.canonicalKey(term);
+        int existing = -1;
+        for (int i = 0; i < words.size(); i++) {
+            String candidate = FilterLexicon.validateTerm(words.get(i));
+            if (candidate != null && FilterLexicon.canonicalKey(candidate).equals(key)) {
+                existing = i;
+                break;
+            }
+        }
+        if (add) {
+            YamlConfiguration offense = ymls.get("offense");
+            boolean languageEnabled = offense != null && offense.getStringList("languages").stream()
+                    .anyMatch(value -> value.equalsIgnoreCase(language));
+            if (!languageEnabled) {
+                player.sendMessage(plugin.settings().msg(player, "filter-gui-lexicon-language-disabled"));
+                openLexiconGui(player);
+                return;
+            }
+            if (existing >= 0) {
+                player.sendMessage(plugin.settings().msg(player, "filter-gui-lexicon-duplicate"));
+                openLexiconGui(player);
+                return;
+            }
+            int max = offense == null ? 6000 : boundedInt(offense.getInt("max-words", 6000), 500, 6000);
+            if (offenseTermCount >= max) {
+                player.sendMessage(plugin.settings().msg(player, "filter-gui-lexicon-save-failed"));
+                openLexiconGui(player);
+                return;
+            }
+            words.add(term);
+        } else {
+            if (existing < 0) {
+                player.sendMessage(plugin.settings().msg(player, "filter-gui-lexicon-not-found"));
+                openLexiconGui(player);
+                return;
+            }
+            words.remove(existing);
+        }
+        pack.set("words", words);
+        if (!saveLanguagePack(relative, target, pack)) {
+            player.sendMessage(plugin.settings().msg(player, "filter-gui-lexicon-save-failed"));
+            openLexiconGui(player);
+            return;
+        }
+        load();
+        player.sendMessage(plugin.settings().msg(player, add ? "filter-gui-lexicon-added" : "filter-gui-lexicon-removed",
+                Placeholder.unparsed("term", term), Placeholder.unparsed("language", language)));
+        openLexiconGui(player);
+    }
+
+    private boolean saveLanguagePack(String relative, File target, YamlConfiguration pack) {
+        File temp = new File(target.getParentFile(), target.getName() + ".tmp");
+        try {
+            YamlConfiguration existing = new YamlConfiguration();
+            existing.load(target); // Refuse to replace a file that became malformed while editing.
+            Files.writeString(temp.toPath(), pack.saveToString(), StandardCharsets.UTF_8,
+                    StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE);
+            try {
+                Files.move(temp.toPath(), target.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                        java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+            } catch (java.nio.file.AtomicMoveNotSupportedException ex) {
+                Files.move(temp.toPath(), target.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            }
+            return true;
+        } catch (IOException | InvalidConfigurationException | SecurityException ex) {
+            try { Files.deleteIfExists(temp.toPath()); } catch (IOException | SecurityException ignored) { }
+            plugin.getLogger().warning("No se pudo guardar " + relative + ": " + ex.getMessage());
+            return false;
+        }
     }
 
     private void openRulesGui(Player player, String module, int page) {
