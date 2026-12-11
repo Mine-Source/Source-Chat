@@ -103,6 +103,7 @@ final class Discord {
 
         if (c.getBoolean("discord.inbound.enabled", false)) {
             String token = System.getenv("SOURCECHAT_DISCORD_TOKEN");
+            if (token != null) token = token.trim();
             if (token == null || token.isBlank()) {
                 token = c.getString("discord.inbound.bot-token", "").trim();
                 if (!token.isEmpty()) {
@@ -110,7 +111,8 @@ final class Discord {
                 }
             }
             var ch = c.getConfigurationSection("discord.inbound.channels");
-            if (token.isEmpty() || ch == null || ch.getKeys(false).isEmpty()) {
+            if (token.isEmpty() || token.length() > 256 || token.chars().anyMatch(Character::isWhitespace)
+                    || ch == null || ch.getKeys(false).isEmpty()) {
                 plugin.getLogger().warning("Discord entrante activado pero falta el token o discord.inbound.channels; no se inicia.");
             } else {
                 gateway = new DiscordGateway(plugin, token, ch);
