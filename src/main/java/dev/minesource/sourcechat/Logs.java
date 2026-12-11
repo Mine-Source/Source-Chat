@@ -178,7 +178,8 @@ final class Logs implements Listener {
     // ------------------------------------------------------------ escritura
 
     private void add(String kind, String text) {
-        String clean = text.replaceAll("[\\p{Cc}\\u202A-\\u202E\\u2066-\\u2069]", " ");
+        String bounded = text.length() > 2000 ? text.substring(0, 2000) : text;
+        String clean = bounded.replaceAll("[\\p{Cc}\\u202A-\\u202E\\u2066-\\u2069]", " ");
         if (clean.length() > 600) clean = clean.substring(0, 600);
         Line l = new Line(kind, LocalDate.now().toString(), LocalDateTime.now().format(TIME) + " | " + clean);
         if (!queue.offer(l)) dropped.incrementAndGet();
