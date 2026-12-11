@@ -41,7 +41,7 @@ final class ChatBots {
             "playsound", "stopsound", "title", "tellraw", "say", "broadcast", "broadcastworld", "sudo", "console",
             "server", "whitelist", "save-all", "save-off", "save-on", "debug", "datapack", "worldborder", "forceload",
             "difficulty", "time", "weather", "setworldspawn", "spawnpoint", "gamerule", "recipe", "msg", "m", "w",
-            "tell", "whisper", "reply", "r", "helpop", "staffchat", "sc", "sourceadmin", "sourcecore", "multiverse",
+            "tell", "whisper", "reply", "r", "helpop", "staffchat", "sc", "schat", "sourceadmin", "sourcecore", "multiverse",
             "mv", "worldedit", "we", "fawe", "worldguard", "wg");
     private static final Set<String> NEVER_ALLOWED_COMMANDS = Set.of(
             "sourcechat reload", "sourcechat modules", "sourcechat module", "sourcechat admin",
@@ -234,6 +234,8 @@ final class ChatBots {
         return !NEVER_ALLOWED.contains(root) && !NEVER_ALLOWED_COMMANDS.contains(normalized)
                 && !(root.equals("sourcechat") && !normalized.equals("sourcechat"))
                 && !(root.equals("chatgame") && !normalized.equals("chatgame stats"))
+                && !(Set.of("mail", "correo", "mailbox").contains(root)
+                && !Set.of("mail inbox", "correo inbox", "mailbox inbox").contains(normalized))
                 && allowedCommands.contains(normalized);
     }
 
