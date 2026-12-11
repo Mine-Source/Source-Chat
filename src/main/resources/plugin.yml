@@ -189,6 +189,9 @@ permissions:
   sourcechat.filter.stats:
     default: op
     description: Consultar estadísticas del diccionario de moderación
+  sourcechat.filter.lexicon:
+    default: op
+    description: Añadir y eliminar términos del diccionario de moderación desde la GUI
   sourcechat.filter.log:
     default: op
   sourcechat.filter.points:
