@@ -2508,6 +2508,15 @@ final class Filters {
                     openLexiconGui(player);
                 });
             }
+            g.set(22, Items.of(Material.SHIELD, Text.MM.deserialize(plugin.settings().raw(player, "filter-gui-lexicon-whitelist")),
+                    plugin.settings().lines(player, "filter-gui-lexicon-whitelist-lore")), click -> {
+                if (!canEditLexicon(player)) {
+                    player.sendMessage(plugin.settings().msg(player, "no-permission"));
+                    return;
+                }
+                plugin.prompts().ask(player, "filter-gui-lexicon-whitelist-prompt",
+                        input -> editWordWhitelist(player, input));
+            });
             g.set(29, Items.of(Material.BOOK, Text.MM.deserialize(plugin.settings().raw(player, "filter-gui-lexicon-stats")),
                     plugin.settings().lines(player, "filter-gui-lexicon-lore")), click -> sendLexiconStats(player));
             g.set(31, Items.of(Material.WRITABLE_BOOK, Text.MM.deserialize(plugin.settings().raw(player, "filter-gui-lexicon-add")),
@@ -2651,6 +2660,67 @@ final class Filters {
         load();
         player.sendMessage(plugin.settings().msg(player, add ? "filter-gui-lexicon-added" : "filter-gui-lexicon-removed",
                 Placeholder.unparsed("term", term), Placeholder.unparsed("language", language)));
+        openLexiconGui(player);
+    }
+
+    private void editWordWhitelist(Player player, String input) {
+        if (player == null || !player.isOnline() || !canEditLexicon(player)) return;
+        int separator = input == null ? -1 : input.indexOf(':');
+        if (separator < 1 || separator == input.length() - 1) {
+            player.sendMessage(plugin.settings().msg(player, "filter-gui-lexicon-invalid"));
+            openLexiconGui(player);
+            return;
+        }
+        String action = input.substring(0, separator).trim().toLowerCase(Locale.ROOT);
+        String term = FilterLexicon.validateTerm(input.substring(separator + 1));
+        if ((!action.equals("add") && !action.equals("remove")) || term == null) {
+            player.sendMessage(plugin.settings().msg(player, "filter-gui-lexicon-invalid"));
+            openLexiconGui(player);
+            return;
+        }
+        YamlConfiguration offense = ymls.get("offense");
+        if (offense == null) return;
+        List<String> previous = new ArrayList<>(safeStrings(offense.getStringList("word-whitelist")));
+        List<String> updated = new ArrayList<>(previous);
+        String key = FilterLexicon.canonicalKey(term);
+        int existing = -1;
+        for (int i = 0; i < updated.size(); i++) {
+            String candidate = FilterLexicon.validateTerm(updated.get(i));
+            if (candidate != null && FilterLexicon.canonicalKey(candidate).equals(key)) {
+                existing = i;
+                break;
+            }
+        }
+        if (action.equals("add")) {
+            if (existing >= 0) {
+                player.sendMessage(plugin.settings().msg(player, "filter-gui-lexicon-duplicate"));
+                openLexiconGui(player);
+                return;
+            }
+            if (updated.size() >= 500) {
+                player.sendMessage(plugin.settings().msg(player, "filter-gui-lexicon-save-failed"));
+                openLexiconGui(player);
+                return;
+            }
+            updated.add(term);
+        } else {
+            if (existing < 0) {
+                player.sendMessage(plugin.settings().msg(player, "filter-gui-lexicon-not-found"));
+                openLexiconGui(player);
+                return;
+            }
+            updated.remove(existing);
+        }
+        offense.set("word-whitelist", updated);
+        if (!saveFilterFile("offense")) {
+            offense.set("word-whitelist", previous);
+            player.sendMessage(plugin.settings().msg(player, "filter-gui-lexicon-save-failed"));
+            openLexiconGui(player);
+            return;
+        }
+        player.sendMessage(plugin.settings().msg(player,
+                action.equals("add") ? "filter-gui-lexicon-whitelist-added" : "filter-gui-lexicon-whitelist-removed",
+                Placeholder.unparsed("term", term)));
         openLexiconGui(player);
     }
 
