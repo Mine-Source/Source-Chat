@@ -123,6 +123,7 @@ jobs:
           printf 'lp group sourcechat-lab-admin permission set sourcechat.filter.stats true\n' >&3
           printf 'lp user LabAdmin parent add sourcechat-lab-admin\n' >&3
           printf 'lp user LabGuest permission set sourcechat.filter.stats false\n' >&3
+          printf 'eco give LabAdmin 100\n' >&3
           printf 'papi parse LabAdmin %%sourcechat_language%%\n' >&3
           sleep 4
           grep -q 'sourcechat-lab-admin' server.log
@@ -225,7 +226,7 @@ jobs:
           printf 'stop\n' >&3
           wait "${SERVER_PID}"
           trap - EXIT
-          grep -E 'Done \(|Can't keep up|OutOfMemoryError|Exception|ERROR|WARN|Enabling (LuckPerms|VaultUnlocked|PlaceholderAPI|SourceChat)' server.log > stability-signals.txt || true
+          grep -E 'Done \(|Can't keep up|OutOfMemoryError|Exception|ERROR|WARN|Enabling (LuckPerms|Vault|Essentials|PlaceholderAPI|SourceChat)' server.log > stability-signals.txt || true
           if grep -E 'OutOfMemoryError|Error occurred while enabling SourceChat|NoClassDefFoundError' server.log; then exit 1; fi
 
       - name: Upload integration evidence
