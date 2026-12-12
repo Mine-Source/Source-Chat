@@ -96,7 +96,7 @@ jobs:
           cd lab
           mkfifo console.pipe
           exec 3<>console.pipe
-          java -Xms1G -Xmx3G -XX:+UseG1GC -jar paper.jar --nogui <&3 >server.log 2>&1 &
+          java -Xms1G -Xmx3G -XX:+UseG1GC -XX:NativeMemoryTracking=summary -jar paper.jar --nogui <&3 >server.log 2>&1 &
           SERVER_PID=$!
           MONITOR_PID=""
           cleanup() {
@@ -247,7 +247,7 @@ jobs:
                 echo "=== heap sample ${sample} $(date -u +%FT%TZ) ==="
                 timeout 15s jcmd "${SERVER_PID}" GC.heap_info || true
               } >> heap-samples.txt 2>&1
-              printf 'tps\nmspt\n' >&3 2>/dev/null || true
+              printf 'spark tps\ntps\n' >&3 2>/dev/null || true
             done
           ) &
           MONITOR_PID=$!
@@ -257,12 +257,12 @@ jobs:
 
           timeout 15s jcmd "${SERVER_PID}" GC.heap_info > heap-after-load.txt 2>&1 || true
           timeout 15s jcmd "${SERVER_PID}" VM.native_memory summary > native-memory.txt 2>&1 || true
-          printf 'tps\nmspt\n' >&3
+          printf 'spark tps\ntps\n' >&3
           sleep 2
           printf 'stop\n' >&3
           wait "${SERVER_PID}"
           trap - EXIT
-          grep -E 'Done \(|Can't keep up|OutOfMemoryError|Exception|ERROR|WARN|Enabling (LuckPerms|Vault|Essentials|PlaceholderAPI|SourceChat)' server.log > stability-signals.txt || true
+          grep -E "Done \(|Can't keep up|OutOfMemoryError|Exception|ERROR|WARN|Enabling (LuckPerms|Vault|Essentials|PlaceholderAPI|SourceChat)" server.log > stability-signals.txt || true
           if grep -E 'OutOfMemoryError|Error occurred while enabling SourceChat|NoClassDefFoundError' server.log; then exit 1; fi
 
       - name: Upload integration evidence
