@@ -166,7 +166,7 @@ final class MailService implements TabExecutor, Listener {
             case "prepared" -> "abort";
             case "marked" -> markerFound ? "abort" : "committed";
             case "claim-prepared", "claim-added" -> markerFound ? "claimed" : "committed";
-            case "committed" -> "pending";
+            case "committed" -> markerFound ? "claimed" : "pending";
             case "claimed", "aborted" -> "clean";
             default -> "invalid";
         };
