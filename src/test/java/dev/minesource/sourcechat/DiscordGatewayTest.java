@@ -1,0 +1,85 @@
+package dev.minesource.sourcechat;
+
+import org.junit.jupiter.api.Test;
+
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class DiscordGatewayTest {
+
+    private static final long TEN_SECONDS = TimeUnit.SECONDS.toNanos(10);
+
+    @Test
+    void inboundLimiterAllowsFiveMessagesAndRejectsTheSixthWithinWindow() {
+        DiscordGateway.SlidingWindowLimiter limiter = new DiscordGateway.SlidingWindowLimiter(5, TEN_SECONDS);
+
+        for (int i = 0; i < 5; i++) {
+            assertTrue(limiter.allow(TimeUnit.SECONDS.toNanos(i)));
+        }
+        assertFalse(limiter.allow(TimeUnit.SECONDS.toNanos(5)));
+    }
+
+    @Test
+    void inboundLimiterExpiresEventsAtTheExactWindowBoundary() {
+        DiscordGateway.SlidingWindowLimiter limiter = new DiscordGateway.SlidingWindowLimiter(2, TEN_SECONDS);
+
+        assertTrue(limiter.allow(0L));
+        assertTrue(limiter.allow(TimeUnit.SECONDS.toNanos(1)));
+        assertFalse(limiter.allow(TimeUnit.SECONDS.toNanos(9)));
+        assertTrue(limiter.allow(TEN_SECONDS));
+        assertFalse(limiter.allow(TimeUnit.SECONDS.toNanos(10) + 1L));
+    }
+
+    @Test
+    void inboundLimiterIsThreadSafeUnderConcurrentMessages() throws Exception {
+        DiscordGateway.SlidingWindowLimiter limiter = new DiscordGateway.SlidingWindowLimiter(5, TEN_SECONDS);
+        int workers = 24;
+        ExecutorService executor = Executors.newFixedThreadPool(workers);
+        CountDownLatch ready = new CountDownLatch(workers);
+        CountDownLatch start = new CountDownLatch(1);
+        CountDownLatch done = new CountDownLatch(workers);
+        AtomicInteger accepted = new AtomicInteger();
+
+        try {
+            for (int i = 0; i < workers; i++) {
+                executor.execute(() -> {
+                    ready.countDown();
+                    try {
+                        if (start.await(5, TimeUnit.SECONDS) && limiter.allow(TimeUnit.SECONDS.toNanos(3))) {
+                            accepted.incrementAndGet();
+                        }
+                    } catch (InterruptedException ex) {
+                        Thread.currentThread().interrupt();
+                    } finally {
+                        done.countDown();
+                    }
+                });
+            }
+
+            assertTrue(ready.await(5, TimeUnit.SECONDS));
+            start.countDown();
+            assertTrue(done.await(5, TimeUnit.SECONDS));
+            assertEquals(5, accepted.get());
+        } finally {
+            executor.shutdownNow();
+            assertTrue(executor.awaitTermination(5, TimeUnit.SECONDS));
+        }
+    }
+
+    @Test
+    void separateGatewayInstancesKeepIndependentRateLimits() {
+        DiscordGateway.SlidingWindowLimiter first = new DiscordGateway.SlidingWindowLimiter(1, TEN_SECONDS);
+        DiscordGateway.SlidingWindowLimiter second = new DiscordGateway.SlidingWindowLimiter(1, TEN_SECONDS);
+
+        assertTrue(first.allow(0L));
+        assertFalse(first.allow(1L));
+        assertTrue(second.allow(1L));
+    }
+}
