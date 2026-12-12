@@ -448,7 +448,7 @@ class ProductionSafeguardsTest {
         assertEquals("committed", MailService.recoveryOutcome("claim-added", false));
         assertEquals("claimed", MailService.recoveryOutcome("claim-added", true));
         assertEquals("pending", MailService.recoveryOutcome("committed", false));
-        assertEquals("pending", MailService.recoveryOutcome("committed", true));
+        assertEquals("claimed", MailService.recoveryOutcome("committed", true));
         assertEquals("clean", MailService.recoveryOutcome("claimed", true));
         assertEquals("clean", MailService.recoveryOutcome("aborted", true));
         assertEquals("clean", MailService.recoveryOutcome("aborted", false));
