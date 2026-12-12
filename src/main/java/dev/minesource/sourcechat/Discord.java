@@ -245,17 +245,21 @@ final class Discord {
 
     static String escape(String s) {
         if (s == null || s.isEmpty()) return "";
-        StringBuilder out = new StringBuilder(Math.min(s.length() * 2, 1024));
-        String markdown = "\\`*_{}[]()#+-.!|>~";
-        for (int i = 0; i < s.length(); i++) {
-            char ch = s.charAt(i);
-            if (ch == '\n' || ch == '\r') {
-                out.append(' ');
-            } else {
-                if (markdown.indexOf(ch) >= 0) out.append('\\');
-                out.append(ch);
+        StringBuilder out = new StringBuilder(Math.min(s.length(), 1024));
+        String markdown = "\\\\`*_{}[]()#+-.!|>~";
+        for (int i = 0; i < s.length();) {
+            int codePoint = s.codePointAt(i);
+            i += Character.charCount(codePoint);
+            // Do not emit an unpaired UTF-16 surrogate if the input is malformed.
+            if (codePoint >= Character.MIN_SURROGATE && codePoint <= Character.MAX_SURROGATE) {
+                codePoint = 0xFFFD;
             }
-            if (out.length() >= 1024) break;
+            if (codePoint == '\n' || codePoint == '\r') codePoint = ' ';
+            boolean escapeMarkdown = codePoint <= 0x7F && markdown.indexOf((char) codePoint) >= 0;
+            int required = Character.charCount(codePoint) + (escapeMarkdown ? 1 : 0);
+            if (out.length() + required > 1024) break;
+            if (escapeMarkdown) out.append('\\');
+            out.appendCodePoint(codePoint);
         }
         return out.toString();
     }
