@@ -82,6 +82,12 @@ class DiscordGatewayTest {
     }
 
     @Test
+    void inboundSanitizerNeverSplitsSupplementaryUnicodeCharacters() {
+        assertEquals("a😀", DiscordGateway.clean("a😀bc", 2));
+        assertEquals("😀", DiscordGateway.clean("😀x", 1));
+    }
+
+    @Test
     void inboundSanitizerBoundsOutputAndHandlesEmptyInputs() {
         assertEquals("abcd", DiscordGateway.clean("abcdefgh", 4));
         assertEquals("", DiscordGateway.clean(null, 20));
