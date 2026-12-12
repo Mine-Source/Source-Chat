@@ -581,17 +581,13 @@ final class Filters {
         if (section == null || max < 1) return List.of();
         List<?> values = section.getList(path);
         if (values == null || values.isEmpty()) return List.of();
-        List<String> bounded = new ArrayList<>(Math.min(max, values.size()));
-        boolean truncated = false;
-        for (Object raw : values) {
-            if (!(raw instanceof String value) || value.isBlank()) continue;
-            if (bounded.size() >= max) {
-                truncated = true;
-                break;
-            }
-            bounded.add(value);
+        int inspected = Math.min(max, values.size());
+        List<String> bounded = new ArrayList<>(inspected);
+        for (int index = 0; index < inspected; index++) {
+            Object raw = values.get(index);
+            if (raw instanceof String value && !value.isBlank()) bounded.add(value);
         }
-        if (truncated) {
+        if (values.size() > max) {
             plugin.getLogger().warning(source + " · '" + path + "' supera el límite de " + max
                     + " entradas; las restantes se ignoran.");
         }
