@@ -281,6 +281,19 @@ jobs:
           ) &
           MONITOR_PID=$!
           node load-test.mjs
+          if [ -n "${SOURCECHAT_DISCORD_WEBHOOK:-}" ]; then
+            for _ in $(seq 1 30); do
+              grep -q 'Discord webhook: evento entregado (HTTP 2[0-9][0-9])' server.log && break
+              sleep 2
+            done
+            if ! grep -q 'Discord webhook: evento entregado (HTTP 2[0-9][0-9])' server.log; then
+              echo "Discord webhook configured but SourceChat did not record a successful 2xx delivery." >&2
+              exit 1
+            fi
+            echo "Discord outbound delivery verified by SourceChat HTTP 2xx response."
+          else
+            echo "Discord outbound delivery skipped: SOURCECHAT_DISCORD_WEBHOOK is not configured."
+          fi
           wait "${MONITOR_PID}" || true
           MONITOR_PID=""
 
