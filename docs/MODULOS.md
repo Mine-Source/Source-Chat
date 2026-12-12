@@ -94,7 +94,7 @@ El módulo `offense` carga los paquetes locales `filters/languages/{idioma}.yml`
 - La consola informa cuántos términos únicos se cargaron por paquete, además de duplicados, entradas rechazadas y entradas que excedieron el límite. Usa `/sourcechat filter stats` para consultar esas cifras en cualquier momento. Desde la GUI principal de filtros abre el diccionario para activar/desactivar los diez paquetes, consultar estadísticas, añadir/eliminar términos con el formato `idioma:término` (por ejemplo `es:palabra`) y gestionar excepciones exactas con `add:término` o `remove:término`. El acceso a la GUI del diccionario y su edición requieren `sourcechat.filter.lexicon`; el paquete debe estar habilitado en `languages`.
 - La normalización usa puntos de código Unicode y NFKD: conserva caracteres suplementarios, expande ligaduras de compatibilidad y elimina marcas combinantes/formato; también tolera separadores, letras repetidas, ciertas sustituciones visuales y leetspeak. Los reemplazos mantienen un mapa de offsets hacia el texto original para no cortar ni desplazar caracteres cuando la normalización cambia la longitud.
 - Los patrones se compilan en bloques acotados; las estadísticas distinguen términos duplicados, inválidos y únicos que exceden el límite configurado.
-- `word-whitelist` permite excepciones por término completo normalizado; no uses excepciones parciales.
+- `word-whitelist` permite excepciones por término completo normalizado; no uses excepciones parciales. En allowlists de dominios puedes autorizar cualquier puerto con `youtube.com` o restringirlo a uno concreto con `youtube.com:443`; los puertos inválidos y las URLs con user-info se rechazan.
 
 El diccionario actual es una base curada, no una promesa de 6000 términos ni de cobertura perfecta. Añade vocabulario regional con cuidado y revisa los falsos positivos antes de activar reglas más estrictas. No descargues ni combines listas sin revisar su licencia, idioma, calidad y contexto.
 
@@ -188,7 +188,9 @@ triggers:
       - "<aqua>Web</aqua> <gray>Visita https://mi-servidor.example"
 ```
 
-Modos admitidos para FAQ: `exact`, `contains`, `starts-with` y `regex` validada. Usa `permission` si una respuesta debe ser visible solo para cierto rango. Las respuestas son privadas y tienen cooldown por jugador. Para botones y allowlist exacta de comandos, consulta [ChatBots y privacidad de Discord](CHATBOTS-DISCORD.md).\n\nLos flujos conversacionales avanzados se configuran por separado en `chat-bot-flows.yml`: permiten Regex validada, pasos encadenados, variables por jugador, rutas condicionales, acciones seguras (`set`, `unset`, `clear`) y botones que solo sugieren comandos. La persistencia se activa por flujo con `persistent: true`; los datos se guardan en `chat-bot-data.yml`. Revisa la sección de privacidad antes de almacenar respuestas de jugadores. Consulta [la guía completa de ChatBots](CHATBOTS-DISCORD.md).ituye la URL de ejemplo por una dirección real.
+Modos admitidos para FAQ: `exact`, `contains`, `starts-with` y `regex` validada. Usa `permission` si una respuesta debe ser visible solo para cierto rango. Las respuestas son privadas y tienen cooldown por jugador. Para botones y allowlist exacta de comandos, consulta [ChatBots y privacidad de Discord](CHATBOTS-DISCORD.md).
+
+Los flujos conversacionales avanzados se configuran por separado en `chat-bot-flows.yml`: permiten Regex validada, pasos encadenados, variables por jugador, rutas condicionales, acciones seguras (`set`, `unset`, `clear`) y botones que solo sugieren comandos. La persistencia se activa por flujo con `persistent: true`; los datos se guardan en `chat-bot-data.yml`. Revisa la sección de privacidad antes de almacenar respuestas de jugadores. Consulta [la guía completa de ChatBots](CHATBOTS-DISCORD.md).
 
 ## 8. SourceMail — correo offline
 
