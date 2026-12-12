@@ -44,6 +44,7 @@ jobs:
           set -Eeuo pipefail
           mkdir -p lab/plugins
           UA="Mine-Source-SourceChat-Integration/1.0 (https://github.com/Mine-Source/Source-Chat)"
+          GH_TOKEN="${{ github.token }}"
           PAPER_JSON="$(curl -fsSL -H "User-Agent: ${UA}" "https://fill.papermc.io/v3/projects/paper/versions/1.21.11/builds")"
           PAPER_URL="$(jq -r 'first(.[] | select(.channel == "STABLE")) | .downloads."server:default".url // empty' <<< "${PAPER_JSON}")"
           PAPER_SHA="$(jq -r 'first(.[] | select(.channel == "STABLE")) | .downloads."server:default".checksums.sha256 // empty' <<< "${PAPER_JSON}")"
@@ -68,7 +69,7 @@ jobs:
           }
 
           download_modrinth luckperms LuckPerms.jar
-          VAULT_RELEASE="$(curl -fsSL -H "User-Agent: ${UA}" https://api.github.com/repos/MilkBowl/Vault/releases/latest)"
+          VAULT_RELEASE="$(curl -fsSL -H "User-Agent: ${UA}" -H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/vnd.github+json" https://api.github.com/repos/MilkBowl/Vault/releases/latest)"
           VAULT_URL="$(jq -r '.assets[] | select(.name == "Vault.jar") | .browser_download_url' <<< "${VAULT_RELEASE}" | head -n1)"
           test -n "${VAULT_URL}" && test "${VAULT_URL}" != "null"
           curl -fL --retry 3 -H "User-Agent: ${UA}" "${VAULT_URL}" -o lab/plugins/Vault.jar
