@@ -2650,7 +2650,7 @@ final class Filters {
             YamlConfiguration offense = ymls.get("offense");
             Set<String> activeLanguages = new HashSet<>();
             if (offense != null) {
-                for (String language : offense.getStringList("languages")) {
+                for (String language : boundedStrings(offense, "languages", 20, "filters/offense.yml")) {
                     if (language != null) activeLanguages.add(language.toLowerCase(Locale.ROOT));
                 }
             }
@@ -2671,7 +2671,7 @@ final class Filters {
                     }
                     YamlConfiguration current = ymls.get("offense");
                     if (current == null) return;
-                    List<String> previous = new ArrayList<>(current.getStringList("languages"));
+                    List<String> previous = new ArrayList<>(boundedStrings(current, "languages", 20, "filters/offense.yml"));
                     List<String> updated = new ArrayList<>(previous);
                     boolean enable = updated.stream().noneMatch(value -> value.equalsIgnoreCase(language));
                     if (enable) updated.add(language);
@@ -2796,7 +2796,7 @@ final class Filters {
             openLexiconGui(player);
             return;
         }
-        List<String> words = new ArrayList<>(safeStrings(pack.getStringList("words")));
+        List<String> words = new ArrayList<>(boundedStrings(pack, "words", 12_000, "filters/languages/" + language + ".yml"));
         String key = FilterLexicon.canonicalKey(term);
         int existing = -1;
         for (int i = 0; i < words.size(); i++) {
@@ -2808,7 +2808,7 @@ final class Filters {
         }
         if (add) {
             YamlConfiguration offense = ymls.get("offense");
-            boolean languageEnabled = offense != null && offense.getStringList("languages").stream()
+            boolean languageEnabled = offense != null && boundedStrings(offense, "languages", 20, "filters/offense.yml").stream()
                     .anyMatch(value -> value.equalsIgnoreCase(language));
             if (!languageEnabled) {
                 player.sendMessage(plugin.settings().msg(player, "filter-gui-lexicon-language-disabled"));
@@ -2864,7 +2864,7 @@ final class Filters {
         }
         YamlConfiguration offense = ymls.get("offense");
         if (offense == null) return;
-        List<String> previous = new ArrayList<>(safeStrings(offense.getStringList("word-whitelist")));
+        List<String> previous = new ArrayList<>(boundedStrings(offense, "word-whitelist", 500, "filters/offense.yml"));
         List<String> updated = new ArrayList<>(previous);
         String key = FilterLexicon.canonicalKey(term);
         int existing = -1;
