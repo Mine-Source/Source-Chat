@@ -98,6 +98,10 @@ class FiltersRegexTest {
     @Test
     void advertisementWhitelistHandlesPortsQueriesAndSubdomainsSafely() {
         assertTrue(Filters.hostAllowed("youtube.com:25565", Set.of("youtube.com")));
+        assertTrue(Filters.hostAllowed("youtube.com:443", Set.of("youtube.com:443")));
+        assertFalse(Filters.hostAllowed("youtube.com:25565", Set.of("youtube.com:443")));
+        assertFalse(Filters.hostAllowed("youtube.com:65536", Set.of("youtube.com")));
+        assertFalse(Filters.hostAllowed("youtube.com@evil.example", Set.of("youtube.com")));
         assertTrue(Filters.hostAllowed("m.youtube.com?feature=share", Set.of("youtube.com")));
         assertTrue(Filters.hostAllowed("https://youtube.com/watch?v=abc", Set.of("youtube.com")));
         assertTrue(Filters.hostAllowed("discord.com/invite/abc123?ref=server", Set.of("discord.com/invite/abc123")));
