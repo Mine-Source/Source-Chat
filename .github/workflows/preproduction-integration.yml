@@ -187,6 +187,23 @@ jobs:
             if(!/\[Server\] es\b/.test(fs.readFileSync('server.log','utf8')))
               throw new Error('PlaceholderAPI no resolvió %sourcechat_language% para un jugador conectado');
             const guest=bots.find(b=>b.username==='LabGuest'),admin=bots.find(b=>b.username==='LabAdmin');
+            const workers=bots.filter(b=>!['LabAdmin','LabGuest'].includes(b.username));
+
+            // Small benign corpus: each phrase should reach the observer unchanged (false-positive guard).
+            for(let i=0;i<workers.length;i++) workers[i].chat(corpus[i]+' [FP-CORPUS-'+i+']');
+            await wait(2500);
+            const benignOutput=received.get('LabGuest').join('\\n');
+            for(let i=0;i<workers.length;i++) if(!benignOutput.includes('[FP-CORPUS-'+i+']'))
+              throw new Error('Falso positivo: se bloqueó el mensaje benigno '+i);
+
+            // The explicit-threat rule is warn-only: it must be logged/alerted, not block public delivery.
+            workers[0].chat('te voy a matar [TOXICITY-REGRESSION]');
+            await wait(2500);
+            if(!received.get('LabGuest').join('\\n').includes('[TOXICITY-REGRESSION]'))
+              throw new Error('La regla toxicity bloqueó un mensaje configurado como alerta-only');
+            const filterLog=fs.readFileSync('plugins/SourceChat/logs/filters.log','utf8');
+            if(!filterLog.includes('toxicity/explicit-threat-es') || !filterLog.includes('warn'))
+              throw new Error('Falso negativo: no se registró la regla de amenaza sintética');
 
             admin.chat('/coins'); await wait(1200);
             if(!/100/.test(received.get('LabAdmin').join('\n')))
@@ -207,7 +224,6 @@ jobs:
             const adminOutput=received.get('LabAdmin').join('\n');
             if(!/Términos únicos|Diccionario|Unique terms|Offense|filtros/i.test(adminOutput))
               throw new Error('LabAdmin no recibió respuesta de estadísticas; revisar comando/permisos');
-            const workers=bots.filter(b=>!['LabAdmin','LabGuest'].includes(b.username));
             let sent=0; const end=Date.now()+120000;
             while(Date.now()<end){
               for(let i=0;i<workers.length;i++){workers[i].chat(corpus[(sent+i)%corpus.length]+' ['+sent+']');sent++;}
