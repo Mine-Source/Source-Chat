@@ -267,20 +267,20 @@ class ProductionSafeguardsTest {
 
     @Test
     void acceptsOnlyHttpsDiscordWebhookEndpoints() {
-        assertTrue(Discord.isDiscordWebhook(URI.create("https://discord.com/api/webhooks/123/token")));
-        assertTrue(Discord.isDiscordWebhook(URI.create("https://canary.discord.com/api/webhooks/123/token")));
-        assertTrue(Discord.isDiscordWebhook(URI.create("https://ptb.discord.com/api/webhooks/123/token")));
-        assertTrue(Discord.isDiscordWebhook(URI.create("https://discordapp.com/api/webhooks/123/token")));
-        assertFalse(Discord.isDiscordWebhook(URI.create("https://random.discord.com/api/webhooks/123/token")));
-        assertFalse(Discord.isDiscordWebhook(URI.create("https://foo.discordapp.com/api/webhooks/123/token")));
-        assertFalse(Discord.isDiscordWebhook(URI.create("https://discord.com/api/webhooks/123")));
-        assertFalse(Discord.isDiscordWebhook(URI.create("https://discord.com/api/webhooks/123/token/extra")));
-        assertFalse(Discord.isDiscordWebhook(URI.create("http://discord.com/api/webhooks/123/token")));
-        assertFalse(Discord.isDiscordWebhook(URI.create("https://evil-discord.com/api/webhooks/123/token")));
-        assertFalse(Discord.isDiscordWebhook(URI.create("https://discord.com.attacker.invalid/api/webhooks/123/token")));
-        assertFalse(Discord.isDiscordWebhook(URI.create("https://discord.com.example.invalid/api/webhooks/123/token")));
+        assertTrue(Discord.isDiscordWebhook(URI.create("https://discord.com/api/webhooks/123456789012345678/abcdefghijklmnopqrstuvwxyz1234567890")));
+        assertTrue(Discord.isDiscordWebhook(URI.create("https://canary.discord.com/api/webhooks/123456789012345678/abcdefghijklmnopqrstuvwxyz1234567890")));
+        assertTrue(Discord.isDiscordWebhook(URI.create("https://ptb.discord.com/api/webhooks/123456789012345678/abcdefghijklmnopqrstuvwxyz1234567890")));
+        assertTrue(Discord.isDiscordWebhook(URI.create("https://discordapp.com/api/webhooks/123456789012345678/abcdefghijklmnopqrstuvwxyz1234567890")));
+        assertFalse(Discord.isDiscordWebhook(URI.create("https://random.discord.com/api/webhooks/123456789012345678/abcdefghijklmnopqrstuvwxyz1234567890")));
+        assertFalse(Discord.isDiscordWebhook(URI.create("https://foo.discordapp.com/api/webhooks/123456789012345678/abcdefghijklmnopqrstuvwxyz1234567890")));
+        assertFalse(Discord.isDiscordWebhook(URI.create("https://discord.com/api/webhooks/123456789012345678")));
+        assertFalse(Discord.isDiscordWebhook(URI.create("https://discord.com/api/webhooks/123456789012345678/abcdefghijklmnopqrstuvwxyz1234567890/extra")));
+        assertFalse(Discord.isDiscordWebhook(URI.create("http://discord.com/api/webhooks/123456789012345678/abcdefghijklmnopqrstuvwxyz1234567890")));
+        assertFalse(Discord.isDiscordWebhook(URI.create("https://evil-discord.com/api/webhooks/123456789012345678/abcdefghijklmnopqrstuvwxyz1234567890")));
+        assertFalse(Discord.isDiscordWebhook(URI.create("https://discord.com.attacker.invalid/api/webhooks/123456789012345678/abcdefghijklmnopqrstuvwxyz1234567890")));
+        assertFalse(Discord.isDiscordWebhook(URI.create("https://discord.com.example.invalid/api/webhooks/123456789012345678/abcdefghijklmnopqrstuvwxyz1234567890")));
         assertFalse(Discord.isDiscordWebhook(URI.create("https://discord.com/other/path")));
-        assertFalse(Discord.isDiscordWebhook(URI.create("https://user@discord.com/api/webhooks/123/token")));
+        assertFalse(Discord.isDiscordWebhook(URI.create("https://user@discord.com/api/webhooks/123456789012345678/abcdefghijklmnopqrstuvwxyz1234567890")));
     }
 
     @Test
