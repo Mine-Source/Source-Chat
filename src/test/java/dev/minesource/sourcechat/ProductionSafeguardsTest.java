@@ -340,6 +340,20 @@ class ProductionSafeguardsTest {
 
             java.nio.file.Files.delete(temporary);
             java.nio.file.Files.writeString(destination, oldSnapshot);
+            Process completeUnforced = new ProcessBuilder(javaExecutable, "-cp", classpath,
+                    MailSnapshotCrashHarness.class.getName(), temporary.toString(), destination.toString(),
+                    "TEMP_FILE_WRITTEN").redirectErrorStream(true).start();
+            assertTrue(completeUnforced.waitFor(20, java.util.concurrent.TimeUnit.SECONDS),
+                    "child JVM did not terminate after completing the temporary write");
+            String completeUnforcedOutput = new String(completeUnforced.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+            assertEquals(73, completeUnforced.exitValue(), completeUnforcedOutput);
+            assertEquals(oldSnapshot, java.nio.file.Files.readString(destination),
+                    "crash after writing but before force must preserve the previous snapshot");
+            assertEquals(newSnapshot, java.nio.file.Files.readString(temporary),
+                    "the temporary snapshot should be complete but not yet forced");
+
+            java.nio.file.Files.delete(temporary);
+            java.nio.file.Files.writeString(destination, oldSnapshot);
             Process beforeMove = new ProcessBuilder(javaExecutable, "-cp", classpath,
                     MailSnapshotCrashHarness.class.getName(), temporary.toString(), destination.toString(),
                     "TEMP_FILE_FORCED").redirectErrorStream(true).start();
