@@ -15,7 +15,7 @@ Una solución modular de Mine Source, diseñada para administradores que quieren
 
 ## Descargar
 
-- **[Descargar SourceChat 4.1.1 (.jar)](https://github.com/Mine-Source/Source-Chat/releases/download/build-1172/SourceChat-4.1.1.jar)**
+- **[Descargar la última versión publicada de SourceChat](https://github.com/Mine-Source/Source-Chat/releases)**
 - [Ver todas las versiones y notas de lanzamiento](https://github.com/Mine-Source/Source-Chat/releases)
 - [Consultar la lista de verificación antes de producción](PREPRODUCTION_CHECKLIST.md)
 
