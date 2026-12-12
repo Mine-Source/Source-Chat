@@ -600,8 +600,13 @@ final class MailService implements TabExecutor, Listener {
         Files.createDirectories(parent);
         try (FileChannel channel = FileChannel.open(temporary,
                 StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE)) {
-            ByteBuffer buffer = ByteBuffer.wrap(content);
-            while (buffer.hasRemaining()) channel.write(buffer);
+            int split = content.length / 2;
+            ByteBuffer firstHalf = ByteBuffer.wrap(content, 0, split);
+            while (firstHalf.hasRemaining()) channel.write(firstHalf);
+            observer.reached("TEMP_FILE_PARTIAL_WRITE");
+            ByteBuffer secondHalf = ByteBuffer.wrap(content, split, content.length - split);
+            while (secondHalf.hasRemaining()) channel.write(secondHalf);
+            observer.reached("TEMP_FILE_WRITTEN");
             channel.force(true);
         }
         observer.reached("TEMP_FILE_FORCED");
