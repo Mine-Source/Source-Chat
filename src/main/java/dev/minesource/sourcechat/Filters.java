@@ -1649,8 +1649,17 @@ final class Filters {
 
     // ------------------------------------------------------------ comandos (spam, restringidos)
 
+    static boolean canViewLexiconStats(boolean hasStatsPermission, boolean hasAdminPermission) {
+        return hasStatsPermission || hasAdminPermission;
+    }
+
     private void sendLexiconStats(CommandSender sender) {
         Settings st = plugin.settings();
+        if (!canViewLexiconStats(sender.hasPermission("sourcechat.filter.stats"),
+                sender.hasPermission("sourcechat.admin"))) {
+            sender.sendMessage(st.msg(sender, "no-permission"));
+            return;
+        }
         String bySource = offenseSourceCounts.entrySet().stream()
                 .sorted(Map.Entry.comparingByKey())
                 .map(entry -> entry.getKey() + "=" + entry.getValue())
