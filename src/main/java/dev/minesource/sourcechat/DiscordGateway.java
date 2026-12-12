@@ -44,8 +44,41 @@ final class DiscordGateway implements WebSocket.Listener {
         t.setDaemon(true);
         return t;
     });
-    private final StringBuilder buf = new StringBuilder();
-    private boolean discardFrame;
+    private final FrameAccumulator frames = new FrameAccumulator(2_000_000);
+
+    /** Bounds fragmented Gateway payloads without retaining oversized frames. */
+    static final class FrameAccumulator {
+        private final int maxChars;
+        private final StringBuilder buffer = new StringBuilder();
+        private boolean discarding;
+
+        FrameAccumulator(int maxChars) {
+            this.maxChars = Math.max(1, maxChars);
+        }
+
+        synchronized String append(CharSequence fragment, boolean last) {
+            if (discarding) {
+                if (last) discarding = false;
+                return null;
+            }
+            if (fragment != null) buffer.append(fragment);
+            if (buffer.length() > maxChars) {
+                buffer.setLength(0);
+                discarding = !last;
+                return null;
+            }
+            if (!last) return null;
+            String complete = buffer.toString();
+            buffer.setLength(0);
+            return complete;
+        }
+
+        synchronized void reset() {
+            buffer.setLength(0);
+            discarding = false;
+        }
+    }
+
     private final AtomicBoolean reconnecting = new AtomicBoolean();
     private volatile boolean stopped;
     private volatile WebSocket ws;
@@ -120,7 +153,7 @@ final class DiscordGateway implements WebSocket.Listener {
                 .whenComplete((w, ex) -> {
                     if (ex != null) retry();
                     else {
-                        synchronized (buf) {
+                        synchronized (frames) {
                             if (stopped || (ws != null && ws != w)) w.abort();
                             else ws = w;
                         }
@@ -135,11 +168,8 @@ final class DiscordGateway implements WebSocket.Listener {
         heartbeatPending = false;
         heartbeatPendingSinceNanos = 0L;
         heartbeatIntervalNanos = 0L;
-        synchronized (buf) {
-            ws = null;
-            buf.setLength(0);
-            discardFrame = false;
-        }
+        frames.reset();
+        ws = null;
         int wait = backoff;
         backoff = Math.min(backoff * 2, 120);
         try {
@@ -158,38 +188,26 @@ final class DiscordGateway implements WebSocket.Listener {
             w.abort();
             return;
         }
-        synchronized (buf) {
+        synchronized (frames) {
             if (stopped || (ws != null && ws != w)) {
                 w.abort();
                 return;
             }
             ws = w;
-            buf.setLength(0);
-            discardFrame = false;
+            frames.reset();
         }
         w.request(1);
     }
 
     @Override
     public CompletionStage<?> onText(WebSocket w, CharSequence data, boolean last) {
-        String payload = null;
-        synchronized (buf) {
+        String payload;
+        synchronized (frames) {
             if (stopped || ws != w) {
                 w.request(1);
                 return null;
             }
-            if (discardFrame) {
-                if (last) discardFrame = false;
-            } else {
-                buf.append(data);
-                if (buf.length() > 2_000_000) {
-                    buf.setLength(0);
-                    discardFrame = !last;
-                } else if (last) {
-                    payload = buf.toString();
-                    buf.setLength(0);
-                }
-            }
+            payload = frames.append(data, last);
         }
         if (payload != null && !payload.isEmpty()) {
             try {
