@@ -324,10 +324,17 @@ final class DiscordGateway implements WebSocket.Listener {
 
     static String clean(String s, int max) {
         if (s == null || s.isEmpty() || max <= 0) return "";
-        String bounded = s.length() > max * 4 ? s.substring(0, max * 4) : s;
+        int preLimit = max > Integer.MAX_VALUE / 4 ? Integer.MAX_VALUE : max * 4;
+        String bounded = truncateCodePoints(s, preLimit);
         String t = bounded.replaceAll("<@[!&]?\\d+>|<#\\d+>|@everyone|@here", "")
                 .replaceAll("[\\p{Cc}\\u202A-\\u202E\\u2066-\\u2069\\u200B-\\u200C\\u200E-\\u200F\\uFEFF]", " ")
                 .replaceAll("\\s+", " ").trim();
-        return t.length() > max ? t.substring(0, max) : t;
+        return truncateCodePoints(t, max);
+    }
+
+    private static String truncateCodePoints(String value, int maxCodePoints) {
+        int count = value.codePointCount(0, value.length());
+        if (count <= maxCodePoints) return value;
+        return value.substring(0, value.offsetByCodePoints(0, maxCodePoints));
     }
 }
