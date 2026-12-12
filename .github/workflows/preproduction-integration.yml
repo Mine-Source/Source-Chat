@@ -2,8 +2,10 @@ name: Preproduction integration lab
 
 on:
   workflow_dispatch:
+  push:
+    branches: ["feature/**"]
   pull_request:
-    branches: [main, master]
+    branches: [main, master, "feature/**"]
     paths:
       - "src/**"
       - "pom.xml"
@@ -66,7 +68,12 @@ jobs:
           }
 
           download_modrinth luckperms LuckPerms.jar
-          download_modrinth vaultunlocked VaultAPI-compat.jar
+          VAULT_RELEASE="$(curl -fsSL -H "User-Agent: ${UA}" https://api.github.com/repos/MilkBowl/Vault/releases/latest)"
+          VAULT_URL="$(jq -r '.assets[] | select(.name == "Vault.jar") | .browser_download_url' <<< "${VAULT_RELEASE}" | head -n1)"
+          test -n "${VAULT_URL}" && test "${VAULT_URL}" != "null"
+          curl -fL --retry 3 -H "User-Agent: ${UA}" "${VAULT_URL}" -o lab/plugins/Vault.jar
+          unzip -t lab/plugins/Vault.jar >/dev/null
+          download_modrinth essentialsx EssentialsX.jar
           download_modrinth placeholderapi PlaceholderAPI.jar
           cp target/SourceChat-*.jar lab/plugins/
           printf 'eula=true\n' > lab/eula.txt
@@ -106,7 +113,8 @@ jobs:
           test "${READY}" = true || { cat server.log; exit 1; }
 
           grep -q 'Enabling LuckPerms v' server.log
-          grep -q 'Enabling VaultUnlocked v' server.log
+          grep -q 'Enabling Vault v' server.log
+          grep -q 'Enabling Essentials v' server.log
           grep -q 'Enabling PlaceholderAPI v' server.log
           grep -q 'Enabling SourceChat v4.1.1' server.log
           grep -q 'PlaceholderAPI detectado: placeholders activados' server.log
@@ -133,7 +141,7 @@ jobs:
           PY
             printf 'sourcechat reload\n' >&3
             sleep 4
-            echo "Discord webhook credential supplied: configured; delivery will be verified from server logs/queue."
+            echo "Discord webhook credential supplied: configured for real outbound delivery; check Discord delivery evidence in server.log."
           else
             echo "Discord live webhook skipped: repository secret SOURCECHAT_DISCORD_WEBHOOK is not configured."
           fi
