@@ -184,7 +184,7 @@ jobs:
             await wait(1000);
             if(!fs.readFileSync('server.log','utf8').includes('sourcechat-lab-admin was successfully created'))
               throw new Error('LuckPerms no creó el grupo de pruebas');
-            if(!/\[Server\] es\b/.test(fs.readFileSync('server.log','utf8')))
+            if(!/INFO\]: es$/m.test(fs.readFileSync('server.log','utf8')))
               throw new Error('PlaceholderAPI no resolvió %sourcechat_language% para un jugador conectado');
             const guest=bots.find(b=>b.username==='LabGuest'),admin=bots.find(b=>b.username==='LabAdmin');
             const workers=bots.filter(b=>!['LabAdmin','LabGuest'].includes(b.username));
