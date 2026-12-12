@@ -180,9 +180,9 @@ final class ChatBotFlows {
             for (Map<?, ?> raw : step.getMapList("routes").stream().limit(MAX_ROUTES).toList()) {
                 String next = value(raw.get("next"), 48).toLowerCase(Locale.ROOT);
                 if (next.isBlank()) continue;
-                String rawPermission = value(raw.get("permission"), 129);
-                if (rawPermission.length() > 128) continue;
-                String routePermission = rawPermission;
+                String rawRoutePermission = value(raw.get("permission"), 129);
+                if (rawRoutePermission.length() > 128) continue;
+                String routePermission = rawRoutePermission;
                 String variable = safeKey(value(raw.get("variable"), 24));
                 String equals = value(raw.get("equals"), MAX_VALUE_LENGTH);
                 String contains = value(raw.get("contains"), MAX_VALUE_LENGTH);
