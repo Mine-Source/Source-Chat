@@ -15,7 +15,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: sourcechat-preproduction-${{ github.ref }}
+  # Push and pull_request events for the same head branch share one lab slot.
+  group: sourcechat-preproduction-${{ github.event.pull_request.head.ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
