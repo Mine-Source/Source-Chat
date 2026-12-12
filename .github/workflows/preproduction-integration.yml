@@ -98,7 +98,9 @@ jobs:
           exec 3<>console.pipe
           java -Xms1G -Xmx3G -XX:+UseG1GC -jar paper.jar --nogui <&3 >server.log 2>&1 &
           SERVER_PID=$!
+          MONITOR_PID=""
           cleanup() {
+            if [ -n "${MONITOR_PID}" ]; then kill "${MONITOR_PID}" 2>/dev/null || true; fi
             printf 'stop\n' >&3 2>/dev/null || true
             kill "${SERVER_PID}" 2>/dev/null || true
             wait "${SERVER_PID}" 2>/dev/null || true
@@ -224,25 +226,38 @@ jobs:
             const adminOutput=received.get('LabAdmin').join('\n');
             if(!/Términos únicos|Diccionario|Unique terms|Offense|filtros/i.test(adminOutput))
               throw new Error('LabAdmin no recibió respuesta de estadísticas; revisar comando/permisos');
-            let sent=0; const end=Date.now()+120000;
+            let sent=0; const end=Date.now()+300000;
             while(Date.now()<end){
               for(let i=0;i<workers.length;i++){workers[i].chat(corpus[(sent+i)%corpus.length]+' ['+sent+']');sent++;}
               await wait(1400);
             }
             await wait(2500);
             fs.writeFileSync('client-test-summary.json',JSON.stringify({
-              connected:bots.map(b=>b.username),messagesSent:sent,durationSeconds:120,
+              connected:bots.map(b=>b.username),messagesSent:sent,durationSeconds:300,
               permissionGuestDenied:true,permissionAdminAllowed:true,
               conversationCorpus:'benign synthetic ES/EN'
             },null,2));
             console.log('Client/load test passed; messages sent='+sent);
           }finally{for(const b of bots)b.quit();await wait(1000);}
           EOF
+          (
+            for sample in $(seq 1 11); do
+              sleep 30
+              {
+                echo "=== heap sample ${sample} $(date -u +%FT%TZ) ==="
+                timeout 15s jcmd "${SERVER_PID}" GC.heap_info || true
+              } >> heap-samples.txt 2>&1
+              printf 'tps\nmspt\n' >&3 2>/dev/null || true
+            done
+          ) &
+          MONITOR_PID=$!
           node load-test.mjs
+          wait "${MONITOR_PID}" || true
+          MONITOR_PID=""
 
-          jcmd "${SERVER_PID}" GC.heap_info > heap-after-load.txt 2>&1 || true
-          jcmd "${SERVER_PID}" VM.native_memory summary > native-memory.txt 2>&1 || true
-          printf 'tps\n' >&3
+          timeout 15s jcmd "${SERVER_PID}" GC.heap_info > heap-after-load.txt 2>&1 || true
+          timeout 15s jcmd "${SERVER_PID}" VM.native_memory summary > native-memory.txt 2>&1 || true
+          printf 'tps\nmspt\n' >&3
           sleep 2
           printf 'stop\n' >&3
           wait "${SERVER_PID}"
@@ -259,6 +274,7 @@ jobs:
             lab/server.log
             lab/client-test-summary.json
             lab/heap-after-load.txt
+            lab/heap-samples.txt
             lab/native-memory.txt
             lab/stability-signals.txt
           if-no-files-found: warn
