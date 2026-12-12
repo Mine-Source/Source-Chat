@@ -325,8 +325,8 @@ class FiltersRegexTest {
                 assertNotNull(rule, sample.getKey());
                 Pattern pattern = Pattern.compile(rule.getString("regex"), Pattern.CASE_INSENSITIVE);
                 String view = rule.getString("view", "raw");
-                String input = "fold".equalsIgnoreCase(view) ? Filters.fold(sample.getValue(), false) : sample.getValue();
-                assertTrue(pattern.matcher(input).find(), sample.getKey());
+                String normalizedInput = "fold".equalsIgnoreCase(view) ? Filters.fold(sample.getValue(), false) : sample.getValue();
+                assertTrue(pattern.matcher(normalizedInput).find(), sample.getKey());
             }
         }
     }
