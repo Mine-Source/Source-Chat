@@ -578,7 +578,21 @@ final class MailService implements TabExecutor, Listener {
      * then replace the live file. Directory forcing is best-effort because some platforms do not
      * expose directory handles through FileChannel.
      */
+    @FunctionalInterface
+    interface SnapshotObserver {
+        void reached(String phase) throws IOException;
+    }
+
     static void writeAtomically(Path temporary, Path destination, byte[] content) throws IOException {
+        writeAtomically(temporary, destination, content, phase -> { });
+    }
+
+    /**
+     * Observer overload is package-private so tests can terminate a child JVM at durable
+     * transaction boundaries. Production callers use the no-op observer above.
+     */
+    static void writeAtomically(Path temporary, Path destination, byte[] content,
+                                SnapshotObserver observer) throws IOException {
         Path parent = destination.toAbsolutePath().getParent();
         if (parent == null || !temporary.toAbsolutePath().getParent().equals(parent)) {
             throw new IOException("El archivo temporal debe estar junto al destino");
@@ -590,11 +604,13 @@ final class MailService implements TabExecutor, Listener {
             while (buffer.hasRemaining()) channel.write(buffer);
             channel.force(true);
         }
+        observer.reached("TEMP_FILE_FORCED");
         try {
             Files.move(temporary, destination, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
         } catch (java.nio.file.AtomicMoveNotSupportedException ex) {
             Files.move(temporary, destination, StandardCopyOption.REPLACE_EXISTING);
         }
+        observer.reached("DESTINATION_REPLACED");
         try (FileChannel directory = FileChannel.open(parent, StandardOpenOption.READ)) {
             directory.force(true);
         } catch (IOException | UnsupportedOperationException ignored) {
