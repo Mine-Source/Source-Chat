@@ -91,6 +91,8 @@ jobs:
         shell: bash
         env:
           SOURCECHAT_DISCORD_WEBHOOK: ${{ secrets.SOURCECHAT_DISCORD_WEBHOOK }}
+          SOURCECHAT_DISCORD_TOKEN: ${{ secrets.SOURCECHAT_DISCORD_TOKEN }}
+          SOURCECHAT_DISCORD_CHANNEL_ID: ${{ secrets.SOURCECHAT_DISCORD_CHANNEL_ID }}
         run: |
           set -Eeuo pipefail
           cd lab
@@ -121,22 +123,48 @@ jobs:
           grep -q 'Enabling SourceChat v4.1.1' server.log
           grep -q 'PlaceholderAPI detectado: placeholders activados' server.log
 
-          if [ -n "${SOURCECHAT_DISCORD_WEBHOOK:-}" ]; then
+          HAS_DISCORD_OUTBOUND="${SOURCECHAT_DISCORD_WEBHOOK:-}"
+          HAS_DISCORD_INBOUND=""
+          if [ -n "${SOURCECHAT_DISCORD_TOKEN:-}" ] && [[ "${SOURCECHAT_DISCORD_CHANNEL_ID:-}" =~ ^[0-9]{15,22}$ ]]; then
+            HAS_DISCORD_INBOUND="yes"
+          fi
+          if [ -n "${HAS_DISCORD_OUTBOUND}" ] || [ -n "${HAS_DISCORD_INBOUND}" ]; then
             python3 - <<'PY'
-          import os
+          import os, re, json
           from pathlib import Path
           p=Path("plugins/SourceChat/config.yml")
           s=p.read_text(encoding="utf-8")
-          url=os.environ["SOURCECHAT_DISCORD_WEBHOOK"].replace("\\","\\\\").replace('"','\\"')
-          s=s.replace('  webhook-url: ""', '  webhook-url: "'+url+'"')
-          s=s.replace('  discord: false', '  discord: true')
+          webhook=os.environ.get("SOURCECHAT_DISCORD_WEBHOOK","").strip()
+          token=os.environ.get("SOURCECHAT_DISCORD_TOKEN","").strip()
+          channel=os.environ.get("SOURCECHAT_DISCORD_CHANNEL_ID","").strip()
+          if webhook:
+              s=s.replace('  webhook-url: ""', '  webhook-url: '+json.dumps(webhook), 1)
+              s=s.replace("  discord: false", "  discord: true", 1)
+          if token and re.fullmatch(r"[0-9]{15,22}", channel):
+              s=s.replace("  discord: false", "  discord: true", 1)
+              s=s.replace("  inbound:\\n    enabled: false", "  inbound:\\n    enabled: true", 1)
+              s=s.replace('"000000000000000000": "discord"', '"' + channel + '": "discord"', 1)
           p.write_text(s,encoding="utf-8")
           PY
-            printf 'sourcechat reload\n' >&3
-            sleep 4
-            echo "Discord webhook credential supplied: configured for real outbound delivery; check Discord delivery evidence in server.log."
+            printf 'sourcechat reload\\n' >&3
+            sleep 5
+            if [ -n "${HAS_DISCORD_INBOUND}" ]; then
+              for _ in $(seq 1 20); do
+                grep -q 'Discord entrante conectado.' server.log && break
+                sleep 1
+              done
+              grep -q 'Discord entrante conectado.' server.log
+              echo "Discord Gateway authenticated and connected to the configured channel."
+            else
+              echo "Discord Gateway skipped: token and a valid channel ID are not both configured."
+            fi
+            if [ -n "${HAS_DISCORD_OUTBOUND}" ]; then
+              echo "Discord outbound webhook configured from repository secret."
+            else
+              echo "Discord outbound webhook skipped: SOURCECHAT_DISCORD_WEBHOOK is not configured."
+            fi
           else
-            echo "Discord live webhook skipped: repository secret SOURCECHAT_DISCORD_WEBHOOK is not configured."
+            echo "Discord live integration skipped: no webhook or Gateway secrets configured."
           fi
 
           cat > package.json <<'EOF'
