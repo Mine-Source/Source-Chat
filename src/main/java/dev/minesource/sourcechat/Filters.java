@@ -720,14 +720,14 @@ final class Filters {
                 Pattern pt = Rx.compile(rx, x.getBoolean("ignore-case", true), why ->
                         plugin.getLogger().warning(file + " · regla '" + id + "' descartada: " + why));
                 if (pt == null) continue;
-                Set<String> worlds = new HashSet<>(safeStrings(x.getStringList("worlds")).stream().limit(1000).toList());
+                Set<String> worlds = new HashSet<>(boundedStrings(x, "worlds", 1000, file + " · regla " + id));
                 List<String> allow = new ArrayList<>();
-                for (String w : safeStrings(x.getStringList("whitelist")).stream().limit(1000).toList()) allow.add(w.toLowerCase(Locale.ROOT));
+                for (String w : boundedStrings(x, "whitelist", 500, file + " · regla " + id)) allow.add(w.toLowerCase(Locale.ROOT));
                 out.add(new Rule(mod, file, id.toLowerCase(Locale.ROOT), pt, parseView(x.getString("view", mod.equals("offense") ? "leet" : "raw")),
                         parseAct(x.getString("action", "block")), boundedText(x.getString("replace", ""), 512),
                         boundedDouble(x.getDouble("points", 1), 1.0, 0.0, 1000.0),
                         boundedText(x.getString("message", ""), 512), x.getBoolean("alert", true),
-                        safeStrings(x.getStringList("commands")).stream().filter(command -> command.length() <= 256).limit(8).toList(), Set.copyOf(worlds),
+                        boundedStrings(x, "commands", 8, file + " · regla " + id).stream().filter(command -> command.length() <= 256).toList(), Set.copyOf(worlds),
                         boundedText(x.getString("except-permission", ""), 128), List.copyOf(allow),
                         boundedInt(x.getInt("priority", 0), -10_000, 10_000), false));
             }
