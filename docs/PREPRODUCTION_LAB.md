@@ -36,7 +36,7 @@ Nunca subas tokens a archivos, commits, issues ni logs. Configura los secretos d
 - El corpus benigno sirve para detectar fallos groseros y regresiones, no para aprobar falsos positivos/negativos de vocabularios multilingües. No se usan insultos ni amenazas reales en la prueba de carga.
 - Las transiciones de escrow de SourceMail tienen pruebas deterministas de cada estado y ventana de recuperación. Los snapshots de mail.yml escriben el temporal mediante FileChannel y fuerzan su contenido antes del reemplazo; el fsync del directorio se intenta cuando la plataforma lo permite. Este laboratorio no mata la JVM exactamente entre cada escritura del inventario y cada fsync; para esa prueba destructiva se necesita un harness de inyección de fallos en la capa de persistencia, que no debe improvisarse manipulando el inventario de un servidor en ejecución.
 - Las pruebas automatizadas también fuerzan un fallo antes del reemplazo (ruta temporal ocupada por un directorio) y verifican que el snapshot anterior permanece intacto; otra prueba comprueba que un payload UTF-8 con acentos, cirílico y emoji se escribe completo. Son pruebas de fallo de E/S en el límite del archivo, no equivalen a `SIGKILL`, pérdida de energía ni a una transacción real de inventario Bukkit.
-- Se añadió un harness de proceso hijo que ejecuta `Runtime.halt` sin shutdown hooks en tres fronteras de persistencia: durante una escritura temporal parcial, después de forzar el temporal y antes del reemplazo, y después del reemplazo atómico y antes del fsync del directorio. La regresión verifica que una caída durante la escritura o antes del reemplazo conserva el snapshot anterior, y que una caída posterior al reemplazo deja el snapshot nuevo completo. Esto simula terminación abrupta de la JVM en esos puntos, pero no reproduce pérdida de energía, cachés del dispositivo, fallos del sistema de archivos ni cada ventana de mutación del inventario Bukkit.
+- Se añadió un harness de proceso hijo que ejecuta `Runtime.halt` sin shutdown hooks en cuatro fronteras de persistencia: durante una escritura temporal parcial, después de completar el temporal pero antes de `force(true)`, después de forzar el temporal y antes del reemplazo, y después del reemplazo atómico y antes del fsync del directorio. La regresión verifica que una caída durante la escritura o antes del reemplazo conserva el snapshot anterior, y que una caída posterior al reemplazo deja el snapshot nuevo completo. Esto simula terminación abrupta de la JVM en esos puntos, pero no reproduce pérdida de energía, cachés del dispositivo, fallos del sistema de archivos ni cada ventana de mutación del inventario Bukkit.
 - Las credenciales reales de Discord, la configuración exacta del servidor final y la evaluación humana del filtro siguen siendo datos externos que el repositorio no puede inventar.
 - Un workflow verde demuestra únicamente los escenarios descritos aquí. No significa que SourceChat esté certificado para producción.
 
@@ -62,7 +62,7 @@ Ejecución exitosa [#93](https://github.com/Mine-Source/Source-Chat/actions/runs
 El resultado acredita los escenarios anteriores únicamente. No acredita pérdida de energía real, pruebas prolongadas de horas/días, calidad del filtro ante conversaciones reales ni compatibilidad con la configuración final del servidor.
 
 
-## Resultados registrados: última ejecución del commit actual
+## Resultados registrados: ejecución anterior #104
 
 Ejecución exitosa [48945497532](https://github.com/Mine-Source/Source-Chat/actions/runs/48945497532), commit `33c7823c76812c4809d0d834765cbf5e0d3f8693`. Artefacto [sourcechat-preproduction-lab #16605396434](https://github.com/Mine-Source/Source-Chat/actions/runs/48945497532/artifacts/16605396434).
 
@@ -74,3 +74,13 @@ Ejecución exitosa [48945497532](https://github.com/Mine-Source/Source-Chat/acti
 - La corrección Unicode del escape/truncado de Discord está incluida en este commit y tiene pruebas de regresión para el límite de 1.024 caracteres y UTF-16 malformado.
 
 Esta ejecución tampoco certifica configuración real del servidor final, falsos positivos/negativos con conversaciones de comunidad ni estabilidad de horas/días.
+
+
+## Validación de código más reciente — CI #1682
+
+Ejecución exitosa [#1682](https://github.com/Mine-Source/Source-Chat/actions/runs/48974339086), commit `a8438f8c650e931bfb6b7b8f75c92f0ef4fd1538`.
+
+- Maven/Java 21: 146 tests, 0 fallos, 0 errores y 0 omitidos.
+- Smoke test real sobre Paper 1.21.11 build 132: SourceChat 4.1.1 arrancó, `/sourcechat info` y `/sourcechat reload` respondieron y el servidor apagó limpiamente.
+- JAR generado como artefacto [SourceChat #16616064383](https://github.com/Mine-Source/Source-Chat/actions/runs/48974339086/artifacts/16616064383).
+- Este CI valida el commit de código indicado. Los cambios posteriores a README y checklist son documentación; su propio commit debe pasar su nuevo build/laboratorio.
