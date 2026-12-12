@@ -166,6 +166,7 @@ final class MailService implements TabExecutor, Listener {
             case "prepared" -> "abort";
             case "marked" -> markerFound ? "abort" : "committed";
             case "claim-prepared", "claim-added" -> markerFound ? "claimed" : "committed";
+            case "committed" -> "pending";
             case "claimed", "aborted" -> "clean";
             default -> "invalid";
         };
@@ -385,6 +386,9 @@ final class MailService implements TabExecutor, Listener {
                     attachmentStates.put(transactionId, "committed");
                     changed = true;
                     if (state.equals("marked")) committedNotifications.add(mail);
+                }
+                case "pending" -> {
+                    // A committed attachment is waiting in the recipient mailbox; keep it claimable.
                 }
                 case "claimed" -> {
                     attachments.remove(transactionId);
