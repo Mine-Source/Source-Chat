@@ -577,6 +577,20 @@ final class Filters {
         return values.stream().filter(v -> v != null && !v.isBlank()).toList();
     }
 
+    private List<String> boundedStrings(ConfigurationSection section, String path, int max, String source) {
+        if (section == null || max < 1) return List.of();
+        List<String> values = section.getStringList(path);
+        if (values == null || values.isEmpty()) return List.of();
+        List<String> bounded = values.stream().filter(value -> value != null && !value.isBlank())
+                .limit((long) max + 1L).toList();
+        if (bounded.size() > max) {
+            plugin.getLogger().warning(source + " · '" + path + "' supera el límite de " + max
+                    + " entradas; las restantes se ignoran.");
+            return bounded.subList(0, max);
+        }
+        return bounded;
+    }
+
     private List<Rule> buildRules(String mod, String file, YamlConfiguration y) {
         List<Rule> out = new ArrayList<>();
         switch (mod) {
@@ -646,14 +660,14 @@ final class Filters {
                         }
                     }
                     YamlConfiguration pack = Cfg.load(plugin, packPath);
-                    List<String> packWords = safeStrings(pack.getStringList("words"));
+                    List<String> packWords = boundedStrings(pack, "words", 12_000, packPath);
                     if (packWords.isEmpty()) {
                         plugin.getLogger().warning(file + " · paquete de idioma vacío o inexistente '" + code + "'; se ignora.");
                         continue;
                     }
                     lexicon.addAll(code, packWords);
                 }
-                lexicon.addAll("custom", safeStrings(y.getStringList("words")));
+                lexicon.addAll("custom", boundedStrings(y, "words", 12_000, file));
                 FilterLexicon.Snapshot lexiconSnapshot = lexicon.snapshot();
                 List<String> offensiveWords = lexiconSnapshot.terms();
 
@@ -761,7 +775,7 @@ final class Filters {
         Rule base = builtin(y, mod, file, "word", full, View.LEET, Act.REPLACE, 1, false);
         if (base == null) return;
         List<String> allow = new ArrayList<>();
-        for (String term : safeStrings(y.getStringList("word-whitelist"))) {
+        for (String term : boundedStrings(y, "word-whitelist", 500, file)) {
             allow.add(term.toLowerCase(Locale.ROOT));
         }
         String id = chunkIndex == 1 ? "word" : "word-" + chunkIndex;
@@ -776,12 +790,12 @@ final class Filters {
         if (!y.getBoolean(b + "enabled", true)) return null;
         Pattern p = Pattern.compile(regex, Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
         List<String> allow = new ArrayList<>();
-        for (String w : safeStrings(y.getStringList("whitelist"))) allow.add(w.toLowerCase(Locale.ROOT));
+        for (String w : boundedStrings(y, "whitelist", 500, file)) allow.add(w.toLowerCase(Locale.ROOT));
         return new Rule(mod, file, id, p, view, parseAct(y.getString(b + "action", act.name())),
                 java.util.Objects.requireNonNullElse(y.getString(b + "replace", ""), ""),
                 boundedDouble(y.getDouble(b + "points", pts), pts, 0.0, 1000.0),
                 java.util.Objects.requireNonNullElse(y.getString(b + "message", ""), ""), y.getBoolean(b + "alert", true),
-                safeStrings(y.getStringList(b + "commands")), Set.of(), "", host ? List.copyOf(allow) : List.of(), 0, host);
+                boundedStrings(y, b + "commands", 8, file).stream().filter(command -> command.length() <= 256).toList(), Set.of(), "", host ? List.copyOf(allow) : List.of(), 0, host);
     }
 
     private static Act parseAct(String s) {
