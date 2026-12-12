@@ -56,6 +56,9 @@ No configures webhooks en repositorios públicos ni compartas sus URLs. Usa cana
 
 ### Discord entrante
 
+**Límite de moderación:** el Gateway entrante entrega actualmente el texto directamente a jugadores/consola; no pasa por `ChatListener` ni por `Filters`. Por tanto, los filtros del chat de Minecraft no moderan automáticamente los mensajes que llegan desde Discord. Decide explícitamente si Discord es una fuente confiable o si necesitas moderar ese contenido antes de habilitarlo en producción.
+
+
 `discord.inbound.channels` admite dos formatos:
 
 - `ID: "etiqueta"` conserva compatibilidad y retransmite a todos los jugadores y a la consola.
