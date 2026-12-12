@@ -465,6 +465,14 @@ class ProductionSafeguardsTest {
     }
 
     @Test
+    void discordChatTruncationPreservesUnicodeCodePointsAndLengthLimit() {
+        assertEquals("a".repeat(1022) + "😀", Discord.escape("a".repeat(1022) + "😀tail"));
+        assertEquals("a".repeat(1023), Discord.escape("a".repeat(1023) + "😀tail"));
+        assertEquals("�", Discord.escape("\uD83D"));
+        assertTrue(Discord.escape("*".repeat(600)).length() <= 1024);
+    }
+
+    @Test
     void helpopCooldownSurvivesReconnectAndExpiresOnlyAfterMonotonicWindow() {
         long cooldown = java.util.concurrent.TimeUnit.SECONDS.toNanos(30);
         long last = 10_000_000_000L;
