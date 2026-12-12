@@ -1,0 +1,243 @@
+name: Preproduction integration lab
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main, master]
+    paths:
+      - "src/**"
+      - "pom.xml"
+      - ".github/workflows/preproduction-integration.yml"
+      - "scripts/preproduction/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sourcechat-preproduction-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  paper-integrations-and-load:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+
+      - name: Build tested plugin
+        run: mvn -B --no-transfer-progress verify
+
+      - name: Download Paper and real integration plugins
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          mkdir -p lab/plugins
+          UA="Mine-Source-SourceChat-Integration/1.0 (https://github.com/Mine-Source/Source-Chat)"
+          PAPER_JSON="$(curl -fsSL -H "User-Agent: ${UA}" "https://fill.papermc.io/v3/projects/paper/versions/1.21.11/builds")"
+          PAPER_URL="$(jq -r 'first(.[] | select(.channel == "STABLE")) | .downloads."server:default".url // empty' <<< "${PAPER_JSON}")"
+          PAPER_SHA="$(jq -r 'first(.[] | select(.channel == "STABLE")) | .downloads."server:default".checksums.sha256 // empty' <<< "${PAPER_JSON}")"
+          test -n "${PAPER_URL}" && test -n "${PAPER_SHA}"
+          curl -fL --retry 3 -H "User-Agent: ${UA}" "${PAPER_URL}" -o lab/paper.jar
+          echo "${PAPER_SHA}  lab/paper.jar" | sha256sum --check -
+
+          download_modrinth() {
+            local slug="$1" output="$2" versions url sha
+            versions="$(curl -fsSL -H "User-Agent: ${UA}" -G \
+              --data-urlencode 'loaders=["paper","spigot","bukkit"]' \
+              --data-urlencode 'game_versions=["1.21.11"]' \
+              "https://api.modrinth.com/v2/project/${slug}/version")"
+            url="$(jq -r '[.[] | select(.version_type == "release")][0].files[]? | select(.primary == true) | .url' <<< "${versions}" | head -n1)"
+            sha="$(jq -r '[.[] | select(.version_type == "release")][0].files[]? | select(.primary == true) | .hashes.sha1' <<< "${versions}" | head -n1)"
+            if [ -z "${url}" ] || [ "${url}" = "null" ] || [ -z "${sha}" ] || [ "${sha}" = "null" ]; then
+              echo "No hay release Paper 1.21.11 verificable para Modrinth project ${slug}" >&2
+              return 1
+            fi
+            curl -fL --retry 3 -H "User-Agent: ${UA}" "${url}" -o "lab/plugins/${output}"
+            echo "${sha}  lab/plugins/${output}" | sha1sum --check -
+          }
+
+          download_modrinth luckperms LuckPerms.jar
+          download_modrinth vaultunlocked VaultAPI-compat.jar
+          download_modrinth placeholderapi PlaceholderAPI.jar
+          cp target/SourceChat-*.jar lab/plugins/
+          printf 'eula=true\n' > lab/eula.txt
+          cat > lab/server.properties <<'EOF'
+          online-mode=false
+          server-port=25565
+          max-players=30
+          view-distance=4
+          simulation-distance=4
+          spawn-protection=0
+          enable-rcon=false
+          EOF
+
+      - name: Boot Paper with LuckPerms, Vault API and PlaceholderAPI
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          cd lab
+          mkfifo console.pipe
+          exec 3<>console.pipe
+          java -Xms1G -Xmx3G -XX:+UseG1GC -jar paper.jar --nogui <&3 >server.log 2>&1 &
+          SERVER_PID=$!
+          cleanup() {
+            printf 'stop\n' >&3 || true
+            wait "${SERVER_PID}" || true
+          }
+          trap cleanup EXIT
+          READY=false
+          for _ in $(seq 1 180); do
+            if grep -q 'Done (' server.log; then READY=true; break; fi
+            if ! kill -0 "${SERVER_PID}" 2>/dev/null; then cat server.log; exit 1; fi
+            sleep 2
+          done
+          test "${READY}" = true || { cat server.log; exit 1; }
+          grep -q 'Enabling LuckPerms v' server.log
+          grep -q 'Enabling VaultUnlocked v' server.log
+          grep -q 'Enabling PlaceholderAPI v' server.log
+          grep -q 'Enabling SourceChat v4.1.1' server.log
+          grep -q 'PlaceholderAPI detectado: placeholders activados' server.log
+          printf 'lp creategroup sourcechat-lab-admin\n' >&3
+          printf 'lp group sourcechat-lab-admin permission set sourcechat.filter.stats true\n' >&3
+          printf 'lp user LabAdmin parent add sourcechat-lab-admin\n' >&3
+          printf 'lp user LabGuest permission set sourcechat.filter.stats false\n' >&3
+          printf 'papi parse LabAdmin %%sourcechat_online%%\n' >&3
+          sleep 4
+          grep -q 'sourcechat-lab-admin' server.log
+          echo "Paper, LuckPerms, Vault API compatible layer, PlaceholderAPI and SourceChat started." | tee integration-startup.txt
+          echo "${SERVER_PID}" > server.pid
+          # Keep the server alive for the client and load phases.
+          sleep 1
+          trap - EXIT
+          exec 3>&-
+
+      - name: Exercise permissions, multiple players and chat load
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          cd lab
+          cat > package.json <<'EOF'
+          {"private":true,"type":"module","dependencies":{"mineflayer":"^4.31.0"}}
+          EOF
+          npm install --no-audit --no-fund
+          cat > load-test.mjs <<'EOF'
+          import mineflayer from 'mineflayer';
+          import fs from 'node:fs';
+
+          const host = '127.0.0.1';
+          const port = 25565;
+          const names = ['LabAdmin','LabGuest','LoadBot01','LoadBot02','LoadBot03','LoadBot04','LoadBot05','LoadBot06'];
+          const benign = [
+            'Hola equipo, hoy revisamos el rendimiento del servidor.',
+            'The server is running smoothly and the chat is readable.',
+            '¿Alguien puede ayudarme con la construcción de la plaza?',
+            'Please share the coordinates for the community event.',
+            'Me gusta cómo quedó la nueva zona de supervivencia.',
+            'Testing ordinary conversation with punctuation, accents and numbers 123.',
+            'La actualización quedó lista; gracias por probarla.',
+            'Can someone explain how to use the mailbox safely?'
+          ];
+          const bots = [];
+          const received = new Map();
+          const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+          async function connect(username) {
+            const bot = mineflayer.createBot({host,port,username,auth:'offline',version:'1.21.11', hideErrors:false});
+            received.set(username, []);
+            bot.on('messagestr', message => received.get(username).push(message));
+            await new Promise((resolve,reject) => {
+              const timer=setTimeout(()=>reject(new Error(username+' login timeout')),45000);
+              bot.once('spawn',()=>{clearTimeout(timer);resolve();});
+              bot.once('error',reject);
+              bot.once('kicked',reason=>reject(new Error(username+' kicked: '+reason)));
+            });
+            bots.push(bot);
+            return bot;
+          }
+
+          try {
+            for (const name of names) await connect(name);
+            await wait(2500);
+
+            const guest = bots.find(b=>b.username==='LabGuest');
+            const admin = bots.find(b=>b.username==='LabAdmin');
+            guest.chat('/sourcechat filter stats');
+            await wait(1800);
+            const guestOutput = received.get('LabGuest').join('\n');
+            if (/Términos únicos|Diccionario|Unique terms|Offense/i.test(guestOutput))
+              throw new Error('LabGuest obtuvo estadísticas protegidas sin permiso');
+
+            admin.chat('/sourcechat filter stats');
+            await wait(1800);
+            const adminOutput = received.get('LabAdmin').join('\n');
+            if (!/Términos únicos|Diccionario|Unique terms|Offense|filtros/i.test(adminOutput))
+              throw new Error('LabAdmin no recibió respuesta del comando protegido; revisar permiso/contrato del comando');
+
+            const workers = bots.filter(b=>!['LabAdmin','LabGuest'].includes(b.username));
+            let sent=0;
+            const deadline=Date.now()+120000;
+            while(Date.now()<deadline) {
+              for (let i=0;i<workers.length;i++) {
+                workers[i].chat(benign[(sent+i)%benign.length]+' ['+sent+']');
+                sent++;
+              }
+              await wait(1400);
+            }
+            await wait(3000);
+            if (bots.length < 8) throw new Error('No se mantuvieron conectados los ocho clientes de prueba');
+            fs.writeFileSync('client-test-summary.json',JSON.stringify({
+              connected:bots.map(b=>b.username),messagesSent:sent,
+              permissionGuestDenied:true,permissionAdminAllowed:true,
+              durationSeconds:120,conversationCorpus:'benign synthetic ES/EN'
+            },null,2));
+            console.log('Client test passed; messages sent='+sent);
+          } finally {
+            for (const bot of bots) bot.quit();
+            await wait(1000);
+          }
+          EOF
+          node load-test.mjs
+
+      - name: Collect server stability and memory evidence
+        if: always()
+        shell: bash
+        run: |
+          cd lab
+          if [ -f server.pid ]; then
+            PID="$(cat server.pid)"
+            if kill -0 "${PID}" 2>/dev/null; then
+              jcmd "${PID}" GC.heap_info > heap-after-load.txt 2>&1 || true
+              jcmd "${PID}" VM.native_memory summary > native-memory.txt 2>&1 || true
+              printf 'tps\n' >&3 2>/dev/null || true
+              sleep 2
+              kill -0 "${PID}" && kill "${PID}" || true
+              wait "${PID}" 2>/dev/null || true
+            fi
+          fi
+          grep -E 'Done \(|Can't keep up|OutOfMemoryError|Exception|ERROR|WARN|Enabling (LuckPerms|VaultUnlocked|PlaceholderAPI|SourceChat)' server.log > stability-signals.txt || true
+          if grep -E 'OutOfMemoryError|Error occurred while enabling SourceChat|NoClassDefFoundError' server.log; then exit 1; fi
+
+      - name: Upload integration evidence
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: sourcechat-preproduction-lab
+          path: |
+            lab/server.log
+            lab/integration-startup.txt
+            lab/client-test-summary.json
+            lab/heap-after-load.txt
+            lab/native-memory.txt
+            lab/stability-signals.txt
+          if-no-files-found: warn
+          retention-days: 14
