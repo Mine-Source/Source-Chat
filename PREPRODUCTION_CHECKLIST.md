@@ -125,6 +125,7 @@ El workflow `.github/workflows/preproduction-integration.yml` construye un Paper
 ## 6.5 Discord
 
 - [ ] Probar Discord Gateway desconectado, reconexión, heartbeat y apagado limpio.
+- [ ] Definir y probar la política de moderación para mensajes Discord → Minecraft: `DiscordGateway` entrega el texto directamente con `Player.sendMessage`/consola y no pasa por `ChatListener` ni `Filters`; por tanto, el filtro de chat de Minecraft no inspecciona actualmente ese contenido entrante. Confirmar si se acepta como canal externo de confianza o implementar un pipeline explícito antes de producción.
 - [ ] Seleccionar el canal staff/local y canales limitados por mundo en discord.channels con include-restricted=false: ningún mensaje restringido debe salir al webhook.
 - [ ] Configurar un canal entrante como ruta con label, permission y console: false: solo los jugadores con permiso deben recibirlo; la consola no debe verlo.
 - [ ] Confirmar que las rutas antiguas de tipo cadena siguen siendo públicas y que el administrador entiende esa compatibilidad.
