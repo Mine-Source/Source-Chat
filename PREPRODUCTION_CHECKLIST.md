@@ -4,6 +4,7 @@
 
 ## Validación automatizada registrada
 
+- [x] CI del commit `a8438f8c650e931bfb6b7b8f75c92f0ef4fd1538`: 146 tests, 0 fallos, 0 errores y 0 omitidos; smoke test en Paper 1.21.11 build 132 con arranque, `/sourcechat info`, `/sourcechat reload` y apagado limpio. JAR generado como artefacto [16616064383](https://github.com/Mine-Source/Source-Chat/actions/runs/48974339086/artifacts/16616064383); [ejecución #1682](https://github.com/Mine-Source/Source-Chat/actions/runs/48974339086).
 - [x] `mvn verify` en Java 21: 144 tests, 0 fallos, 0 errores y 0 omitidos (commit `33c7823c76812c4809d0d834765cbf5e0d3f8693`, Actions run [48945494778](https://github.com/Mine-Source/Source-Chat/actions/runs/48945494778)).
 - [x] Smoke test en Paper 1.21.11 build 132: arranque, habilitación de SourceChat 4.1.1, `/sourcechat info`, `/sourcechat reload` y apagado limpio.
 - [x] JAR de CI generado y conservado como artefacto [16604601346](https://github.com/Mine-Source/Source-Chat/actions/runs/48945494778/artifacts/16604601346).
