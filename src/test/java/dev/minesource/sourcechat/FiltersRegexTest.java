@@ -12,6 +12,24 @@ import static org.junit.jupiter.api.Assertions.*;
 class FiltersRegexTest {
 
     @Test
+    void lexiconStatsRequireDedicatedPermissionOrAdmin() {
+        assertFalse(Filters.canViewLexiconStats(false, false));
+        assertTrue(Filters.canViewLexiconStats(true, false));
+        assertTrue(Filters.canViewLexiconStats(false, true));
+        assertTrue(Filters.canViewLexiconStats(true, true));
+    }
+
+    @Test
+    void anvilCachePermissionMaskIncludesEveryContentFilterModule() {
+        int withoutToxicity = Filters.anvilPermissionMask(false, false, false, false, false);
+        int withToxicity = Filters.anvilPermissionMask(false, false, false, false, true);
+        assertEquals(0, withoutToxicity);
+        assertEquals(16, withToxicity);
+        assertNotEquals(withoutToxicity, withToxicity);
+        assertEquals(31, Filters.anvilPermissionMask(true, true, true, true, true));
+    }
+
+    @Test
     void filterLogQueueIsBoundedAndRejectsOverflowWithoutBlocking() {
         var queue = new java.util.concurrent.ArrayBlockingQueue<String>(2);
         assertTrue(Filters.offerFilterLogLine(queue, "first"));
@@ -88,6 +106,10 @@ class FiltersRegexTest {
     @Test
     void advertisementWhitelistHandlesPortsQueriesAndSubdomainsSafely() {
         assertTrue(Filters.hostAllowed("youtube.com:25565", Set.of("youtube.com")));
+        assertTrue(Filters.hostAllowed("youtube.com:443", Set.of("youtube.com:443")));
+        assertFalse(Filters.hostAllowed("youtube.com:25565", Set.of("youtube.com:443")));
+        assertFalse(Filters.hostAllowed("youtube.com:65536", Set.of("youtube.com")));
+        assertFalse(Filters.hostAllowed("youtube.com@evil.example", Set.of("youtube.com")));
         assertTrue(Filters.hostAllowed("m.youtube.com?feature=share", Set.of("youtube.com")));
         assertTrue(Filters.hostAllowed("https://youtube.com/watch?v=abc", Set.of("youtube.com")));
         assertTrue(Filters.hostAllowed("discord.com/invite/abc123?ref=server", Set.of("discord.com/invite/abc123")));
@@ -254,7 +276,7 @@ class FiltersRegexTest {
 
     @Test
     void explicitThreatRulesLoadAsNonBlockingStaffWarnings() throws Exception {
-        try (var input = getClass().getClassLoader().getResourceAsStream("filters/offense.yml")) {
+        try (var input = getClass().getClassLoader().getResourceAsStream("filters/toxicity.yml")) {
             assertNotNull(input);
             var yaml = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(
                     new java.io.InputStreamReader(input, java.nio.charset.StandardCharsets.UTF_8));
@@ -280,6 +302,44 @@ class FiltersRegexTest {
     }
 
     @Test
+    void toxicityRulesCoverThreatsIntimidationAndSelfHarmAcrossSixLanguages() throws Exception {
+        try (var input = getClass().getClassLoader().getResourceAsStream("filters/toxicity.yml")) {
+            assertNotNull(input);
+            var yaml = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(
+                    new java.io.InputStreamReader(input, java.nio.charset.StandardCharsets.UTF_8));
+            var rules = yaml.getConfigurationSection("rules");
+            assertNotNull(rules);
+            var samples = java.util.Map.ofEntries(
+                    java.util.Map.entry("explicit-threat-es", "te voy a matar"),
+                    java.util.Map.entry("explicit-threat-en", "i will kill you"),
+                    java.util.Map.entry("explicit-threat-pt", "vou te matar"),
+                    java.util.Map.entry("explicit-threat-fr", "je vais te tuer"),
+                    java.util.Map.entry("explicit-threat-de", "ich bringe dich um"),
+                    java.util.Map.entry("explicit-threat-ru", "я тебя убью"),
+                    java.util.Map.entry("intimidation-es", "se donde vives y voy por ti"),
+                    java.util.Map.entry("intimidation-en", "i know where you live"),
+                    java.util.Map.entry("intimidation-pt", "sei onde voce mora"),
+                    java.util.Map.entry("intimidation-fr", "je sais ou tu habites"),
+                    java.util.Map.entry("intimidation-de", "ich weiss wo du wohnst"),
+                    java.util.Map.entry("intimidation-ru", "я знаю где ты живешь"),
+                    java.util.Map.entry("self-harm-encouragement-es", "matate"),
+                    java.util.Map.entry("self-harm-encouragement-en", "go kill yourself"),
+                    java.util.Map.entry("self-harm-encouragement-pt", "se mata"),
+                    java.util.Map.entry("self-harm-encouragement-fr", "suicide toi"),
+                    java.util.Map.entry("self-harm-encouragement-de", "bring dich um"),
+                    java.util.Map.entry("self-harm-encouragement-ru", "убей себя"));
+            for (var sample : samples.entrySet()) {
+                var rule = rules.getConfigurationSection(sample.getKey());
+                assertNotNull(rule, sample.getKey());
+                Pattern pattern = Pattern.compile(rule.getString("regex"), Pattern.CASE_INSENSITIVE);
+                String view = rule.getString("view", "raw");
+                String normalizedInput = "fold".equalsIgnoreCase(view) ? Filters.fold(sample.getValue(), false) : sample.getValue();
+                assertTrue(pattern.matcher(normalizedInput).find(), sample.getKey());
+            }
+        }
+    }
+
+    @Test
     void offenseWhitelistOnlyExemptsAnExactMatchedWord() {
         assertTrue(Filters.wordAllowed("puta", Set.of("puta")));
         assertTrue(Filters.wordAllowed("hijo de puta", Set.of("hijo de puta")));
@@ -290,7 +350,54 @@ class FiltersRegexTest {
         assertFalse(Filters.wordAllowed("asshole", Set.of("ass")));
         assertFalse(Filters.wordAllowed("puta", Set.of("put")));
         assertFalse(Filters.wordAllowed("puta", Set.of("disputa")));
+        assertTrue(Filters.wordAllowed("hijo-de-puta", Set.of("hijo de puta")));
+        assertFalse(Filters.wordAllowed("hijodeputa", Set.of("hijo de puta")));
         assertFalse(Filters.wordAllowed("puta", Set.of("")));
+    }
+
+    @Test
+    void truncationNeverSplitsSupplementaryUnicodeCharacters() {
+        String value = "a😀b";
+        assertEquals("a", Filters.truncateUtf16(value, 2));
+        assertEquals("a😀", Filters.truncateUtf16(value, 3));
+        assertEquals("", Filters.truncateUtf16(value, 0));
+    }
+
+    @Test
+    void normalizedReplacementOffsetsMapExpandedUnicodeBackToOriginalText() {
+        Filters.NormalizedView ligature = Filters.viewWithOffsets("ﬃ", Filters.View.FOLD);
+        assertEquals("ffi", ligature.text());
+        assertArrayEquals(new int[]{0, 0, 0}, ligature.sourceStarts());
+        assertArrayEquals(new int[]{1, 1, 1}, ligature.sourceEnds());
+        var mappedLigature = Filters.sourceSpans(ligature, java.util.List.of(new int[]{0, 3}));
+        assertEquals(1, mappedLigature.size());
+        assertArrayEquals(new int[]{0, 1}, mappedLigature.get(0));
+
+        Filters.NormalizedView sharpS = Filters.viewWithOffsets("ß", Filters.View.FOLD);
+        assertEquals("ss", sharpS.text());
+        var mappedSharpS = Filters.sourceSpans(sharpS, java.util.List.of(new int[]{0, 2}));
+        assertArrayEquals(new int[]{0, 1}, mappedSharpS.get(0));
+
+        String decomposed = "x" + "a" + Character.toString(0x0301) + "y";
+        Filters.NormalizedView combining = Filters.viewWithOffsets(decomposed, Filters.View.FOLD);
+        assertEquals("xay", combining.text());
+        var mappedCombining = Filters.sourceSpans(combining, java.util.List.of(new int[]{1, 2}));
+        assertArrayEquals(new int[]{1, 3}, mappedCombining.get(0));
+
+        Filters.NormalizedView adjacent = Filters.viewWithOffsets("badbad", Filters.View.RAW);
+        var adjacentSpans = Filters.sourceSpans(adjacent,
+                java.util.List.of(new int[]{0, 3}, new int[]{3, 6}));
+        assertEquals(2, adjacentSpans.size());
+        assertArrayEquals(new int[]{0, 3}, adjacentSpans.get(0));
+        assertArrayEquals(new int[]{3, 6}, adjacentSpans.get(1));
+    }
+
+    @Test
+    void unicodeNormalizationPreservesSupplementaryCharactersAndExpandsCompatibilityLetters() {
+        assertEquals("ffi", Filters.fold("ﬃ", false));
+        assertEquals("strasse", Filters.fold("Straße", false));
+        assertEquals("a😀b", Filters.fold("A😀B", false));
+        assertEquals("ab", Filters.fold("a" + Character.toString(0x200B) + Character.toString(0x0301) + "b", false));
     }
 
     @Test
@@ -404,6 +511,34 @@ class FiltersRegexTest {
     }
 
     @Test
+    void lexiconEditorAllowsExistingGlobalTermsAtCapacity() {
+        assertTrue(Filters.lexiconCapacityAllows(6000, 6000, true));
+        assertFalse(Filters.lexiconCapacityAllows(6000, 6000, false));
+        assertTrue(Filters.lexiconCapacityAllows(5999, 6000, false));
+    }
+
+    @Test
+    void canonicalUnicodeKeysFoldSharpSAndGreekFinalSigma() {
+        assertEquals(FilterLexicon.canonicalKey("strasse"), FilterLexicon.canonicalKey("straße"));
+        assertEquals(FilterLexicon.canonicalKey("puta"), FilterLexicon.canonicalKey("p.u.t.a"));
+        assertNotEquals(FilterLexicon.canonicalKey("hijo de puta"), FilterLexicon.canonicalKey("hijodeputa"));
+        assertEquals(Filters.fold("οσ οσ", false), Filters.fold("οσ ος", false));
+    }
+
+    @Test
+    void lexiconStatisticsDistinguishDuplicatesInvalidTermsAndCapacityOverflow() {
+        FilterLexicon lexicon = new FilterLexicon(1);
+        lexicon.addAll("es", java.util.List.of("palabra", "palabra", "xx", "segundo", "segundo"));
+
+        FilterLexicon.Snapshot snapshot = lexicon.snapshot();
+        assertEquals(java.util.List.of("palabra"), snapshot.terms());
+        assertEquals(2, snapshot.duplicates());
+        assertEquals(1, snapshot.rejected());
+        assertEquals(1, snapshot.truncated());
+        assertEquals(1, snapshot.acceptedBySource().get("es"));
+    }
+
+    @Test
     void offenseDictionaryIsSplitIntoBoundedRegexChunksBeyondFiveHundredEntries() {
         var dictionary = java.util.stream.IntStream.range(0, 1_200)
                 .mapToObj(index -> "blockedword" + index)
@@ -431,9 +566,9 @@ class FiltersRegexTest {
     }
 
     @Test
-    void allSixBundledLanguageDictionariesContainUsableEntries() throws Exception {
+    void allTenBundledLanguageDictionariesContainUsableEntries() throws Exception {
         int totalEntries = 0;
-        for (String language : java.util.List.of("es", "en", "de", "fr", "pt", "ru")) {
+        for (String language : java.util.List.of("es", "en", "de", "fr", "pt", "ru", "it", "nl", "pl", "tr")) {
             String resource = "filters/languages/" + language + ".yml";
             try (var input = getClass().getClassLoader().getResourceAsStream(resource)) {
                 assertNotNull(input, resource);

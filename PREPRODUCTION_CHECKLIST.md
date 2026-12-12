@@ -2,6 +2,28 @@
 
 > Esta lista no certifica el plugin en un servidor real. La certificación final requiere ejecutar estos pasos en una instancia de prueba Paper 1.21.11 con los plugins y permisos reales del servidor.
 
+## Validación automatizada registrada
+
+- [x] CI del commit `a8438f8c650e931bfb6b7b8f75c92f0ef4fd1538`: 146 tests, 0 fallos, 0 errores y 0 omitidos; smoke test en Paper 1.21.11 build 132 con arranque, `/sourcechat info`, `/sourcechat reload` y apagado limpio. JAR generado como artefacto [16616064383](https://github.com/Mine-Source/Source-Chat/actions/runs/48974339086/artifacts/16616064383); [ejecución #1682](https://github.com/Mine-Source/Source-Chat/actions/runs/48974339086).
+- [x] `mvn verify` en Java 21: 144 tests, 0 fallos, 0 errores y 0 omitidos (commit `33c7823c76812c4809d0d834765cbf5e0d3f8693`, Actions run [48945494778](https://github.com/Mine-Source/Source-Chat/actions/runs/48945494778)).
+- [x] Smoke test en Paper 1.21.11 build 132: arranque, habilitación de SourceChat 4.1.1, `/sourcechat info`, `/sourcechat reload` y apagado limpio.
+- [x] JAR de CI generado y conservado como artefacto [16604601346](https://github.com/Mine-Source/Source-Chat/actions/runs/48945494778/artifacts/16604601346).
+- [x] Laboratorio de integraciones y carga extendido completado correctamente sobre el commit actual; ejecución [48945497532](https://github.com/Mine-Source/Source-Chat/actions/runs/48945497532), artefacto de evidencias [16605396434](https://github.com/Mine-Source/Source-Chat/actions/runs/48945497532/artifacts/16605396434).
+- [ ] Esta validación no sustituye staging con la configuración, permisos, población y complementos exactos del servidor final, ni una prueba de estabilidad de horas/días.
+
+## 0. Laboratorio automatizado de integraciones y carga
+
+El workflow `.github/workflows/preproduction-integration.yml` construye un Paper 1.21.11 temporal con LuckPerms, Vault 1.7.3, EssentialsX como proveedor económico, PlaceholderAPI y SourceChat. Incluye clientes Minecraft simulados, permisos efectivos, operaciones económicas y carga sintética. Ver [docs/PREPRODUCTION_LAB.md](docs/PREPRODUCTION_LAB.md).
+
+- [x] Ejecutar el laboratorio y revisar el artefacto `sourcechat-preproduction-lab` de la ejecución [48945497532](https://github.com/Mine-Source/Source-Chat/actions/runs/48945497532).
+- [x] Permisos efectivos: el usuario sin permiso no obtuvo estadísticas y el usuario autorizado sí.
+- [x] `/coins` y `/pay` consultaron y transfirieron saldo mediante EssentialsX/Vault.
+- [x] PlaceholderAPI resolvió `%sourcechat_language%` como `es`.
+- [x] Ocho clientes conectados; 1.290 mensajes benignos ES/EN en 15 minutos; 31 muestras de heap. TPS observado: 20,0; heap usado entre ~428 y ~937 MB y ~650 MB en la muestra final; sin OOM ni `Can't keep up`.
+- [x] Discord saliente: 59 entregas registradas por SourceChat con HTTP 204; además, el usuario confirmó la recepción de los mensajes en Discord.
+- [x] Discord Gateway entrante: verificado en el laboratorio #104 (12-12-2026): autenticación correcta y conexión al canal configurado; se observaron mensajes entrantes reales en el log. Requiere repetir en el servidor de staging definitivo.
+- [x] La prueba de 15 minutos es sintética; no certifica estabilidad de horas/días ni tasas reales de falsos positivos/negativos.
+
 ## 1. Entorno y respaldo
 
 - [ ] Java 21.
@@ -27,16 +49,19 @@
 
 - [ ] Conversación normal en español e inglés; verificar expresiones de varias palabras y falsos positivos en contexto benigno.
 - [ ] Palabras ofensivas directas y variantes con mayúsculas/minúsculas.
-- [ ] Verificar los seis paquetes disponibles (es/en/de/fr/pt/ru), activar solo los idiomas de la comunidad y comprobar que el límite configurable `filters/offense.yml → max-words` no descarta silenciosamente entradas antes de llegar a 6000.
+- [ ] Verificar los diez paquetes disponibles (es/en/de/fr/pt/ru/it/nl/pl/tr), activar solo los idiomas de la comunidad y comprobar que el límite configurable `filters/offense.yml → max-words` no descarta silenciosamente entradas antes de llegar a 6000.
 - [ ] Probar diccionarios de 500, 2000 y 6000 entradas: confirmar compilación en bloques acotados, detección de una palabra situada en el último bloque, whitelist exacta en todos los bloques y ausencia de pérdida de entradas.
 - [ ] Medir tiempo de arranque, memoria y coste por mensaje con cada tamaño de diccionario; el límite de 6000 es capacidad máxima, no una recomendación de activar vocabulario irrelevante para el servidor.
 - [ ] Evasiones con números, símbolos, separadores, caracteres invisibles y homoglifos.
+- [ ] Enviar un mensaje con más de 128 coincidencias no permitidas en una regla de reemplazo: debe bloquearse por seguridad, nunca censurar solo las primeras coincidencias.
+- [ ] Confirmar que la censura de ligaduras, `ß/ss`, homoglifos y texto con marcas combinantes reemplaza el tramo original correcto sin alterar caracteres vecinos.
 - [ ] Revisar falsos positivos con nombres, palabras comunes, URLs legítimas y mensajes técnicos.
 - [ ] Spam repetido, flood, similitud y alternancia A-B-A-B.
 - [ ] Ciclos A-B-C-A-B-C con el máximo de repeticiones configurado.
 - [ ] AntiCaps y límites de longitud.
 - [ ] Publicidad con dominios, TLDs actuales, ccTLD regionales (incluido .pa), puntos escritos como palabras y dominios camuflados.
 - [ ] IPv4/IPv6 válidas e inválidas, puertos válidos/inválidos y direcciones incrustadas en palabras.
+- [ ] En allowlists de dominios, validar cualquier puerto cuando no se especifica uno, coincidencia exacta cuando se configura `dominio:puerto`, y rechazo de user-info (`dominio@host`).
 - [ ] Whitelist por dominio y por ruta específica de invitación.
 - [ ] Whitelist de ofensas: comprobar excepciones exactas para palabras y frases completas, coincidencias parciales no permitidas y normalización de leetspeak/separadores.
 - [ ] Filtro de clientes modificados: comprobar catálogo `client-names` editable en YAML, promociones de clientes conocidos, entradas inválidas/duplicadas y que mencionar nombres aislados no bloquee mensajes normales.
@@ -101,6 +126,7 @@
 ## 6.5 Discord
 
 - [ ] Probar Discord Gateway desconectado, reconexión, heartbeat y apagado limpio.
+- [ ] Definir y probar la política de moderación para mensajes Discord → Minecraft: `DiscordGateway` entrega el texto directamente con `Player.sendMessage`/consola y no pasa por `ChatListener` ni `Filters`; por tanto, el filtro de chat de Minecraft no inspecciona actualmente ese contenido entrante. Confirmar si se acepta como canal externo de confianza o implementar un pipeline explícito antes de producción.
 - [ ] Seleccionar el canal staff/local y canales limitados por mundo en discord.channels con include-restricted=false: ningún mensaje restringido debe salir al webhook.
 - [ ] Configurar un canal entrante como ruta con label, permission y console: false: solo los jugadores con permiso deben recibirlo; la consola no debe verlo.
 - [ ] Confirmar que las rutas antiguas de tipo cadena siguen siendo públicas y que el administrador entiende esa compatibilidad.
@@ -128,7 +154,7 @@
 - [ ] Verificar SourceMailReceivedEvent solo después de persistencia satisfactoria.
 - [ ] Confirmar que `/mail`, `/correo` y `/mailbox` no filtran asunto/cuerpo a CommandSpy, archivos de comandos ni Discord.
 - [ ] Probar módulo SourceMail desde `/sourcechat` → administración → módulos; al desactivarlo no debe aceptar comandos ni llamadas API.
-- [ ] Simular `/sourcechat reload` y apagado/crash tras cada estado de escrow: `prepared`, `marked`, `claim-prepared`, `claim-added` y `claimed`; verificar que el objeto se restaura o entrega exactamente una vez y que el marcador PDC se limpia.
+- [ ] Simular `/sourcechat reload` y apagado/crash tras cada estado de escrow: `prepared`, `marked`, `committed`, `claim-prepared`, `claim-added`, `claimed` y `aborted`; verificar que el objeto se restaura o entrega exactamente una vez, que `committed` permanece disponible en el buzón del destinatario y que el marcador PDC se limpia.
 - [ ] Forzar un fallo de escritura de `mail.yml` durante la recuperación después de detectar un marcador: la transacción debe conservar un estado terminal reintentable, no duplicar el objeto y no permitir borrar el correo hasta cerrar la limpieza del marcador.
 
 ## 7. Rendimiento y aceptación
@@ -165,3 +191,38 @@ La compilación y las pruebas automatizadas del repositorio son necesarias, pero
 - [ ] Probar persistencia de `chat-bot-data.yml`, TTL, límites, archivo corrupto y apagado durante guardado pendiente.
 
 - [ ] Verificar servicios Bukkit de SourceChatAPI/SourceMailAPI, límites de hilo y entrega de canal respetando permisos y privacidad.
+
+
+## Diccionario multilingüe y normalización
+
+- [ ] Revisar `/sourcechat filter stats`: términos únicos por paquete, duplicados, rechazados y límites.
+- [ ] Revisar muestras legítimas y ofensivas de cada idioma habilitado.
+- [ ] Medir evasiones con separadores, repetición, acentos, Unicode y leetspeak.
+- [ ] Confirmar que las excepciones de `word-whitelist` no anulan coincidencias parciales.
+- [ ] Confirmar que el número de términos fuente no se presenta como número de variantes detectadas.
+
+
+## Módulo de toxicidad
+
+- [ ] Verificar permisos independientes `sourcechat.bypass.filter.toxicity`.
+- [ ] Verificar que amenazas e intimidación solo generen alertas por defecto.
+- [ ] Verificar cobertura en chat, mensajes privados, libros, carteles y yunques.
+
+- [ ] Probar añadir/eliminar términos desde la GUI con permisos y formato `idioma:término`.
+- [ ] Con listas `words`, `languages` y `word-whitelist` por encima de sus límites, confirmar que la GUI rechaza la edición sin truncar ni sobrescribir el YAML original.
+- [ ] Confirmar que un paquete YAML dañado no se sobrescribe al editar el diccionario.
+- [ ] Confirmar que no se pueden añadir términos inválidos, duplicados ni superar `max-words`.
+- [ ] Cargar YAML sobredimensionados de diccionario, excepciones y reglas: comprobar que se aplican los límites documentados y se informa qué entradas se ignoran.
+- [ ] Cargar listas sobredimensionadas de comandos globales, listas por grupo, subcomandos, exclusiones de CommandSpy, nombres de clientes y TLD: comprobar topes y avisos; confirmar que las primeras entradas válidas conservan su comportamiento.
+
+- [ ] Confirmar que `/helpop`, mensajes privados y SourceMail aplican los módulos de moderación correspondientes.
+- [ ] Confirmar que los filtros censuran contenido privado sin reenviarlo a logs/Discord ni exponerlo a otros jugadores.
+
+- [ ] Revisar falsos positivos de reglas de amenazas e intimidación en ES/EN/PT/FR/DE/RU con contexto conversacional real.
+- [ ] Comprobar normalización de homoglifos, ligaduras de compatibilidad NFKD y caracteres suplementarios Unicode sin dividir pares sustitutos.
+
+- [ ] Probar desde GUI añadir/eliminar excepciones exactas; confirmar que una excepción parcial no anula una palabra o frase más larga.
+- [ ] Confirmar que una whitelist de frase acepta sus separadores visuales pero no exime la misma secuencia concatenada como una sola palabra.
+- [ ] Cambiar el permiso `sourcechat.bypass.filter.toxicity` con un nombre de yunque sin modificar y confirmar que el resultado cacheado se invalida correctamente.
+- [ ] Recargar filtros con un nombre de yunque previamente evaluado y confirmar que la decisión usa las reglas nuevas.
+- [ ] Confirmar que la lista de excepciones respeta el límite de 500 entradas y no sobrescribe YAML dañado.

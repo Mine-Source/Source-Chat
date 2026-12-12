@@ -119,7 +119,7 @@ final class Commands implements TabExecutor {
             }
             Filters fl = plugin.filters();
             if (fl != null && !p.hasPermission("sourcechat.bypass.filter")) {
-                Filters.Verdict fv = fl.checkChat(p, raw);
+                Filters.Verdict fv = fl.checkPrivateChat(p, raw);
                 if (fv.blocked()) {
                     s.sendMessage(fv.message());
                     return;
@@ -226,6 +226,17 @@ final class Commands implements TabExecutor {
         if (message.length() > maxLength) {
             s.sendMessage(st.msg(s, "helpop-too-long", Placeholder.unparsed("max", String.valueOf(maxLength))));
             return true;
+        }
+        if (s instanceof Player sender) {
+            Filters filters = plugin.filters();
+            if (filters != null && !sender.hasPermission("sourcechat.bypass.filter")) {
+                Filters.Verdict verdict = filters.checkPrivateChat(sender, message);
+                if (verdict.blocked()) {
+                    sender.sendMessage(verdict.message());
+                    return true;
+                }
+                message = verdict.text();
+            }
         }
 
         List<Player> receivers = new ArrayList<>();

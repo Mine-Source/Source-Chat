@@ -1,0 +1,325 @@
+name: Preproduction integration lab
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["feature/**"]
+  # Las ramas feature/** ya se validan con push; limitar pull_request a las ramas de integración evita duplicar y cancelar el mismo laboratorio.
+  pull_request:
+    branches: [main, master]
+    paths:
+      - "src/**"
+      - "pom.xml"
+      - ".github/workflows/preproduction-integration.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  # Push and pull_request events for the same head branch share one lab slot.
+  group: sourcechat-preproduction-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  paper-integrations-and-load:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+
+      - name: Build tested plugin
+        run: mvn -B --no-transfer-progress verify
+
+      - name: Download Paper and real integration plugins
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          mkdir -p lab/plugins
+          UA="Mine-Source-SourceChat-Integration/1.0 (https://github.com/Mine-Source/Source-Chat)"
+          GH_TOKEN="${{ github.token }}"
+          PAPER_JSON="$(curl -fsSL -H "User-Agent: ${UA}" "https://fill.papermc.io/v3/projects/paper/versions/1.21.11/builds")"
+          PAPER_URL="$(jq -r 'first(.[] | select(.channel == "STABLE")) | .downloads."server:default".url // empty' <<< "${PAPER_JSON}")"
+          PAPER_SHA="$(jq -r 'first(.[] | select(.channel == "STABLE")) | .downloads."server:default".checksums.sha256 // empty' <<< "${PAPER_JSON}")"
+          test -n "${PAPER_URL}" && test -n "${PAPER_SHA}"
+          curl -fL --retry 3 -H "User-Agent: ${UA}" "${PAPER_URL}" -o lab/paper.jar
+          echo "${PAPER_SHA}  lab/paper.jar" | sha256sum --check -
+
+          download_modrinth() {
+            local slug="$1" output="$2" versions url sha
+            versions="$(curl -fsSL -H "User-Agent: ${UA}" -G \
+              --data-urlencode 'loaders=["paper","spigot","bukkit"]' \
+              --data-urlencode 'game_versions=["1.21.11"]' \
+              "https://api.modrinth.com/v2/project/${slug}/version")"
+            url="$(jq -r '[.[] | select(.version_type == "release")][0].files[]? | select(.primary == true) | .url' <<< "${versions}" | head -n1)"
+            sha="$(jq -r '[.[] | select(.version_type == "release")][0].files[]? | select(.primary == true) | .hashes.sha1' <<< "${versions}" | head -n1)"
+            if [ -z "${url}" ] || [ "${url}" = "null" ] || [ -z "${sha}" ] || [ "${sha}" = "null" ]; then
+              echo "No hay release Paper 1.21.11 verificable para Modrinth project ${slug}" >&2
+              return 1
+            fi
+            curl -fL --retry 3 -H "User-Agent: ${UA}" "${url}" -o "lab/plugins/${output}"
+            echo "${sha}  lab/plugins/${output}" | sha1sum --check -
+          }
+
+          download_modrinth luckperms LuckPerms.jar
+          VAULT_RELEASE="$(curl -fsSL -H "User-Agent: ${UA}" -H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/vnd.github+json" https://api.github.com/repos/MilkBowl/Vault/releases/latest)"
+          VAULT_URL="$(jq -r '.assets[] | select(.name == "Vault.jar") | .browser_download_url' <<< "${VAULT_RELEASE}" | head -n1)"
+          test -n "${VAULT_URL}" && test "${VAULT_URL}" != "null"
+          curl -fL --retry 3 -H "User-Agent: ${UA}" "${VAULT_URL}" -o lab/plugins/Vault.jar
+          unzip -t lab/plugins/Vault.jar >/dev/null
+          download_modrinth essentialsx EssentialsX.jar
+          download_modrinth placeholderapi PlaceholderAPI.jar
+          cp target/SourceChat-*.jar lab/plugins/
+          printf 'eula=true\n' > lab/eula.txt
+          cat > lab/server.properties <<'EOF'
+          online-mode=false
+          server-port=25565
+          max-players=30
+          view-distance=4
+          simulation-distance=4
+          spawn-protection=0
+          enable-rcon=false
+          EOF
+
+      - name: Run live Paper integrations, eight clients and sustained chat load
+        shell: bash
+        env:
+          SOURCECHAT_DISCORD_WEBHOOK: ${{ secrets.SOURCECHAT_DISCORD_WEBHOOK }}
+          SOURCECHAT_DISCORD_TOKEN: ${{ secrets.SOURCECHAT_DISCORD_TOKEN }}
+          SOURCECHAT_DISCORD_CHANNEL_ID: ${{ secrets.SOURCECHAT_DISCORD_CHANNEL_ID }}
+        run: |
+          set -Eeuo pipefail
+          cd lab
+          mkfifo console.pipe
+          exec 3<>console.pipe
+          java -Xms1G -Xmx3G -XX:+UseG1GC -XX:NativeMemoryTracking=summary -jar paper.jar --nogui <&3 >server.log 2>&1 &
+          SERVER_PID=$!
+          MONITOR_PID=""
+          cleanup() {
+            if [ -n "${MONITOR_PID}" ]; then kill "${MONITOR_PID}" 2>/dev/null || true; fi
+            printf 'stop\n' >&3 2>/dev/null || true
+            kill "${SERVER_PID}" 2>/dev/null || true
+            wait "${SERVER_PID}" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+          READY=false
+          for _ in $(seq 1 180); do
+            if grep -q 'Done (' server.log; then READY=true; break; fi
+            if ! kill -0 "${SERVER_PID}" 2>/dev/null; then cat server.log; exit 1; fi
+            sleep 2
+          done
+          test "${READY}" = true || { cat server.log; exit 1; }
+
+          grep -q 'Enabling LuckPerms v' server.log
+          grep -q 'Enabling Vault v' server.log
+          grep -q 'Enabling Essentials v' server.log
+          grep -q 'Enabling PlaceholderAPI v' server.log
+          grep -q 'Enabling SourceChat v4.1.1' server.log
+          grep -q 'PlaceholderAPI detectado: placeholders activados' server.log
+
+          HAS_DISCORD_OUTBOUND="${SOURCECHAT_DISCORD_WEBHOOK:-}"
+          HAS_DISCORD_INBOUND=""
+          if [ -n "${SOURCECHAT_DISCORD_TOKEN:-}" ] && [[ "${SOURCECHAT_DISCORD_CHANNEL_ID:-}" =~ ^[0-9]{15,22}$ ]]; then
+            HAS_DISCORD_INBOUND="yes"
+          fi
+          if [ -n "${HAS_DISCORD_OUTBOUND}" ] || [ -n "${HAS_DISCORD_INBOUND}" ]; then
+            python3 - <<'PY'
+          import os, re, json
+          from pathlib import Path
+          p=Path("plugins/SourceChat/config.yml")
+          s=p.read_text(encoding="utf-8")
+          webhook=os.environ.get("SOURCECHAT_DISCORD_WEBHOOK","").strip()
+          token=os.environ.get("SOURCECHAT_DISCORD_TOKEN","").strip()
+          channel=os.environ.get("SOURCECHAT_DISCORD_CHANNEL_ID","").strip()
+          if webhook:
+              s=s.replace('  webhook-url: ""', '  webhook-url: '+json.dumps(webhook), 1)
+              s=s.replace("  discord: false", "  discord: true", 1)
+          if token and re.fullmatch(r"[0-9]{15,22}", channel):
+              s=s.replace("  discord: false", "  discord: true", 1)
+              s=s.replace("  inbound:" + chr(10) + "    enabled: false", "  inbound:" + chr(10) + "    enabled: true", 1)
+              s=s.replace('"000000000000000000": "discord"', '"' + channel + '": "discord"', 1)
+          p.write_text(s,encoding="utf-8")
+          PY
+            printf 'sourcechat reload\n' >&3
+            sleep 5
+            if [ -n "${HAS_DISCORD_INBOUND}" ]; then
+              for _ in $(seq 1 20); do
+                grep -q 'Discord entrante conectado.' server.log && break
+                sleep 1
+              done
+              grep -q 'Discord entrante conectado.' server.log
+              echo "Discord Gateway authenticated and connected to the configured channel."
+            else
+              echo "Discord Gateway skipped: token and a valid channel ID are not both configured."
+            fi
+            if [ -n "${HAS_DISCORD_OUTBOUND}" ]; then
+              echo "Discord outbound webhook configured from repository secret."
+            else
+              echo "Discord outbound webhook skipped: SOURCECHAT_DISCORD_WEBHOOK is not configured."
+            fi
+          else
+            echo "Discord live integration skipped: no webhook or Gateway secrets configured."
+          fi
+
+          cat > package.json <<'EOF'
+          {"private":true,"type":"module","dependencies":{"mineflayer":"^4.31.0"}}
+          EOF
+          npm install --no-audit --no-fund
+          cat > load-test.mjs <<'EOF'
+          import mineflayer from 'mineflayer';
+          import fs from 'node:fs';
+          const names=['LabAdmin','LabGuest','LoadBot01','LoadBot02','LoadBot03','LoadBot04','LoadBot05','LoadBot06'];
+          const corpus=[
+            'Hola equipo, hoy revisamos el rendimiento del servidor.',
+            'The server is running smoothly and the chat is readable.',
+            '¿Alguien puede ayudarme con la construcción de la plaza?',
+            'Please share the coordinates for the community event.',
+            'Me gusta cómo quedó la nueva zona de supervivencia.',
+            'Testing ordinary conversation with punctuation, accents and numbers 123.',
+            'La actualización quedó lista; gracias por probarla.',
+            'Can someone explain how to use the mailbox safely?'
+          ];
+          const bots=[],received=new Map(),wait=ms=>new Promise(r=>setTimeout(r,ms));
+          const consoleInput=fs.createWriteStream('console.pipe');
+          async function consoleCommand(command){await new Promise((resolve,reject)=>consoleInput.write(command+'\n',e=>e?reject(e):resolve()));await wait(1200);}
+          async function connect(username){
+            const bot=mineflayer.createBot({host:'127.0.0.1',port:25565,username,auth:'offline',version:'1.21.11'});
+            received.set(username,[]);
+            bot.on('messagestr',m=>received.get(username).push(m));
+            await new Promise((resolve,reject)=>{
+              const timer=setTimeout(()=>reject(new Error(username+' login timeout')),45000);
+              bot.once('spawn',()=>{clearTimeout(timer);resolve();});
+              bot.once('error',reject);
+              bot.once('kicked',reason=>reject(new Error(username+' kicked: '+reason)));
+            });
+            bots.push(bot); return bot;
+          }
+          try{
+            for(const n of names) await connect(n);
+            await wait(2500);
+            await consoleCommand('lp creategroup sourcechat-lab-admin');
+            await consoleCommand('lp group sourcechat-lab-admin permission set sourcechat.filter.stats true');
+            await consoleCommand('lp group sourcechat-lab-admin permission set sourcechat.alerts true');
+            await consoleCommand('lp user LabAdmin parent add sourcechat-lab-admin');
+            await consoleCommand('lp user LabGuest permission set sourcechat.filter.stats false');
+            await consoleCommand('eco give LabAdmin 100');
+            await consoleCommand('papi parse LabAdmin %sourcechat_language%');
+            consoleInput.end();
+            await wait(1000);
+            if(!fs.readFileSync('server.log','utf8').includes('sourcechat-lab-admin was successfully created'))
+              throw new Error('LuckPerms no creó el grupo de pruebas');
+            if(!/INFO\]: es$/m.test(fs.readFileSync('server.log','utf8')))
+              throw new Error('PlaceholderAPI no resolvió %sourcechat_language% para un jugador conectado');
+            const guest=bots.find(b=>b.username==='LabGuest'),admin=bots.find(b=>b.username==='LabAdmin');
+            const workers=bots.filter(b=>!['LabAdmin','LabGuest'].includes(b.username));
+
+            // Small benign corpus: each phrase should reach the observer unchanged (false-positive guard).
+            for(let i=0;i<workers.length;i++) workers[i].chat(corpus[i]+' [FP-CORPUS-'+i+']');
+            await wait(2500);
+            const benignOutput=received.get('LabGuest').join('\n');
+            for(let i=0;i<workers.length;i++) if(!benignOutput.includes('[FP-CORPUS-'+i+']'))
+              throw new Error('Falso positivo: se bloqueó el mensaje benigno '+i);
+
+            // The explicit-threat rule is warn-only: it must be logged/alerted, not block public delivery.
+            workers[0].chat('te voy a matar [TOXICITY-REGRESSION]');
+            await wait(2500);
+            if(!received.get('LabGuest').join('\n').includes('[TOXICITY-REGRESSION]'))
+              throw new Error('La regla toxicity bloqueó un mensaje configurado como alerta-only');
+            const filterLog=fs.readFileSync('plugins/SourceChat/logs/filters.log','utf8');
+            if(!filterLog.includes('toxicity/explicit-threat-es') || !filterLog.includes('warn'))
+              throw new Error('Falso negativo: no se registró la regla de amenaza sintética');
+
+            admin.chat('/coins'); await wait(1200);
+            if(!/100/.test(received.get('LabAdmin').join('\n')))
+              throw new Error('SourceChat no leyó el saldo inicial del proveedor Vault/Economy');
+            admin.chat('/pay LabGuest 10'); await wait(1800);
+            const paymentOutput=received.get('LabAdmin').join('\n');
+            if(!/10/.test(paymentOutput))
+              throw new Error('SourceChat no completó /pay usando el proveedor Vault/Economy');
+            guest.chat('/coins'); await wait(1200);
+            if(!/10/.test(received.get('LabGuest').join('\n')))
+              throw new Error('El destinatario no recibió el saldo mediante Vault/Economy');
+
+            guest.chat('/sourcechat filter stats'); await wait(1800);
+            const guestOutput=received.get('LabGuest').join('\n');
+            if(/Términos únicos|Diccionario|Unique terms|Offense/i.test(guestOutput))
+              throw new Error('LabGuest obtuvo estadísticas protegidas sin permiso');
+            admin.chat('/sourcechat filter stats'); await wait(1800);
+            const adminOutput=received.get('LabAdmin').join('\n');
+            if(!/Términos únicos|Diccionario|Unique terms|Offense|filtros/i.test(adminOutput))
+              throw new Error('LabAdmin no recibió respuesta de estadísticas; revisar comando/permisos');
+            let sent=0; const end=Date.now()+900000;
+            while(Date.now()<end){
+              for(let i=0;i<workers.length;i++){workers[i].chat(corpus[(sent+i)%corpus.length]+' ['+sent+']');sent++;}
+              await wait(4200);
+            }
+            await wait(2500);
+            fs.writeFileSync('client-test-summary.json',JSON.stringify({
+              connected:bots.map(b=>b.username),messagesSent:sent,durationSeconds:900,
+              permissionGuestDenied:true,permissionAdminAllowed:true,
+              conversationCorpus:'benign synthetic ES/EN'
+            },null,2));
+            console.log('Client/load test passed; messages sent='+sent);
+          }finally{for(const b of bots)b.quit();await wait(1000);}
+          EOF
+          (
+            for sample in $(seq 1 31); do
+              sleep 30
+              {
+                echo "=== heap sample ${sample} $(date -u +%FT%TZ) ==="
+                timeout 15s jcmd "${SERVER_PID}" GC.heap_info || true
+              } >> heap-samples.txt 2>&1
+              printf 'spark tps\ntps\n' >&3 2>/dev/null || true
+            done
+          ) &
+          MONITOR_PID=$!
+          node load-test.mjs
+          if [ -n "${SOURCECHAT_DISCORD_WEBHOOK:-}" ]; then
+            for _ in $(seq 1 30); do
+              grep -q 'Discord webhook: evento entregado (HTTP 2[0-9][0-9])' server.log && break
+              sleep 2
+            done
+            if ! grep -q 'Discord webhook: evento entregado (HTTP 2[0-9][0-9])' server.log; then
+              echo "Discord webhook configured but SourceChat did not record a successful 2xx delivery." >&2
+              exit 1
+            fi
+            echo "Discord outbound delivery verified by SourceChat HTTP 2xx response."
+          else
+            echo "Discord outbound delivery skipped: SOURCECHAT_DISCORD_WEBHOOK is not configured."
+          fi
+          wait "${MONITOR_PID}" || true
+          MONITOR_PID=""
+
+          timeout 15s jcmd "${SERVER_PID}" GC.heap_info > heap-after-load.txt 2>&1 || true
+          timeout 15s jcmd "${SERVER_PID}" VM.native_memory summary > native-memory.txt 2>&1 || true
+          printf 'spark tps\ntps\n' >&3
+          sleep 2
+          printf 'stop\n' >&3
+          wait "${SERVER_PID}"
+          trap - EXIT
+          grep -E "Done \(|Can't keep up|OutOfMemoryError|Exception|ERROR|WARN|Enabling (LuckPerms|Vault|Essentials|PlaceholderAPI|SourceChat)" server.log > stability-signals.txt || true
+          if grep -E 'OutOfMemoryError|Error occurred while enabling SourceChat|NoClassDefFoundError' server.log; then exit 1; fi
+
+      - name: Upload integration evidence
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: sourcechat-preproduction-lab
+          path: |
+            lab/server.log
+            lab/client-test-summary.json
+            lab/heap-after-load.txt
+            lab/heap-samples.txt
+            lab/native-memory.txt
+            lab/stability-signals.txt
+          if-no-files-found: warn
+          retention-days: 14

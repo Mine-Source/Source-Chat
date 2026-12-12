@@ -55,7 +55,7 @@ import java.util.regex.PatternSyntaxException;
  */
 final class Filters {
 
-    static final List<String> MODULES = List.of("security", "client", "advertisement", "offense", "user");
+    static final List<String> MODULES = List.of("security", "client", "advertisement", "offense", "toxicity", "user");
 
     static final String CLIENT_AD_REGEX =
             "\\b(?:meteor|rusherhack|wurst|aristois|liquidbounce|vape|future|impact|sigma|inertia|thunderhack|bleachhack|fdp|raven|rise|tenacity|astolfo|novoline|exhibition|drip|wolfram|ares|kami)\\b\\s+(?:client|hack|hacks|hacked|cheat|cheats|v?\\d+)\\b";
@@ -99,6 +99,9 @@ final class Filters {
     }
 
     record Verdict(boolean blocked, String text, Component message) {
+    }
+
+    record NormalizedView(String text, int[] sourceStarts, int[] sourceEnds) {
     }
 
     record Inf(long time, UUID id, String player, String module, String rule, String file, String content,
@@ -159,6 +162,7 @@ final class Filters {
     private volatile Set<String> hiddenTabSubcommands = Set.of();
     private volatile Map<String, CommandGroup> commandGroups = Map.of();
     private volatile Map<String, String> commandAliases = Map.of();
+    private static volatile Map<String, String> GLOBAL_COMMAND_ALIASES = Map.of();
     private volatile String commandMode = "blocklist";
     private volatile boolean hideBlockedTab = true;
     private volatile Set<String> spyIgnore = Set.of();
@@ -193,6 +197,13 @@ final class Filters {
     private volatile boolean userAlerts = false;
     private volatile int historyMax = 100;
     private volatile int historyRetentionDays = 90;
+    private volatile int offenseTermCount;
+    private volatile int offensePatternCount;
+    private volatile int offenseDuplicates;
+    private volatile int offenseRejected;
+    private volatile int offenseTruncated;
+    private volatile Map<String, Integer> offenseSourceCounts = Map.of();
+    private volatile Set<String> offenseCanonicalTerms = Set.of();
 
     private final Map<UUID, PState> points = new ConcurrentHashMap<>();
     private final Map<UUID, Rate> rates = new ConcurrentHashMap<>();
@@ -203,6 +214,9 @@ final class Filters {
     private record AnvilCache(String text, String world, int permissionMask, Verdict verdict) {}
     private final Map<UUID, AnvilCache> anvilChecks = new ConcurrentHashMap<>();
     private final Object historyWriteLock = new Object();
+    private static final int MAX_RULE_MATCHES = 128;
+    private static final int[] NO_OFFSETS = new int[0];
+    private static final ConcurrentHashMap<String, Pattern> WORD_WHITELIST_PATTERNS = new ConcurrentHashMap<>();
     private static final int FILTER_LOG_QUEUE_CAPACITY = 2048;
     private static final int FILTER_LOG_BATCH_SIZE = 256;
     private final Object filterLogWriteLock = new Object();
@@ -276,6 +290,8 @@ final class Filters {
     // ------------------------------------------------------------ carga
 
     void load() {
+        // A reload replaces rules and module state; cached anvil verdicts are no longer authoritative.
+        anvilChecks.clear();
         Map<String, Boolean> en = new HashMap<>();
         Map<String, List<Rule>> rl = new HashMap<>();
         for (String m : MODULES) {
@@ -288,12 +304,12 @@ final class Filters {
         }
         YamlConfiguration sec = ymls.get("security");
         rebuildCommandAliases();
-        blockedCommands = lowerCommandRoots(sec.getStringList("blocked-commands"));
-        allowedCommands = lowerCommandRoots(sec.getStringList("allowed-commands"));
-        hiddenTabCommands = lowerCommandRoots(sec.getStringList("hide-tab-commands"));
-        blockedSubcommands = lowerCommandPaths(sec.getStringList("blocked-subcommands"));
-        allowedSubcommands = lowerCommandPaths(sec.getStringList("allowed-subcommands"));
-        hiddenTabSubcommands = lowerCommandPaths(sec.getStringList("hide-tab-subcommands"));
+        blockedCommands = lowerCommandRoots(boundedStrings(sec, "blocked-commands", 1000, "filters/security.yml"));
+        allowedCommands = lowerCommandRoots(boundedStrings(sec, "allowed-commands", 1000, "filters/security.yml"));
+        hiddenTabCommands = lowerCommandRoots(boundedStrings(sec, "hide-tab-commands", 1000, "filters/security.yml"));
+        blockedSubcommands = lowerCommandPaths(boundedStrings(sec, "blocked-subcommands", 2000, "filters/security.yml"));
+        allowedSubcommands = lowerCommandPaths(boundedStrings(sec, "allowed-subcommands", 2000, "filters/security.yml"));
+        hiddenTabSubcommands = lowerCommandPaths(boundedStrings(sec, "hide-tab-subcommands", 2000, "filters/security.yml"));
         Map<String, CommandGroup> groups = new HashMap<>();
         ConfigurationSection groupSection = sec.getConfigurationSection("command-groups");
         if (groupSection != null) {
@@ -325,22 +341,22 @@ final class Filters {
                         permission,
                         boundedInt(group.getInt("priority", 0), -10_000, 10_000),
                         inherits,
-                        mode, lowerCommandRoots(group.getStringList("blocked-commands").stream().limit(1000).toList()),
-                        lowerCommandRoots(group.getStringList("unblocked-commands").stream().limit(1000).toList()),
-                        lowerCommandRoots(group.getStringList("allowed-commands").stream().limit(1000).toList()),
-                        lowerCommandRoots(group.getStringList("denied-commands").stream().limit(1000).toList()),
-                        lowerCommandRoots(group.getStringList("hide-tab-commands").stream().limit(1000).toList()),
-                        lowerCommandRoots(group.getStringList("show-tab-commands").stream().limit(1000).toList()),
-                        lowerCommandPaths(group.getStringList("blocked-subcommands").stream().limit(1000).toList()),
-                        lowerCommandPaths(group.getStringList("unblocked-subcommands").stream().limit(1000).toList()),
-                        lowerCommandPaths(group.getStringList("allowed-subcommands").stream().limit(1000).toList()),
-                        lowerCommandPaths(group.getStringList("denied-subcommands").stream().limit(1000).toList()),
-                        lowerCommandPaths(group.getStringList("hide-tab-subcommands").stream().limit(1000).toList()),
-                        lowerCommandPaths(group.getStringList("show-tab-subcommands").stream().limit(1000).toList()), hide,
+                        mode, lowerCommandRoots(boundedStrings(group, "blocked-commands", 1000, "filters/security.yml · grupo " + id)),
+                        lowerCommandRoots(boundedStrings(group, "unblocked-commands", 1000, "filters/security.yml · grupo " + id)),
+                        lowerCommandRoots(boundedStrings(group, "allowed-commands", 1000, "filters/security.yml · grupo " + id)),
+                        lowerCommandRoots(boundedStrings(group, "denied-commands", 1000, "filters/security.yml · grupo " + id)),
+                        lowerCommandRoots(boundedStrings(group, "hide-tab-commands", 1000, "filters/security.yml · grupo " + id)),
+                        lowerCommandRoots(boundedStrings(group, "show-tab-commands", 1000, "filters/security.yml · grupo " + id)),
+                        lowerCommandPaths(boundedStrings(group, "blocked-subcommands", 1000, "filters/security.yml · grupo " + id)),
+                        lowerCommandPaths(boundedStrings(group, "unblocked-subcommands", 1000, "filters/security.yml · grupo " + id)),
+                        lowerCommandPaths(boundedStrings(group, "allowed-subcommands", 1000, "filters/security.yml · grupo " + id)),
+                        lowerCommandPaths(boundedStrings(group, "denied-subcommands", 1000, "filters/security.yml · grupo " + id)),
+                        lowerCommandPaths(boundedStrings(group, "hide-tab-subcommands", 1000, "filters/security.yml · grupo " + id)),
+                        lowerCommandPaths(boundedStrings(group, "show-tab-subcommands", 1000, "filters/security.yml · grupo " + id)), hide,
                         java.util.Objects.requireNonNullElse(group.getString("message", ""), "").substring(0,
                                 Math.min(512, java.util.Objects.requireNonNullElse(group.getString("message", ""), "").length())),
                         group.contains("points") ? boundedDouble(group.getDouble("points", 5.0), 5.0, 0.0, 100.0) : -1.0,
-                        safeStrings(group.getStringList("commands")).stream().filter(command -> command.length() <= 256).limit(8).toList(),
+                        boundedStrings(group, "commands", 8, "filters/security.yml · grupo " + id).stream().filter(command -> command.length() <= 256).toList(),
                         group.contains("alert") ? group.getBoolean("alert") : null,
                         parseCommandSound(group.getString("sound", ""), id),
                         java.util.Objects.requireNonNullElse(group.getString("title", ""), "").substring(0,
@@ -353,7 +369,7 @@ final class Filters {
         commandMode = sec.getString("command-mode", "blocklist").equalsIgnoreCase("allowlist") ? "allowlist" : "blocklist";
         maxCommandLength = boundedInt(sec.getInt("max-command-length", 1024), 64, 4096);
         hideBlockedTab = sec.getBoolean("hide-blocked-tab-completions", true);
-        spyIgnore = lower(sec.getStringList("command-spy.ignore"));
+        spyIgnore = lower(boundedStrings(sec, "command-spy.ignore", 500, "filters/security.yml"));
         contentSpyEnabled = sec.getBoolean("content-spy.enabled", false);
         contentSpyIgnorePermission = java.util.Objects.requireNonNullElse(sec.getString("content-spy.ignore-permission", "sourcechat.spy.content.bypass"), "sourcechat.spy.content.bypass");
         regexBudgetBase = boundedInt(sec.getInt("regex-budget.base-operations", 100_000), 10_000, 1_000_000);
@@ -562,6 +578,29 @@ final class Filters {
         return values.stream().filter(v -> v != null && !v.isBlank()).toList();
     }
 
+    private static boolean exceedsListLimit(ConfigurationSection section, String path, int max) {
+        if (section == null || max < 1) return false;
+        List<?> values = section.getList(path);
+        return values != null && values.size() > max;
+    }
+
+    private List<String> boundedStrings(ConfigurationSection section, String path, int max, String source) {
+        if (section == null || max < 1) return List.of();
+        List<?> values = section.getList(path);
+        if (values == null || values.isEmpty()) return List.of();
+        int inspected = Math.min(max, values.size());
+        List<String> bounded = new ArrayList<>(inspected);
+        for (int index = 0; index < inspected; index++) {
+            Object raw = values.get(index);
+            if (raw instanceof String value && !value.isBlank()) bounded.add(value);
+        }
+        if (values.size() > max) {
+            plugin.getLogger().warning(source + " · '" + path + "' supera el límite de " + max
+                    + " entradas; las restantes se ignoran.");
+        }
+        return List.copyOf(bounded);
+    }
+
     private List<Rule> buildRules(String mod, String file, YamlConfiguration y) {
         List<Rule> out = new ArrayList<>();
         switch (mod) {
@@ -573,7 +612,7 @@ final class Filters {
                 add(out, builtin(y, mod, file, "placeholders", "%[A-Za-z0-9_]{2,40}(?:[:_][^%\\s]{0,60})?%", View.RAW, Act.REPLACE, 0, false));
             }
             case "client" -> {
-                List<String> clientNames = y.getStringList("client-names");
+                List<String> clientNames = boundedStrings(y, "client-names", 100, file);
                 String configuredAd = y.contains("client-names")
                         ? clientAdvertisementRegex(clientNames, false) : CLIENT_AD_REGEX;
                 String configuredSpam = y.contains("client-names")
@@ -589,9 +628,9 @@ final class Filters {
                 Set<String> tldSet = new LinkedHashSet<>();
                 if (y.getBoolean("use-default-tlds", true)) {
                     YamlConfiguration defaults = Cfg.load(plugin, "filters/default-tlds.yml");
-                    addLimited(tldSet, safeStrings(defaults.getStringList("tlds")), 500);
+                    addLimited(tldSet, boundedStrings(defaults, "tlds", 500, "filters/default-tlds.yml"), 500);
                 }
-                addLimited(tldSet, safeStrings(y.getStringList("tlds")), 500);
+                addLimited(tldSet, boundedStrings(y, "tlds", 500, file), 500);
                 StringBuilder tlds = new StringBuilder();
                 List<String> validTlds = tldSet.stream()
                         .filter(t -> t.matches("[a-zA-Z]{2,24}"))
@@ -608,10 +647,11 @@ final class Filters {
                 }
             }
             case "offense" -> {
-                Set<String> offensiveWords = new LinkedHashSet<>();
-                List<String> selectedLanguages = y.contains("languages") ? y.getStringList("languages") : List.of("es", "en");
+                List<String> selectedLanguages = y.contains("languages")
+                        ? boundedStrings(y, "languages", 20, file) : List.of("es", "en");
                 int maxOffenseWords = boundedInt(y.getInt("max-words", 6000), 500, 6000);
-                for (String language : safeStrings(selectedLanguages).stream().limit(20).toList()) {
+                FilterLexicon lexicon = new FilterLexicon(maxOffenseWords);
+                for (String language : selectedLanguages) {
                     String code = language.toLowerCase(Locale.ROOT);
                     if (!code.matches("[a-z]{2}")) {
                         plugin.getLogger().warning(file + " · código de idioma inválido: " + language);
@@ -631,28 +671,45 @@ final class Filters {
                         }
                     }
                     YamlConfiguration pack = Cfg.load(plugin, packPath);
-                    List<String> packWords = safeStrings(pack.getStringList("words"));
+                    List<String> packWords = boundedStrings(pack, "words", 12_000, packPath);
                     if (packWords.isEmpty()) {
                         plugin.getLogger().warning(file + " · paquete de idioma vacío o inexistente '" + code + "'; se ignora.");
                         continue;
                     }
-                    addLimited(offensiveWords, packWords, maxOffenseWords);
+                    lexicon.addAll(code, packWords);
                 }
-                addLimited(offensiveWords, safeStrings(y.getStringList("words")), maxOffenseWords);
+                lexicon.addAll("custom", boundedStrings(y, "words", 12_000, file));
+                FilterLexicon.Snapshot lexiconSnapshot = lexicon.snapshot();
+                List<String> offensiveWords = lexiconSnapshot.terms();
 
-                // Keep a large vocabulary while compiling bounded regex chunks.
-                // This avoids a single giant alternation and preserves the shared per-message budget.
+                // Terms are validated and deduplicated before bounded regex compilation.
+                // The configured cap counts distinct source terms, not generated evasions.
                 List<String> orderedOffenses = offensiveWords.stream()
                         .sorted((a, b) -> Integer.compare(
                                 normalizeOffenseWhitelistTerm(b).length(),
                                 normalizeOffenseWhitelistTerm(a).length()))
                         .toList();
                 List<List<String>> offenseChunks = offenseRegexChunks(orderedOffenses, 350, 80_000);
+                offenseTermCount = offensiveWords.size();
+                offensePatternCount = offenseChunks.size();
+                offenseDuplicates = lexiconSnapshot.duplicates();
+                offenseRejected = lexiconSnapshot.rejected();
+                offenseTruncated = lexiconSnapshot.truncated();
+                offenseSourceCounts = lexiconSnapshot.acceptedBySource();
+                offenseCanonicalTerms = offensiveWords.stream().map(FilterLexicon::canonicalKey)
+                        .collect(java.util.stream.Collectors.toUnmodifiableSet());
                 for (int i = 0; i < offenseChunks.size(); i++) {
                     addOffenseChunk(out, y, mod, file, offenseChunks.get(i), i + 1);
                 }
-                if (offensiveWords.size() >= maxOffenseWords) {
-                    plugin.getLogger().warning(file + " · diccionario limitado a " + maxOffenseWords + " entradas.");
+                if (!offensiveWords.isEmpty()) {
+                    plugin.getLogger().info(file + " · " + offensiveWords.size() + "/" + maxOffenseWords
+                            + " términos únicos cargados; por idioma: " + lexiconSnapshot.acceptedBySource()
+                            + "; duplicados: " + lexiconSnapshot.duplicates()
+                            + "; rechazados: " + lexiconSnapshot.rejected()
+                            + "; descartados por límite: " + lexiconSnapshot.truncated() + ".");
+                }
+                if (lexiconSnapshot.truncated() > 0) {
+                    plugin.getLogger().warning(file + " · diccionario limitado a " + maxOffenseWords + " términos únicos.");
                 }
             }
             default -> {
@@ -674,14 +731,14 @@ final class Filters {
                 Pattern pt = Rx.compile(rx, x.getBoolean("ignore-case", true), why ->
                         plugin.getLogger().warning(file + " · regla '" + id + "' descartada: " + why));
                 if (pt == null) continue;
-                Set<String> worlds = new HashSet<>(safeStrings(x.getStringList("worlds")).stream().limit(1000).toList());
+                Set<String> worlds = new HashSet<>(boundedStrings(x, "worlds", 1000, file + " · regla " + id));
                 List<String> allow = new ArrayList<>();
-                for (String w : safeStrings(x.getStringList("whitelist")).stream().limit(1000).toList()) allow.add(w.toLowerCase(Locale.ROOT));
+                for (String w : boundedStrings(x, "whitelist", 500, file + " · regla " + id)) allow.add(w.toLowerCase(Locale.ROOT));
                 out.add(new Rule(mod, file, id.toLowerCase(Locale.ROOT), pt, parseView(x.getString("view", mod.equals("offense") ? "leet" : "raw")),
                         parseAct(x.getString("action", "block")), boundedText(x.getString("replace", ""), 512),
                         boundedDouble(x.getDouble("points", 1), 1.0, 0.0, 1000.0),
                         boundedText(x.getString("message", ""), 512), x.getBoolean("alert", true),
-                        safeStrings(x.getStringList("commands")).stream().filter(command -> command.length() <= 256).limit(8).toList(), Set.copyOf(worlds),
+                        boundedStrings(x, "commands", 8, file + " · regla " + id).stream().filter(command -> command.length() <= 256).toList(), Set.copyOf(worlds),
                         boundedText(x.getString("except-permission", ""), 128), List.copyOf(allow),
                         boundedInt(x.getInt("priority", 0), -10_000, 10_000), false));
             }
@@ -729,7 +786,7 @@ final class Filters {
         Rule base = builtin(y, mod, file, "word", full, View.LEET, Act.REPLACE, 1, false);
         if (base == null) return;
         List<String> allow = new ArrayList<>();
-        for (String term : safeStrings(y.getStringList("word-whitelist"))) {
+        for (String term : boundedStrings(y, "word-whitelist", 500, file)) {
             allow.add(term.toLowerCase(Locale.ROOT));
         }
         String id = chunkIndex == 1 ? "word" : "word-" + chunkIndex;
@@ -744,12 +801,12 @@ final class Filters {
         if (!y.getBoolean(b + "enabled", true)) return null;
         Pattern p = Pattern.compile(regex, Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
         List<String> allow = new ArrayList<>();
-        for (String w : safeStrings(y.getStringList("whitelist"))) allow.add(w.toLowerCase(Locale.ROOT));
+        for (String w : boundedStrings(y, "whitelist", 500, file)) allow.add(w.toLowerCase(Locale.ROOT));
         return new Rule(mod, file, id, p, view, parseAct(y.getString(b + "action", act.name())),
                 java.util.Objects.requireNonNullElse(y.getString(b + "replace", ""), ""),
                 boundedDouble(y.getDouble(b + "points", pts), pts, 0.0, 1000.0),
                 java.util.Objects.requireNonNullElse(y.getString(b + "message", ""), ""), y.getBoolean(b + "alert", true),
-                safeStrings(y.getStringList(b + "commands")), Set.of(), "", host ? List.copyOf(allow) : List.of(), 0, host);
+                boundedStrings(y, b + "commands", 8, file).stream().filter(command -> command.length() <= 256).toList(), Set.of(), "", host ? List.copyOf(allow) : List.of(), 0, host);
     }
 
     private static Act parseAct(String s) {
@@ -769,6 +826,10 @@ final class Filters {
     }
 
     /** "idiota" -> i+[\W_]*d+[\W_]*i+... (tolera símbolos entre letras y letras repetidas). */
+    static String normalizeOffenseWhitelistTerm(String value) {
+        return value == null ? "" : fold(value.toLowerCase(Locale.ROOT), false).strip();
+    }
+
     static String wordRegex(String w) {
         if (w == null) return null;
         String folded = fold(w.toLowerCase(Locale.ROOT), false).trim();
@@ -780,14 +841,19 @@ final class Filters {
             if (token.isEmpty()) continue;
             tokens.add(token);
         }
-        int totalLength = tokens.stream().mapToInt(String::length).sum();
+        int totalLength = tokens.stream().mapToInt(value ->
+                value.codePointCount(0, value.length())).sum();
         if (tokens.isEmpty() || totalLength < 3 || totalLength > 30) return null;
         StringBuilder sb = new StringBuilder();
         for (String token : tokens) {
             if (sb.length() > 0) sb.append("[^\\p{L}\\p{N}]{1,6}");
-            for (int i = 0; i < token.length(); i++) {
-                if (i > 0) sb.append("[^\\p{L}\\p{N}]{0,3}");
-                sb.append(Pattern.quote(String.valueOf(token.charAt(i)))).append('+');
+            int position = 0;
+            int index = 0;
+            while (position < token.length()) {
+                int cp = token.codePointAt(position);
+                position += Character.charCount(cp);
+                if (index++ > 0) sb.append("[^\\p{L}\\p{N}]{0,3}");
+                sb.append(Pattern.quote(new String(Character.toChars(cp)))).append('+');
             }
         }
         return sb.toString();
@@ -800,47 +866,106 @@ final class Filters {
             Map.entry('7', 't'), Map.entry('2', 'z'), Map.entry('6', 'g'), Map.entry('8', 'b'), Map.entry('9', 'g'),
             Map.entry('@', 'a'), Map.entry('$', 's'), Map.entry('!', 'i'), Map.entry('|', 'l'));
     private static final Map<Character, Character> HOMOGLYPH = Map.ofEntries(
-            Map.entry('а', 'a'), Map.entry('е', 'e'), Map.entry('о', 'o'), Map.entry('р', 'p'), Map.entry('с', 'c'),
-            Map.entry('х', 'x'), Map.entry('у', 'y'), Map.entry('і', 'i'), Map.entry('ѕ', 's'),
-            Map.entry('в', 'b'), Map.entry('м', 'm'), Map.entry('т', 't'), Map.entry('к', 'k'), Map.entry('н', 'h'),
-            Map.entry('α', 'a'), Map.entry('β', 'b'), Map.entry('ε', 'e'), Map.entry('ι', 'i'), Map.entry('κ', 'k'),
-            Map.entry('μ', 'm'), Map.entry('ν', 'v'), Map.entry('ο', 'o'), Map.entry('ρ', 'p'), Map.entry('τ', 't'),
-            Map.entry('υ', 'y'), Map.entry('χ', 'x'));
-
-    private static boolean isInvisibleOrCombining(char c) {
-        int type = Character.getType(c);
-        return type == Character.FORMAT
-                || type == Character.NON_SPACING_MARK
-                || type == Character.COMBINING_SPACING_MARK
-                || type == Character.ENCLOSING_MARK;
-    }
-
-    private static char fold1(char c, boolean leet) {
-        char r;
-        if (c >= 'a' && c <= 'z') r = c;
-        else if (c >= 'A' && c <= 'Z') r = (char) (c + 32);
-        else if (c < 128) r = c;
-        else if (isInvisibleOrCombining(c)) r = '\u0000';
-        else {
-            String d = Normalizer.normalize(String.valueOf(c), Normalizer.Form.NFKD);
-            r = d.isEmpty() ? c : Character.toLowerCase(d.charAt(0));
-            Character h = HOMOGLYPH.get(r);
-            if (h != null) r = h;
-        }
-        if (leet) {
-            Character l = LEET.get(r);
-            if (l != null) r = l;
-        }
-        return r;
-    }
+            // Cyrillic characters commonly substituted for visually similar Latin letters.
+            Map.entry('а', 'a'), Map.entry('ә', 'a'), Map.entry('е', 'e'), Map.entry('ё', 'e'),
+            Map.entry('о', 'o'), Map.entry('ө', 'o'), Map.entry('р', 'p'), Map.entry('с', 'c'),
+            Map.entry('х', 'x'), Map.entry('у', 'y'), Map.entry('ү', 'y'), Map.entry('і', 'i'),
+            Map.entry('ї', 'i'), Map.entry('ј', 'j'), Map.entry('ѕ', 's'), Map.entry('в', 'b'),
+            Map.entry('м', 'm'), Map.entry('т', 't'), Map.entry('к', 'k'), Map.entry('н', 'h'),
+            Map.entry('ԁ', 'd'), Map.entry('ԛ', 'q'), Map.entry('ӏ', 'l'),
+            // Greek lookalikes, including variants used in mixed-script obfuscation.
+            Map.entry('α', 'a'), Map.entry('β', 'b'), Map.entry('ϐ', 'b'), Map.entry('ε', 'e'),
+            Map.entry('ϵ', 'e'), Map.entry('ι', 'i'), Map.entry('κ', 'k'), Map.entry('μ', 'm'),
+            Map.entry('ν', 'v'), Map.entry('ο', 'o'), Map.entry('ρ', 'p'), Map.entry('ς', 'σ'), Map.entry('ϱ', 'p'),
+            Map.entry('τ', 't'), Map.entry('υ', 'y'), Map.entry('χ', 'x'), Map.entry('ϲ', 'c'),
+            Map.entry('ϳ', 'j'), Map.entry('ℓ', 'l'),
+            // Latin variants that NFKD does not reduce to their ASCII base.
+            Map.entry('ı', 'i'), Map.entry('ſ', 's'));
 
     static String fold(String s, boolean leet) {
-        char[] c = s.toCharArray();
-        for (int i = 0; i < c.length; i++) c[i] = fold1(c[i], leet);
-        return new String(c);
+        return normalizeFold(s, leet, false).text();
     }
 
-    private static final Pattern DOT_BRACKET = Pattern.compile("[(\\[{]\\s*(?:dot|punto)\\s*[)\\]}]");
+    private static NormalizedView foldWithOffsets(String s, boolean leet) {
+        return normalizeFold(s, leet, true);
+    }
+
+    private static NormalizedView normalizeFold(String s, boolean leet, boolean withOffsets) {
+        if (s == null || s.isEmpty()) return new NormalizedView("", NO_OFFSETS, NO_OFFSETS);
+        StringBuilder result = new StringBuilder(s.length());
+        List<Integer> starts = withOffsets ? new ArrayList<>(s.length()) : null;
+        List<Integer> ends = withOffsets ? new ArrayList<>(s.length()) : null;
+        int lastOutputStartIndex = -1;
+        for (int offset = 0; offset < s.length();) {
+            int sourceStart = offset;
+            int sourceCodePoint = s.codePointAt(offset);
+            offset += Character.charCount(sourceCodePoint);
+            int sourceEnd = offset;
+            String decomposed = Normalizer.normalize(
+                    new String(Character.toChars(sourceCodePoint)), Normalizer.Form.NFKD).toLowerCase(Locale.ROOT);
+            for (int index = 0; index < decomposed.length();) {
+                int codePoint = decomposed.codePointAt(index);
+                index += Character.charCount(codePoint);
+                int type = Character.getType(codePoint);
+                if (type == Character.FORMAT || type == Character.NON_SPACING_MARK
+                        || type == Character.COMBINING_SPACING_MARK || type == Character.ENCLOSING_MARK) {
+                    // Attach dropped marks/format controls to the preceding source character for safe replacement.
+                    if (ends != null && lastOutputStartIndex >= 0) {
+                        for (int mappedIndex = lastOutputStartIndex; mappedIndex < ends.size(); mappedIndex++) {
+                            ends.set(mappedIndex, sourceEnd);
+                        }
+                    }
+                    continue;
+                }
+                // Java lowercasing does not perform full Unicode case folding for sharp-s.
+                if (codePoint == 0x00DF) {
+                    lastOutputStartIndex = starts == null ? -1 : starts.size();
+                    appendMapped(result, starts, ends, "ss", sourceStart, sourceEnd);
+                    continue;
+                }
+                if (codePoint <= Character.MAX_VALUE) {
+                    Character mapped = HOMOGLYPH.get((char) codePoint);
+                    if (mapped != null) codePoint = mapped;
+                    if (leet) {
+                        Character replacement = LEET.get((char) codePoint);
+                        if (replacement != null) codePoint = replacement;
+                    }
+                }
+                String output = new String(Character.toChars(codePoint));
+                lastOutputStartIndex = starts == null ? -1 : starts.size();
+                appendMapped(result, starts, ends, output, sourceStart, sourceEnd);
+            }
+        }
+        return new NormalizedView(result.toString(), toIntArray(starts), toIntArray(ends));
+    }
+
+    private static void appendMapped(StringBuilder result, List<Integer> starts, List<Integer> ends,
+                                     String output, int sourceStart, int sourceEnd) {
+        result.append(output);
+        if (starts == null || ends == null) return;
+        for (int i = 0; i < output.length(); i++) {
+            starts.add(sourceStart);
+            ends.add(sourceEnd);
+        }
+    }
+
+    private static int[] toIntArray(List<Integer> values) {
+        if (values == null || values.isEmpty()) return NO_OFFSETS;
+        int[] result = new int[values.size()];
+        for (int i = 0; i < values.size(); i++) result[i] = values.get(i);
+        return result;
+    }
+
+    static String truncateUtf16(String value, int maxChars) {
+        if (value == null || value.isEmpty() || maxChars <= 0) return "";
+        if (value.length() <= maxChars) return value;
+        int end = maxChars;
+        if (end < value.length() && Character.isHighSurrogate(value.charAt(end - 1))
+                && Character.isLowSurrogate(value.charAt(end))) end--;
+        return value.substring(0, end);
+    }
+    private static final Pattern DOT_BRACKET = Pattern.compile("[(\\[{]\\s*(?:dot|punto)\\s*[)\\]}]", Pattern.CASE_INSENSITIVE);
+    private static final Pattern DOT_SYMBOL_BRACKET = Pattern.compile("[(\\[{]\\s*\\.\\s*[)\\]}]");
     static final Pattern IPV4_ENDPOINT = Pattern.compile(
             "(?<![a-z0-9_])\\d{1,3}(?:\\.\\d{1,3}){3}(?::\\d{1,5})?(?![a-z0-9_])",
             Pattern.CASE_INSENSITIVE);
@@ -882,23 +1007,60 @@ final class Filters {
 
     /** Vista para publicidad: sin acentos/ceros anchos, "(dot)" -> ".", espacios alrededor de puntos eliminados. */
     static String ads(String s) {
-        StringBuilder sb = new StringBuilder(s.length());
-        for (int i = 0; i < s.length(); i++) {
-            char c = fold1(s.charAt(i), false);
-            if (c != '\u0000') sb.append(c);
-        }
-        String t = DOT_BRACKET.matcher(sb).replaceAll(".");
+        String t = DOT_BRACKET.matcher(fold(s, false)).replaceAll(".");
+        t = DOT_SYMBOL_BRACKET.matcher(t).replaceAll(".");
         t = DOT_WORD.matcher(t).replaceAll(".");
         return DOT_SPACES.matcher(t).replaceAll(".");
     }
 
-    private static String view(String s, View v) {
-        return switch (v) {
+    private static String view(String s, View view) {
+        return switch (view) {
             case RAW -> s;
             case FOLD -> fold(s, false);
             case LEET -> fold(s, true);
             case ADS -> ads(s);
         };
+    }
+
+    static NormalizedView viewWithOffsets(String s, View view) {
+        return switch (view) {
+            case RAW -> {
+                int[] starts = new int[s.length()];
+                int[] ends = new int[s.length()];
+                for (int offset = 0; offset < s.length();) {
+                    int sourceStart = offset;
+                    offset += Character.charCount(s.codePointAt(offset));
+                    for (int index = sourceStart; index < offset; index++) {
+                        starts[index] = sourceStart;
+                        ends[index] = offset;
+                    }
+                }
+                yield new NormalizedView(s, starts, ends);
+            }
+            case FOLD -> foldWithOffsets(s, false);
+            case LEET -> foldWithOffsets(s, true);
+            // ADS rules are blocking rules; no source offsets are needed for replacement.
+            case ADS -> new NormalizedView(ads(s), NO_OFFSETS, NO_OFFSETS);
+        };
+    }
+
+    static List<int[]> sourceSpans(NormalizedView normalized, List<int[]> spans) {
+        List<int[]> mapped = new ArrayList<>(spans.size());
+        int[] starts = normalized.sourceStarts();
+        int[] ends = normalized.sourceEnds();
+        for (int[] span : spans) {
+            if (span[0] < 0 || span[1] <= span[0] || span[1] > starts.length || span[1] > ends.length) continue;
+            int start = starts[span[0]];
+            int end = ends[span[1] - 1];
+            if (end <= start) continue;
+            if (!mapped.isEmpty() && start < mapped.get(mapped.size() - 1)[1]) {
+                int[] previous = mapped.get(mapped.size() - 1);
+                previous[1] = Math.max(previous[1], end);
+            } else {
+                mapped.add(new int[]{start, end});
+            }
+        }
+        return mapped;
     }
 
     // ------------------------------------------------------------ regex seguras
@@ -990,16 +1152,32 @@ final class Filters {
 
     private List<int[]> find(Rule r, String text, int[] budget) {
         List<int[]> out = new ArrayList<>();
+        boolean replaceAll = r.act() == Act.REPLACE && r.view() != View.ADS;
         try {
             Matcher m = r.pattern().matcher(new Guard(text, budget));
-            while (m.find() && out.size() < 16) {
-                if (m.end() > m.start()) out.add(new int[]{m.start(), m.end()});
+            while (m.find()) {
+                if (m.end() <= m.start()) continue;
+                String matched = text.substring(m.start(), m.end());
+                boolean invalidAddress = (r.module().equals("advertisement") && r.id().equals("ip") && !validIpv4Endpoint(matched))
+                        || (r.module().equals("advertisement") && r.id().equals("ipv6") && !validIpv6Endpoint(matched));
+                if (allowed(r, matched) || invalidAddress) continue;
+                if (out.size() >= MAX_RULE_MATCHES) {
+                    if (warned.add(r.module() + "/" + r.id() + "/matches")) {
+                        plugin.getLogger().warning("La regla " + r.module() + "/" + r.id()
+                                + " superó el límite de " + MAX_RULE_MATCHES
+                                + " coincidencias no permitidas; el mensaje se bloqueó por seguridad.");
+                    }
+                    return null;
+                }
+                out.add(new int[]{m.start(), m.end()});
+                // BLOCK/WARN need only the first disallowed match; replacement rules must sanitize all.
+                if (!replaceAll) break;
             }
         } catch (IllegalStateException | StackOverflowError ex) {
             if (warned.add(r.module() + "/" + r.id())) {
                 plugin.getLogger().warning("La regla " + r.module() + "/" + r.id() + " agotó el límite de accesos a caracteres; el mensaje se bloqueó por seguridad.");
             }
-            return null; // A rule that exceeds its CPU budget must fail closed, never silently allow the input.
+            return null; // A rule that exceeds its analysis budget must fail closed, never silently allow the input.
         }
         return out;
     }
@@ -1035,24 +1213,38 @@ final class Filters {
         if (r.allow().isEmpty()) return false;
         String m = matched.toLowerCase(Locale.ROOT).replaceAll("\\s+", "");
         if (r.host()) return hostAllowed(m, r.allow());
-        if (r.module().equals("offense") && r.id().equals("word")) return wordAllowed(matched, r.allow());
+        if (r.module().equals("offense") && (r.id().equals("word") || r.id().startsWith("word-"))) return wordAllowed(matched, r.allow());
         for (String w : r.allow()) if (m.contains(w)) return true;
         return false;
     }
 
     static boolean wordAllowed(String matched, Collection<String> allow) {
         if (matched == null || matched.isBlank() || allow == null || allow.isEmpty()) return false;
-        String normalized = normalizeOffenseWhitelistTerm(matched);
-        if (normalized.isEmpty()) return false;
+        String candidate = fold(matched, true);
+        if (candidate.isBlank()) return false;
         for (String entry : allow) {
-            if (entry == null || entry.isBlank()) continue;
-            if (normalized.equals(normalizeOffenseWhitelistTerm(entry))) return true;
+            Pattern pattern = wordWhitelistPattern(entry);
+            if (pattern != null && pattern.matcher(candidate).matches()) return true;
         }
         return false;
     }
 
-    private static String normalizeOffenseWhitelistTerm(String value) {
-        return fold(value, true).replaceAll("[^\\p{L}\\p{N}]", "").replaceAll("(.)\\1+", "$1");
+    private static Pattern wordWhitelistPattern(String entry) {
+        if (entry == null || entry.isBlank()) return null;
+        Pattern cached = WORD_WHITELIST_PATTERNS.get(entry);
+        if (cached != null) return cached;
+        String term = FilterLexicon.validateTerm(entry);
+        if (term == null) return null;
+        String expression = wordRegex(term);
+        if (expression == null) return null;
+        Pattern compiled = Pattern.compile("^(?:" + expression + ")$",
+                Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+        // A whitelist is capped at 500 entries; this secondary cache stays bounded across reloads.
+        if (WORD_WHITELIST_PATTERNS.size() < 1000) {
+            Pattern previous = WORD_WHITELIST_PATTERNS.putIfAbsent(entry, compiled);
+            return previous == null ? compiled : previous;
+        }
+        return compiled;
     }
 
     static boolean hostAllowed(String matched, Collection<String> allow) {
@@ -1064,11 +1256,22 @@ final class Filters {
             int at = full.indexOf(separator);
             if (at >= 0) endHost = Math.min(endHost, at);
         }
-        String host = full.substring(0, endHost);
-        // A domain allowlist entry also permits an explicit standard/non-standard port.
-        int colon = host.lastIndexOf(':');
-        if (colon > 0 && host.indexOf(':') == colon && host.substring(colon + 1).matches("\\d{1,5}")) {
-            host = host.substring(0, colon);
+        String hostPort = full.substring(0, endHost);
+        // Reject URL user-info: it makes visual host parsing ambiguous in a chat whitelist.
+        if (hostPort.indexOf('@') >= 0) return false;
+        String host = hostPort;
+        int candidatePort = -1;
+        int colon = hostPort.lastIndexOf(':');
+        if (colon > 0 && hostPort.indexOf(':') == colon) {
+            String rawPort = hostPort.substring(colon + 1);
+            if (!rawPort.matches("\\d{1,5}")) return false;
+            try {
+                candidatePort = Integer.parseInt(rawPort);
+            } catch (NumberFormatException ex) {
+                return false;
+            }
+            if (candidatePort < 1 || candidatePort > 65535) return false;
+            host = hostPort.substring(0, colon);
         }
         for (String raw : allow) {
             if (raw == null || raw.isBlank()) continue;
@@ -1080,6 +1283,20 @@ final class Filters {
             } else {
                 int suffix = whitelist.indexOf('?');
                 if (suffix >= 0) whitelist = whitelist.substring(0, suffix);
+                int allowedPort = -1;
+                int allowedColon = whitelist.lastIndexOf(':');
+                if (allowedColon > 0 && whitelist.indexOf(':') == allowedColon) {
+                    String rawPort = whitelist.substring(allowedColon + 1);
+                    if (!rawPort.matches("\\d{1,5}")) continue;
+                    try {
+                        allowedPort = Integer.parseInt(rawPort);
+                    } catch (NumberFormatException ex) {
+                        continue;
+                    }
+                    if (allowedPort < 1 || allowedPort > 65535) continue;
+                    whitelist = whitelist.substring(0, allowedColon);
+                }
+                if (allowedPort >= 0 && candidatePort != allowedPort) continue;
                 if (host.equals(whitelist) || host.endsWith("." + whitelist)) return true;
             }
         }
@@ -1110,7 +1327,7 @@ final class Filters {
         if (contentSpyEnabled && (contentSpyIgnorePermission.isBlank()
                 || !source.hasPermission(contentSpyIgnorePermission))) return true;
         if (source.hasPermission("sourcechat.bypass.filter")) return false;
-        for (String module : List.of("security", "client", "advertisement", "offense")) {
+        for (String module : List.of("security", "client", "advertisement", "offense", "toxicity")) {
             if (enabled(module) && !source.hasPermission("sourcechat.bypass.filter." + module)) return true;
         }
         return false;
@@ -1125,15 +1342,25 @@ final class Filters {
         return evaluate(p, text, MODULES, false, null);
     }
 
-    /** Textos que no son chat (carteles, libros, yunque, apodos): sin el módulo "user". */
+    /** Analiza chat privado con las mismas reglas y spam, pero redacta el contenido en historial y alertas. */
+    Verdict checkPrivateChat(Player p, String text) {
+        return evaluate(p, text, MODULES, false, null, true);
+    }
+
+    /** Textos no chat (carteles, libros, yunque, apodos): sin el módulo "user". */
     Verdict checkContent(Player p, String text) {
-        return evaluate(p, text, List.of("security", "client", "advertisement", "offense"), false, null);
+        return evaluate(p, text, List.of("security", "client", "advertisement", "offense", "toxicity"), false, null);
+    }
+
+    /** Contenido privado sin rate-limit de chat; el historial conserva solo el tipo de infracción. */
+    Verdict checkPrivateContent(Player p, String text) {
+        return evaluate(p, text, List.of("security", "client", "advertisement", "offense", "toxicity"), false, null, true);
     }
 
     /** true si el texto (p. ej. un apodo) no activa ninguna regla. Sin efectos secundarios. */
     boolean clean(Player p, String text) {
         List<String> trace = new ArrayList<>();
-        Verdict v = evaluate(p, text, List.of("security", "advertisement", "offense"), true, trace);
+        Verdict v = evaluate(p, text, List.of("security", "advertisement", "offense", "toxicity"), true, trace);
         return !v.blocked() && v.text().equals(text) && trace.isEmpty();
     }
 
@@ -1152,20 +1379,25 @@ final class Filters {
     }
 
     private Verdict evaluate(Player p, String text, List<String> mods, boolean dry, List<String> trace) {
+        return evaluate(p, text, mods, dry, trace, false);
+    }
+
+    private Verdict evaluate(Player p, String text, List<String> mods, boolean dry, List<String> trace, boolean privateContent) {
         requireMainThread("Filter evaluation");
         if (text == null) return null;
         boolean userBypassed = !dry && p.hasPermission("sourcechat.bypass.filter.user");
         if (mods.contains("user") && enabled("user") && !userBypassed && text.length() > maxLen) {
-            return user(p, text, dry, trace);
+            return user(p, text, dry, trace, privateContent);
         }
         String cur = text;
         EnumMap<View, String> normalizedViews = new EnumMap<>(View.class);
+        EnumMap<View, NormalizedView> mappedViews = new EnumMap<>(View.class);
         int[] regexBudget = {regexBudgetBase + Math.min(text.length(), 512) * regexBudgetPerChar};
         for (String mod : mods) {
             if (!enabled(mod)) continue;
             if (!dry && p.hasPermission("sourcechat.bypass.filter." + mod)) continue;
             if (mod.equals("user")) {
-                Verdict v = user(p, cur, dry, trace);
+                Verdict v = user(p, cur, dry, trace, privateContent);
                 if (v != null) return v;
                 continue;
             }
@@ -1177,35 +1409,35 @@ final class Filters {
                 List<int[]> spans = find(r, v, regexBudget);
                 if (spans == null) {
                     Rule budgetRule = synthetic(mod, "regex-budget-" + r.id(), 10, true);
-                    hit(p, budgetRule, cur, "block", dry, trace);
-                    if (dry && trace != null) trace.add("Regla omitida por límite de accesos: " + r.id());
+                    hit(p, budgetRule, cur, "block", dry, trace, privateContent);
+                    if (dry && trace != null) trace.add("Regla omitida por límite de accesos/coincidencias: " + r.id());
                     return new Verdict(true, cur, plugin.settings().msg(p, "filter-regex-budget"));
                 }
-                spans.removeIf(sp -> {
-                    String matched = v.substring(sp[0], sp[1]);
-                    return allowed(r, matched)
-                            || (r.module().equals("advertisement") && r.id().equals("ip") && !validIpv4Endpoint(matched))
-                            || (r.module().equals("advertisement") && r.id().equals("ipv6") && !validIpv6Endpoint(matched));
-                });
                 if (spans.isEmpty()) continue;
                 String content = v.substring(spans.get(0)[0], spans.get(0)[1]);
                 Act act = r.act() == Act.REPLACE && r.view() == View.ADS ? Act.BLOCK : r.act();
                 switch (act) {
-                    case WARN -> hit(p, r, content, "warn", dry, trace);
+                    case WARN -> hit(p, r, content, "warn", dry, trace, privateContent);
                     case BLOCK -> {
-                        hit(p, r, content, "block", dry, trace);
+                        hit(p, r, content, "block", dry, trace, privateContent);
                         return new Verdict(true, cur, blockMessage(p, r));
                     }
                     case REPLACE -> {
+                        NormalizedView normalized = mappedViews.computeIfAbsent(r.view(),
+                                key -> viewWithOffsets(currentText, key));
+                        List<int[]> originalSpans = sourceSpans(normalized, spans);
+                        if (originalSpans.isEmpty()) continue;
                         StringBuilder sb = new StringBuilder(cur);
-                        for (int i = spans.size() - 1; i >= 0; i--) {
-                            int[] sp = spans.get(i);
-                            String rep = r.replace().isEmpty() && !r.module().equals("security") ? "*".repeat(sp[1] - sp[0]) : r.replace();
-                            sb.replace(sp[0], sp[1], rep);
+                        for (int i = originalSpans.size() - 1; i >= 0; i--) {
+                            int[] span = originalSpans.get(i);
+                            String rep = r.replace().isEmpty() && !r.module().equals("security")
+                                    ? "*".repeat(cur.codePointCount(span[0], span[1])) : r.replace();
+                            sb.replace(span[0], span[1], rep);
                         }
                         cur = sb.toString();
                         normalizedViews.clear();
-                        hit(p, r, content, "replace", dry, trace);
+                        mappedViews.clear();
+                        hit(p, r, content, "replace", dry, trace, privateContent);
                         if (notifyReplace && !dry && r.module().equals("offense")) {
                             p.sendActionBar(plugin.settings().fmt(p, "filter-censored"));
                         }
@@ -1245,13 +1477,17 @@ final class Filters {
     }
 
     private Verdict user(Player p, String text, boolean dry, List<String> trace) {
+        return user(p, text, dry, trace, false);
+    }
+
+    private Verdict user(Player p, String text, boolean dry, List<String> trace, boolean privateContent) {
         long now = rateClockMillis();
         long pointNow = System.currentTimeMillis();
         String rule;
         if (text.length() > maxLen) {
             rule = "length";
         } else {
-            String norm = fold(text, false).replaceAll("[^\\p{L}\\p{N}]", "");
+            String norm = normalizeSpamText(text);
             UUID playerId = p.getUniqueId();
             AtomicReference<String> violation = new AtomicReference<>();
             if (dry) {
@@ -1274,8 +1510,35 @@ final class Filters {
         if (rule == null) return null;
         Rule r = new Rule("user", "filters/user.yml", rule, null, View.RAW, Act.BLOCK, "", userPoints(rule), "", userAlerts,
                 List.of(), Set.of(), "", List.of(), 0, false);
-        hit(p, r, text, "block", dry, trace);
+        hit(p, r, text, "block", dry, trace, privateContent);
         return new Verdict(true, text, plugin.settings().msg(p, "filter-user-" + rule));
+    }
+
+    /**
+     * Canonical form used only for spam similarity. It folds common leetspeak and
+     * mixed-script lookalikes, removes separators/format controls, and caps long
+     * repeated runs at two characters so "heyyyy" and "heyy" compare similarly.
+     */
+    static String normalizeSpamText(String text) {
+        if (text == null || text.isEmpty()) return "";
+        String folded = fold(text, true);
+        StringBuilder normalized = new StringBuilder(folded.length());
+        int previous = -1;
+        int run = 0;
+        for (int i = 0; i < folded.length();) {
+            int cp = folded.codePointAt(i);
+            i += Character.charCount(cp);
+            if (!Character.isLetterOrDigit(cp)) continue;
+            if (cp == previous) {
+                run++;
+                if (run > 2) continue;
+            } else {
+                previous = cp;
+                run = 1;
+            }
+            normalized.appendCodePoint(cp);
+        }
+        return normalized.toString();
     }
 
     private String userViolation(Rate state, long now, long pointNow, UUID playerId, String text, String norm, boolean record) {
@@ -1344,33 +1607,75 @@ final class Filters {
     }
 
     private static int symbolPercent(String s) {
-        int sym = 0;
-        for (int i = 0; i < s.length(); i++) {
-            char c = s.charAt(i);
-            if (!Character.isLetterOrDigit(c) && !Character.isWhitespace(c)) sym++;
+        if (s == null || s.isEmpty()) return 0;
+        int symbols = 0;
+        int total = 0;
+        for (int i = 0; i < s.length();) {
+            int cp = s.codePointAt(i);
+            i += Character.charCount(cp);
+            total++;
+            if (!Character.isLetterOrDigit(cp) && !Character.isWhitespace(cp)) symbols++;
         }
-        return s.isEmpty() ? 0 : sym * 100 / s.length();
+        return total == 0 ? 0 : (int) ((long) symbols * 100L / total);
     }
 
     /** Coeficiente de Dice sobre bigramas (0..1). */
     static double similarity(String a, String b) {
+        if (a == null || b == null) return 0;
         if (a.equals(b)) return 1;
-        if (a.length() < 2 || b.length() < 2) return 0;
-        Map<String, Integer> m = new HashMap<>();
-        for (int i = 0; i < a.length() - 1; i++) m.merge(a.substring(i, i + 2), 1, Integer::sum);
-        int inter = 0;
-        for (int i = 0; i < b.length() - 1; i++) {
-            String g = b.substring(i, i + 2);
-            Integer c = m.get(g);
-            if (c != null && c > 0) {
-                inter++;
-                m.put(g, c - 1);
+        int[] left = a.codePoints().toArray();
+        int[] right = b.codePoints().toArray();
+        if (left.length < 2 || right.length < 2) return 0;
+        Map<Long, Integer> bigrams = new HashMap<>();
+        for (int i = 0; i < left.length - 1; i++) {
+            long key = ((long) left[i] << 21) | rightShiftSafe(left[i + 1]);
+            bigrams.merge(key, 1, Integer::sum);
+        }
+        int intersection = 0;
+        for (int i = 0; i < right.length - 1; i++) {
+            long key = ((long) right[i] << 21) | rightShiftSafe(right[i + 1]);
+            Integer count = bigrams.get(key);
+            if (count != null && count > 0) {
+                intersection++;
+                bigrams.put(key, count - 1);
             }
         }
-        return 2.0 * inter / (a.length() + b.length() - 2);
+        return 2.0 * intersection / (left.length + right.length - 2);
+    }
+
+    private static long rightShiftSafe(int codePoint) {
+        return codePoint & 0x1FFFFF;
     }
 
     // ------------------------------------------------------------ comandos (spam, restringidos)
+
+    static boolean canViewLexiconStats(boolean hasStatsPermission, boolean hasAdminPermission) {
+        return hasStatsPermission || hasAdminPermission;
+    }
+
+    private void sendLexiconStats(CommandSender sender) {
+        Settings st = plugin.settings();
+        if (!canViewLexiconStats(sender.hasPermission("sourcechat.filter.stats"),
+                sender.hasPermission("sourcechat.admin"))) {
+            sender.sendMessage(st.msg(sender, "no-permission"));
+            return;
+        }
+        String bySource = offenseSourceCounts.entrySet().stream()
+                .sorted(Map.Entry.comparingByKey())
+                .map(entry -> entry.getKey() + "=" + entry.getValue())
+                .collect(java.util.stream.Collectors.joining(", "));
+        sender.sendMessage(st.msg(sender, "filter-stats-header"));
+        sender.sendMessage(st.msg(sender, "filter-stats-terms",
+                Placeholder.unparsed("terms", String.valueOf(offenseTermCount)),
+                Placeholder.unparsed("patterns", String.valueOf(offensePatternCount))));
+        sender.sendMessage(st.msg(sender, "filter-stats-sources",
+                Placeholder.unparsed("sources", bySource.isBlank() ? "-" : bySource)));
+        sender.sendMessage(st.msg(sender, "filter-stats-quality",
+                Placeholder.unparsed("duplicates", String.valueOf(offenseDuplicates)),
+                Placeholder.unparsed("rejected", String.valueOf(offenseRejected)),
+                Placeholder.unparsed("truncated", String.valueOf(offenseTruncated))));
+        sender.sendMessage(st.msg(sender, "filter-stats-note"));
+    }
 
     /** @return null si el comando puede ejecutarse; si no, el mensaje a mostrar. */
     Component checkCommand(Player p, String message) {
@@ -1432,14 +1737,22 @@ final class Filters {
         return commandBypass || userFilterBypass || globalFilterBypass;
     }
 
+    static int anvilPermissionMask(boolean security, boolean client, boolean advertisement,
+                                   boolean offense, boolean toxicity) {
+        return (security ? 1 : 0) | (client ? 2 : 0) | (advertisement ? 4 : 0)
+                | (offense ? 8 : 0) | (toxicity ? 16 : 0);
+    }
+
     Verdict checkAnvilContent(Player player, String text) {
         requireMainThread("Anvil content filtering");
         UUID id = player.getUniqueId();
         String world = player.getWorld().getName();
-        int permissionMask = (player.hasPermission("sourcechat.bypass.filter.security") ? 1 : 0)
-                | (player.hasPermission("sourcechat.bypass.filter.client") ? 2 : 0)
-                | (player.hasPermission("sourcechat.bypass.filter.advertisement") ? 4 : 0)
-                | (player.hasPermission("sourcechat.bypass.filter.offense") ? 8 : 0);
+        int permissionMask = anvilPermissionMask(
+                player.hasPermission("sourcechat.bypass.filter.security"),
+                player.hasPermission("sourcechat.bypass.filter.client"),
+                player.hasPermission("sourcechat.bypass.filter.advertisement"),
+                player.hasPermission("sourcechat.bypass.filter.offense"),
+                player.hasPermission("sourcechat.bypass.filter.toxicity"));
         AnvilCache cached = anvilChecks.get(id);
         if (cached != null && cached.text().equals(text) && cached.world().equals(world)
                 && cached.permissionMask() == permissionMask) {
@@ -1464,7 +1777,7 @@ final class Filters {
         if (!contentSpyEnabled || source == null || !plugin.isEnabled()) return;
         if (!contentSpyIgnorePermission.isBlank() && source.hasPermission(contentSpyIgnorePermission)) return;
         String safe = content == null ? "" : content.replaceAll("[\\r\\n]+", " ");
-        if (safe.length() > 120) safe = safe.substring(0, 120) + "…";
+        if (safe.length() > 120) safe = truncateUtf16(safe, 120) + "…";
         List<Player> recipients = new ArrayList<>();
         for (UUID id : plugin.state().contentSpies) {
             Player staff = Bukkit.getPlayer(id);
@@ -1767,12 +2080,17 @@ final class Filters {
     // ------------------------------------------------------------ infracciones
 
     private void hit(Player p, Rule r, String content, String action, boolean dry, List<String> trace) {
+        hit(p, r, content, action, dry, trace, false);
+    }
+
+    private void hit(Player p, Rule r, String content, String action, boolean dry, List<String> trace, boolean privateContent) {
+        String recordedContent = privateContent ? "[private content redacted]" : content;
         if (dry) {
-            if (trace != null) trace.add(r.module() + "/" + r.id() + " → " + action + " (" + Styler.plain(content, 40) + ")");
+            if (trace != null) trace.add(r.module() + "/" + r.id() + " → " + action + " (" + Styler.plain(recordedContent, 40) + ")");
             return;
         }
         Inf inf = new Inf(System.currentTimeMillis(), p.getUniqueId(), p.getName(), r.module(), r.id(), r.file(),
-                content.length() > 120 ? content.substring(0, 120) : content, action, r.points());
+                truncateUtf16(recordedContent, 120), action, r.points());
         record(inf);
         List<String> acts = r.points() > 0 ? addPoints(p.getUniqueId(), r.points()) : null;
         if (!plugin.isEnabled()) return;
@@ -2293,7 +2611,9 @@ final class Filters {
     }
 
     void openAdminGui(Player player) {
-        if (!player.hasPermission("sourcechat.filter.list") && !player.hasPermission("sourcechat.admin")) {
+        if (!player.hasPermission("sourcechat.filter.list")
+                && !player.hasPermission("sourcechat.filter.lexicon")
+                && !player.hasPermission("sourcechat.admin")) {
             player.sendMessage(plugin.settings().msg(player, "no-permission"));
             return;
         }
@@ -2330,11 +2650,313 @@ final class Filters {
                     }
                 });
             }
+            List<Component> lexiconLore = new ArrayList<>(plugin.settings().lines(player, "filter-gui-lexicon-lore"));
+            lexiconLore.add(Component.text(offenseTermCount + " términos · " + offensePatternCount + " bloques Regex",
+                    net.kyori.adventure.text.format.NamedTextColor.GRAY));
+            g.set(20, Items.of(Material.BOOK,
+                    Text.MM.deserialize(plugin.settings().raw(player, "filter-gui-lexicon-title")), lexiconLore),
+                    click -> openLexiconGui(player));
             g.set(22, Items.of(Material.BARRIER, Text.MM.deserialize(plugin.settings().raw(player, "filter-gui-close")), List.of()),
                     click -> player.closeInventory());
         }).background(Material.BLACK_STAINED_GLASS_PANE).border(Material.PURPLE_STAINED_GLASS_PANE)
                 .openSound("ui.button.click 0.7 1.0");
         gui.open();
+    }
+
+    private static final List<String> LEXICON_LANGUAGES = List.of("es", "en", "de", "fr", "pt", "ru", "it", "nl", "pl", "tr");
+
+    private void openLexiconGui(Player player) {
+        Gui gui = new Gui(player, Text.MM.deserialize(plugin.settings().raw(player, "filter-gui-lexicon-title")), 4, g -> {
+            YamlConfiguration offense = ymls.get("offense");
+            Set<String> activeLanguages = new HashSet<>();
+            if (offense != null) {
+                for (String language : boundedStrings(offense, "languages", 20, "filters/offense.yml")) {
+                    if (language != null) activeLanguages.add(language.toLowerCase(Locale.ROOT));
+                }
+            }
+            for (int i = 0; i < LEXICON_LANGUAGES.size(); i++) {
+                String language = LEXICON_LANGUAGES.get(i);
+                boolean active = activeLanguages.contains(language);
+                int slot = i < 7 ? 10 + i : 12 + i;
+                List<Component> lore = new ArrayList<>(plugin.settings().lines(player,
+                        active ? "filter-gui-lexicon-language-active" : "filter-gui-lexicon-language-inactive"));
+                int loadedTerms = offenseSourceCounts.getOrDefault(language, 0);
+                lore.add(Component.text(loadedTerms + " términos cargados",
+                        net.kyori.adventure.text.format.NamedTextColor.GRAY));
+                g.set(slot, Items.of(active ? Material.LIME_DYE : Material.GRAY_DYE,
+                        Component.text(language.toUpperCase(Locale.ROOT)), lore), click -> {
+                    if (!canEditLexicon(player)) {
+                        player.sendMessage(plugin.settings().msg(player, "no-permission"));
+                        return;
+                    }
+                    YamlConfiguration current = ymls.get("offense");
+                    if (current == null) return;
+                    if (exceedsListLimit(current, "languages", 20)) {
+                        player.sendMessage(plugin.settings().msg(player, "filter-gui-lexicon-save-failed"));
+                        openLexiconGui(player);
+                        return;
+                    }
+                    List<String> previous = new ArrayList<>(boundedStrings(current, "languages", 20, "filters/offense.yml"));
+                    List<String> updated = new ArrayList<>(previous);
+                    boolean enable = updated.stream().noneMatch(value -> value.equalsIgnoreCase(language));
+                    if (enable) updated.add(language);
+                    else updated.removeIf(value -> value.equalsIgnoreCase(language));
+                    current.set("languages", updated);
+                    if (!saveFilterFile("offense")) {
+                        current.set("languages", previous);
+                        player.sendMessage(plugin.settings().msg(player, "filter-gui-save-failed"));
+                        return;
+                    }
+                    player.sendMessage(plugin.settings().msg(player, "filter-gui-lexicon-language-toggled",
+                            Placeholder.unparsed("language", language),
+                            Placeholder.parsed("state", plugin.settings().raw(player, enable ? "state-on" : "state-off"))));
+                    openLexiconGui(player);
+                });
+            }
+            g.set(22, Items.of(Material.SHIELD, Text.MM.deserialize(plugin.settings().raw(player, "filter-gui-lexicon-whitelist")),
+                    plugin.settings().lines(player, "filter-gui-lexicon-whitelist-lore")), click -> {
+                if (!canEditLexicon(player)) {
+                    player.sendMessage(plugin.settings().msg(player, "no-permission"));
+                    return;
+                }
+                plugin.prompts().ask(player, "filter-gui-lexicon-whitelist-prompt",
+                        input -> editWordWhitelist(player, input));
+            });
+            g.set(29, Items.of(Material.BOOK, Text.MM.deserialize(plugin.settings().raw(player, "filter-gui-lexicon-stats")),
+                    plugin.settings().lines(player, "filter-gui-lexicon-lore")), click -> sendLexiconStats(player));
+            g.set(31, Items.of(Material.WRITABLE_BOOK, Text.MM.deserialize(plugin.settings().raw(player, "filter-gui-lexicon-add")),
+                    plugin.settings().lines(player, "filter-gui-lexicon-add-lore")), click -> {
+                if (!canEditLexicon(player)) {
+                    player.sendMessage(plugin.settings().msg(player, "no-permission"));
+                    return;
+                }
+                plugin.prompts().ask(player, "filter-gui-lexicon-add-prompt",
+                        input -> editLexicon(player, input, true));
+            });
+            g.set(33, Items.of(Material.SHEARS, Text.MM.deserialize(plugin.settings().raw(player, "filter-gui-lexicon-remove")),
+                    plugin.settings().lines(player, "filter-gui-lexicon-remove-lore")), click -> {
+                if (!canEditLexicon(player)) {
+                    player.sendMessage(plugin.settings().msg(player, "no-permission"));
+                    return;
+                }
+                plugin.prompts().ask(player, "filter-gui-lexicon-remove-prompt",
+                        input -> editLexicon(player, input, false));
+            });
+            g.set(28, Items.of(Material.ARROW, Text.MM.deserialize(plugin.settings().raw(player, "filter-gui-back")), List.of()),
+                    click -> openAdminGui(player));
+            g.set(34, Items.of(Material.BARRIER, Text.MM.deserialize(plugin.settings().raw(player, "filter-gui-close")), List.of()),
+                    click -> player.closeInventory());
+        }).background(Material.BLACK_STAINED_GLASS_PANE).border(Material.PURPLE_STAINED_GLASS_PANE)
+                .openSound("ui.button.click 0.7 1.0");
+        gui.open();
+    }
+
+    static boolean lexiconCapacityAllows(int currentTerms, int maxTerms, boolean alreadyLoaded) {
+        return alreadyLoaded || currentTerms < maxTerms;
+    }
+
+    private boolean canEditLexicon(CommandSender sender) {
+        return sender.hasPermission("sourcechat.filter.lexicon") || sender.hasPermission("sourcechat.admin");
+    }
+
+    private void editLexicon(Player player, String input, boolean add) {
+        if (player == null || !player.isOnline() || !canEditLexicon(player)) return;
+        int separator = input == null ? -1 : input.indexOf(':');
+        if (separator < 1 || separator == input.length() - 1) {
+            player.sendMessage(plugin.settings().msg(player, "filter-gui-lexicon-invalid"));
+            openLexiconGui(player);
+            return;
+        }
+        String language = input.substring(0, separator).trim().toLowerCase(Locale.ROOT);
+        String rawTerm = input.substring(separator + 1).trim();
+        if (!language.matches("[a-z]{2}")) {
+            player.sendMessage(plugin.settings().msg(player, "filter-gui-lexicon-invalid"));
+            openLexiconGui(player);
+            return;
+        }
+        String term = FilterLexicon.validateTerm(rawTerm);
+        if (term == null) {
+            player.sendMessage(plugin.settings().msg(player, "filter-gui-lexicon-invalid"));
+            openLexiconGui(player);
+            return;
+        }
+        String relative = "filters/languages/" + language + ".yml";
+        File target = new File(plugin.getDataFolder(), relative);
+        if (!target.isFile()) {
+            try (InputStream resource = plugin.getResource(relative)) {
+                if (resource == null) {
+                    player.sendMessage(plugin.settings().msg(player, "filter-gui-lexicon-invalid"));
+                    openLexiconGui(player);
+                    return;
+                }
+            } catch (IOException ex) {
+                player.sendMessage(plugin.settings().msg(player, "filter-gui-lexicon-save-failed"));
+                openLexiconGui(player);
+                return;
+            }
+            try {
+                plugin.saveResource(relative, false);
+            } catch (IllegalArgumentException | SecurityException ex) {
+                player.sendMessage(plugin.settings().msg(player, "filter-gui-lexicon-save-failed"));
+                openLexiconGui(player);
+                return;
+            }
+        }
+        if (!target.isFile() || target.length() > 2L * 1024L * 1024L) {
+            player.sendMessage(plugin.settings().msg(player, "filter-gui-lexicon-save-failed"));
+            openLexiconGui(player);
+            return;
+        }
+        YamlConfiguration pack = new YamlConfiguration();
+        try {
+            pack.load(target);
+        } catch (IOException | InvalidConfigurationException ex) {
+            plugin.getLogger().warning("No se modifica " + relative + " porque el paquete está dañado.");
+            player.sendMessage(plugin.settings().msg(player, "filter-gui-lexicon-save-failed"));
+            openLexiconGui(player);
+            return;
+        }
+        if (!pack.isList("words") || exceedsListLimit(pack, "words", 12_000)) {
+            player.sendMessage(plugin.settings().msg(player, "filter-gui-lexicon-save-failed"));
+            openLexiconGui(player);
+            return;
+        }
+        List<String> words = new ArrayList<>(boundedStrings(pack, "words", 12_000, "filters/languages/" + language + ".yml"));
+        String key = FilterLexicon.canonicalKey(term);
+        int existing = -1;
+        for (int i = 0; i < words.size(); i++) {
+            String candidate = FilterLexicon.validateTerm(words.get(i));
+            if (candidate != null && FilterLexicon.canonicalKey(candidate).equals(key)) {
+                existing = i;
+                break;
+            }
+        }
+        if (add) {
+            YamlConfiguration offense = ymls.get("offense");
+            boolean languageEnabled = offense != null && boundedStrings(offense, "languages", 20, "filters/offense.yml").stream()
+                    .anyMatch(value -> value.equalsIgnoreCase(language));
+            if (!languageEnabled) {
+                player.sendMessage(plugin.settings().msg(player, "filter-gui-lexicon-language-disabled"));
+                openLexiconGui(player);
+                return;
+            }
+            if (existing >= 0) {
+                player.sendMessage(plugin.settings().msg(player, "filter-gui-lexicon-duplicate"));
+                openLexiconGui(player);
+                return;
+            }
+            int max = offense == null ? 6000 : boundedInt(offense.getInt("max-words", 6000), 500, 6000);
+            if (!lexiconCapacityAllows(offenseTermCount, max, offenseCanonicalTerms.contains(key))) {
+                player.sendMessage(plugin.settings().msg(player, "filter-gui-lexicon-save-failed"));
+                openLexiconGui(player);
+                return;
+            }
+            words.add(term);
+        } else {
+            if (existing < 0) {
+                player.sendMessage(plugin.settings().msg(player, "filter-gui-lexicon-not-found"));
+                openLexiconGui(player);
+                return;
+            }
+            words.remove(existing);
+        }
+        pack.set("words", words);
+        if (!saveLanguagePack(relative, target, pack)) {
+            player.sendMessage(plugin.settings().msg(player, "filter-gui-lexicon-save-failed"));
+            openLexiconGui(player);
+            return;
+        }
+        load();
+        player.sendMessage(plugin.settings().msg(player, add ? "filter-gui-lexicon-added" : "filter-gui-lexicon-removed",
+                Placeholder.unparsed("term", term), Placeholder.unparsed("language", language)));
+        openLexiconGui(player);
+    }
+
+    private void editWordWhitelist(Player player, String input) {
+        if (player == null || !player.isOnline() || !canEditLexicon(player)) return;
+        int separator = input == null ? -1 : input.indexOf(':');
+        if (separator < 1 || separator == input.length() - 1) {
+            player.sendMessage(plugin.settings().msg(player, "filter-gui-lexicon-invalid"));
+            openLexiconGui(player);
+            return;
+        }
+        String action = input.substring(0, separator).trim().toLowerCase(Locale.ROOT);
+        String term = FilterLexicon.validateTerm(input.substring(separator + 1));
+        if ((!action.equals("add") && !action.equals("remove")) || term == null) {
+            player.sendMessage(plugin.settings().msg(player, "filter-gui-lexicon-invalid"));
+            openLexiconGui(player);
+            return;
+        }
+        YamlConfiguration offense = ymls.get("offense");
+        if (offense == null) return;
+        if (exceedsListLimit(offense, "word-whitelist", 500)) {
+            player.sendMessage(plugin.settings().msg(player, "filter-gui-lexicon-save-failed"));
+            openLexiconGui(player);
+            return;
+        }
+        List<String> previous = new ArrayList<>(boundedStrings(offense, "word-whitelist", 500, "filters/offense.yml"));
+        List<String> updated = new ArrayList<>(previous);
+        String key = FilterLexicon.canonicalKey(term);
+        int existing = -1;
+        for (int i = 0; i < updated.size(); i++) {
+            String candidate = FilterLexicon.validateTerm(updated.get(i));
+            if (candidate != null && FilterLexicon.canonicalKey(candidate).equals(key)) {
+                existing = i;
+                break;
+            }
+        }
+        if (action.equals("add")) {
+            if (existing >= 0) {
+                player.sendMessage(plugin.settings().msg(player, "filter-gui-lexicon-duplicate"));
+                openLexiconGui(player);
+                return;
+            }
+            if (updated.size() >= 500) {
+                player.sendMessage(plugin.settings().msg(player, "filter-gui-lexicon-save-failed"));
+                openLexiconGui(player);
+                return;
+            }
+            updated.add(term);
+        } else {
+            if (existing < 0) {
+                player.sendMessage(plugin.settings().msg(player, "filter-gui-lexicon-not-found"));
+                openLexiconGui(player);
+                return;
+            }
+            updated.remove(existing);
+        }
+        offense.set("word-whitelist", updated);
+        if (!saveFilterFile("offense")) {
+            offense.set("word-whitelist", previous);
+            player.sendMessage(plugin.settings().msg(player, "filter-gui-lexicon-save-failed"));
+            openLexiconGui(player);
+            return;
+        }
+        player.sendMessage(plugin.settings().msg(player,
+                action.equals("add") ? "filter-gui-lexicon-whitelist-added" : "filter-gui-lexicon-whitelist-removed",
+                Placeholder.unparsed("term", term)));
+        openLexiconGui(player);
+    }
+
+    private boolean saveLanguagePack(String relative, File target, YamlConfiguration pack) {
+        File temp = new File(target.getParentFile(), target.getName() + ".tmp");
+        try {
+            YamlConfiguration existing = new YamlConfiguration();
+            existing.load(target); // Refuse to replace a file that became malformed while editing.
+            Files.writeString(temp.toPath(), pack.saveToString(), StandardCharsets.UTF_8,
+                    StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE);
+            try {
+                Files.move(temp.toPath(), target.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                        java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+            } catch (java.nio.file.AtomicMoveNotSupportedException ex) {
+                Files.move(temp.toPath(), target.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            }
+            return true;
+        } catch (IOException | InvalidConfigurationException | SecurityException ex) {
+            try { Files.deleteIfExists(temp.toPath()); } catch (IOException | SecurityException ignored) { }
+            plugin.getLogger().warning("No se pudo guardar " + relative + ": " + ex.getMessage());
+            return false;
+        }
     }
 
     private void openRulesGui(Player player, String module, int page) {
@@ -2397,7 +3019,7 @@ final class Filters {
         Settings st = plugin.settings();
         String sub = a.length == 0 ? "list" : a[0].toLowerCase(Locale.ROOT);
         String perm = "sourcechat.filter." + switch (sub) {
-            case "log", "points", "clear", "test", "toggle", "reload" -> sub;
+            case "log", "points", "clear", "test", "toggle", "reload", "stats" -> sub;
             default -> "list";
         };
         if (!s.hasPermission(perm) && !s.hasPermission("sourcechat.admin")) {
@@ -2427,6 +3049,7 @@ final class Filters {
                 load();
                 s.sendMessage(st.msg(s, "filter-reloaded"));
             }
+            case "stats" -> sendLexiconStats(s);
             case "log" -> {
                 List<Inf> list = new ArrayList<>();
                 if (a.length > 1) {
@@ -2493,7 +3116,7 @@ final class Filters {
 
     List<String> tab(CommandSender s, String[] a) {
         List<String> out = new ArrayList<>();
-        if (a.length == 1) out.addAll(List.of("gui", "list", "toggle", "reload", "log", "points", "clear", "test"));
+        if (a.length == 1) out.addAll(List.of("gui", "list", "stats", "toggle", "reload", "log", "points", "clear", "test"));
         else if (a.length == 2 && a[0].equalsIgnoreCase("toggle")) out.addAll(MODULES);
         else if (a.length == 2 && List.of("log", "points", "clear").contains(a[0].toLowerCase(Locale.ROOT))) {
             for (Player p : Bukkit.getOnlinePlayers()) out.add(p.getName());

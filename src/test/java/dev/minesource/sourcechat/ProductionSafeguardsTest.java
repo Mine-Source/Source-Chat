@@ -235,6 +235,157 @@ class ProductionSafeguardsTest {
     }
 
     @Test
+    void sourceMailSnapshotForcesTempFileAndReplacesDestinationAtomically() throws Exception {
+        java.nio.file.Path directory = java.nio.file.Files.createTempDirectory("sourcechat-mail-durable");
+        java.nio.file.Path destination = directory.resolve("mail.yml");
+        java.nio.file.Path temporary = directory.resolve("mail.yml.tmp");
+        try {
+            java.nio.file.Files.writeString(destination, "old-snapshot");
+            byte[] replacement = "messages: []\\n".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+
+            MailService.writeAtomically(temporary, destination, replacement);
+
+            assertEquals("messages: []\\n", java.nio.file.Files.readString(destination));
+            assertFalse(java.nio.file.Files.exists(temporary));
+        } finally {
+            java.nio.file.Files.deleteIfExists(temporary);
+            java.nio.file.Files.deleteIfExists(destination);
+            java.nio.file.Files.deleteIfExists(directory);
+        }
+    }
+
+    @Test
+    void sourceMailSnapshotRejectsTempFilesOutsideDestinationDirectory() throws Exception {
+        java.nio.file.Path directory = java.nio.file.Files.createTempDirectory("sourcechat-mail-path");
+        java.nio.file.Path other = java.nio.file.Files.createTempDirectory("sourcechat-mail-other");
+        try {
+            assertThrows(java.io.IOException.class, () -> MailService.writeAtomically(
+                    other.resolve("mail.yml.tmp"), directory.resolve("mail.yml"), new byte[]{1, 2, 3}));
+            assertFalse(java.nio.file.Files.exists(directory.resolve("mail.yml")));
+        } finally {
+            java.nio.file.Files.deleteIfExists(directory);
+            java.nio.file.Files.deleteIfExists(other);
+        }
+    }
+
+    @Test
+    void sourceMailSnapshotFailureBeforeReplacementPreservesLastKnownGoodFile() throws Exception {
+        java.nio.file.Path directory = java.nio.file.Files.createTempDirectory("sourcechat-mail-failure");
+        java.nio.file.Path destination = directory.resolve("mail.yml");
+        java.nio.file.Path temporary = directory.resolve("mail.yml.tmp");
+        try {
+            java.nio.file.Files.writeString(destination, "last-known-good");
+            // A directory at the temporary-file path forces FileChannel.open to fail before move.
+            java.nio.file.Files.createDirectory(temporary);
+
+            assertThrows(java.io.IOException.class, () -> MailService.writeAtomically(
+                    temporary, destination, "replacement".getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+
+            assertEquals("last-known-good", java.nio.file.Files.readString(destination));
+            assertTrue(java.nio.file.Files.isDirectory(temporary));
+        } finally {
+            java.nio.file.Files.deleteIfExists(temporary);
+            java.nio.file.Files.deleteIfExists(destination);
+            java.nio.file.Files.deleteIfExists(directory);
+        }
+    }
+
+    @Test
+    void sourceMailSnapshotWritesCompleteUtf8PayloadBeforeReplacingDestination() throws Exception {
+        java.nio.file.Path directory = java.nio.file.Files.createTempDirectory("sourcechat-mail-utf8");
+        java.nio.file.Path destination = directory.resolve("mail.yml");
+        java.nio.file.Path temporary = directory.resolve("mail.yml.tmp");
+        String snapshot = "messages:\n  - body: 'Panamá 😀 Привет'\n";
+        try {
+            java.nio.file.Files.writeString(destination, "old-snapshot");
+
+            MailService.writeAtomically(temporary, destination,
+                    snapshot.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+
+            assertEquals(snapshot, java.nio.file.Files.readString(destination,
+                    java.nio.charset.StandardCharsets.UTF_8));
+            assertFalse(java.nio.file.Files.exists(temporary));
+        } finally {
+            java.nio.file.Files.deleteIfExists(temporary);
+            java.nio.file.Files.deleteIfExists(destination);
+            java.nio.file.Files.deleteIfExists(directory);
+        }
+    }
+
+    @Test
+    void sourceMailAbruptJvmTerminationLeavesEitherOldOrNewCompleteSnapshot() throws Exception {
+        java.nio.file.Path directory = java.nio.file.Files.createTempDirectory("sourcechat-mail-crash");
+        java.nio.file.Path destination = directory.resolve("mail.yml");
+        java.nio.file.Path temporary = directory.resolve("mail.yml.tmp");
+        String oldSnapshot = "old-complete-snapshot";
+        String newSnapshot = "new-complete-snapshot";
+        String javaExecutable = java.nio.file.Path.of(System.getProperty("java.home"), "bin",
+                System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("win") ? "java.exe" : "java").toString();
+        String classpath = System.getProperty("surefire.test.class.path", System.getProperty("java.class.path"));
+        try {
+            java.nio.file.Files.writeString(destination, oldSnapshot);
+
+            Process partialWrite = new ProcessBuilder(javaExecutable, "-cp", classpath,
+                    MailSnapshotCrashHarness.class.getName(), temporary.toString(), destination.toString(),
+                    "TEMP_FILE_PARTIAL_WRITE").redirectErrorStream(true).start();
+            assertTrue(partialWrite.waitFor(20, java.util.concurrent.TimeUnit.SECONDS),
+                    "child JVM did not terminate during the partial temporary write");
+            String partialOutput = new String(partialWrite.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+            assertEquals(73, partialWrite.exitValue(), partialOutput);
+            assertEquals(oldSnapshot, java.nio.file.Files.readString(destination),
+                    "a crash during the temporary write must preserve the previous snapshot");
+            assertEquals(newSnapshot.substring(0, newSnapshot.length() / 2),
+                    java.nio.file.Files.readString(temporary),
+                    "the crash fixture must stop after a deliberately partial temporary write");
+
+            java.nio.file.Files.delete(temporary);
+            java.nio.file.Files.writeString(destination, oldSnapshot);
+            Process completeUnforced = new ProcessBuilder(javaExecutable, "-cp", classpath,
+                    MailSnapshotCrashHarness.class.getName(), temporary.toString(), destination.toString(),
+                    "TEMP_FILE_WRITTEN").redirectErrorStream(true).start();
+            assertTrue(completeUnforced.waitFor(20, java.util.concurrent.TimeUnit.SECONDS),
+                    "child JVM did not terminate after completing the temporary write");
+            String completeUnforcedOutput = new String(completeUnforced.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+            assertEquals(73, completeUnforced.exitValue(), completeUnforcedOutput);
+            assertEquals(oldSnapshot, java.nio.file.Files.readString(destination),
+                    "crash after writing but before force must preserve the previous snapshot");
+            assertEquals(newSnapshot, java.nio.file.Files.readString(temporary),
+                    "the temporary snapshot should be complete but not yet forced");
+
+            java.nio.file.Files.delete(temporary);
+            java.nio.file.Files.writeString(destination, oldSnapshot);
+            Process beforeMove = new ProcessBuilder(javaExecutable, "-cp", classpath,
+                    MailSnapshotCrashHarness.class.getName(), temporary.toString(), destination.toString(),
+                    "TEMP_FILE_FORCED").redirectErrorStream(true).start();
+            assertTrue(beforeMove.waitFor(20, java.util.concurrent.TimeUnit.SECONDS),
+                    "child JVM did not terminate at the pre-move crash point");
+            String beforeMoveOutput = new String(beforeMove.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+            assertEquals(73, beforeMove.exitValue(), beforeMoveOutput);
+            assertEquals(oldSnapshot, java.nio.file.Files.readString(destination),
+                    "crash before replacement must preserve the previous snapshot");
+            assertEquals(newSnapshot, java.nio.file.Files.readString(temporary),
+                    "the forced temporary snapshot should be complete after the simulated crash");
+
+            java.nio.file.Files.delete(temporary);
+            java.nio.file.Files.writeString(destination, oldSnapshot);
+            Process afterMove = new ProcessBuilder(javaExecutable, "-cp", classpath,
+                    MailSnapshotCrashHarness.class.getName(), temporary.toString(), destination.toString(),
+                    "DESTINATION_REPLACED").redirectErrorStream(true).start();
+            assertTrue(afterMove.waitFor(20, java.util.concurrent.TimeUnit.SECONDS),
+                    "child JVM did not terminate at the post-move crash point");
+            String afterMoveOutput = new String(afterMove.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+            assertEquals(73, afterMove.exitValue(), afterMoveOutput);
+            assertEquals(newSnapshot, java.nio.file.Files.readString(destination),
+                    "crash after replacement must leave the complete new snapshot");
+            assertFalse(java.nio.file.Files.exists(temporary));
+        } finally {
+            java.nio.file.Files.deleteIfExists(temporary);
+            java.nio.file.Files.deleteIfExists(destination);
+            java.nio.file.Files.deleteIfExists(directory);
+        }
+    }
+
+    @Test
     void sourceMailApiReadMethodsRejectAsyncThreadAccess() {
         MailService.requireApiReadThread(true);
         assertThrows(IllegalStateException.class, () -> MailService.requireApiReadThread(false));
@@ -267,20 +418,20 @@ class ProductionSafeguardsTest {
 
     @Test
     void acceptsOnlyHttpsDiscordWebhookEndpoints() {
-        assertTrue(Discord.isDiscordWebhook(URI.create("https://discord.com/api/webhooks/123/token")));
-        assertTrue(Discord.isDiscordWebhook(URI.create("https://canary.discord.com/api/webhooks/123/token")));
-        assertTrue(Discord.isDiscordWebhook(URI.create("https://ptb.discord.com/api/webhooks/123/token")));
-        assertTrue(Discord.isDiscordWebhook(URI.create("https://discordapp.com/api/webhooks/123/token")));
-        assertFalse(Discord.isDiscordWebhook(URI.create("https://random.discord.com/api/webhooks/123/token")));
-        assertFalse(Discord.isDiscordWebhook(URI.create("https://foo.discordapp.com/api/webhooks/123/token")));
-        assertFalse(Discord.isDiscordWebhook(URI.create("https://discord.com/api/webhooks/123")));
-        assertFalse(Discord.isDiscordWebhook(URI.create("https://discord.com/api/webhooks/123/token/extra")));
-        assertFalse(Discord.isDiscordWebhook(URI.create("http://discord.com/api/webhooks/123/token")));
-        assertFalse(Discord.isDiscordWebhook(URI.create("https://evil-discord.com/api/webhooks/123/token")));
-        assertFalse(Discord.isDiscordWebhook(URI.create("https://discord.com.attacker.invalid/api/webhooks/123/token")));
-        assertFalse(Discord.isDiscordWebhook(URI.create("https://discord.com.example.invalid/api/webhooks/123/token")));
+        assertTrue(Discord.isDiscordWebhook(URI.create("https://discord.com/api/webhooks/123456789012345678/abcdefghijklmnopqrstuvwxyz1234567890")));
+        assertTrue(Discord.isDiscordWebhook(URI.create("https://canary.discord.com/api/webhooks/123456789012345678/abcdefghijklmnopqrstuvwxyz1234567890")));
+        assertTrue(Discord.isDiscordWebhook(URI.create("https://ptb.discord.com/api/webhooks/123456789012345678/abcdefghijklmnopqrstuvwxyz1234567890")));
+        assertTrue(Discord.isDiscordWebhook(URI.create("https://discordapp.com/api/webhooks/123456789012345678/abcdefghijklmnopqrstuvwxyz1234567890")));
+        assertFalse(Discord.isDiscordWebhook(URI.create("https://random.discord.com/api/webhooks/123456789012345678/abcdefghijklmnopqrstuvwxyz1234567890")));
+        assertFalse(Discord.isDiscordWebhook(URI.create("https://foo.discordapp.com/api/webhooks/123456789012345678/abcdefghijklmnopqrstuvwxyz1234567890")));
+        assertFalse(Discord.isDiscordWebhook(URI.create("https://discord.com/api/webhooks/123456789012345678")));
+        assertFalse(Discord.isDiscordWebhook(URI.create("https://discord.com/api/webhooks/123456789012345678/abcdefghijklmnopqrstuvwxyz1234567890/extra")));
+        assertFalse(Discord.isDiscordWebhook(URI.create("http://discord.com/api/webhooks/123456789012345678/abcdefghijklmnopqrstuvwxyz1234567890")));
+        assertFalse(Discord.isDiscordWebhook(URI.create("https://evil-discord.com/api/webhooks/123456789012345678/abcdefghijklmnopqrstuvwxyz1234567890")));
+        assertFalse(Discord.isDiscordWebhook(URI.create("https://discord.com.attacker.invalid/api/webhooks/123456789012345678/abcdefghijklmnopqrstuvwxyz1234567890")));
+        assertFalse(Discord.isDiscordWebhook(URI.create("https://discord.com.example.invalid/api/webhooks/123456789012345678/abcdefghijklmnopqrstuvwxyz1234567890")));
         assertFalse(Discord.isDiscordWebhook(URI.create("https://discord.com/other/path")));
-        assertFalse(Discord.isDiscordWebhook(URI.create("https://user@discord.com/api/webhooks/123/token")));
+        assertFalse(Discord.isDiscordWebhook(URI.create("https://user@discord.com/api/webhooks/123456789012345678/abcdefghijklmnopqrstuvwxyz1234567890")));
     }
 
     @Test
@@ -294,6 +445,24 @@ class ProductionSafeguardsTest {
         assertTrue(limiter.allow(11_000_000_000L));
         assertTrue(limiter.allow(11_100_000_000L));
     }
+    @Test
+    void inboundDiscordSanitizerRemovesMentionsControlsAndBoundsUnicodeCodePoints() {
+        assertEquals("hello world", DiscordGateway.clean("hello\n@everyone <@123456789012345678> world", 100));
+        assertEquals("A B C", DiscordGateway.clean("A\u202eB\u200bC", 100));
+        assertEquals("😀😀", DiscordGateway.clean("😀😀😀", 2));
+        assertEquals("", DiscordGateway.clean("   ", 20));
+    }
+
+    @Test
+    void inboundDiscordFrameAccumulatorHandlesFragmentsAndDropsOversizedFrames() {
+        DiscordGateway.FrameAccumulator accumulator = new DiscordGateway.FrameAccumulator(16);
+        assertNull(accumulator.append("{\"op\":", false));
+        assertEquals("{\"op\":10}", accumulator.append("10}", true));
+        assertNull(accumulator.append("12345678901234567", false));
+        assertNull(accumulator.append("discarded", true));
+        assertEquals("ok", accumulator.append("ok", true));
+    }
+
     @Test
     void privateMessageCommandsAreNeverWrittenToCommandLogsOrDiscord() {
         var configured = java.util.Set.of("login", "register");
@@ -325,6 +494,14 @@ class ProductionSafeguardsTest {
         assertEquals("\\*admin\\*", Discord.escape("*admin*"));
         assertEquals("line one line two", Discord.escape("line one\nline two"));
         assertEquals("", Discord.escape(null));
+    }
+
+    @Test
+    void discordChatTruncationPreservesUnicodeCodePointsAndLengthLimit() {
+        assertEquals("a".repeat(1022) + "😀", Discord.escape("a".repeat(1022) + "😀tail"));
+        assertEquals("a".repeat(1023), Discord.escape("a".repeat(1023) + "😀tail"));
+        assertEquals("�", Discord.escape("\uD83D"));
+        assertTrue(Discord.escape("*".repeat(600)).length() <= 1024);
     }
 
     @Test
@@ -447,6 +624,8 @@ class ProductionSafeguardsTest {
         assertEquals("claimed", MailService.recoveryOutcome("claim-prepared", true));
         assertEquals("committed", MailService.recoveryOutcome("claim-added", false));
         assertEquals("claimed", MailService.recoveryOutcome("claim-added", true));
+        assertEquals("pending", MailService.recoveryOutcome("committed", false));
+        assertEquals("claimed", MailService.recoveryOutcome("committed", true));
         assertEquals("clean", MailService.recoveryOutcome("claimed", true));
         assertEquals("clean", MailService.recoveryOutcome("aborted", true));
         assertEquals("clean", MailService.recoveryOutcome("aborted", false));
@@ -455,6 +634,7 @@ class ProductionSafeguardsTest {
         assertFalse(MailService.terminalAttachmentState("committed"));
         assertEquals("invalid", MailService.recoveryOutcome("unknown", false));
         assertTrue(MailService.removeDeathDropForRecovery("marked"));
+        assertTrue(MailService.removeDeathDropForRecovery("committed"));
         assertTrue(MailService.removeDeathDropForRecovery("claim-prepared"));
         assertTrue(MailService.removeDeathDropForRecovery("claim-added"));
         assertFalse(MailService.removeDeathDropForRecovery("prepared"));
