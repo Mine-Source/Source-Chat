@@ -35,6 +35,7 @@ class DiscordGatewayTest {
         assertFalse(limiter.allow(TimeUnit.SECONDS.toNanos(9)));
         assertTrue(limiter.allow(TEN_SECONDS));
         assertFalse(limiter.allow(TimeUnit.SECONDS.toNanos(10) + 1L));
+        assertTrue(limiter.allow(TimeUnit.SECONDS.toNanos(11)));
     }
 
     @Test
