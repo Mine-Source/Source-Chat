@@ -186,6 +186,7 @@ La compilación y las pruebas automatizadas del repositorio son necesarias, pero
 - [ ] Verificar cobertura en chat, mensajes privados, libros, carteles y yunques.
 
 - [ ] Probar añadir/eliminar términos desde la GUI con permisos y formato `idioma:término`.
+- [ ] Con listas `words`, `languages` y `word-whitelist` por encima de sus límites, confirmar que la GUI rechaza la edición sin truncar ni sobrescribir el YAML original.
 - [ ] Confirmar que un paquete YAML dañado no se sobrescribe al editar el diccionario.
 - [ ] Confirmar que no se pueden añadir términos inválidos, duplicados ni superar `max-words`.
 - [ ] Cargar YAML sobredimensionados de diccionario, excepciones y reglas: comprobar que se aplican los límites documentados y se informa qué entradas se ignoran.
