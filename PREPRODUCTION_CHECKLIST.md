@@ -2,6 +2,13 @@
 
 > Esta lista no certifica el plugin en un servidor real. La certificación final requiere ejecutar estos pasos en una instancia de prueba Paper 1.21.11 con los plugins y permisos reales del servidor.
 
+## Validación automatizada registrada
+
+- [x] `mvn verify` en Java 21: 127 tests, 0 fallos, 0 errores, 0 omitidos (commit `60c338866d221f131ca690a52e9155b35d19df65`).
+- [x] Smoke test en Paper 1.21.11 build 132: arranque, habilitación de SourceChat 4.1.1, `/sourcechat info`, `/sourcechat reload` y apagado limpio.
+- [x] JAR de CI generado como artefacto `SourceChat` (617,931 bytes; Actions run [48912106312](https://github.com/Mine-Source/Source-Chat/actions/runs/48912106312)).
+- [ ] Esta validación no sustituye la prueba de Paper con LuckPerms, Vault, PlaceholderAPI, Discord ni los plugins del servidor final; tampoco valida carga prolongada o comportamiento multijugador.
+
 ## 1. Entorno y respaldo
 
 - [ ] Java 21.
