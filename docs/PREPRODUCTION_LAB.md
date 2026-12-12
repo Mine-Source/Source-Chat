@@ -43,3 +43,20 @@ Nunca subas tokens a archivos, commits, issues ni logs. Configura los secretos d
 ## Ejecución
 
 Se ejecuta automáticamente al subir commits a `feature/**` y puede lanzarse manualmente desde Actions. Cada ejecución conserva un artefacto `sourcechat-preproduction-lab` durante 14 días.
+
+
+## Resultados registrados: laboratorio extendido #93
+
+Ejecución exitosa [#93](https://github.com/Mine-Source/Source-Chat/actions/runs/48942337594), commit `64017099855bec60df2a675bb35a0fdffbbd1bcd`. El artefacto [sourcechat-preproduction-lab #16603871375](https://github.com/Mine-Source/Source-Chat/actions/runs/48942337594/artifacts/16603871375) contiene el log, resumen de clientes, 31 muestras de heap y memoria nativa.
+
+- Ocho clientes conectados (dos perfiles de permisos y seis emisores); 1.290 mensajes sintéticos benignos ES/EN durante 900 segundos.
+- LuckPerms: grupo de laboratorio y permisos creados; el perfil sin permiso no obtuvo estadísticas y el autorizado sí.
+- Vault + EssentialsX: consulta de saldo y transferencia `/pay` verificadas desde los clientes.
+- PlaceholderAPI: `%sourcechat_language%` resolvió `es`.
+- Moderación: corpus benigno de regresión entregado; una regla de amenaza sintética se registró como `warn` y el mensaje siguió visible, conforme al comportamiento predeterminado.
+- Discord saliente: 58 entregas HTTP 204 registradas. No se observó `Discord entrante conectado.`; Gateway entrante no queda validado por esta ejecución.
+- TPS observado: 20,0. En las muestras de Paper, el p95 de tick de 10 s quedó entre 1,2 y 2,8 ms; el p95 de ventana de 1 min tuvo un máximo de 20,9 ms. Hubo picos máximos aislados de tick, por lo que estos datos no equivalen a un perfil de carga de producción.
+- Heap usado en 31 muestras: 437.954–959.359 KB (~428–937 MB); muestra final tras la carga: 665.431 KB (~650 MB). Native Memory Tracking registró ~1,46 GB comprometidos al cierre. Sin `OutOfMemoryError` ni `Can't keep up`.
+- El servidor temporal usó `online-mode=false` para permitir los clientes sintéticos; esto no prueba autenticación online ni seguridad de una instalación pública. EssentialsX informó que no había userdata y SourceChat avisó que `/info` ya estaba registrado, por lo que quedó disponible bajo `/sourcechat:info`; son advertencias del entorno de prueba, no fallos de arranque.
+
+El resultado acredita los escenarios anteriores únicamente. No acredita el Gateway entrante, pérdida de energía real, pruebas prolongadas de horas/días, calidad del filtro ante conversaciones reales ni compatibilidad con la configuración final del servidor.
