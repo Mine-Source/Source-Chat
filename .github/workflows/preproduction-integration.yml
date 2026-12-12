@@ -256,14 +256,14 @@ jobs:
             const adminOutput=received.get('LabAdmin').join('\n');
             if(!/Términos únicos|Diccionario|Unique terms|Offense|filtros/i.test(adminOutput))
               throw new Error('LabAdmin no recibió respuesta de estadísticas; revisar comando/permisos');
-            let sent=0; const end=Date.now()+300000;
+            let sent=0; const end=Date.now()+900000;
             while(Date.now()<end){
               for(let i=0;i<workers.length;i++){workers[i].chat(corpus[(sent+i)%corpus.length]+' ['+sent+']');sent++;}
-              await wait(1400);
+              await wait(4200);
             }
             await wait(2500);
             fs.writeFileSync('client-test-summary.json',JSON.stringify({
-              connected:bots.map(b=>b.username),messagesSent:sent,durationSeconds:300,
+              connected:bots.map(b=>b.username),messagesSent:sent,durationSeconds:900,
               permissionGuestDenied:true,permissionAdminAllowed:true,
               conversationCorpus:'benign synthetic ES/EN'
             },null,2));
@@ -271,7 +271,7 @@ jobs:
           }finally{for(const b of bots)b.quit();await wait(1000);}
           EOF
           (
-            for sample in $(seq 1 11); do
+            for sample in $(seq 1 31); do
               sleep 30
               {
                 echo "=== heap sample ${sample} $(date -u +%FT%TZ) ==="
