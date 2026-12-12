@@ -1,0 +1,43 @@
+# Laboratorio de preproducción de SourceChat
+
+El workflow `.github/workflows/preproduction-integration.yml` crea un servidor temporal Paper 1.21.11 en GitHub Actions y descarga dependencias reales. No modifica ni necesita un servidor del usuario.
+
+## Dependencias descargadas
+
+- Paper 1.21.11 (build estable publicada por PaperMC; SHA-256 verificado).
+- LuckPerms (release compatible con Paper 1.21.11 desde Modrinth; SHA-1 verificado).
+- Vault 1.7.3 (release oficial de MilkBowl/Vault).
+- EssentialsX (release compatible con Paper 1.21.11; SHA-1 verificado) como proveedor real de economía para Vault.
+- PlaceholderAPI (release compatible con Paper 1.21.11; SHA-1 verificado).
+- SourceChat construido en el mismo job con Java 21.
+
+Los plugins se descargan durante la ejecución, no se guardan ni redistribuyen dentro del repositorio. El workflow falla si no encuentra un release compatible o si un hash no coincide.
+
+## Escenarios automatizados
+
+1. Arranque y habilitación conjunta de las cinco piezas (Paper, LuckPerms, Vault, EssentialsX, PlaceholderAPI y SourceChat).
+2. LuckPerms: creación de un grupo y asignación de permisos a un usuario real del servidor.
+3. PlaceholderAPI: ejecución de `/papi parse` sobre la expansión `%sourcechat_language%`.
+4. Vault + EssentialsX: entrega de saldo inicial, consulta desde `/coins`, pago con `/pay` y verificación del saldo recibido.
+5. Multijugador: ocho clientes Minecraft offline-mode con Mineflayer, dos perfiles de permisos y seis emisores de chat.
+6. Permisos de moderación: un jugador sin `sourcechat.filter.stats` no debe obtener estadísticas; el usuario al que LuckPerms concede el permiso sí debe poder consultarlas.
+7. Carga: dos minutos de mensajes sintéticos benignos en español e inglés, con una cadencia por cliente que respeta el cooldown configurado.
+8. Evidencia: logs de Paper, señales de estabilidad, heap Java y resumen de clientes/mensajes como artefacto descargable.
+
+## Discord
+
+El repositorio no contiene tokens ni webhooks. Si se configura el secreto de Actions `SOURCECHAT_DISCORD_WEBHOOK`, el laboratorio activa el módulo y prueba el envío saliente con un webhook real. Si el secreto no existe, la parte de entrega se marca explícitamente como omitida. Las pruebas unitarias existentes cubren validación de URLs, escaping, limitación entrante y política de `Retry-After`; no equivalen a validar el Gateway con un bot real.
+
+Nunca subas tokens a archivos, commits, issues ni logs. Configura los secretos desde Settings → Secrets and variables → Actions.
+
+## Límites y honestidad de resultados
+
+- La carga sintética no reproduce el comportamiento de una comunidad real ni sustituye un benchmark de horas/días con Spark. El heap capturado es una muestra, no una curva de memoria.
+- El corpus benigno sirve para detectar fallos groseros y regresiones, no para aprobar falsos positivos/negativos de vocabularios multilingües. No se usan insultos ni amenazas reales en la prueba de carga.
+- Las transiciones de escrow de SourceMail ya tienen pruebas deterministas de cada estado y ventana de recuperación. Este laboratorio no mata la JVM exactamente entre cada escritura del inventario y cada fsync; para esa prueba destructiva se necesita un harness de inyección de fallos en la capa de persistencia, que no debe improvisarse manipulando el inventario de un servidor en ejecución.
+- Las credenciales reales de Discord, la configuración exacta del servidor final y la evaluación humana del filtro siguen siendo datos externos que el repositorio no puede inventar.
+- Un workflow verde demuestra únicamente los escenarios descritos aquí. No significa que SourceChat esté certificado para producción.
+
+## Ejecución
+
+Se ejecuta automáticamente al subir commits a `feature/**` y puede lanzarse manualmente desde Actions. Cada ejecución conserva un artefacto `sourcechat-preproduction-lab` durante 14 días.
