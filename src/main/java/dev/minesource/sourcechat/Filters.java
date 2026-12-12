@@ -162,6 +162,7 @@ final class Filters {
     private volatile Set<String> hiddenTabSubcommands = Set.of();
     private volatile Map<String, CommandGroup> commandGroups = Map.of();
     private volatile Map<String, String> commandAliases = Map.of();
+    private static volatile Map<String, String> GLOBAL_COMMAND_ALIASES = Map.of();
     private volatile String commandMode = "blocklist";
     private volatile boolean hideBlockedTab = true;
     private volatile Set<String> spyIgnore = Set.of();
@@ -825,6 +826,10 @@ final class Filters {
     }
 
     /** "idiota" -> i+[\W_]*d+[\W_]*i+... (tolera símbolos entre letras y letras repetidas). */
+    static String normalizeOffenseWhitelistTerm(String value) {
+        return value == null ? "" : fold(value.toLowerCase(Locale.ROOT), false).strip();
+    }
+
     static String wordRegex(String w) {
         if (w == null) return null;
         String folded = fold(w.toLowerCase(Locale.ROOT), false).trim();
