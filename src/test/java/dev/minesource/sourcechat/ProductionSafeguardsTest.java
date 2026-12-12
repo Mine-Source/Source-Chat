@@ -313,6 +313,50 @@ class ProductionSafeguardsTest {
     }
 
     @Test
+    void sourceMailAbruptJvmTerminationLeavesEitherOldOrNewCompleteSnapshot() throws Exception {
+        java.nio.file.Path directory = java.nio.file.Files.createTempDirectory("sourcechat-mail-crash");
+        java.nio.file.Path destination = directory.resolve("mail.yml");
+        java.nio.file.Path temporary = directory.resolve("mail.yml.tmp");
+        String oldSnapshot = "old-complete-snapshot";
+        String newSnapshot = "new-complete-snapshot";
+        String javaExecutable = java.nio.file.Path.of(System.getProperty("java.home"), "bin",
+                System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("win") ? "java.exe" : "java").toString();
+        String classpath = System.getProperty("surefire.test.class.path", System.getProperty("java.class.path"));
+        try {
+            java.nio.file.Files.writeString(destination, oldSnapshot);
+
+            Process beforeMove = new ProcessBuilder(javaExecutable, "-cp", classpath,
+                    MailSnapshotCrashHarness.class.getName(), temporary.toString(), destination.toString(),
+                    "TEMP_FILE_FORCED").redirectErrorStream(true).start();
+            assertTrue(beforeMove.waitFor(20, java.util.concurrent.TimeUnit.SECONDS),
+                    "child JVM did not terminate at the pre-move crash point");
+            String beforeMoveOutput = new String(beforeMove.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+            assertEquals(73, beforeMove.exitValue(), beforeMoveOutput);
+            assertEquals(oldSnapshot, java.nio.file.Files.readString(destination),
+                    "crash before replacement must preserve the previous snapshot");
+            assertEquals(newSnapshot, java.nio.file.Files.readString(temporary),
+                    "the forced temporary snapshot should be complete after the simulated crash");
+
+            java.nio.file.Files.delete(temporary);
+            java.nio.file.Files.writeString(destination, oldSnapshot);
+            Process afterMove = new ProcessBuilder(javaExecutable, "-cp", classpath,
+                    MailSnapshotCrashHarness.class.getName(), temporary.toString(), destination.toString(),
+                    "DESTINATION_REPLACED").redirectErrorStream(true).start();
+            assertTrue(afterMove.waitFor(20, java.util.concurrent.TimeUnit.SECONDS),
+                    "child JVM did not terminate at the post-move crash point");
+            String afterMoveOutput = new String(afterMove.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+            assertEquals(73, afterMove.exitValue(), afterMoveOutput);
+            assertEquals(newSnapshot, java.nio.file.Files.readString(destination),
+                    "crash after replacement must leave the complete new snapshot");
+            assertFalse(java.nio.file.Files.exists(temporary));
+        } finally {
+            java.nio.file.Files.deleteIfExists(temporary);
+            java.nio.file.Files.deleteIfExists(destination);
+            java.nio.file.Files.deleteIfExists(directory);
+        }
+    }
+
+    @Test
     void sourceMailApiReadMethodsRejectAsyncThreadAccess() {
         MailService.requireApiReadThread(true);
         assertThrows(IllegalStateException.class, () -> MailService.requireApiReadThread(false));
