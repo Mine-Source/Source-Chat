@@ -54,12 +54,12 @@ Ejecución exitosa [#93](https://github.com/Mine-Source/Source-Chat/actions/runs
 - Vault + EssentialsX: consulta de saldo y transferencia `/pay` verificadas desde los clientes.
 - PlaceholderAPI: `%sourcechat_language%` resolvió `es`.
 - Moderación: corpus benigno de regresión entregado; una regla de amenaza sintética se registró como `warn` y el mensaje siguió visible, conforme al comportamiento predeterminado.
-- Discord saliente: 58 entregas HTTP 204 registradas. No se observó `Discord entrante conectado.`; Gateway entrante no queda validado por esta ejecución.
+- Discord saliente: 58 entregas HTTP 204 registradas en esta ejecución anterior. La ejecución #104 posterior sí verificó `Discord entrante conectado.` y recibió mensajes del canal configurado.
 - TPS observado: 20,0. En las muestras de Paper, el p95 de tick de 10 s quedó entre 1,2 y 2,8 ms; el p95 de ventana de 1 min tuvo un máximo de 20,9 ms. Hubo picos máximos aislados de tick, por lo que estos datos no equivalen a un perfil de carga de producción.
 - Heap usado en 31 muestras: 437.954–959.359 KB (~428–937 MB); muestra final tras la carga: 665.431 KB (~650 MB). Native Memory Tracking registró ~1,46 GB comprometidos al cierre. Sin `OutOfMemoryError` ni `Can't keep up`.
 - El servidor temporal usó `online-mode=false` para permitir los clientes sintéticos; esto no prueba autenticación online ni seguridad de una instalación pública. EssentialsX informó que no había userdata y SourceChat avisó que `/info` ya estaba registrado, por lo que quedó disponible bajo `/sourcechat:info`; son advertencias del entorno de prueba, no fallos de arranque.
 
-El resultado acredita los escenarios anteriores únicamente. No acredita el Gateway entrante, pérdida de energía real, pruebas prolongadas de horas/días, calidad del filtro ante conversaciones reales ni compatibilidad con la configuración final del servidor.
+El resultado acredita los escenarios anteriores únicamente. No acredita pérdida de energía real, pruebas prolongadas de horas/días, calidad del filtro ante conversaciones reales ni compatibilidad con la configuración final del servidor.
 
 
 ## Resultados registrados: última ejecución del commit actual
@@ -69,7 +69,7 @@ Ejecución exitosa [48945497532](https://github.com/Mine-Source/Source-Chat/acti
 - Ocho clientes simultáneos y 1.290 mensajes benignos ES/EN durante 15 minutos.
 - LuckPerms, Vault/EssentialsX y PlaceholderAPI completaron sus escenarios; `/coins`, `/pay` y `%sourcechat_language%` funcionaron.
 - Una amenaza sintética produjo `warn` sin bloquear el mensaje.
-- Discord saliente: 59 entregas HTTP 204; el usuario confirmó que recibió los mensajes en Discord. El Gateway entrante no se conectó y sigue pendiente.
+- Discord saliente: 59 entregas HTTP 204; el usuario confirmó que recibió los mensajes en Discord. El Gateway entrante se verificó después en el laboratorio #104: autenticación correcta, conexión al canal y recepción de mensajes.
 - TPS observado entre 19,8 y 20,0; 31 muestras de heap entre ~460 y ~965 MB y ~607 MB al final. p95 de tick de 10 s hasta 5,8 ms; ventana de 1 min hasta 27,5 ms. Sin OOM ni `Can't keep up`.
 - La corrección Unicode del escape/truncado de Discord está incluida en este commit y tiene pruebas de regresión para el límite de 1.024 caracteres y UTF-16 malformado.
 
