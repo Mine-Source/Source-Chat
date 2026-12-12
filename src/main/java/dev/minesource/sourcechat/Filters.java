@@ -640,10 +640,11 @@ final class Filters {
                 }
             }
             case "offense" -> {
-                List<String> selectedLanguages = y.contains("languages") ? y.getStringList("languages") : List.of("es", "en");
+                List<String> selectedLanguages = y.contains("languages")
+                        ? boundedStrings(y, "languages", 20, file) : List.of("es", "en");
                 int maxOffenseWords = boundedInt(y.getInt("max-words", 6000), 500, 6000);
                 FilterLexicon lexicon = new FilterLexicon(maxOffenseWords);
-                for (String language : safeStrings(selectedLanguages).stream().limit(20).toList()) {
+                for (String language : selectedLanguages) {
                     String code = language.toLowerCase(Locale.ROOT);
                     if (!code.matches("[a-z]{2}")) {
                         plugin.getLogger().warning(file + " · código de idioma inválido: " + language);
