@@ -356,6 +356,7 @@ final class Discord {
             } else {
                 consecutiveFailures.set(0);
                 retryScheduled = false;
+                plugin.getLogger().info("Discord webhook: evento entregado (HTTP " + status + ").");
             }
             return true;
         } catch (IOException ex) {
