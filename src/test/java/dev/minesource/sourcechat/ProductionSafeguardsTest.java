@@ -269,6 +269,50 @@ class ProductionSafeguardsTest {
     }
 
     @Test
+    void sourceMailSnapshotFailureBeforeReplacementPreservesLastKnownGoodFile() throws Exception {
+        java.nio.file.Path directory = java.nio.file.Files.createTempDirectory("sourcechat-mail-failure");
+        java.nio.file.Path destination = directory.resolve("mail.yml");
+        java.nio.file.Path temporary = directory.resolve("mail.yml.tmp");
+        try {
+            java.nio.file.Files.writeString(destination, "last-known-good");
+            // A directory at the temporary-file path forces FileChannel.open to fail before move.
+            java.nio.file.Files.createDirectory(temporary);
+
+            assertThrows(java.io.IOException.class, () -> MailService.writeAtomically(
+                    temporary, destination, "replacement".getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+
+            assertEquals("last-known-good", java.nio.file.Files.readString(destination));
+            assertTrue(java.nio.file.Files.isDirectory(temporary));
+        } finally {
+            java.nio.file.Files.deleteIfExists(temporary);
+            java.nio.file.Files.deleteIfExists(destination);
+            java.nio.file.Files.deleteIfExists(directory);
+        }
+    }
+
+    @Test
+    void sourceMailSnapshotWritesCompleteUtf8PayloadBeforeReplacingDestination() throws Exception {
+        java.nio.file.Path directory = java.nio.file.Files.createTempDirectory("sourcechat-mail-utf8");
+        java.nio.file.Path destination = directory.resolve("mail.yml");
+        java.nio.file.Path temporary = directory.resolve("mail.yml.tmp");
+        String snapshot = "messages:\n  - body: 'Panamá 😀 Привет'\n";
+        try {
+            java.nio.file.Files.writeString(destination, "old-snapshot");
+
+            MailService.writeAtomically(temporary, destination,
+                    snapshot.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+
+            assertEquals(snapshot, java.nio.file.Files.readString(destination,
+                    java.nio.charset.StandardCharsets.UTF_8));
+            assertFalse(java.nio.file.Files.exists(temporary));
+        } finally {
+            java.nio.file.Files.deleteIfExists(temporary);
+            java.nio.file.Files.deleteIfExists(destination);
+            java.nio.file.Files.deleteIfExists(directory);
+        }
+    }
+
+    @Test
     void sourceMailApiReadMethodsRejectAsyncThreadAccess() {
         MailService.requireApiReadThread(true);
         assertThrows(IllegalStateException.class, () -> MailService.requireApiReadThread(false));
