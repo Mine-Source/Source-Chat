@@ -70,7 +70,7 @@ rules:
     alert: true
   explicit-threat-ru:
     enabled: true
-    regex: "\\b(?:я тебя убью|я убью тебя|я найду тебя и убью|я причиню тебе вред)\\b"
+    regex: "(?<![\\p{L}\\p{N}])(?:я тебя убью|я убью тебя|я найду тебя и убью|я причиню тебе вред)(?![\\p{L}\\p{N}])"
     view: fold
     action: warn
     points: 0
@@ -98,7 +98,7 @@ rules:
     alert: true
   intimidation-ru:
     enabled: true
-    regex: "\\b(?:я знаю где ты живешь|я знаю где тебя найти|ты за это заплатишь)\\b"
+    regex: "(?<![\\p{L}\\p{N}])(?:я знаю где ты живешь|я знаю где тебя найти|ты за это заплатишь)(?![\\p{L}\\p{N}])"
     view: fold
     action: warn
     points: 0
@@ -126,7 +126,7 @@ rules:
     alert: true
   self-harm-encouragement-ru:
     enabled: true
-    regex: "\\b(?:убей себя|тебе нужно покончить с собой|лучше бы ты умер|иди умри)\\b"
+    regex: "(?<![\\p{L}\\p{N}])(?:убей себя|тебе нужно покончить с собой|лучше бы ты умер|иди умри)(?![\\p{L}\\p{N}])"
     view: fold
     action: warn
     points: 0
