@@ -130,7 +130,7 @@ class DiscordGatewayTest {
 
         assertEquals(null, frames.append("partial", false));
         frames.reset();
-        assertEquals("fresh", frames.append("fresh", true));
+        assertEquals("new", frames.append("new", true));
 
         assertEquals(null, frames.append("12345", false));
         frames.reset();
