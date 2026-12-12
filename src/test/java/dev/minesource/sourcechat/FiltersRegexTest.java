@@ -12,6 +12,14 @@ import static org.junit.jupiter.api.Assertions.*;
 class FiltersRegexTest {
 
     @Test
+    void lexiconStatsRequireDedicatedPermissionOrAdmin() {
+        assertFalse(Filters.canViewLexiconStats(false, false));
+        assertTrue(Filters.canViewLexiconStats(true, false));
+        assertTrue(Filters.canViewLexiconStats(false, true));
+        assertTrue(Filters.canViewLexiconStats(true, true));
+    }
+
+    @Test
     void anvilCachePermissionMaskIncludesEveryContentFilterModule() {
         int withoutToxicity = Filters.anvilPermissionMask(false, false, false, false, false);
         int withToxicity = Filters.anvilPermissionMask(false, false, false, false, true);
