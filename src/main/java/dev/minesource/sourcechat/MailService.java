@@ -158,7 +158,8 @@ final class MailService implements TabExecutor, Listener {
     }
 
     static boolean removeDeathDropForRecovery(String state) {
-        return "marked".equals(state) || "claim-prepared".equals(state) || "claim-added".equals(state);
+        return "marked".equals(state) || "committed".equals(state)
+                || "claim-prepared".equals(state) || "claim-added".equals(state);
     }
 
     static String recoveryOutcome(String state, boolean markerFound) {
