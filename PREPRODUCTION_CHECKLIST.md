@@ -189,6 +189,7 @@ La compilación y las pruebas automatizadas del repositorio son necesarias, pero
 - [ ] Confirmar que un paquete YAML dañado no se sobrescribe al editar el diccionario.
 - [ ] Confirmar que no se pueden añadir términos inválidos, duplicados ni superar `max-words`.
 - [ ] Cargar YAML sobredimensionados de diccionario, excepciones y reglas: comprobar que se aplican los límites documentados y se informa qué entradas se ignoran.
+- [ ] Cargar listas sobredimensionadas de comandos globales, listas por grupo, subcomandos, exclusiones de CommandSpy, nombres de clientes y TLD: comprobar topes y avisos; confirmar que las primeras entradas válidas conservan su comportamiento.
 
 - [ ] Confirmar que `/helpop`, mensajes privados y SourceMail aplican los módulos de moderación correspondientes.
 - [ ] Confirmar que los filtros censuran contenido privado sin reenviarlo a logs/Discord ni exponerlo a otros jugadores.
