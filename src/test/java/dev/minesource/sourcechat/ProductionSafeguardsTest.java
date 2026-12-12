@@ -325,6 +325,21 @@ class ProductionSafeguardsTest {
         try {
             java.nio.file.Files.writeString(destination, oldSnapshot);
 
+            Process partialWrite = new ProcessBuilder(javaExecutable, "-cp", classpath,
+                    MailSnapshotCrashHarness.class.getName(), temporary.toString(), destination.toString(),
+                    "TEMP_FILE_PARTIAL_WRITE").redirectErrorStream(true).start();
+            assertTrue(partialWrite.waitFor(20, java.util.concurrent.TimeUnit.SECONDS),
+                    "child JVM did not terminate during the partial temporary write");
+            String partialOutput = new String(partialWrite.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+            assertEquals(73, partialWrite.exitValue(), partialOutput);
+            assertEquals(oldSnapshot, java.nio.file.Files.readString(destination),
+                    "a crash during the temporary write must preserve the previous snapshot");
+            assertEquals(newSnapshot.substring(0, newSnapshot.length() / 2),
+                    java.nio.file.Files.readString(temporary),
+                    "the crash fixture must stop after a deliberately partial temporary write");
+
+            java.nio.file.Files.delete(temporary);
+            java.nio.file.Files.writeString(destination, oldSnapshot);
             Process beforeMove = new ProcessBuilder(javaExecutable, "-cp", classpath,
                     MailSnapshotCrashHarness.class.getName(), temporary.toString(), destination.toString(),
                     "TEMP_FILE_FORCED").redirectErrorStream(true).start();
