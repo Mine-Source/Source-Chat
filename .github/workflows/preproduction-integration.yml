@@ -157,7 +157,7 @@ jobs:
           ];
           const bots=[],received=new Map(),wait=ms=>new Promise(r=>setTimeout(r,ms));
           const consoleInput=fs.createWriteStream('console.pipe');
-          async function consoleCommand(command){await new Promise((resolve,reject)=>consoleInput.write(command+'\\n',e=>e?reject(e):resolve()));await wait(1200);}
+          async function consoleCommand(command){await new Promise((resolve,reject)=>consoleInput.write(command+'\n',e=>e?reject(e):resolve()));await wait(1200);}
           async function connect(username){
             const bot=mineflayer.createBot({host:'127.0.0.1',port:25565,username,auth:'offline',version:'1.21.11'});
             received.set(username,[]);
@@ -184,12 +184,12 @@ jobs:
             await wait(1000);
             if(!fs.readFileSync('server.log','utf8').includes('sourcechat-lab-admin was successfully created'))
               throw new Error('LuckPerms no creó el grupo de pruebas');
-            if(!/\\[Server\\] es\\b/.test(fs.readFileSync('server.log','utf8')))
+            if(!/\[Server\] es\b/.test(fs.readFileSync('server.log','utf8')))
               throw new Error('PlaceholderAPI no resolvió %sourcechat_language% para un jugador conectado');
             const guest=bots.find(b=>b.username==='LabGuest'),admin=bots.find(b=>b.username==='LabAdmin');
 
             admin.chat('/coins'); await wait(1200);
-            if(!/100/.test(received.get('LabAdmin').join('\\n')))
+            if(!/100/.test(received.get('LabAdmin').join('\n')))
               throw new Error('SourceChat no leyó el saldo inicial del proveedor Vault/Economy');
             admin.chat('/pay LabGuest 10'); await wait(1800);
             const paymentOutput=received.get('LabAdmin').join('\\n');
