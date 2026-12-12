@@ -192,14 +192,14 @@ jobs:
             // Small benign corpus: each phrase should reach the observer unchanged (false-positive guard).
             for(let i=0;i<workers.length;i++) workers[i].chat(corpus[i]+' [FP-CORPUS-'+i+']');
             await wait(2500);
-            const benignOutput=received.get('LabGuest').join('\\n');
+            const benignOutput=received.get('LabGuest').join('\n');
             for(let i=0;i<workers.length;i++) if(!benignOutput.includes('[FP-CORPUS-'+i+']'))
               throw new Error('Falso positivo: se bloqueó el mensaje benigno '+i);
 
             // The explicit-threat rule is warn-only: it must be logged/alerted, not block public delivery.
             workers[0].chat('te voy a matar [TOXICITY-REGRESSION]');
             await wait(2500);
-            if(!received.get('LabGuest').join('\\n').includes('[TOXICITY-REGRESSION]'))
+            if(!received.get('LabGuest').join('\n').includes('[TOXICITY-REGRESSION]'))
               throw new Error('La regla toxicity bloqueó un mensaje configurado como alerta-only');
             const filterLog=fs.readFileSync('plugins/SourceChat/logs/filters.log','utf8');
             if(!filterLog.includes('toxicity/explicit-threat-es') || !filterLog.includes('warn'))
