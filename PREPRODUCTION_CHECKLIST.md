@@ -9,6 +9,18 @@
 - [x] JAR de CI generado como artefacto `SourceChat` (617,975 bytes; artefacto `16588149621` en Actions run [48912427008](https://github.com/Mine-Source/Source-Chat/actions/runs/48912427008)).
 - [ ] Esta validación no sustituye la prueba de Paper con LuckPerms, Vault, PlaceholderAPI, Discord ni los plugins del servidor final; tampoco valida carga prolongada o comportamiento multijugador.
 
+## 0. Laboratorio automatizado de integraciones y carga
+
+El workflow `.github/workflows/preproduction-integration.yml` construye un Paper 1.21.11 temporal con LuckPerms, Vault 1.7.3, EssentialsX como proveedor económico, PlaceholderAPI y SourceChat. Incluye clientes Minecraft simulados, permisos efectivos, operaciones económicas y carga sintética. Ver [docs/PREPRODUCTION_LAB.md](docs/PREPRODUCTION_LAB.md).
+
+- [ ] Ejecutar el laboratorio en la rama de preproducción y revisar el artefacto `sourcechat-preproduction-lab`.
+- [ ] Confirmar que el usuario sin permiso no ve estadísticas y el usuario autorizado sí.
+- [ ] Confirmar que `/coins` y `/pay` leen y modifican el saldo real de EssentialsX a través de Vault.
+- [ ] Confirmar que PlaceholderAPI resuelve `%sourcechat_language%`.
+- [ ] Revisar los ocho clientes, el número de mensajes, los logs y la muestra de heap.
+- [ ] Si se configura `SOURCECHAT_DISCORD_WEBHOOK` como secreto de Actions, revisar la entrega real; sin secreto, Discord saliente queda omitido.
+- [ ] No considerar los dos minutos sintéticos como prueba prolongada ni como aprobación de falsos positivos/negativos.
+
 ## 1. Entorno y respaldo
 
 - [ ] Java 21.
