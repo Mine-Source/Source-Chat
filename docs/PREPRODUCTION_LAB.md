@@ -60,3 +60,17 @@ Ejecución exitosa [#93](https://github.com/Mine-Source/Source-Chat/actions/runs
 - El servidor temporal usó `online-mode=false` para permitir los clientes sintéticos; esto no prueba autenticación online ni seguridad de una instalación pública. EssentialsX informó que no había userdata y SourceChat avisó que `/info` ya estaba registrado, por lo que quedó disponible bajo `/sourcechat:info`; son advertencias del entorno de prueba, no fallos de arranque.
 
 El resultado acredita los escenarios anteriores únicamente. No acredita el Gateway entrante, pérdida de energía real, pruebas prolongadas de horas/días, calidad del filtro ante conversaciones reales ni compatibilidad con la configuración final del servidor.
+
+
+## Resultados registrados: última ejecución del commit actual
+
+Ejecución exitosa [48945497532](https://github.com/Mine-Source/Source-Chat/actions/runs/48945497532), commit `33c7823c76812c4809d0d834765cbf5e0d3f8693`. Artefacto [sourcechat-preproduction-lab #16605396434](https://github.com/Mine-Source/Source-Chat/actions/runs/48945497532/artifacts/16605396434).
+
+- Ocho clientes simultáneos y 1.290 mensajes benignos ES/EN durante 15 minutos.
+- LuckPerms, Vault/EssentialsX y PlaceholderAPI completaron sus escenarios; `/coins`, `/pay` y `%sourcechat_language%` funcionaron.
+- Una amenaza sintética produjo `warn` sin bloquear el mensaje.
+- Discord saliente: 59 entregas HTTP 204; el usuario confirmó que recibió los mensajes en Discord. El Gateway entrante no se conectó y sigue pendiente.
+- TPS observado entre 19,8 y 20,0; 31 muestras de heap entre ~460 y ~965 MB y ~607 MB al final. p95 de tick de 10 s hasta 5,8 ms; ventana de 1 min hasta 27,5 ms. Sin OOM ni `Can't keep up`.
+- La corrección Unicode del escape/truncado de Discord está incluida en este commit y tiene pruebas de regresión para el límite de 1.024 caracteres y UTF-16 malformado.
+
+Esta ejecución tampoco certifica configuración real del servidor final, falsos positivos/negativos con conversaciones de comunidad ni estabilidad de horas/días.
