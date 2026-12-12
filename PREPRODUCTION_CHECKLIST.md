@@ -4,22 +4,22 @@
 
 ## Validación automatizada registrada
 
-- [x] `mvn verify` en Java 21: 143 tests, 0 fallos, 0 errores y 0 omitidos (commit `64017099855bec60df2a675bb35a0fdffbbd1bcd`, Actions run [48942332488](https://github.com/Mine-Source/Source-Chat/actions/runs/48942332488)).
+- [x] `mvn verify` en Java 21: 144 tests, 0 fallos, 0 errores y 0 omitidos (commit `33c7823c76812c4809d0d834765cbf5e0d3f8693`, Actions run [48945494778](https://github.com/Mine-Source/Source-Chat/actions/runs/48945494778)).
 - [x] Smoke test en Paper 1.21.11 build 132: arranque, habilitación de SourceChat 4.1.1, `/sourcechat info`, `/sourcechat reload` y apagado limpio.
-- [x] JAR de CI generado y conservado como artefacto [16602094868](https://github.com/Mine-Source/Source-Chat/actions/runs/48942332488/artifacts/16602094868).
-- [x] Laboratorio de integraciones y carga extendido #93 completado correctamente sobre el mismo commit; artefacto de evidencias [16603871375](https://github.com/Mine-Source/Source-Chat/actions/runs/48942337594/artifacts/16603871375).
+- [x] JAR de CI generado y conservado como artefacto [16604601346](https://github.com/Mine-Source/Source-Chat/actions/runs/48945494778/artifacts/16604601346).
+- [x] Laboratorio de integraciones y carga extendido completado correctamente sobre el commit actual; ejecución [48945497532](https://github.com/Mine-Source/Source-Chat/actions/runs/48945497532), artefacto de evidencias [16605396434](https://github.com/Mine-Source/Source-Chat/actions/runs/48945497532/artifacts/16605396434).
 - [ ] Esta validación no sustituye staging con la configuración, permisos, población y complementos exactos del servidor final, ni una prueba de estabilidad de horas/días.
 
 ## 0. Laboratorio automatizado de integraciones y carga
 
 El workflow `.github/workflows/preproduction-integration.yml` construye un Paper 1.21.11 temporal con LuckPerms, Vault 1.7.3, EssentialsX como proveedor económico, PlaceholderAPI y SourceChat. Incluye clientes Minecraft simulados, permisos efectivos, operaciones económicas y carga sintética. Ver [docs/PREPRODUCTION_LAB.md](docs/PREPRODUCTION_LAB.md).
 
-- [x] Ejecutar el laboratorio y revisar el artefacto `sourcechat-preproduction-lab` de la ejecución [#93](https://github.com/Mine-Source/Source-Chat/actions/runs/48942337594).
+- [x] Ejecutar el laboratorio y revisar el artefacto `sourcechat-preproduction-lab` de la ejecución [48945497532](https://github.com/Mine-Source/Source-Chat/actions/runs/48945497532).
 - [x] Permisos efectivos: el usuario sin permiso no obtuvo estadísticas y el usuario autorizado sí.
 - [x] `/coins` y `/pay` consultaron y transfirieron saldo mediante EssentialsX/Vault.
 - [x] PlaceholderAPI resolvió `%sourcechat_language%` como `es`.
 - [x] Ocho clientes conectados; 1.290 mensajes benignos ES/EN en 15 minutos; 31 muestras de heap. TPS observado: 20,0; heap usado entre ~428 y ~937 MB y ~650 MB en la muestra final; sin OOM ni `Can't keep up`.
-- [x] Discord saliente: 58 entregas registradas por SourceChat con HTTP 204 usando el secreto de Actions.
+- [x] Discord saliente: 59 entregas registradas por SourceChat con HTTP 204; además, el usuario confirmó la recepción de los mensajes en Discord.
 - [ ] Discord Gateway entrante: no se observó conexión en esta ejecución; requiere `SOURCECHAT_DISCORD_TOKEN`, `SOURCECHAT_DISCORD_CHANNEL_ID` y Message Content Intent habilitado.
 - [x] La prueba de 15 minutos es sintética; no certifica estabilidad de horas/días ni tasas reales de falsos positivos/negativos.
 
