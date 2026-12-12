@@ -30,9 +30,12 @@ import org.bukkit.configuration.file.YamlConfiguration;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.ByteBuffer;
+import java.nio.channels.FileChannel;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.HashMap;
@@ -561,17 +564,41 @@ final class MailService implements TabExecutor, Listener {
             if (serialized.getBytes(StandardCharsets.UTF_8).length > 16L * 1024L * 1024L)
                 throw new IOException("mail.yml superaría el límite seguro de 16 MiB");
             Files.createDirectories(file.getParent());
-            Files.writeString(tmp, serialized, StandardCharsets.UTF_8);
-            try {
-                Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-            } catch (java.nio.file.AtomicMoveNotSupportedException ex) {
-                Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING);
-            }
+            writeAtomically(tmp, file, serialized.getBytes(StandardCharsets.UTF_8));
         } catch (IOException ex) {
             storageHealthy = false;
             try { Files.deleteIfExists(tmp); } catch (IOException ignored) { }
             plugin.getLogger().severe("SourceMail no pudo guardar mail.yml; se bloquean nuevas operaciones: " + ex.getMessage());
             throw new IllegalStateException("No se pudo guardar el correo. Se desactivaron las operaciones para proteger los datos.");
+        }
+    }
+
+    /**
+     * Write the complete snapshot to a sibling temp file, force its contents to stable storage,
+     * then replace the live file. Directory forcing is best-effort because some platforms do not
+     * expose directory handles through FileChannel.
+     */
+    static void writeAtomically(Path temporary, Path destination, byte[] content) throws IOException {
+        Path parent = destination.toAbsolutePath().getParent();
+        if (parent == null || !temporary.toAbsolutePath().getParent().equals(parent)) {
+            throw new IOException("El archivo temporal debe estar junto al destino");
+        }
+        Files.createDirectories(parent);
+        try (FileChannel channel = FileChannel.open(temporary,
+                StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE)) {
+            ByteBuffer buffer = ByteBuffer.wrap(content);
+            while (buffer.hasRemaining()) channel.write(buffer);
+            channel.force(true);
+        }
+        try {
+            Files.move(temporary, destination, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        } catch (java.nio.file.AtomicMoveNotSupportedException ex) {
+            Files.move(temporary, destination, StandardCopyOption.REPLACE_EXISTING);
+        }
+        try (FileChannel directory = FileChannel.open(parent, StandardOpenOption.READ)) {
+            directory.force(true);
+        } catch (IOException | UnsupportedOperationException ignored) {
+            // File contents were forced before replacement; directory fsync is not portable.
         }
     }
 
