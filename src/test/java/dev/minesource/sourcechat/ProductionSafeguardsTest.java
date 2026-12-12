@@ -432,6 +432,24 @@ class ProductionSafeguardsTest {
         assertTrue(limiter.allow(11_100_000_000L));
     }
     @Test
+    void inboundDiscordSanitizerRemovesMentionsControlsAndBoundsUnicodeCodePoints() {
+        assertEquals("hello world", DiscordGateway.clean("hello\n@everyone <@123456789012345678> world", 100));
+        assertEquals("A B C", DiscordGateway.clean("A\u202eB\u200bC", 100));
+        assertEquals("😀😀", DiscordGateway.clean("😀😀😀", 2));
+        assertEquals("", DiscordGateway.clean("   ", 20));
+    }
+
+    @Test
+    void inboundDiscordFrameAccumulatorHandlesFragmentsAndDropsOversizedFrames() {
+        DiscordGateway.FrameAccumulator accumulator = new DiscordGateway.FrameAccumulator(8);
+        assertNull(accumulator.append("{\"op\":", false));
+        assertEquals("{\"op\":10}", accumulator.append("10}", true));
+        assertNull(accumulator.append("123456789", false));
+        assertNull(accumulator.append("discarded", true));
+        assertEquals("ok", accumulator.append("ok", true));
+    }
+
+    @Test
     void privateMessageCommandsAreNeverWrittenToCommandLogsOrDiscord() {
         var configured = java.util.Set.of("login", "register");
 
