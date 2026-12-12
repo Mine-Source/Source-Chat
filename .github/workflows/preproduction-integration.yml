@@ -4,8 +4,9 @@ on:
   workflow_dispatch:
   push:
     branches: ["feature/**"]
+  # Las ramas feature/** ya se validan con push; limitar pull_request a las ramas de integración evita duplicar y cancelar el mismo laboratorio.
   pull_request:
-    branches: [main, master, "feature/**"]
+    branches: [main, master]
     paths:
       - "src/**"
       - "pom.xml"
