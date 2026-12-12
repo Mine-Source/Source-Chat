@@ -96,6 +96,48 @@ class DiscordGatewayTest {
     }
 
     @Test
+    void gatewayFrameAccumulatorReassemblesFragmentedPayloads() {
+        DiscordGateway.FrameAccumulator frames = new DiscordGateway.FrameAccumulator(32);
+
+        assertEquals(null, frames.append("{\"op\":", false));
+        assertEquals(null, frames.append("0,\"t\":", false));
+        assertEquals("{\"op\":0,\"t\":\"READY\"}", frames.append("\"READY\"}", true));
+        assertEquals("{\"op\":11}", frames.append("{\"op\":11}", true));
+    }
+
+    @Test
+    void gatewayFrameAccumulatorDiscardsOversizedFragmentedFrameAndRecovers() {
+        DiscordGateway.FrameAccumulator frames = new DiscordGateway.FrameAccumulator(8);
+
+        assertEquals(null, frames.append("123456", false));
+        assertEquals(null, frames.append("789", false));
+        assertEquals(null, frames.append("discarded-tail", true));
+        assertEquals("ok", frames.append("ok", true));
+    }
+
+    @Test
+    void gatewayFrameAccumulatorAcceptsExactLimitAndRejectsOneCharacterOver() {
+        DiscordGateway.FrameAccumulator frames = new DiscordGateway.FrameAccumulator(4);
+
+        assertEquals("1234", frames.append("1234", true));
+        assertEquals(null, frames.append("12345", true));
+        assertEquals("next", frames.append("next", true));
+    }
+
+    @Test
+    void gatewayFrameAccumulatorResetDropsPartialOrDiscardedFrames() {
+        DiscordGateway.FrameAccumulator frames = new DiscordGateway.FrameAccumulator(4);
+
+        assertEquals(null, frames.append("partial", false));
+        frames.reset();
+        assertEquals("fresh", frames.append("fresh", true));
+
+        assertEquals(null, frames.append("12345", false));
+        frames.reset();
+        assertEquals("ok", frames.append("ok", true));
+    }
+
+    @Test
     void separateGatewayInstancesKeepIndependentRateLimits() {
         DiscordGateway.SlidingWindowLimiter first = new DiscordGateway.SlidingWindowLimiter(1, TEN_SECONDS);
         DiscordGateway.SlidingWindowLimiter second = new DiscordGateway.SlidingWindowLimiter(1, TEN_SECONDS);
