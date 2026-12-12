@@ -455,10 +455,10 @@ class ProductionSafeguardsTest {
 
     @Test
     void inboundDiscordFrameAccumulatorHandlesFragmentsAndDropsOversizedFrames() {
-        DiscordGateway.FrameAccumulator accumulator = new DiscordGateway.FrameAccumulator(8);
+        DiscordGateway.FrameAccumulator accumulator = new DiscordGateway.FrameAccumulator(16);
         assertNull(accumulator.append("{\"op\":", false));
         assertEquals("{\"op\":10}", accumulator.append("10}", true));
-        assertNull(accumulator.append("123456789", false));
+        assertNull(accumulator.append("12345678901234567", false));
         assertNull(accumulator.append("discarded", true));
         assertEquals("ok", accumulator.append("ok", true));
     }
