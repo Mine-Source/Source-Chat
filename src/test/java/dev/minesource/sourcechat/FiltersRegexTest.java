@@ -294,6 +294,42 @@ class FiltersRegexTest {
     }
 
     @Test
+    void toxicityRulesCoverThreatsIntimidationAndSelfHarmAcrossSixLanguages() throws Exception {
+        try (var input = getClass().getClassLoader().getResourceAsStream("filters/toxicity.yml")) {
+            assertNotNull(input);
+            var yaml = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(
+                    new java.io.InputStreamReader(input, java.nio.charset.StandardCharsets.UTF_8));
+            var rules = yaml.getConfigurationSection("rules");
+            assertNotNull(rules);
+            var samples = java.util.Map.ofEntries(
+                    java.util.Map.entry("explicit-threat-es", "te voy a matar"),
+                    java.util.Map.entry("explicit-threat-en", "i will kill you"),
+                    java.util.Map.entry("explicit-threat-pt", "vou te matar"),
+                    java.util.Map.entry("explicit-threat-fr", "je vais te tuer"),
+                    java.util.Map.entry("explicit-threat-de", "ich bringe dich um"),
+                    java.util.Map.entry("explicit-threat-ru", "я тебя убью"),
+                    java.util.Map.entry("intimidation-es", "se donde vives y voy por ti"),
+                    java.util.Map.entry("intimidation-en", "i know where you live"),
+                    java.util.Map.entry("intimidation-pt", "sei onde voce mora"),
+                    java.util.Map.entry("intimidation-fr", "je sais ou tu habites"),
+                    java.util.Map.entry("intimidation-de", "ich weiss wo du wohnst"),
+                    java.util.Map.entry("intimidation-ru", "я знаю где ты живешь"),
+                    java.util.Map.entry("self-harm-encouragement-es", "matate"),
+                    java.util.Map.entry("self-harm-encouragement-en", "go kill yourself"),
+                    java.util.Map.entry("self-harm-encouragement-pt", "se mata"),
+                    java.util.Map.entry("self-harm-encouragement-fr", "suicide toi"),
+                    java.util.Map.entry("self-harm-encouragement-de", "bring dich um"),
+                    java.util.Map.entry("self-harm-encouragement-ru", "убей себя"));
+            for (var sample : samples.entrySet()) {
+                var rule = rules.getConfigurationSection(sample.getKey());
+                assertNotNull(rule, sample.getKey());
+                Pattern pattern = Pattern.compile(rule.getString("regex"), Pattern.CASE_INSENSITIVE);
+                assertTrue(pattern.matcher(Filters.fold(sample.getValue(), false)).find(), sample.getKey());
+            }
+        }
+    }
+
+    @Test
     void offenseWhitelistOnlyExemptsAnExactMatchedWord() {
         assertTrue(Filters.wordAllowed("puta", Set.of("puta")));
         assertTrue(Filters.wordAllowed("hijo de puta", Set.of("hijo de puta")));
