@@ -142,11 +142,11 @@ jobs:
               s=s.replace("  discord: false", "  discord: true", 1)
           if token and re.fullmatch(r"[0-9]{15,22}", channel):
               s=s.replace("  discord: false", "  discord: true", 1)
-              s=s.replace("  inbound:\\n    enabled: false", "  inbound:\\n    enabled: true", 1)
+              s=s.replace("  inbound:" + chr(10) + "    enabled: false", "  inbound:" + chr(10) + "    enabled: true", 1)
               s=s.replace('"000000000000000000": "discord"', '"' + channel + '": "discord"', 1)
           p.write_text(s,encoding="utf-8")
           PY
-            printf 'sourcechat reload\\n' >&3
+            printf 'sourcechat reload\n' >&3
             sleep 5
             if [ -n "${HAS_DISCORD_INBOUND}" ]; then
               for _ in $(seq 1 20); do
