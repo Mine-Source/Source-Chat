@@ -577,6 +577,12 @@ final class Filters {
         return values.stream().filter(v -> v != null && !v.isBlank()).toList();
     }
 
+    private static boolean exceedsListLimit(ConfigurationSection section, String path, int max) {
+        if (section == null || max < 1) return false;
+        List<?> values = section.getList(path);
+        return values != null && values.size() > max;
+    }
+
     private List<String> boundedStrings(ConfigurationSection section, String path, int max, String source) {
         if (section == null || max < 1) return List.of();
         List<?> values = section.getList(path);
@@ -2671,6 +2677,11 @@ final class Filters {
                     }
                     YamlConfiguration current = ymls.get("offense");
                     if (current == null) return;
+                    if (exceedsListLimit(current, "languages", 20)) {
+                        player.sendMessage(plugin.settings().msg(player, "filter-gui-lexicon-save-failed"));
+                        openLexiconGui(player);
+                        return;
+                    }
                     List<String> previous = new ArrayList<>(boundedStrings(current, "languages", 20, "filters/offense.yml"));
                     List<String> updated = new ArrayList<>(previous);
                     boolean enable = updated.stream().noneMatch(value -> value.equalsIgnoreCase(language));
@@ -2791,7 +2802,7 @@ final class Filters {
             openLexiconGui(player);
             return;
         }
-        if (!pack.isList("words")) {
+        if (!pack.isList("words") || exceedsListLimit(pack, "words", 12_000)) {
             player.sendMessage(plugin.settings().msg(player, "filter-gui-lexicon-save-failed"));
             openLexiconGui(player);
             return;
@@ -2864,6 +2875,11 @@ final class Filters {
         }
         YamlConfiguration offense = ymls.get("offense");
         if (offense == null) return;
+        if (exceedsListLimit(offense, "word-whitelist", 500)) {
+            player.sendMessage(plugin.settings().msg(player, "filter-gui-lexicon-save-failed"));
+            openLexiconGui(player);
+            return;
+        }
         List<String> previous = new ArrayList<>(boundedStrings(offense, "word-whitelist", 500, "filters/offense.yml"));
         List<String> updated = new ArrayList<>(previous);
         String key = FilterLexicon.canonicalKey(term);
