@@ -75,6 +75,21 @@ class DiscordGatewayTest {
     }
 
     @Test
+    void inboundSanitizerRemovesMentionsControlsAndDiscordMassMentions() {
+        String cleaned = DiscordGateway.clean("  Hello <@123456789012345678> @everyone @here <#123456789012345678> world  ", 200);
+        assertEquals("Hello world", cleaned);
+        assertEquals("Alpha Beta", DiscordGateway.clean("Alpha\u202EBeta\u0000", 200));
+    }
+
+    @Test
+    void inboundSanitizerBoundsOutputAndHandlesEmptyInputs() {
+        assertEquals("abcd", DiscordGateway.clean("abcdefgh", 4));
+        assertEquals("", DiscordGateway.clean(null, 20));
+        assertEquals("", DiscordGateway.clean("anything", 0));
+        assertEquals("", DiscordGateway.clean("   ", 20));
+    }
+
+    @Test
     void separateGatewayInstancesKeepIndependentRateLimits() {
         DiscordGateway.SlidingWindowLimiter first = new DiscordGateway.SlidingWindowLimiter(1, TEN_SECONDS);
         DiscordGateway.SlidingWindowLimiter second = new DiscordGateway.SlidingWindowLimiter(1, TEN_SECONDS);
