@@ -1227,11 +1227,22 @@ final class Filters {
             int at = full.indexOf(separator);
             if (at >= 0) endHost = Math.min(endHost, at);
         }
-        String host = full.substring(0, endHost);
-        // A domain allowlist entry also permits an explicit standard/non-standard port.
-        int colon = host.lastIndexOf(':');
-        if (colon > 0 && host.indexOf(':') == colon && host.substring(colon + 1).matches("\\d{1,5}")) {
-            host = host.substring(0, colon);
+        String hostPort = full.substring(0, endHost);
+        // Reject URL user-info: it makes visual host parsing ambiguous in a chat whitelist.
+        if (hostPort.indexOf('@') >= 0) return false;
+        String host = hostPort;
+        int candidatePort = -1;
+        int colon = hostPort.lastIndexOf(':');
+        if (colon > 0 && hostPort.indexOf(':') == colon) {
+            String rawPort = hostPort.substring(colon + 1);
+            if (!rawPort.matches("\\d{1,5}")) return false;
+            try {
+                candidatePort = Integer.parseInt(rawPort);
+            } catch (NumberFormatException ex) {
+                return false;
+            }
+            if (candidatePort < 1 || candidatePort > 65535) return false;
+            host = hostPort.substring(0, colon);
         }
         for (String raw : allow) {
             if (raw == null || raw.isBlank()) continue;
@@ -1243,6 +1254,20 @@ final class Filters {
             } else {
                 int suffix = whitelist.indexOf('?');
                 if (suffix >= 0) whitelist = whitelist.substring(0, suffix);
+                int allowedPort = -1;
+                int allowedColon = whitelist.lastIndexOf(':');
+                if (allowedColon > 0 && whitelist.indexOf(':') == allowedColon) {
+                    String rawPort = whitelist.substring(allowedColon + 1);
+                    if (!rawPort.matches("\\d{1,5}")) continue;
+                    try {
+                        allowedPort = Integer.parseInt(rawPort);
+                    } catch (NumberFormatException ex) {
+                        continue;
+                    }
+                    if (allowedPort < 1 || allowedPort > 65535) continue;
+                    whitelist = whitelist.substring(0, allowedColon);
+                }
+                if (allowedPort >= 0 && candidatePort != allowedPort) continue;
                 if (host.equals(whitelist) || host.endsWith("." + whitelist)) return true;
             }
         }
