@@ -188,6 +188,7 @@ La compilación y las pruebas automatizadas del repositorio son necesarias, pero
 - [ ] Probar añadir/eliminar términos desde la GUI con permisos y formato `idioma:término`.
 - [ ] Confirmar que un paquete YAML dañado no se sobrescribe al editar el diccionario.
 - [ ] Confirmar que no se pueden añadir términos inválidos, duplicados ni superar `max-words`.
+- [ ] Cargar YAML sobredimensionados de diccionario, excepciones y reglas: comprobar que se aplican los límites documentados y se informa qué entradas se ignoran.
 
 - [ ] Confirmar que `/helpop`, mensajes privados y SourceMail aplican los módulos de moderación correspondientes.
 - [ ] Confirmar que los filtros censuran contenido privado sin reenviarlo a logs/Discord ni exponerlo a otros jugadores.
