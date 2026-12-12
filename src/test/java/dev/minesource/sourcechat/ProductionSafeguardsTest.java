@@ -235,6 +235,40 @@ class ProductionSafeguardsTest {
     }
 
     @Test
+    void sourceMailSnapshotForcesTempFileAndReplacesDestinationAtomically() throws Exception {
+        java.nio.file.Path directory = java.nio.file.Files.createTempDirectory("sourcechat-mail-durable");
+        java.nio.file.Path destination = directory.resolve("mail.yml");
+        java.nio.file.Path temporary = directory.resolve("mail.yml.tmp");
+        try {
+            java.nio.file.Files.writeString(destination, "old-snapshot");
+            byte[] replacement = "messages: []\\n".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+
+            MailService.writeAtomically(temporary, destination, replacement);
+
+            assertEquals("messages: []\\n", java.nio.file.Files.readString(destination));
+            assertFalse(java.nio.file.Files.exists(temporary));
+        } finally {
+            java.nio.file.Files.deleteIfExists(temporary);
+            java.nio.file.Files.deleteIfExists(destination);
+            java.nio.file.Files.deleteIfExists(directory);
+        }
+    }
+
+    @Test
+    void sourceMailSnapshotRejectsTempFilesOutsideDestinationDirectory() throws Exception {
+        java.nio.file.Path directory = java.nio.file.Files.createTempDirectory("sourcechat-mail-path");
+        java.nio.file.Path other = java.nio.file.Files.createTempDirectory("sourcechat-mail-other");
+        try {
+            assertThrows(java.io.IOException.class, () -> MailService.writeAtomically(
+                    other.resolve("mail.yml.tmp"), directory.resolve("mail.yml"), new byte[]{1, 2, 3}));
+            assertFalse(java.nio.file.Files.exists(directory.resolve("mail.yml")));
+        } finally {
+            java.nio.file.Files.deleteIfExists(directory);
+            java.nio.file.Files.deleteIfExists(other);
+        }
+    }
+
+    @Test
     void sourceMailApiReadMethodsRejectAsyncThreadAccess() {
         MailService.requireApiReadThread(true);
         assertThrows(IllegalStateException.class, () -> MailService.requireApiReadThread(false));
