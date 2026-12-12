@@ -148,7 +148,7 @@ class CommandPolicyTest {
         assertTrue(Filters.isCommandSpyIgnored(ignored, "/login super-secret"));
         assertFalse(Filters.isCommandSpyIgnored(ignored, "/home"));
         assertFalse(Filters.isCommandSpyIgnored(ignored, "/message Steve hello"));
-        assertFalse(Filters.isCommandSpyIgnored(null, "/msg Steve private text"));
+        assertTrue(Filters.isCommandSpyIgnored(null, "/msg Steve private text"), "Private-message commands must remain excluded even without a custom ignore list.");
     }
 
 }
