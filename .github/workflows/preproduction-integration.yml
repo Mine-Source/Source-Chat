@@ -126,7 +126,7 @@ jobs:
           printf 'papi parse LabAdmin %%sourcechat_language%%\n' >&3
           sleep 4
           grep -q 'sourcechat-lab-admin' server.log
-          grep -Eq 'es|en' server.log
+          grep -Eq '(^| )es( |$)' server.log
 
           if [ -n "${SOURCECHAT_DISCORD_WEBHOOK:-}" ]; then
             python3 - <<'PY'
@@ -181,6 +181,18 @@ jobs:
             for(const n of names) await connect(n);
             await wait(2500);
             const guest=bots.find(b=>b.username==='LabGuest'),admin=bots.find(b=>b.username==='LabAdmin');
+
+            admin.chat('/coins'); await wait(1200);
+            if(!/100/.test(received.get('LabAdmin').join('\\n')))
+              throw new Error('SourceChat no leyó el saldo inicial del proveedor Vault/Economy');
+            admin.chat('/pay LabGuest 10'); await wait(1800);
+            const paymentOutput=received.get('LabAdmin').join('\\n');
+            if(!/10/.test(paymentOutput))
+              throw new Error('SourceChat no completó /pay usando el proveedor Vault/Economy');
+            guest.chat('/coins'); await wait(1200);
+            if(!/10/.test(received.get('LabGuest').join('\\n')))
+              throw new Error('El destinatario no recibió el saldo mediante Vault/Economy');
+
             guest.chat('/sourcechat filter stats'); await wait(1800);
             const guestOutput=received.get('LabGuest').join('\n');
             if(/Términos únicos|Diccionario|Unique terms|Offense/i.test(guestOutput))
