@@ -322,7 +322,7 @@ final class DiscordGateway implements WebSocket.Listener {
         return e == null || e.isJsonNull() ? "" : e.getAsString();
     }
 
-    private static String clean(String s, int max) {
+    static String clean(String s, int max) {
         if (s == null || s.isEmpty() || max <= 0) return "";
         String bounded = s.length() > max * 4 ? s.substring(0, max * 4) : s;
         String t = bounded.replaceAll("<@[!&]?\\d+>|<#\\d+>|@everyone|@here", "")
