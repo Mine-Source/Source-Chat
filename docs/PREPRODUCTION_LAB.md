@@ -26,9 +26,9 @@ Los plugins se descargan durante la ejecución, no se guardan ni redistribuyen d
 
 ## Discord
 
-El repositorio no contiene tokens ni webhooks. Si se configura el secreto de Actions `SOURCECHAT_DISCORD_WEBHOOK`, el laboratorio activa el módulo y prueba el envío saliente con un webhook real. Si el secreto no existe, la parte de entrega se marca explícitamente como omitida. Las pruebas unitarias existentes cubren validación de URLs, escaping, limitación entrante y política de `Retry-After`; no equivalen a validar el Gateway con un bot real.
+El repositorio no contiene tokens ni webhooks. Si se configura `SOURCECHAT_DISCORD_WEBHOOK`, el laboratorio activa el envío saliente. Si se configuran `SOURCECHAT_DISCORD_TOKEN` y `SOURCECHAT_DISCORD_CHANNEL_ID`, activa el Gateway y verifica que Discord autentique y conecte el bot al canal. El token se lee solo desde una variable de entorno y nunca se escribe en config.yml. Para el Gateway hay que habilitar Message Content Intent en el portal de Discord. Sin esos secretos, las pruebas reales correspondientes se marcan como omitidas. Las pruebas unitarias existentes cubren validación de URLs, escaping, limitación entrante y política de `Retry-After`; no equivalen a validar el Gateway con un bot real.
 
-Nunca subas tokens a archivos, commits, issues ni logs. Configura los secretos desde Settings → Secrets and variables → Actions.
+Nunca subas tokens a archivos, commits, issues ni logs. Configura los secretos desde Settings → Secrets and variables → Actions. La conexión Gateway valida autenticación e intents; no envía un mensaje entrante desde una segunda cuenta ni certifica el flujo de mensajes de una comunidad.
 
 ## Límites y honestidad de resultados
 
