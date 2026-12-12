@@ -303,12 +303,12 @@ final class Filters {
         }
         YamlConfiguration sec = ymls.get("security");
         rebuildCommandAliases();
-        blockedCommands = lowerCommandRoots(sec.getStringList("blocked-commands"));
-        allowedCommands = lowerCommandRoots(sec.getStringList("allowed-commands"));
-        hiddenTabCommands = lowerCommandRoots(sec.getStringList("hide-tab-commands"));
-        blockedSubcommands = lowerCommandPaths(sec.getStringList("blocked-subcommands"));
-        allowedSubcommands = lowerCommandPaths(sec.getStringList("allowed-subcommands"));
-        hiddenTabSubcommands = lowerCommandPaths(sec.getStringList("hide-tab-subcommands"));
+        blockedCommands = lowerCommandRoots(boundedStrings(sec, "blocked-commands", 1000, "filters/security.yml"));
+        allowedCommands = lowerCommandRoots(boundedStrings(sec, "allowed-commands", 1000, "filters/security.yml"));
+        hiddenTabCommands = lowerCommandRoots(boundedStrings(sec, "hide-tab-commands", 1000, "filters/security.yml"));
+        blockedSubcommands = lowerCommandPaths(boundedStrings(sec, "blocked-subcommands", 2000, "filters/security.yml"));
+        allowedSubcommands = lowerCommandPaths(boundedStrings(sec, "allowed-subcommands", 2000, "filters/security.yml"));
+        hiddenTabSubcommands = lowerCommandPaths(boundedStrings(sec, "hide-tab-subcommands", 2000, "filters/security.yml"));
         Map<String, CommandGroup> groups = new HashMap<>();
         ConfigurationSection groupSection = sec.getConfigurationSection("command-groups");
         if (groupSection != null) {
@@ -340,22 +340,22 @@ final class Filters {
                         permission,
                         boundedInt(group.getInt("priority", 0), -10_000, 10_000),
                         inherits,
-                        mode, lowerCommandRoots(group.getStringList("blocked-commands").stream().limit(1000).toList()),
-                        lowerCommandRoots(group.getStringList("unblocked-commands").stream().limit(1000).toList()),
-                        lowerCommandRoots(group.getStringList("allowed-commands").stream().limit(1000).toList()),
-                        lowerCommandRoots(group.getStringList("denied-commands").stream().limit(1000).toList()),
-                        lowerCommandRoots(group.getStringList("hide-tab-commands").stream().limit(1000).toList()),
-                        lowerCommandRoots(group.getStringList("show-tab-commands").stream().limit(1000).toList()),
-                        lowerCommandPaths(group.getStringList("blocked-subcommands").stream().limit(1000).toList()),
-                        lowerCommandPaths(group.getStringList("unblocked-subcommands").stream().limit(1000).toList()),
-                        lowerCommandPaths(group.getStringList("allowed-subcommands").stream().limit(1000).toList()),
-                        lowerCommandPaths(group.getStringList("denied-subcommands").stream().limit(1000).toList()),
-                        lowerCommandPaths(group.getStringList("hide-tab-subcommands").stream().limit(1000).toList()),
-                        lowerCommandPaths(group.getStringList("show-tab-subcommands").stream().limit(1000).toList()), hide,
+                        mode, lowerCommandRoots(boundedStrings(group, "blocked-commands", 1000, "filters/security.yml · grupo " + id)),
+                        lowerCommandRoots(boundedStrings(group, "unblocked-commands", 1000, "filters/security.yml · grupo " + id)),
+                        lowerCommandRoots(boundedStrings(group, "allowed-commands", 1000, "filters/security.yml · grupo " + id)),
+                        lowerCommandRoots(boundedStrings(group, "denied-commands", 1000, "filters/security.yml · grupo " + id)),
+                        lowerCommandRoots(boundedStrings(group, "hide-tab-commands", 1000, "filters/security.yml · grupo " + id)),
+                        lowerCommandRoots(boundedStrings(group, "show-tab-commands", 1000, "filters/security.yml · grupo " + id)),
+                        lowerCommandPaths(boundedStrings(group, "blocked-subcommands", 1000, "filters/security.yml · grupo " + id)),
+                        lowerCommandPaths(boundedStrings(group, "unblocked-subcommands", 1000, "filters/security.yml · grupo " + id)),
+                        lowerCommandPaths(boundedStrings(group, "allowed-subcommands", 1000, "filters/security.yml · grupo " + id)),
+                        lowerCommandPaths(boundedStrings(group, "denied-subcommands", 1000, "filters/security.yml · grupo " + id)),
+                        lowerCommandPaths(boundedStrings(group, "hide-tab-subcommands", 1000, "filters/security.yml · grupo " + id)),
+                        lowerCommandPaths(boundedStrings(group, "show-tab-subcommands", 1000, "filters/security.yml · grupo " + id)), hide,
                         java.util.Objects.requireNonNullElse(group.getString("message", ""), "").substring(0,
                                 Math.min(512, java.util.Objects.requireNonNullElse(group.getString("message", ""), "").length())),
                         group.contains("points") ? boundedDouble(group.getDouble("points", 5.0), 5.0, 0.0, 100.0) : -1.0,
-                        safeStrings(group.getStringList("commands")).stream().filter(command -> command.length() <= 256).limit(8).toList(),
+                        boundedStrings(group, "commands", 8, "filters/security.yml · grupo " + id).stream().filter(command -> command.length() <= 256).toList(),
                         group.contains("alert") ? group.getBoolean("alert") : null,
                         parseCommandSound(group.getString("sound", ""), id),
                         java.util.Objects.requireNonNullElse(group.getString("title", ""), "").substring(0,
@@ -368,7 +368,7 @@ final class Filters {
         commandMode = sec.getString("command-mode", "blocklist").equalsIgnoreCase("allowlist") ? "allowlist" : "blocklist";
         maxCommandLength = boundedInt(sec.getInt("max-command-length", 1024), 64, 4096);
         hideBlockedTab = sec.getBoolean("hide-blocked-tab-completions", true);
-        spyIgnore = lower(sec.getStringList("command-spy.ignore"));
+        spyIgnore = lower(boundedStrings(sec, "command-spy.ignore", 500, "filters/security.yml"));
         contentSpyEnabled = sec.getBoolean("content-spy.enabled", false);
         contentSpyIgnorePermission = java.util.Objects.requireNonNullElse(sec.getString("content-spy.ignore-permission", "sourcechat.spy.content.bypass"), "sourcechat.spy.content.bypass");
         regexBudgetBase = boundedInt(sec.getInt("regex-budget.base-operations", 100_000), 10_000, 1_000_000);
@@ -605,7 +605,7 @@ final class Filters {
                 add(out, builtin(y, mod, file, "placeholders", "%[A-Za-z0-9_]{2,40}(?:[:_][^%\\s]{0,60})?%", View.RAW, Act.REPLACE, 0, false));
             }
             case "client" -> {
-                List<String> clientNames = y.getStringList("client-names");
+                List<String> clientNames = boundedStrings(y, "client-names", 100, file);
                 String configuredAd = y.contains("client-names")
                         ? clientAdvertisementRegex(clientNames, false) : CLIENT_AD_REGEX;
                 String configuredSpam = y.contains("client-names")
@@ -621,9 +621,9 @@ final class Filters {
                 Set<String> tldSet = new LinkedHashSet<>();
                 if (y.getBoolean("use-default-tlds", true)) {
                     YamlConfiguration defaults = Cfg.load(plugin, "filters/default-tlds.yml");
-                    addLimited(tldSet, safeStrings(defaults.getStringList("tlds")), 500);
+                    addLimited(tldSet, boundedStrings(defaults, "tlds", 500, "filters/default-tlds.yml"), 500);
                 }
-                addLimited(tldSet, safeStrings(y.getStringList("tlds")), 500);
+                addLimited(tldSet, boundedStrings(y, "tlds", 500, file), 500);
                 StringBuilder tlds = new StringBuilder();
                 List<String> validTlds = tldSet.stream()
                         .filter(t -> t.matches("[a-zA-Z]{2,24}"))
