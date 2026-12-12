@@ -39,6 +39,7 @@
 - [ ] AntiCaps y límites de longitud.
 - [ ] Publicidad con dominios, TLDs actuales, ccTLD regionales (incluido .pa), puntos escritos como palabras y dominios camuflados.
 - [ ] IPv4/IPv6 válidas e inválidas, puertos válidos/inválidos y direcciones incrustadas en palabras.
+- [ ] En allowlists de dominios, validar cualquier puerto cuando no se especifica uno, coincidencia exacta cuando se configura `dominio:puerto`, y rechazo de user-info (`dominio@host`).
 - [ ] Whitelist por dominio y por ruta específica de invitación.
 - [ ] Whitelist de ofensas: comprobar excepciones exactas para palabras y frases completas, coincidencias parciales no permitidas y normalización de leetspeak/separadores.
 - [ ] Filtro de clientes modificados: comprobar catálogo `client-names` editable en YAML, promociones de clientes conocidos, entradas inválidas/duplicadas y que mencionar nombres aislados no bloquee mensajes normales.
