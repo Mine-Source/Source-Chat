@@ -21,8 +21,8 @@ Los plugins se descargan durante la ejecución, no se guardan ni redistribuyen d
 4. Vault + EssentialsX: entrega de saldo inicial, consulta desde `/coins`, pago con `/pay` y verificación del saldo recibido.
 5. Multijugador: ocho clientes Minecraft offline-mode con Mineflayer, dos perfiles de permisos y seis emisores de chat.
 6. Permisos de moderación: un jugador sin `sourcechat.filter.stats` no debe obtener estadísticas; el usuario al que LuckPerms concede el permiso sí debe poder consultarlas.
-7. Carga: dos minutos de mensajes sintéticos benignos en español e inglés, con una cadencia por cliente que respeta el cooldown configurado.
-8. Evidencia: logs de Paper, señales de estabilidad, heap Java y resumen de clientes/mensajes como artefacto descargable.
+7. Carga: cinco minutos de mensajes sintéticos benignos en español e inglés, con una cadencia por cliente que respeta el cooldown configurado.
+8. Evidencia: logs de Paper, señales de estabilidad, once muestras de heap Java espaciadas 30 segundos, muestras de TPS/MSPT de Paper y resumen de clientes/mensajes como artefacto descargable.
 
 ## Discord
 
@@ -32,7 +32,7 @@ Nunca subas tokens a archivos, commits, issues ni logs. Configura los secretos d
 
 ## Límites y honestidad de resultados
 
-- La carga sintética no reproduce el comportamiento de una comunidad real ni sustituye un benchmark de horas/días con Spark. El heap capturado es una muestra, no una curva de memoria.
+- La carga sintética de cinco minutos no reproduce el comportamiento de una comunidad real ni sustituye un benchmark de horas/días con Spark. Las muestras de heap y MSPT permiten observar tendencias durante esa ventana, pero no certifican estabilidad prolongada.
 - El corpus benigno sirve para detectar fallos groseros y regresiones, no para aprobar falsos positivos/negativos de vocabularios multilingües. No se usan insultos ni amenazas reales en la prueba de carga.
 - Las transiciones de escrow de SourceMail ya tienen pruebas deterministas de cada estado y ventana de recuperación. Este laboratorio no mata la JVM exactamente entre cada escritura del inventario y cada fsync; para esa prueba destructiva se necesita un harness de inyección de fallos en la capa de persistencia, que no debe improvisarse manipulando el inventario de un servidor en ejecución.
 - Las credenciales reales de Discord, la configuración exacta del servidor final y la evaluación humana del filtro siguen siendo datos externos que el repositorio no puede inventar.
