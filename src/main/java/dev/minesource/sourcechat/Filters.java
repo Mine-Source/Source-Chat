@@ -579,16 +579,23 @@ final class Filters {
 
     private List<String> boundedStrings(ConfigurationSection section, String path, int max, String source) {
         if (section == null || max < 1) return List.of();
-        List<String> values = section.getStringList(path);
+        List<?> values = section.getList(path);
         if (values == null || values.isEmpty()) return List.of();
-        List<String> bounded = values.stream().filter(value -> value != null && !value.isBlank())
-                .limit((long) max + 1L).toList();
-        if (bounded.size() > max) {
+        List<String> bounded = new ArrayList<>(Math.min(max, values.size()));
+        boolean truncated = false;
+        for (Object raw : values) {
+            if (!(raw instanceof String value) || value.isBlank()) continue;
+            if (bounded.size() >= max) {
+                truncated = true;
+                break;
+            }
+            bounded.add(value);
+        }
+        if (truncated) {
             plugin.getLogger().warning(source + " · '" + path + "' supera el límite de " + max
                     + " entradas; las restantes se ignoran.");
-            return bounded.subList(0, max);
         }
-        return bounded;
+        return List.copyOf(bounded);
     }
 
     private List<Rule> buildRules(String mod, String file, YamlConfiguration y) {
