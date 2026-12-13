@@ -235,10 +235,10 @@ jobs:
             // Reload while the committed attachment is waiting in the recipient mailbox.
             // The mail snapshot must survive reload and remain claimable exactly once.
             const reloadMarker='Configuración e idiomas recargados.';
-            const reloadsBefore=(fs.readFileSync('server.log','utf8').match(/Configuración e idiomas recargados\\./g)||[]).length;
+            const reloadsBefore=(fs.readFileSync('server.log','utf8').match(/Configuración e idiomas recargados\./g)||[]).length;
             await consoleCommand('sourcechat reload');
             await wait(1500);
-            const reloadsAfter=(fs.readFileSync('server.log','utf8').match(/Configuración e idiomas recargados\\./g)||[]).length;
+            const reloadsAfter=(fs.readFileSync('server.log','utf8').match(/Configuración e idiomas recargados\./g)||[]).length;
             if(reloadsAfter<=reloadsBefore || !fs.readFileSync('server.log','utf8').includes(reloadMarker))
               throw new Error('SourceChat reload did not complete while SourceMail attachment was committed');
             guest.chat('/mail');
