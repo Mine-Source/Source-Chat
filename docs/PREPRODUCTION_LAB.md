@@ -84,3 +84,9 @@ Ejecución exitosa [#1682](https://github.com/Mine-Source/Source-Chat/actions/ru
 - Smoke test real sobre Paper 1.21.11 build 132: SourceChat 4.1.1 arrancó, `/sourcechat info` y `/sourcechat reload` respondieron y el servidor apagó limpiamente.
 - JAR generado como artefacto [SourceChat #16616064383](https://github.com/Mine-Source/Source-Chat/actions/runs/48974339086/artifacts/16616064383).
 - Este CI valida el commit de código indicado. Los cambios posteriores a README y checklist son documentación; su propio commit debe pasar su nuevo build/laboratorio.
+
+
+## SourceMail GUI / adjuntos
+
+El laboratorio Mineflayer ejecuta un recorrido con dos jugadores: provisiona un diamante en el inventario del remitente, lo adjunta con `/mail attach`, verifica que el objeto sale del inventario tras el escrow, abre el buzón y el detalle desde la GUI del destinatario, pulsa el botón de reclamar y confirma que el diamante llega al inventario receptor. La prueba valida el camino normal end-to-end; no sustituye pruebas de caída abrupta entre cada escritura de inventario y cada fsync ni un reinicio de servidor entre cada fase.
+
