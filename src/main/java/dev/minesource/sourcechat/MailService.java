@@ -96,10 +96,11 @@ final class MailService implements TabExecutor, Listener {
         if (!Files.exists(file)) return;
         try {
             long fileSize = Files.size(file);
-            if (fileSize == 0L) return;
-            if (fileSize > 16L * 1024L * 1024L) {
+            if (!validSnapshotSize(fileSize)) {
                 storageHealthy = false;
-                plugin.getLogger().severe("mail.yml supera 16 MiB; SourceMail se desactiva para evitar consumo excesivo de memoria.");
+                plugin.getLogger().severe(fileSize == 0L
+                        ? "mail.yml está vacío; SourceMail se desactiva para no interpretar una posible truncación como un buzón nuevo."
+                        : "mail.yml supera 16 MiB; SourceMail se desactiva para evitar consumo excesivo de memoria.");
                 return;
             }
             YamlConfiguration yaml = YamlConfiguration.loadConfiguration(file.toFile());
@@ -160,6 +161,10 @@ final class MailService implements TabExecutor, Listener {
             storageHealthy = false;
             plugin.getLogger().severe("SourceMail no puede leer mail.yml; el correo se desactiva para evitar sobrescribir datos: " + ex.getMessage());
         }
+    }
+
+    static boolean validSnapshotSize(long size) {
+        return size > 0L && size <= 16L * 1024L * 1024L;
     }
 
     /** Reject malformed YAML list entries before getMapList can silently omit them. */
