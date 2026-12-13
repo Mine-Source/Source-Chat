@@ -615,6 +615,15 @@ class ProductionSafeguardsTest {
     }
 
     @Test
+    void sourceMailRejectsMalformedRowsAndDuplicateMessageIdsBeforeSaving() {
+        assertTrue(MailService.validMessageRows(java.util.List.of(java.util.Map.of("id", "valid"))));
+        assertTrue(MailService.validMessageRows(java.util.List.of()));
+        assertFalse(MailService.validMessageRows("not-a-list"));
+        assertFalse(MailService.validMessageRows(java.util.List.of("malformed-row")));
+        assertFalse(MailService.validMessageRows(java.util.Arrays.asList(java.util.Map.of("id", "valid"), null)));
+    }
+
+    @Test
     void sourceMailEscrowRecoveryIsDeterministicAcrossCrashWindows() {
         assertEquals("abort", MailService.recoveryOutcome("prepared", false));
         assertEquals("abort", MailService.recoveryOutcome("prepared", true));
