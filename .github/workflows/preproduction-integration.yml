@@ -244,7 +244,7 @@ jobs:
             await guest.clickWindow(10,0,0);
             await wait(700);
             const detailWindow=await waitForWindow(guest,inboxWindow);
-            if(!detailWindow.slots?.[15] || detailWindow.slots?.[16]?.name!=='hopper')
+            if(detailWindow.slots?.[15]?.name!=='diamond' || detailWindow.slots?.[16]?.name!=='hopper')
               throw new Error('SourceMail detail GUI did not show attachment and claim action');
             await guest.clickWindow(16,0,0);
             await wait(1800);
