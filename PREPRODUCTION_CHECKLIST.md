@@ -157,6 +157,9 @@ El workflow `.github/workflows/preproduction-integration.yml` construye un Paper
 
 > Estado de laboratorio: el recorrido GUI básico, la entrega exacta de una unidad y la repetición del clic para detectar doble reclamación ya pasaron en Paper + Mineflayer. Los puntos que requieren crash/reinicio, inventarios adversariales y staging real permanecen sin certificar.
 
+**Validación automatizada añadida:** [E2E #49171091085](https://github.com/Mine-Source/Source-Chat/actions/runs/49171091085) aprobó el caso concreto de adjunto `committed` esperando en el buzón durante `/sourcechat reload`: el correo siguió visible, el destinatario reclamó exactamente un diamante y repetir el clic no lo duplicó. Ocho clientes y 1.290 mensajes/15 min; artefacto [#16700364703](https://github.com/Mine-Source/Source-Chat/actions/runs/49171091085/artifacts/16700364703). Esto no marca como completados los casos de crash/reinicio real de la lista.
+
+
 - [ ] Enviar correo a jugador conectado y desconectado; confirmar identidad UUID/nombre esperada.
 - [ ] Adjuntar un objeto de mano principal, recogerlo en el buzón y verificar que el remitente ya no lo conserva y el destinatario recibe una sola copia.
 - [ ] Repetir con stack completo, objeto con metadatos/PDC, inventario lleno y adjunto que excede 64 KiB.
