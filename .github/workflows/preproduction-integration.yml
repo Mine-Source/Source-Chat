@@ -249,10 +249,18 @@ jobs:
               throw new Error('SourceMail detail GUI did not show exactly one attachment and the claim action');
             await guest.clickWindow(16,0,0);
             await wait(1800);
-            const claimedDiamonds=guest.inventory.items().filter(item=>item.name==='diamond')
+            const countDiamonds=()=>guest.inventory.items().filter(item=>item.name==='diamond')
               .reduce((total,item)=>total+item.count,0);
+            const claimedDiamonds=countDiamonds();
             if(claimedDiamonds!==1)
               throw new Error('SourceMail GUI claim should deliver exactly one diamond; received '+claimedDiamonds);
+            // Replay the same GUI action. The committed attachment must already be consumed,
+            // so a stale/double click cannot mint a second copy.
+            await guest.clickWindow(16,0,0);
+            await wait(1000);
+            const diamondsAfterDuplicateClaim=countDiamonds();
+            if(diamondsAfterDuplicateClaim!==1)
+              throw new Error('SourceMail accepted a duplicate GUI claim; diamond count is '+diamondsAfterDuplicateClaim);
             const sourceMailGuiPassed=true;
 
             // Small benign corpus: each phrase should reach the observer unchanged (false-positive guard).
@@ -301,6 +309,7 @@ jobs:
               permissionGuestDenied:true,permissionAdminAllowed:true,
               sourceMailGuiAttachmentEscrow:sourceMailGuiPassed,
               sourceMailSenderItemRemoved:true,sourceMailRecipientClaimed:true,
+              sourceMailDuplicateClaimBlocked:true,
               conversationCorpus:'benign synthetic ES/EN'
             },null,2));
             console.log('Client/load test passed; messages sent='+sent);
