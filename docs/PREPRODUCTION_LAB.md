@@ -175,4 +175,4 @@ Ejecución completada correctamente [#49101987214](https://github.com/Mine-Sourc
 Esta ejecución comprobó el recorrido GUI básico. La aserción reforzada que exige exactamente una unidad adjunta y exactamente una unidad reclamada se ejecuta por separado en [#49102851671](https://github.com/Mine-Source/Source-Chat/actions/runs/49102851671); hasta que termine, no se declara validada la protección contra duplicación en E2E.
 
 
-La concurrencia del workflow de preproducción conserva el laboratorio activo y encola commits posteriores de la misma rama (`cancel-in-progress: false`). Así, una edición documental o una corrección nueva no corta una prueba Paper/Mineflayer de 15 minutos antes de que suba sus evidencias.
+La concurrencia del workflow de preproducción conserva el laboratorio activo y permite una ejecución pendiente para la revisión más reciente de la misma rama (`cancel-in-progress: false`). Así, una edición documental o una corrección nueva no corta una prueba Paper/Mineflayer de 15 minutos antes de que suba sus evidencias.
