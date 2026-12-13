@@ -143,3 +143,6 @@ Ejecución exitosa [#49102984824](https://github.com/Mine-Source/Source-Chat/act
 
 
 La validación unitaria de adjuntos usa el par material/cantidad como entrada pura, sin construir un ItemStack que requiere un servidor Bukkit; la integración real de Mineflayer sí comprueba el objeto dentro de Paper.
+
+
+La validación de adjuntos se mantiene independiente de Bukkit en pruebas unitarias: usa el nombre del material para rechazar `AIR`, `CAVE_AIR` y `VOID_AIR` sin requerir un servidor Bukkit inicializado. En runtime, el `ItemStack` real aporta su nombre y cantidad.
