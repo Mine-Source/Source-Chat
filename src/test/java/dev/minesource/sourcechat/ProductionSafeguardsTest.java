@@ -616,11 +616,18 @@ class ProductionSafeguardsTest {
 
     @Test
     void sourceMailRejectsMalformedRowsAndDuplicateMessageIdsBeforeSaving() {
-        assertTrue(MailService.validMessageRows(java.util.List.of(java.util.Map.of("id", "valid"))));
+        String firstId = "00000000-0000-0000-0000-000000000001";
+        String secondId = "00000000-0000-0000-0000-000000000002";
+        assertTrue(MailService.validMessageRows(java.util.List.of(java.util.Map.of("id", firstId))));
         assertTrue(MailService.validMessageRows(java.util.List.of()));
         assertFalse(MailService.validMessageRows("not-a-list"));
         assertFalse(MailService.validMessageRows(java.util.List.of("malformed-row")));
-        assertFalse(MailService.validMessageRows(java.util.Arrays.asList(java.util.Map.of("id", "valid"), null)));
+        assertFalse(MailService.validMessageRows(java.util.List.of(java.util.Map.of("id", "not-a-uuid"))));
+        assertFalse(MailService.validMessageRows(java.util.Arrays.asList(java.util.Map.of("id", firstId), null)));
+        assertFalse(MailService.validMessageRows(java.util.List.of(
+                java.util.Map.of("id", firstId), java.util.Map.of("id", firstId))));
+        assertTrue(MailService.validMessageRows(java.util.List.of(
+                java.util.Map.of("id", firstId), java.util.Map.of("id", secondId))));
     }
 
     @Test
