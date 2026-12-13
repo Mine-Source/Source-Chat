@@ -15,6 +15,8 @@
 
 ## Resultados adicionales del laboratorio SourceMail (PR #50)
 
+- [x] Build de la rama con prueba de doble clic: 152 tests sin fallos, Maven `BUILD SUCCESS` y smoke test Paper 1.21.11 build 133; JAR [16672905204](https://github.com/Mine-Source/Source-Chat/actions/runs/49105160914/artifacts/16672905204). [Run #49105160914](https://github.com/Mine-Source/Source-Chat/actions/runs/49105160914).
+
 - [x] Build del commit `26eabd04c9f89150f06914900a717e62a7538c32`: 152 tests, 0 fallos, 0 errores y 0 omitidos; Paper 1.21.11 build 133 arrancó y completó `/sourcechat info` y `/sourcechat reload`. [Run #49103395291](https://github.com/Mine-Source/Source-Chat/actions/runs/49103395291), JAR [16671956388](https://github.com/Mine-Source/Source-Chat/actions/runs/49103395291/artifacts/16671956388).
 - [x] SourceMail GUI E2E básico: remitente adjuntó un diamante, el escrow lo retiró del inventario y destinatario lo reclamó desde la GUI. Ocho clientes, 1.290 mensajes benignos durante 15 minutos, LuckPerms/Vault/PlaceholderAPI y Discord Gateway/webhook verificados. [Run #49101987214](https://github.com/Mine-Source/Source-Chat/actions/runs/49101987214), evidencias [16671054214](https://github.com/Mine-Source/Source-Chat/actions/runs/49101987214/artifacts/16671054214).
 - [x] E2E de entrega exacta: el detalle GUI mostró un diamante y el destinatario recibió exactamente uno; ocho clientes, 1.290 mensajes/15 minutos, integraciones y Discord Gateway/webhook HTTP 2xx. [Run #49102851671](https://github.com/Mine-Source/Source-Chat/actions/runs/49102851671), evidencias [16671703171](https://github.com/Mine-Source/Source-Chat/actions/runs/49102851671/artifacts/16671703171).
