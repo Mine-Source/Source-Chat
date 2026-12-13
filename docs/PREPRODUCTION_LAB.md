@@ -123,3 +123,6 @@ Esta ejecución precede al nuevo escenario de SourceMail GUI; no valida todavía
 
 
 Verificación repetida del código actual de PR #50: ejecución exitosa [#49102668716](https://github.com/Mine-Source/Source-Chat/actions/runs/49102668716), commit `2e3334f663bd6977796c5e6e2c9ad03743f5b7c3`. Repite los 150 tests sin fallos y el smoke test Paper 1.21.11 build 133. JAR: [SourceChat #16671062494](https://github.com/Mine-Source/Source-Chat/actions/runs/49102668716/artifacts/16671062494). La ejecución valida el código del plugin; los cambios posteriores del workflow Mineflayer se validarán con un laboratorio nuevo.
+
+
+La carga también rechaza un `mail.yml` existente de cero bytes como posible truncación; el archivo ausente sigue representando una instalación nueva. Se valida el tamaño permitido (1 byte a 16 MiB) con pruebas de límites.
