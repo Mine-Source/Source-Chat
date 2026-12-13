@@ -165,7 +165,17 @@ final class MailService implements TabExecutor, Listener {
     /** Reject malformed YAML list entries before getMapList can silently omit them. */
     static boolean validMessageRows(Object rawMessages) {
         if (!(rawMessages instanceof List<?> rows)) return false;
-        for (Object row : rows) if (!(row instanceof Map<?, ?>)) return false;
+        java.util.Set<UUID> ids = new HashSet<>();
+        for (Object row : rows) {
+            if (!(row instanceof Map<?, ?> map)) return false;
+            Object rawId = map.get("id");
+            if (!(rawId instanceof String value)) return false;
+            try {
+                if (!ids.add(UUID.fromString(value))) return false;
+            } catch (IllegalArgumentException ex) {
+                return false;
+            }
+        }
         return true;
     }
 
