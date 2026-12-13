@@ -90,6 +90,148 @@ jobs:
           enable-rcon=false
           EOF
 
+      - name: Verify SourceMail attachment survives a clean Paper restart
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          mkdir -p lab-restart/plugins
+          cp lab/paper.jar lab-restart/paper.jar
+          cp lab/plugins/*.jar lab-restart/plugins/
+          printf 'eula=true\\n' > lab-restart/eula.txt
+          cat > lab-restart/server.properties <<'EOF'
+          online-mode=false
+          server-port=25565
+          max-players=10
+          view-distance=4
+          simulation-distance=4
+          spawn-protection=0
+          enable-rcon=false
+          EOF
+          cat > lab-restart/package.json <<'EOF'
+          {"private":true,"type":"module","dependencies":{"mineflayer":"^4.31.0"}}
+          EOF
+          (cd lab-restart && npm install --no-audit --no-fund)
+          cat > lab-restart/restart-test.mjs <<'EOF'
+          import mineflayer from 'mineflayer';
+          import { spawn } from 'node:child_process';
+          import fs from 'node:fs';
+          import { setTimeout as delay } from 'node:timers/promises';
+
+          let server=null, logText='', bots=[];
+          const wait=ms=>delay(ms);
+          const logFile='restart-server.log';
+          function startServer(){
+            const offset=logText.length;
+            server=spawn('java',['-Xms512M','-Xmx2G','-XX:+UseG1GC','-jar','paper.jar','--nogui'],{stdio:['pipe','pipe','pipe']});
+            for(const stream of [server.stdout,server.stderr]) stream.on('data',chunk=>{
+              const value=chunk.toString(); logText+=value; fs.appendFileSync(logFile,value);
+            });
+            return waitForReady(offset);
+          }
+          async function waitForReady(offset){
+            const until=Date.now()+180000;
+            while(Date.now()<until){
+              if(logText.slice(offset).includes('Done (')) return;
+              if(server.exitCode!==null) throw new Error('Paper terminó antes de estar listo. Revisa '+logFile);
+              await wait(500);
+            }
+            throw new Error('Paper no inició dentro del límite de 180 segundos.');
+          }
+          async function stopServer(){
+            if(!server || server.exitCode!==null) return;
+            const current=server;
+            current.stdin.write('stop\\n');
+            const exited=await Promise.race([
+              new Promise(resolve=>current.once('exit',()=>resolve(true))),
+              wait(60000).then(()=>false)
+            ]);
+            if(!exited){current.kill('SIGKILL');throw new Error('Paper no se apagó limpiamente en 60 segundos.');}
+            server=null;
+          }
+          function command(text){
+            if(!server || server.exitCode!==null) throw new Error('Consola Paper no disponible.');
+            server.stdin.write(text+'\\n');
+          }
+          async function consoleCommand(text){command(text);await wait(1300);}
+          async function connect(name){
+            const bot=mineflayer.createBot({host:'127.0.0.1',port:25565,username:name,auth:'offline',version:'1.21.11'});
+            await new Promise((resolve,reject)=>{
+              const timer=setTimeout(()=>reject(new Error(name+' no pudo entrar después del reinicio')),45000);
+              bot.once('spawn',()=>{clearTimeout(timer);resolve();});
+              bot.once('error',reject);
+              bot.once('kicked',reason=>reject(new Error(name+' fue expulsado: '+reason)));
+            });
+            bots.push(bot); return bot;
+          }
+          async function disconnectBots(){
+            for(const bot of bots){try{bot.quit();}catch{}}
+            bots=[]; await wait(1200);
+          }
+          async function waitForWindow(bot,previous=null){
+            const until=Date.now()+12000;
+            while(Date.now()<until){
+              if(bot.currentWindow && bot.currentWindow!==previous) return bot.currentWindow;
+              await wait(100);
+            }
+            throw new Error(bot.username+' no recibió la ventana GUI de SourceMail.');
+          }
+          const diamondCount=bot=>bot.inventory.items().filter(item=>item.name==='diamond').reduce((n,item)=>n+item.count,0);
+
+          try{
+            await startServer();
+            await consoleCommand('lp user RestartSender permission set sourcechat.mail.use true');
+            await consoleCommand('lp user RestartSender permission set sourcechat.mail.attach true');
+            await consoleCommand('lp user RestartGuest permission set sourcechat.mail.use true');
+            await consoleCommand('give RestartSender minecraft:diamond 1');
+            const sender=await connect('RestartSender');
+            const initial=sender.inventory.items().find(item=>item.name==='diamond');
+            if(!initial) throw new Error('No se pudo provisionar el diamante del remitente.');
+            await sender.equip(initial,'hand');
+            sender.chat('/mail attach RestartGuest Restart persistence | committed attachment restart test');
+            await wait(2200);
+            if(diamondCount(sender)!==0) throw new Error('El escrow no retiró el diamante antes del reinicio.');
+            const mailbox='plugins/SourceChat/mail.yml';
+            if(!fs.existsSync(mailbox)) throw new Error('SourceMail no creó mail.yml.');
+            const snapshot=fs.readFileSync(mailbox,'utf8');
+            if(!snapshot.includes('committed')) throw new Error('mail.yml no conserva un adjunto en estado committed antes del reinicio.');
+
+            await disconnectBots();
+            await stopServer();
+            await startServer();
+
+            const guest=await connect('RestartGuest');
+            guest.chat('/mail');
+            const inbox=await waitForWindow(guest);
+            if(!inbox.slots?.[10]) throw new Error('El correo committed no apareció en el inbox después de reiniciar Paper.');
+            await guest.clickWindow(10,0,0);
+            await wait(700);
+            const detail=await waitForWindow(guest,inbox);
+            if(detail.slots?.[15]?.name!=='diamond' || detail.slots?.[15]?.count!==1
+                || detail.slots?.[16]?.name!=='hopper')
+              throw new Error('El detalle del correo no conservó el adjunto después del reinicio.');
+            await guest.clickWindow(16,0,0);
+            await wait(1800);
+            if(diamondCount(guest)!==1) throw new Error('El destinatario no recibió exactamente un diamante tras el reinicio.');
+            await guest.clickWindow(16,0,0);
+            await wait(1000);
+            if(diamondCount(guest)!==1) throw new Error('El replay del clic duplicó el adjunto después del reinicio.');
+            fs.writeFileSync('restart-test-summary.json',JSON.stringify({
+              cleanPaperRestart:true,
+              sourceMailCommittedSnapshotBeforeRestart:true,
+              sourceMailRestartPreservedCommittedAttachment:true,
+              sourceMailRecipientClaimedExactlyOnce:true,
+              sourceMailDuplicateClaimBlockedAfterRestart:true
+            },null,2));
+            console.log('SourceMail clean Paper restart persistence test passed.');
+          } finally {
+            await disconnectBots();
+            try{await stopServer();}catch(error){console.error(error.message);}
+          }
+          EOF
+          cd lab-restart
+          node restart-test.mjs
+          cat restart-test-summary.json
+
       - name: Run live Paper integrations, eight clients and sustained chat load
         shell: bash
         env:
