@@ -17,7 +17,8 @@
 
 - [x] Build del commit `26eabd04c9f89150f06914900a717e62a7538c32`: 152 tests, 0 fallos, 0 errores y 0 omitidos; Paper 1.21.11 build 133 arrancó y completó `/sourcechat info` y `/sourcechat reload`. [Run #49103395291](https://github.com/Mine-Source/Source-Chat/actions/runs/49103395291), JAR [16671956388](https://github.com/Mine-Source/Source-Chat/actions/runs/49103395291/artifacts/16671956388).
 - [x] SourceMail GUI E2E básico: remitente adjuntó un diamante, el escrow lo retiró del inventario y destinatario lo reclamó desde la GUI. Ocho clientes, 1.290 mensajes benignos durante 15 minutos, LuckPerms/Vault/PlaceholderAPI y Discord Gateway/webhook verificados. [Run #49101987214](https://github.com/Mine-Source/Source-Chat/actions/runs/49101987214), evidencias [16671054214](https://github.com/Mine-Source/Source-Chat/actions/runs/49101987214/artifacts/16671054214).
-- [ ] Aserción E2E reforzada: comprobar exactamente un adjunto y exactamente una unidad reclamada, sin pérdida ni duplicación. Laboratorio [#49102851671](https://github.com/Mine-Source/Source-Chat/actions/runs/49102851671) pendiente.
+- [x] E2E de entrega exacta: el detalle GUI mostró un diamante y el destinatario recibió exactamente uno; ocho clientes, 1.290 mensajes/15 minutos, integraciones y Discord Gateway/webhook HTTP 2xx. [Run #49102851671](https://github.com/Mine-Source/Source-Chat/actions/runs/49102851671), evidencias [16671703171](https://github.com/Mine-Source/Source-Chat/actions/runs/49102851671/artifacts/16671703171).
+- [ ] Repetición del mismo clic de reclamación para demostrar que un doble clic no entrega una segunda copia. Laboratorio aislado [#49104054019](https://github.com/Mine-Source/Source-Chat/actions/runs/49104054019) aún en curso.
 - [ ] Persistencia/crash de transacciones de inventario en servidor staging real; el harness de snapshots de archivos y los tests de estados no sustituyen fallos físicos ni reinicios reales.
 
 ## 0. Laboratorio automatizado de integraciones y carga
@@ -151,7 +152,7 @@ El workflow `.github/workflows/preproduction-integration.yml` construye un Paper
 
 ## 6.6 SourceMail
 
-> Estado de laboratorio: el recorrido GUI básico de adjuntos ya pasó en Paper + Mineflayer; la comprobación exact-once reforzada sigue pendiente. Los puntos de esta sección que requieren crash/reinicio o staging real permanecen sin certificar.
+> Estado de laboratorio: el recorrido GUI básico de adjuntos ya pasó en Paper + Mineflayer; la entrega exacta de una unidad ya pasó; la repetición del clic para detectar doble reclamación sigue pendiente. Los puntos de esta sección que requieren crash/reinicio o staging real permanecen sin certificar.
 
 - [ ] Enviar correo a jugador conectado y desconectado; confirmar identidad UUID/nombre esperada.
 - [ ] Adjuntar un objeto de mano principal, recogerlo en el buzón y verificar que el remitente ya no lo conserva y el destinatario recibe una sola copia.
