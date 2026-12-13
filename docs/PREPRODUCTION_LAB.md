@@ -129,3 +129,14 @@ La carga también rechaza un `mail.yml` existente de cero bytes como posible tru
 
 
 La deserialización de adjuntos rechaza payloads nulos o que representen un objeto AIR, tanto durante la carga como antes de la reclamación; los tests cubren null, AIR y un diamante válido.
+
+
+## Protección contra snapshots vacíos — Build & Release #49102984824
+
+Ejecución exitosa [#49102984824](https://github.com/Mine-Source/Source-Chat/actions/runs/49102984824), commit `e771de223b5578c983ee9332c402e15cf86d39cd`.
+
+- Maven/Java 21: 151 tests, 0 fallos, 0 errores y 0 omitidos.
+- Smoke test Paper 1.21.11 build 133 aprobado: SourceChat 4.1.1 arrancó y completó información/recarga.
+- JAR: [SourceChat #16671154179](https://github.com/Mine-Source/Source-Chat/actions/runs/49102984824/artifacts/16671154179).
+- La prueba nueva valida que un archivo existente de cero bytes no se confunda con una instalación nueva; los archivos ausentes siguen siendo válidos para instalaciones nuevas.
+
