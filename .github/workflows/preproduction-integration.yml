@@ -244,12 +244,15 @@ jobs:
             await guest.clickWindow(10,0,0);
             await wait(700);
             const detailWindow=await waitForWindow(guest,inboxWindow);
-            if(detailWindow.slots?.[15]?.name!=='diamond' || detailWindow.slots?.[16]?.name!=='hopper')
-              throw new Error('SourceMail detail GUI did not show attachment and claim action');
+            if(detailWindow.slots?.[15]?.name!=='diamond' || detailWindow.slots?.[15]?.count!==1
+                || detailWindow.slots?.[16]?.name!=='hopper')
+              throw new Error('SourceMail detail GUI did not show exactly one attachment and the claim action');
             await guest.clickWindow(16,0,0);
             await wait(1800);
-            if(!guest.inventory.items().some(item=>item.name==='diamond'))
-              throw new Error('SourceMail GUI claim did not deliver the diamond to recipient inventory');
+            const claimedDiamonds=guest.inventory.items().filter(item=>item.name==='diamond')
+              .reduce((total,item)=>total+item.count,0);
+            if(claimedDiamonds!==1)
+              throw new Error('SourceMail GUI claim should deliver exactly one diamond; received '+claimedDiamonds);
             const sourceMailGuiPassed=true;
 
             // Small benign corpus: each phrase should reach the observer unchanged (false-positive guard).
