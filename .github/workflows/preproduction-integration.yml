@@ -183,6 +183,7 @@ jobs:
             await consoleCommand('lp user RestartSender permission set sourcechat.mail.attach true');
             await consoleCommand('lp user RestartGuest permission set sourcechat.mail.use true');
             const sender=await connect('RestartSender');
+            const preRestartGuest=await connect('RestartGuest');
             await consoleCommand('give RestartSender minecraft:diamond 1');
             const initial=sender.inventory.items().find(item=>item.name==='diamond');
             if(!initial) throw new Error('No se pudo provisionar el diamante del remitente.');
@@ -512,6 +513,8 @@ jobs:
           name: sourcechat-preproduction-lab
           path: |
             lab/server.log
+            lab-restart/restart-test-summary.json
+            lab-restart/restart-server.log
             lab/client-test-summary.json
             lab/heap-after-load.txt
             lab/heap-samples.txt
