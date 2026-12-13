@@ -21,7 +21,7 @@ El workflow `.github/workflows/preproduction-integration.yml` construye un Paper
 - [x] PlaceholderAPI resolvió `%sourcechat_language%` como `es`.
 - [x] Ocho clientes conectados; 1.290 mensajes benignos ES/EN en 15 minutos; 31 muestras de heap. TPS observado: 20,0; heap usado entre ~428 y ~937 MB y ~650 MB en la muestra final; sin OOM ni `Can't keep up`.
 - [x] Discord saliente: 59 entregas registradas por SourceChat con HTTP 204; además, el usuario confirmó la recepción de los mensajes en Discord.
-- [x] Discord Gateway entrante: verificado en el laboratorio #104 (12-12-2026): autenticación correcta y conexión al canal configurado; se observaron mensajes entrantes reales en el log. Requiere repetir en el servidor de staging definitivo.
+- [x] Discord Gateway entrante: autenticación y conexión verificadas en el laboratorio #104. Las rutas ahora requieren `trusted: true` explícito; las rutas antiguas/sin bandera se descartan. Esta bandera expresa confianza administrativa y no sustituye filtros; mantener desactivado o sin confianza cualquier canal que no esté controlado por moderadores. Repetir la prueba de entrega en staging definitivo.
 - [x] La prueba de 15 minutos es sintética; no certifica estabilidad de horas/días ni tasas reales de falsos positivos/negativos.
 
 ## 1. Entorno y respaldo

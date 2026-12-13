@@ -36,7 +36,7 @@ final class DiscordGateway implements WebSocket.Listener {
 
     private final SourceChat plugin;
     private final String token;
-    private record ChannelRoute(String label, String permission, boolean console) { }
+    private record ChannelRoute(String label, String permission, boolean console, boolean trusted) { }
     private final Map<String, ChannelRoute> channels = new HashMap<>();
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
     private final ScheduledExecutorService sched = Executors.newSingleThreadScheduledExecutor(r -> {
@@ -123,14 +123,15 @@ final class DiscordGateway implements WebSocket.Listener {
             ConfigurationSection route = ch.getConfigurationSection(id);
             if (route == null) {
                 String label = clean(ch.getString(id, id), 48);
-                if (!label.isEmpty()) channels.put(id, new ChannelRoute(label, "", true));
+                if (!label.isEmpty()) channels.put(id, new ChannelRoute(label, "", true, false));
                 continue;
             }
             String label = clean(route.getString("label", id), 48);
             String permission = java.util.Objects.requireNonNullElse(route.getString("permission", ""), "").trim();
             boolean console = route.getBoolean("console", permission.isBlank());
+            boolean trusted = route.getBoolean("trusted", false);
             if (!label.isEmpty() && permission.length() <= 128) {
-                channels.put(id, new ChannelRoute(label, permission, console));
+                channels.put(id, new ChannelRoute(label, permission, console, trusted));
             }
         }
     }
@@ -307,7 +308,8 @@ final class DiscordGateway implements WebSocket.Listener {
         if (author == null || (author.has("bot") && author.get("bot").getAsBoolean())) return;
         String name = clean(!str(author, "global_name").isEmpty() ? str(author, "global_name") : str(author, "username"), 32);
         String text = clean(str(d, "content"), 2000);
-        if (text.isEmpty() || name.isEmpty()) return;
+        boolean allowedAuthor = author != null && (!author.has("bot") || !author.get("bot").getAsBoolean());
+        if (!shouldDeliverInbound(route.trusted(), !text.isEmpty() && !name.isEmpty(), allowedAuthor)) return;
         String reply = "";
         if (d.has("referenced_message") && d.get("referenced_message").isJsonObject()) {
             JsonObject ref = d.getAsJsonObject("referenced_message");
@@ -333,6 +335,10 @@ final class DiscordGateway implements WebSocket.Listener {
                         Placeholder.unparsed("reply", fReply)));
             }
         });
+    }
+
+    static boolean shouldDeliverInbound(boolean trusted, boolean hasContent, boolean allowedAuthor) {
+        return trusted && hasContent && allowedAuthor;
     }
 
     private static String str(JsonObject o, String k) {

@@ -17,6 +17,19 @@ class DiscordGatewayTest {
     private static final long TEN_SECONDS = TimeUnit.SECONDS.toNanos(10);
 
     @Test
+    void inboundDeliveryRequiresExplicitTrustValidContentAndHumanAuthor() {
+        assertFalse(DiscordGateway.shouldDeliverInbound(false, true, true));
+        assertFalse(DiscordGateway.shouldDeliverInbound(true, false, true));
+        assertFalse(DiscordGateway.shouldDeliverInbound(true, true, false));
+        assertTrue(DiscordGateway.shouldDeliverInbound(true, true, true));
+    }
+
+    @Test
+    void inboundDeliveryFailsClosedForLegacyRoutesWithoutTrustFlag() {
+        assertFalse(DiscordGateway.shouldDeliverInbound(false, true, true));
+    }
+
+    @Test
     void inboundLimiterAllowsFiveMessagesAndRejectsTheSixthWithinWindow() {
         DiscordGateway.SlidingWindowLimiter limiter = new DiscordGateway.SlidingWindowLimiter(5, TEN_SECONDS);
 
