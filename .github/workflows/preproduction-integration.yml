@@ -234,16 +234,16 @@ jobs:
             if(admin.inventory.items().some(item=>item.name==='diamond'))
               throw new Error('SourceMail did not remove the attached item from sender inventory');
             guest.chat('/mail');
-            const waitForWindow=async bot=>{
+            const waitForWindow=async (bot,previous=null)=>{
               const started=Date.now();
-              while(Date.now()-started<10000){if(bot.currentWindow)return bot.currentWindow;await wait(100);}
-              throw new Error(bot.username+' did not receive the SourceMail GUI window');
+              while(Date.now()-started<10000){if(bot.currentWindow && bot.currentWindow!==previous)return bot.currentWindow;await wait(100);}
+              throw new Error(bot.username+' did not receive the next SourceMail GUI window');
             };
             const inboxWindow=await waitForWindow(guest);
             if(!inboxWindow.slots?.[10]) throw new Error('SourceMail inbox did not render the new message in slot 10');
             await guest.clickWindow(10,0,0);
             await wait(700);
-            const detailWindow=await waitForWindow(guest);
+            const detailWindow=await waitForWindow(guest,inboxWindow);
             if(!detailWindow.slots?.[15] || detailWindow.slots?.[16]?.name!=='hopper')
               throw new Error('SourceMail detail GUI did not show attachment and claim action');
             await guest.clickWindow(16,0,0);
