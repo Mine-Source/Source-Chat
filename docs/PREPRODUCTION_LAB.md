@@ -90,3 +90,7 @@ Ejecución exitosa [#1682](https://github.com/Mine-Source/Source-Chat/actions/ru
 
 El laboratorio Mineflayer ejecuta un recorrido con dos jugadores: provisiona un diamante en el inventario del remitente, lo adjunta con `/mail attach`, verifica que el objeto sale del inventario tras el escrow, abre el buzón y el detalle desde la GUI del destinatario, pulsa el botón de reclamar y confirma que el diamante llega al inventario receptor. La prueba valida el camino normal end-to-end; no sustituye pruebas de caída abrupta entre cada escritura de inventario y cada fsync ni un reinicio de servidor entre cada fase.
 
+
+El escenario inspecciona explícitamente la ranura 10 del buzón, la ranura 15 del adjunto en el detalle y la ranura 16 de la acción de reclamar; después comprueba el inventario del destinatario. Si la GUI cambia de layout, el test falla en vez de aceptar un recorrido incompleto.
+
+La carga de `mail.yml` valida que cada elemento de `messages` sea un objeto y que tenga un UUID válido y único antes de aceptar el archivo. Una fila malformada, un UUID inválido o uno duplicado deja SourceMail en modo seguro para no sobrescribir datos que podrían recuperarse manualmente.
