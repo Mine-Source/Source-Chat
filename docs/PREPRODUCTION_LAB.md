@@ -107,3 +107,6 @@ Ejecución exitosa [#49102470029](https://github.com/Mine-Source/Source-Chat/act
 - El cambio no habilita escritura cuando la carga detecta corrupción; mantiene el modo seguro para evitar sobrescribir datos recuperables.
 
 Este build valida el guard de integridad y el smoke test. No sustituye la ejecución Mineflayer de la GUI ni la prueba de persistencia/crash del inventario.
+
+
+La validación final de PR #50 se repite desde su commit actual en la rama audit/sourcemail-pr50-final para verificar también el texto de diagnóstico y el estado documental más reciente.
