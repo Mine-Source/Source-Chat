@@ -189,6 +189,15 @@ Ejecución completada correctamente [#49105160915](https://github.com/Mine-Sourc
 Las 31 muestras de heap se tomaron cada 30 segundos durante el laboratorio extendido; no se detectaron `OutOfMemoryError` ni `Can't keep up` en las señales extraídas. Esto no es una prueba de estabilidad de horas/días ni un benchmark de producción. La prueba de doble clic queda aprobada para este flujo GUI. Siguen pendientes las pruebas de recuperación de transacciones de inventario con reinicios/crash reales en staging, y los demás escenarios marcados en `PREPRODUCTION_CHECKLIST.md`.
 
 
-## E2E de recarga con adjunto comprometido — en curso
+## E2E de recarga con adjunto comprometido — aprobado
 
-Se añadió al workflow una regresión que adjunta un diamante y, antes de que el destinatario abra el buzón, ejecuta `/sourcechat reload`. La aserción exige que el comando confirme la recarga, que el inbox y detalle GUI sigan mostrando el adjunto y que el destinatario pueda reclamar exactamente una unidad; después repite el clic para comprobar que no se duplica. La implementación de `MailService.reloadStorage()` limpia y vuelve a cargar los mapas desde `mail.yml` y reconcilia transacciones pendientes de jugadores conectados. Validación automatizada en la rama aislada `feature/sourcemail-reload-recovery-lab-v2`: [#49171091085](https://github.com/Mine-Source/Source-Chat/actions/runs/49171091085) en curso; la ejecución posterior del mismo commit actualizado está en cola [#49171096450](https://github.com/Mine-Source/Source-Chat/actions/runs/49171096450). No marcar como aprobada hasta revisar resultado y `client-test-summary.json`.
+Ejecución exitosa [#49171091085](https://github.com/Mine-Source/Source-Chat/actions/runs/49171091085), sobre la rama aislada `feature/sourcemail-reload-recovery-lab-v2`, commit probado `4cd3f3f2187244fe47104550b92895b652518984`. Artefacto [sourcechat-preproduction-lab #16700364703](https://github.com/Mine-Source/Source-Chat/actions/runs/49171091085/artifacts/16700364703).
+
+- El job completo terminó en `success`; Maven/Java 21: 152 tests, 0 fallos, 0 errores y 0 omitidos (`BUILD SUCCESS`).
+- El código ejecutado crea el adjunto y lo deja comprometido en el buzón; antes de que el destinatario abra el correo, ejecuta `/sourcechat reload` y exige una nueva confirmación de `Configuración e idiomas recargados.` en el log.
+- Después de la recarga, Mineflayer exige que el inbox muestre el correo, que el detalle presente exactamente un diamante en la ranura 15 y la acción de reclamar en la 16, y que el destinatario reciba exactamente un diamante.
+- El mismo clic se repite y el test exige que el inventario siga conteniendo exactamente una unidad.
+- Ocho clientes conectados, 1.290 mensajes benignos sintéticos ES/EN en 900 segundos, integraciones de permisos/economía/placeholders, Discord Gateway autenticado y webhook saliente HTTP 2xx.
+- Las muestras de heap/memoria y logs se conservaron en el artefacto. El resumen JSON registra la reclamación única y la carga, pero no incluye un campo separado para la aserción de reload; esa comprobación queda respaldada por el código del test, el éxito del job completo y la ausencia de excepción.
+
+Esta prueba acredita recuperación ante `/sourcechat reload` con el servidor vivo. No equivale a un cierre abrupto de JVM, reinicio físico, pérdida de energía ni crash entre escrituras del inventario Bukkit. Esas pruebas destructivas y el staging prolongado siguen pendientes.
