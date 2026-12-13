@@ -51,7 +51,7 @@ Ejecución aislada exitosa [#49174071516](https://github.com/Mine-Source/Source-
 - Se recogieron 31 muestras de heap a intervalos de 30 segundos; no se observó `OutOfMemoryError` ni `Can't keep up` en las señales archivadas. La prueba duró 15 minutos, no horas/días.
 - El servidor del laboratorio usa `online-mode=false` para los clientes sintéticos y EssentialsX avisa que falta userdata; esto no valida autenticación online ni reemplaza staging. SourceChat también detecta el conflicto de `/info` con EssentialsX y conserva `/sourcechat:info`.
 
-Esta prueba acredita recuperación tras el comando de recarga en un servidor vivo. **No acredita todavía persistencia después de detener y volver a iniciar Paper**, ni caída abrupta de JVM durante mutaciones reales del inventario. Para el reinicio limpio añadí un segundo servidor Paper aislado, con el mismo directorio de datos: envía el adjunto, exige estado `committed`, detiene Paper, lo inicia de nuevo, reconecta al remitente y al destinatario, comprueba que el diamante no reaparezca al remitente, reclama desde GUI y repite el clic. El primer laboratorio con este nuevo paso está en cola: [#49177910943](https://github.com/Mine-Source/Source-Chat/actions/runs/49177910943). No marcar como aprobado hasta revisar el resumen y los logs.
+Esta prueba acredita recuperación tras el comando de recarga en un servidor vivo. **No acredita caída abrupta de JVM durante mutaciones reales del inventario ni pérdida de energía.**
 
 ## Ejecución
 
@@ -214,3 +214,16 @@ Ejecución exitosa [#49171091085](https://github.com/Mine-Source/Source-Chat/act
 - Las muestras de heap/memoria y logs se conservaron en el artefacto. El resumen JSON registra la reclamación única y la carga, pero no incluye un campo separado para la aserción de reload; esa comprobación queda respaldada por el código del test, el éxito del job completo y la ausencia de excepción.
 
 Esta prueba acredita recuperación ante `/sourcechat reload` con el servidor vivo. No equivale a un cierre abrupto de JVM, reinicio físico, pérdida de energía ni crash entre escrituras del inventario Bukkit. Esas pruebas destructivas y el staging prolongado siguen pendientes.
+
+
+## SourceMail: persistencia tras reinicio limpio de Paper — aprobada
+
+Ejecución completa exitosa [#49177910943](https://github.com/Mine-Source/Source-Chat/actions/runs/49177910943), commit de laboratorio `fa27d90f6e761b8829adbc6f60649e9b43148c72`; artefacto [sourcechat-preproduction-lab #16703744801](https://github.com/Mine-Source/Source-Chat/actions/runs/49177910943/artifacts/16703744801).
+
+- El workflow completo terminó en `success`: build, escenario de reinicio, integraciones Paper con ocho clientes y carga sostenida; el artefacto se subió correctamente.
+- `lab-restart/restart-test-summary.json` registra los cinco flags en `true`: `cleanPaperRestart`, `sourceMailCommittedSnapshotBeforeRestart`, `sourceMailRestartPreservedCommittedAttachment`, `sourceMailRecipientClaimedExactlyOnce` y `sourceMailDuplicateClaimBlockedAfterRestart`.
+- El log confirma arranque inicial de Paper, conexión de RestartSender y RestartGuest, envío del diamante y `/mail attach`, desconexión de ambos, `Stopping the server`, `Saving players`, `Saving worlds`, nuevo arranque de Paper con el mismo directorio y reconexión de ambos jugadores.
+- Tras el reinicio, el test comprobó que el diamante no reapareció en el inventario del remitente, que el destinatario volvió a ver el adjunto en la GUI y que lo reclamó exactamente una vez; el segundo clic no duplicó el objeto.
+- El mismo workflow completó las integraciones generales: ocho clientes, 1.290 mensajes benignos ES/EN en 900 segundos, permisos admin/guest y escenarios SourceMail de escrow, reclamación, doble clic y recuperación tras reload.
+
+**Alcance:** esto valida un apagado limpio y reinicio del proceso Paper con persistencia en el mismo directorio. No simula `SIGKILL` durante la mutación del inventario, caída del host, pérdida de energía ni fallos de almacenamiento. Tampoco sustituye la prueba prolongada de horas/días ni staging con la configuración real.
