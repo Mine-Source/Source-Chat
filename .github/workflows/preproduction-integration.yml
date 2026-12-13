@@ -16,9 +16,9 @@ permissions:
   contents: read
 
 concurrency:
-  # Push and pull_request events for the same head branch share one lab slot.
+  # Keep an active 15-minute integration/load run alive; queue newer commits for the same branch.
   group: sourcechat-preproduction-${{ github.event.pull_request.head.ref || github.ref_name }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   paper-integrations-and-load:
