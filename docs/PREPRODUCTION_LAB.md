@@ -140,3 +140,6 @@ Ejecución exitosa [#49102984824](https://github.com/Mine-Source/Source-Chat/act
 - JAR: [SourceChat #16671154179](https://github.com/Mine-Source/Source-Chat/actions/runs/49102984824/artifacts/16671154179).
 - La prueba nueva valida que un archivo existente de cero bytes no se confunda con una instalación nueva; los archivos ausentes siguen siendo válidos para instalaciones nuevas.
 
+
+
+La validación unitaria de adjuntos usa el par material/cantidad como entrada pura, sin construir un ItemStack que requiere un servidor Bukkit; la integración real de Mineflayer sí comprueba el objeto dentro de Paper.
