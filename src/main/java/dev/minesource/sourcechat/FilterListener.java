@@ -104,7 +104,7 @@ final class FilterListener implements Listener {
             if (bookText.length() > 0) bookText.append(" | ");
             int remaining = 512 - bookText.length();
             if (remaining <= 0) break;
-            bookText.append(content, 0, Math.min(content.length(), remaining));
+            bookText.append(Filters.truncateUtf16(content, remaining));
         }
         if (bookText.length() > 0) safeSpyContent("book", p, bookText.toString());
         if (p.hasPermission("sourcechat.bypass.filter")) return;

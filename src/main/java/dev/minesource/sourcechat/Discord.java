@@ -245,17 +245,21 @@ final class Discord {
 
     static String escape(String s) {
         if (s == null || s.isEmpty()) return "";
-        StringBuilder out = new StringBuilder(Math.min(s.length() * 2, 1024));
-        String markdown = "\\`*_{}[]()#+-.!|>~";
-        for (int i = 0; i < s.length(); i++) {
-            char ch = s.charAt(i);
-            if (ch == '\n' || ch == '\r') {
-                out.append(' ');
-            } else {
-                if (markdown.indexOf(ch) >= 0) out.append('\\');
-                out.append(ch);
+        StringBuilder out = new StringBuilder(Math.min(s.length(), 1024));
+        String markdown = "\\\\`*_{}[]()#+-.!|>~";
+        for (int i = 0; i < s.length();) {
+            int codePoint = s.codePointAt(i);
+            i += Character.charCount(codePoint);
+            // Do not emit an unpaired UTF-16 surrogate if the input is malformed.
+            if (codePoint >= Character.MIN_SURROGATE && codePoint <= Character.MAX_SURROGATE) {
+                codePoint = 0xFFFD;
             }
-            if (out.length() >= 1024) break;
+            if (codePoint == '\n' || codePoint == '\r') codePoint = ' ';
+            boolean escapeMarkdown = codePoint <= 0x7F && markdown.indexOf((char) codePoint) >= 0;
+            int required = Character.charCount(codePoint) + (escapeMarkdown ? 1 : 0);
+            if (out.length() + required > 1024) break;
+            if (escapeMarkdown) out.append('\\');
+            out.appendCodePoint(codePoint);
         }
         return out.toString();
     }
@@ -356,6 +360,7 @@ final class Discord {
             } else {
                 consecutiveFailures.set(0);
                 retryScheduled = false;
+                plugin.getLogger().info("Discord webhook: evento entregado (HTTP " + status + ").");
             }
             return true;
         } catch (IOException ex) {
@@ -396,14 +401,14 @@ final class Discord {
         try {
             double seconds = Double.parseDouble(value);
             if (!Double.isFinite(seconds)) return TimeUnit.SECONDS.toNanos(2);
-            long boundedSeconds = (long) Math.ceil(Math.max(1.0, Math.min(900.0, seconds)));
+            long boundedSeconds = (long) Math.ceil(Math.max(1.0, Math.min(60.0, seconds)));
             return TimeUnit.SECONDS.toNanos(boundedSeconds);
         } catch (NumberFormatException ignored) {
             try {
                 Instant retryAt = java.time.ZonedDateTime.parse(value,
                         java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME).toInstant();
                 long millis = Duration.between(Instant.now(), retryAt).toMillis();
-                return TimeUnit.MILLISECONDS.toNanos(Math.max(1000L, Math.min(900_000L, millis)));
+                return TimeUnit.MILLISECONDS.toNanos(Math.max(1000L, Math.min(60_000L, millis)));
             } catch (java.time.format.DateTimeParseException ex) {
                 return TimeUnit.SECONDS.toNanos(2);
             }

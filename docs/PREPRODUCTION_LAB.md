@@ -1,0 +1,86 @@
+# Laboratorio de preproducción de SourceChat
+
+El workflow `.github/workflows/preproduction-integration.yml` crea un servidor temporal Paper 1.21.11 en GitHub Actions y descarga dependencias reales. No modifica ni necesita un servidor del usuario.
+
+## Dependencias descargadas
+
+- Paper 1.21.11 (build estable publicada por PaperMC; SHA-256 verificado).
+- LuckPerms (release compatible con Paper 1.21.11 desde Modrinth; SHA-1 verificado).
+- Vault 1.7.3 (release oficial de MilkBowl/Vault).
+- EssentialsX (release compatible con Paper 1.21.11; SHA-1 verificado) como proveedor real de economía para Vault.
+- PlaceholderAPI (release compatible con Paper 1.21.11; SHA-1 verificado).
+- SourceChat construido en el mismo job con Java 21.
+
+Los plugins se descargan durante la ejecución, no se guardan ni redistribuyen dentro del repositorio. El workflow falla si no encuentra un release compatible o si un hash no coincide.
+
+## Escenarios automatizados
+
+1. Arranque y habilitación conjunta de las cinco piezas (Paper, LuckPerms, Vault, EssentialsX, PlaceholderAPI y SourceChat).
+2. LuckPerms: creación de un grupo y asignación de permisos a un usuario real del servidor.
+3. PlaceholderAPI: ejecución de `/papi parse` sobre la expansión `%sourcechat_language%`.
+4. Vault + EssentialsX: entrega de saldo inicial, consulta desde `/coins`, pago con `/pay` y verificación del saldo recibido.
+5. Multijugador: ocho clientes Minecraft offline-mode con Mineflayer, dos perfiles de permisos y seis emisores de chat.
+6. Permisos de moderación: un jugador sin `sourcechat.filter.stats` no debe obtener estadísticas; el usuario al que LuckPerms concede el permiso sí debe poder consultarlas.
+7. Carga: quince minutos de mensajes sintéticos benignos en español e inglés, con ocho clientes y una cadencia por cliente que respeta el cooldown configurado.
+8. Evidencia: logs de Paper, señales de estabilidad, treinta y una muestras de heap Java espaciadas 30 segundos, muestras de TPS/MSPT de Paper y resumen de clientes/mensajes como artefacto descargable.
+
+## Discord
+
+El repositorio no contiene tokens ni webhooks. Si se configura `SOURCECHAT_DISCORD_WEBHOOK`, el laboratorio activa el envío saliente. Si se configuran `SOURCECHAT_DISCORD_TOKEN` y `SOURCECHAT_DISCORD_CHANNEL_ID`, activa el Gateway y verifica que Discord autentique y conecte el bot al canal. El token se lee solo desde una variable de entorno y nunca se escribe en config.yml. Para el Gateway hay que habilitar Message Content Intent en el portal de Discord. Sin esos secretos, las pruebas reales correspondientes se marcan como omitidas. Las pruebas unitarias existentes cubren validación de URLs, escaping, limitación entrante y política de `Retry-After`; no equivalen a validar el Gateway con un bot real.
+
+Nunca subas tokens a archivos, commits, issues ni logs. Configura los secretos desde Settings → Secrets and variables → Actions. La conexión Gateway valida autenticación e intents; no envía un mensaje entrante desde una segunda cuenta ni certifica el flujo de mensajes de una comunidad.
+
+## Límites y honestidad de resultados
+
+- La carga sintética de quince minutos mejora la observación de estabilidad y tendencias de heap/MSPT, pero no reproduce el comportamiento de una comunidad real ni sustituye un benchmark de horas/días con Spark.
+- El corpus benigno sirve para detectar fallos groseros y regresiones, no para aprobar falsos positivos/negativos de vocabularios multilingües. No se usan insultos ni amenazas reales en la prueba de carga.
+- Las transiciones de escrow de SourceMail tienen pruebas deterministas de cada estado y ventana de recuperación. Los snapshots de mail.yml escriben el temporal mediante FileChannel y fuerzan su contenido antes del reemplazo; el fsync del directorio se intenta cuando la plataforma lo permite. Este laboratorio no mata la JVM exactamente entre cada escritura del inventario y cada fsync; para esa prueba destructiva se necesita un harness de inyección de fallos en la capa de persistencia, que no debe improvisarse manipulando el inventario de un servidor en ejecución.
+- Las pruebas automatizadas también fuerzan un fallo antes del reemplazo (ruta temporal ocupada por un directorio) y verifican que el snapshot anterior permanece intacto; otra prueba comprueba que un payload UTF-8 con acentos, cirílico y emoji se escribe completo. Son pruebas de fallo de E/S en el límite del archivo, no equivalen a `SIGKILL`, pérdida de energía ni a una transacción real de inventario Bukkit.
+- Se añadió un harness de proceso hijo que ejecuta `Runtime.halt` sin shutdown hooks en cuatro fronteras de persistencia: durante una escritura temporal parcial, después de completar el temporal pero antes de `force(true)`, después de forzar el temporal y antes del reemplazo, y después del reemplazo atómico y antes del fsync del directorio. La regresión verifica que una caída durante la escritura o antes del reemplazo conserva el snapshot anterior, y que una caída posterior al reemplazo deja el snapshot nuevo completo. Esto simula terminación abrupta de la JVM en esos puntos, pero no reproduce pérdida de energía, cachés del dispositivo, fallos del sistema de archivos ni cada ventana de mutación del inventario Bukkit.
+- Las credenciales reales de Discord, la configuración exacta del servidor final y la evaluación humana del filtro siguen siendo datos externos que el repositorio no puede inventar.
+- Un workflow verde demuestra únicamente los escenarios descritos aquí. No significa que SourceChat esté certificado para producción.
+
+## Ejecución
+
+Se ejecuta automáticamente al subir commits a `feature/**` y puede lanzarse manualmente desde Actions. Cada ejecución conserva un artefacto `sourcechat-preproduction-lab` durante 14 días.
+
+
+## Resultados registrados: laboratorio extendido #93
+
+Ejecución exitosa [#93](https://github.com/Mine-Source/Source-Chat/actions/runs/48942337594), commit `64017099855bec60df2a675bb35a0fdffbbd1bcd`. El artefacto [sourcechat-preproduction-lab #16603871375](https://github.com/Mine-Source/Source-Chat/actions/runs/48942337594/artifacts/16603871375) contiene el log, resumen de clientes, 31 muestras de heap y memoria nativa.
+
+- Ocho clientes conectados (dos perfiles de permisos y seis emisores); 1.290 mensajes sintéticos benignos ES/EN durante 900 segundos.
+- LuckPerms: grupo de laboratorio y permisos creados; el perfil sin permiso no obtuvo estadísticas y el autorizado sí.
+- Vault + EssentialsX: consulta de saldo y transferencia `/pay` verificadas desde los clientes.
+- PlaceholderAPI: `%sourcechat_language%` resolvió `es`.
+- Moderación: corpus benigno de regresión entregado; una regla de amenaza sintética se registró como `warn` y el mensaje siguió visible, conforme al comportamiento predeterminado.
+- Discord saliente: 58 entregas HTTP 204 registradas en esta ejecución anterior. La ejecución #104 posterior sí verificó `Discord entrante conectado.` y recibió mensajes del canal configurado.
+- TPS observado: 20,0. En las muestras de Paper, el p95 de tick de 10 s quedó entre 1,2 y 2,8 ms; el p95 de ventana de 1 min tuvo un máximo de 20,9 ms. Hubo picos máximos aislados de tick, por lo que estos datos no equivalen a un perfil de carga de producción.
+- Heap usado en 31 muestras: 437.954–959.359 KB (~428–937 MB); muestra final tras la carga: 665.431 KB (~650 MB). Native Memory Tracking registró ~1,46 GB comprometidos al cierre. Sin `OutOfMemoryError` ni `Can't keep up`.
+- El servidor temporal usó `online-mode=false` para permitir los clientes sintéticos; esto no prueba autenticación online ni seguridad de una instalación pública. EssentialsX informó que no había userdata y SourceChat avisó que `/info` ya estaba registrado, por lo que quedó disponible bajo `/sourcechat:info`; son advertencias del entorno de prueba, no fallos de arranque.
+
+El resultado acredita los escenarios anteriores únicamente. No acredita pérdida de energía real, pruebas prolongadas de horas/días, calidad del filtro ante conversaciones reales ni compatibilidad con la configuración final del servidor.
+
+
+## Resultados registrados: ejecución anterior #104
+
+Ejecución exitosa [48945497532](https://github.com/Mine-Source/Source-Chat/actions/runs/48945497532), commit `33c7823c76812c4809d0d834765cbf5e0d3f8693`. Artefacto [sourcechat-preproduction-lab #16605396434](https://github.com/Mine-Source/Source-Chat/actions/runs/48945497532/artifacts/16605396434).
+
+- Ocho clientes simultáneos y 1.290 mensajes benignos ES/EN durante 15 minutos.
+- LuckPerms, Vault/EssentialsX y PlaceholderAPI completaron sus escenarios; `/coins`, `/pay` y `%sourcechat_language%` funcionaron.
+- Una amenaza sintética produjo `warn` sin bloquear el mensaje.
+- Discord saliente: 59 entregas HTTP 204; el usuario confirmó que recibió los mensajes en Discord. El Gateway entrante se verificó después en el laboratorio #104: autenticación correcta, conexión al canal y recepción de mensajes.
+- TPS observado entre 19,8 y 20,0; 31 muestras de heap entre ~460 y ~965 MB y ~607 MB al final. p95 de tick de 10 s hasta 5,8 ms; ventana de 1 min hasta 27,5 ms. Sin OOM ni `Can't keep up`.
+- La corrección Unicode del escape/truncado de Discord está incluida en este commit y tiene pruebas de regresión para el límite de 1.024 caracteres y UTF-16 malformado.
+
+Esta ejecución tampoco certifica configuración real del servidor final, falsos positivos/negativos con conversaciones de comunidad ni estabilidad de horas/días.
+
+
+## Validación de código más reciente — CI #1682
+
+Ejecución exitosa [#1682](https://github.com/Mine-Source/Source-Chat/actions/runs/48974339086), commit `a8438f8c650e931bfb6b7b8f75c92f0ef4fd1538`.
+
+- Maven/Java 21: 146 tests, 0 fallos, 0 errores y 0 omitidos.
+- Smoke test real sobre Paper 1.21.11 build 132: SourceChat 4.1.1 arrancó, `/sourcechat info` y `/sourcechat reload` respondieron y el servidor apagó limpiamente.
+- JAR generado como artefacto [SourceChat #16616064383](https://github.com/Mine-Source/Source-Chat/actions/runs/48974339086/artifacts/16616064383).
+- Este CI valida el commit de código indicado. Los cambios posteriores a README y checklist son documentación; su propio commit debe pasar su nuevo build/laboratorio.

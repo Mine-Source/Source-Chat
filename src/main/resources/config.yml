@@ -454,10 +454,14 @@ discord:
     enabled: false
     # Mejor usa la variable de entorno SOURCECHAT_DISCORD_TOKEN que escribir el token aquí.
     bot-token: ""
-    channels:                           # ID de Discord: etiqueta visible; rutas privadas admiten permiso
-      "000000000000000000": "discord"   # formato antiguo: público para todos y visible en consola
-      # Formato privado opcional:
+    channels:                           # ID de Discord: ruta explícita; no confiable por defecto
+      "000000000000000000":
+        label: "discord"
+        trusted: false                # cambia a true SOLO si el canal está moderado/controlado
+        console: false
+      # Ruta privada opcional:
       # "111111111111111111":
       #   label: "discord-staff"
+      #   trusted: true                # confianza explícita; no aplica filtros de Minecraft
       #   permission: "sourcechat.discord.inbound.staff"
       #   console: false

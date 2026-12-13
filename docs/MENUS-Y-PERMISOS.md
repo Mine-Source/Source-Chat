@@ -139,6 +139,9 @@ Ajusta los nombres de grupos a los que existan en tu servidor. Los permisos de a
 | `sourcechat.nick.color` | Colores en apodos | VIP o staff |
 | `sourcechat.games.start` | Iniciar minijuegos | Staff |
 | `sourcechat.mail.attach` | Adjuntar objetos | Según las reglas del servidor |
+| `sourcechat.filter.stats` | Consultar estadísticas del diccionario de moderación | Moderadores autorizados |
+| `sourcechat.filter.lexicon` | Editar paquetes de idioma y excepciones del diccionario | Responsables de moderación de confianza |
+| `sourcechat.bypass.filter.toxicity` | Omitir el filtro de amenazas e intimidación | Solo casos justificados y personal de confianza |
 
 Los valores predeterminados exactos están declarados en `plugin.yml`. Consulta la tabla completa del [README](../README.md).
 

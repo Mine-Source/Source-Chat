@@ -15,7 +15,7 @@ Una solución modular de Mine Source, diseñada para administradores que quieren
 
 ## Descargar
 
-- **[Descargar SourceChat 4.1.1 (.jar)](https://github.com/Mine-Source/Source-Chat/releases/download/build-1172/SourceChat-4.1.1.jar)**
+- **[Descargar la última versión publicada de SourceChat](https://github.com/Mine-Source/Source-Chat/releases)**
 - [Ver todas las versiones y notas de lanzamiento](https://github.com/Mine-Source/Source-Chat/releases)
 - [Consultar la lista de verificación antes de producción](PREPRODUCTION_CHECKLIST.md)
 
@@ -28,7 +28,8 @@ La documentación está organizada por tareas. Si es tu primera instalación, si
 3. **[Módulos](docs/MODULOS.md)** — qué hace cada módulo, cómo activarlo, configurarlo y probarlo.
 4. **[Menús y permisos](docs/MENUS-Y-PERMISOS.md)** — personalizar interfaces, acciones, permisos y acceso seguro.
 5. **[Operación y soporte](docs/OPERACION-Y-SOPORTE.md)** — comandos, copias de seguridad, diagnóstico, mantenimiento y solución de problemas.
-6. **[API pública](docs/API-PUBLICA.md)** — integrar plugins externos con los canales de SourceChat.\n7. **[Pruebas de preproducción](PREPRODUCTION_CHECKLIST.md)** — verificaciones que deben realizarse en un servidor de staging antes de abrir al público.
+6. **[API pública](docs/API-PUBLICA.md)** — integrar plugins externos con los canales de SourceChat.
+7. **[Pruebas de preproducción](PREPRODUCTION_CHECKLIST.md)** — verificaciones que deben realizarse en un servidor de staging antes de abrir al público.
 
 **[Abrir el índice completo de documentación](docs/README.md)**
 
@@ -36,7 +37,7 @@ La documentación está organizada por tareas. Si es tu primera instalación, si
 
 - Formatos de chat configurables y mensajes interactivos.
 - Canales y mensajería privada.
-- Moderación, filtros y protección contra spam.
+- Moderación, filtros y protección contra spam, amenazas e intimidación; diez paquetes de vocabulario configurables.
 - Anuncios programados y mensajes de entrada/salida.
 - Minijuegos y funciones sociales en el chat.
 - Menciones, emojis, FAQ interactivas y flujos conversacionales con variables persistentes.
@@ -44,7 +45,8 @@ La documentación está organizada por tareas. Si es tu primera instalación, si
 - Integración opcional con Discord.
 - Sincronización de nombres, apodos y tab.
 - Menús configurables y mensajes en español e inglés.
-- Integración opcional con Vault y PlaceholderAPI.\n- API Java pública y versionada para integraciones con canales.
+- Integración opcional con Vault y PlaceholderAPI.
+- API Java pública y versionada para integraciones con canales.
 
 Los cosméticos y la economía no se gestionan como sistemas propios de SourceChat: los cosméticos corresponden a **SourceCosmetics** y la economía se integra mediante Vault con el proveedor instalado.
 

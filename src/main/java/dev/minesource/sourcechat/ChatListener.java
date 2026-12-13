@@ -190,7 +190,7 @@ final class ChatListener implements Listener {
             if (fl != null && fl.hasChatWork(p)) {
                 Filters.Verdict fv = null;
                 try {
-                    fv = fl.checkChat(p, plain);
+                    fv = restricted ? fl.checkPrivateChat(p, plain) : fl.checkChat(p, plain);
                 } catch (RuntimeException ex) {
                     plugin.failModule("filters", ex);
                     e.setCancelled(true);
@@ -552,17 +552,28 @@ final class ChatListener implements Listener {
 
     private static String fixCaps(String text, Settings s) {
         int letters = 0, upper = 0;
-        for (int i = 0; i < text.length(); i++) {
-            char c = text.charAt(i);
-            if (Character.isLetter(c)) {
+        for (int i = 0; i < text.length();) {
+            int cp = text.codePointAt(i);
+            i += Character.charCount(cp);
+            if (Character.isLetter(cp)) {
                 letters++;
-                if (Character.isUpperCase(c)) upper++;
+                if (Character.isUpperCase(cp)) upper++;
             }
         }
-        if (letters >= s.capsMin() && upper * 100 / letters >= s.capsPercent()) {
-            return text.toLowerCase(Locale.ROOT);
+        if (letters < s.capsMin() || upper * 100L / letters < s.capsPercent()) return text;
+
+        // Sentence case is easier to read than forcing the entire message to lowercase.
+        String lowered = text.toLowerCase(Locale.ROOT);
+        for (int i = 0; i < lowered.length();) {
+            int cp = lowered.codePointAt(i);
+            if (Character.isLetter(cp)) {
+                int end = i + Character.charCount(cp);
+                return lowered.substring(0, i) + new String(Character.toChars(cp)).toUpperCase(Locale.ROOT)
+                        + lowered.substring(end);
+            }
+            i += Character.charCount(cp);
         }
-        return text;
+        return lowered;
     }
 
     @EventHandler
