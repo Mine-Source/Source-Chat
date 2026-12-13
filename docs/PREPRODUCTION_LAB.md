@@ -107,3 +107,16 @@ Ejecución exitosa [#49102470029](https://github.com/Mine-Source/Source-Chat/act
 - El cambio no habilita escritura cuando la carga detecta corrupción; mantiene el modo seguro para evitar sobrescribir datos recuperables.
 
 Este build valida el guard de integridad y el smoke test. No sustituye la ejecución Mineflayer de la GUI ni la prueba de persistencia/crash del inventario.
+
+
+## Laboratorio extendido #49100678807
+
+Ejecución exitosa [#49100678807](https://github.com/Mine-Source/Source-Chat/actions/runs/49100678807), commit `0e3257f7f649e8014dd97ced879979ffe4f3049e`. Artefacto [sourcechat-preproduction-lab #16671092773](https://github.com/Mine-Source/Source-Chat/actions/runs/49100678807/artifacts/16671092773).
+
+- Ocho clientes Mineflayer conectados y 1.290 mensajes benignos sintéticos enviados durante el período de carga de 15 minutos.
+- LuckPerms y PlaceholderAPI pasaron sus comprobaciones de configuración y permisos; el corpus benigno y la regresión de amenaza sintética finalizaron sin fallos.
+- Discord Gateway autenticó y conectó el bot al canal configurado.
+- Discord saliente registró entrega HTTP 2xx.
+- La ejecución terminó correctamente y subió logs, resumen de clientes, muestras de heap y memoria nativa.
+
+Esta ejecución precede al nuevo escenario de SourceMail GUI; no valida todavía el envío/reclamación de adjuntos. Tampoco acredita estabilidad de horas/días ni una instalación online-mode de producción.
