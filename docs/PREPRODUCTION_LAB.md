@@ -51,7 +51,7 @@ Ejecución aislada exitosa [#49174071516](https://github.com/Mine-Source/Source-
 - Se recogieron 31 muestras de heap a intervalos de 30 segundos; no se observó `OutOfMemoryError` ni `Can't keep up` en las señales archivadas. La prueba duró 15 minutos, no horas/días.
 - El servidor del laboratorio usa `online-mode=false` para los clientes sintéticos y EssentialsX avisa que falta userdata; esto no valida autenticación online ni reemplaza staging. SourceChat también detecta el conflicto de `/info` con EssentialsX y conserva `/sourcechat:info`.
 
-Esta prueba acredita recuperación tras el comando de recarga en un servidor vivo. **No acredita todavía persistencia después de detener y volver a iniciar Paper**, ni caída abrupta de JVM durante mutaciones reales del inventario. Esos escenarios permanecen pendientes.
+Esta prueba acredita recuperación tras el comando de recarga en un servidor vivo. **No acredita todavía persistencia después de detener y volver a iniciar Paper**, ni caída abrupta de JVM durante mutaciones reales del inventario. Para el reinicio limpio añadí un segundo servidor Paper aislado, con el mismo directorio de datos: envía el adjunto, exige estado `committed`, detiene Paper, lo inicia de nuevo, reconecta al remitente y al destinatario, comprueba que el diamante no reaparezca al remitente, reclama desde GUI y repite el clic. El primer laboratorio con este nuevo paso está en cola: [#49177910943](https://github.com/Mine-Source/Source-Chat/actions/runs/49177910943). No marcar como aprobado hasta revisar el resumen y los logs.
 
 ## Ejecución
 
