@@ -615,6 +615,13 @@ class ProductionSafeguardsTest {
     }
 
     @Test
+    void sourceMailRejectsEmptyOrAirAttachmentPayloads() {
+        assertFalse(MailService.validAttachmentItem(null));
+        assertFalse(MailService.validAttachmentItem(new org.bukkit.inventory.ItemStack(org.bukkit.Material.AIR)));
+        assertTrue(MailService.validAttachmentItem(new org.bukkit.inventory.ItemStack(org.bukkit.Material.DIAMOND)));
+    }
+
+    @Test
     void sourceMailTreatsAnEmptyExistingSnapshotAsCorruption() {
         assertFalse(MailService.validSnapshotSize(0L));
         assertFalse(MailService.validSnapshotSize(-1L));
