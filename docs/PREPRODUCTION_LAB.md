@@ -94,3 +94,16 @@ El laboratorio Mineflayer ejecuta un recorrido con dos jugadores: provisiona un 
 El escenario inspecciona explícitamente la ranura 10 del buzón, la ranura 15 del adjunto en el detalle y la ranura 16 de la acción de reclamar; después comprueba el inventario del destinatario. Si la GUI cambia de layout, el test falla en vez de aceptar un recorrido incompleto.
 
 La carga de `mail.yml` valida que cada elemento de `messages` sea un objeto y que tenga un UUID válido y único antes de aceptar el archivo. Una fila malformada, un UUID inválido o uno duplicado deja SourceMail en modo seguro para no sobrescribir datos que podrían recuperarse manualmente.
+
+
+## Protección de integridad SourceMail — Build & Release #49102470029
+
+Ejecución exitosa [#49102470029](https://github.com/Mine-Source/Source-Chat/actions/runs/49102470029), commit `232e04b833f5cecd1b4d7e0b02788cef7a214fd5`.
+
+- Maven/Java 21: 150 tests, 0 fallos, 0 errores y 0 omitidos.
+- Smoke test Paper 1.21.11 build 133: SourceChat 4.1.1 arrancó y completó las comprobaciones de información y recarga.
+- JAR generado como artefacto [SourceChat #16671272843](https://github.com/Mine-Source/Source-Chat/actions/runs/49102470029/artifacts/16671272843).
+- Las pruebas nuevas rechazan filas YAML que no sean objetos, UUID inválidos y UUID de mensaje duplicados antes de aceptar el buzón.
+- El cambio no habilita escritura cuando la carga detecta corrupción; mantiene el modo seguro para evitar sobrescribir datos recuperables.
+
+Este build valida el guard de integridad y el smoke test. No sustituye la ejecución Mineflayer de la GUI ni la prueba de persistencia/crash del inventario.
