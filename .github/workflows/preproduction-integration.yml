@@ -213,6 +213,8 @@ jobs:
             await consoleCommand('lp user LabGuest permission set sourcechat.filter.stats false');
             await consoleCommand('eco give LabAdmin 100');
             await consoleCommand('papi parse LabAdmin %sourcechat_language%');
+            // Provision a real inventory item before closing the console input.
+            await consoleCommand('give LabAdmin minecraft:diamond 1');
             consoleInput.end();
             await wait(1000);
             if(!fs.readFileSync('server.log','utf8').includes('sourcechat-lab-admin was successfully created'))
@@ -221,6 +223,34 @@ jobs:
               throw new Error('PlaceholderAPI no resolvió %sourcechat_language% para un jugador conectado');
             const guest=bots.find(b=>b.username==='LabGuest'),admin=bots.find(b=>b.username==='LabAdmin');
             const workers=bots.filter(b=>!['LabAdmin','LabGuest'].includes(b.username));
+
+            // End-to-end SourceMail GUI attachment escrow: sender attaches an actual inventory
+            // item, recipient opens inbox/detail and claims it through the hopper GUI action.
+            const diamond=admin.inventory.items().find(item=>item.name==='diamond');
+            if(!diamond) throw new Error('SourceMail setup did not provision the sender diamond');
+            await admin.equip(diamond,'hand');
+            admin.chat('/mail attach LabGuest CI-attachment | SourceMail GUI escrow test');
+            await wait(1800);
+            if(admin.inventory.items().some(item=>item.name==='diamond'))
+              throw new Error('SourceMail did not remove the attached item from sender inventory');
+            guest.chat('/mail');
+            const waitForWindow=async bot=>{
+              const started=Date.now();
+              while(Date.now()-started<10000){if(bot.currentWindow)return bot.currentWindow;await wait(100);}
+              throw new Error(bot.username+' did not receive the SourceMail GUI window');
+            };
+            const inboxWindow=await waitForWindow(guest);
+            if(!inboxWindow.slots?.[10]) throw new Error('SourceMail inbox did not render the new message in slot 10');
+            await guest.clickWindow(10,0,0);
+            await wait(700);
+            const detailWindow=await waitForWindow(guest);
+            if(!detailWindow.slots?.[15] || detailWindow.slots?.[16]?.name!=='hopper')
+              throw new Error('SourceMail detail GUI did not show attachment and claim action');
+            await guest.clickWindow(16,0,0);
+            await wait(1800);
+            if(!guest.inventory.items().some(item=>item.name==='diamond'))
+              throw new Error('SourceMail GUI claim did not deliver the diamond to recipient inventory');
+            const sourceMailGuiPassed=true;
 
             // Small benign corpus: each phrase should reach the observer unchanged (false-positive guard).
             for(let i=0;i<workers.length;i++) workers[i].chat(corpus[i]+' [FP-CORPUS-'+i+']');
@@ -266,6 +296,8 @@ jobs:
             fs.writeFileSync('client-test-summary.json',JSON.stringify({
               connected:bots.map(b=>b.username),messagesSent:sent,durationSeconds:900,
               permissionGuestDenied:true,permissionAdminAllowed:true,
+              sourceMailGuiAttachmentEscrow:sourceMailGuiPassed,
+              sourceMailSenderItemRemoved:true,sourceMailRecipientClaimed:true,
               conversationCorpus:'benign synthetic ES/EN'
             },null,2));
             console.log('Client/load test passed; messages sent='+sent);
