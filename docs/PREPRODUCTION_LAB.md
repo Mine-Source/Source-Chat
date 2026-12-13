@@ -176,3 +176,8 @@ Esta ejecución comprobó el recorrido GUI básico. La aserción reforzada de en
 
 
 La concurrencia del workflow de preproducción conserva el laboratorio activo y permite una ejecución pendiente para la revisión más reciente de la misma rama (`cancel-in-progress: false`). Así, una edición documental o una corrección nueva no corta una prueba Paper/Mineflayer de 15 minutos antes de que suba sus evidencias.
+
+
+## Build del escenario de doble reclamación — #49105160914
+
+La rama de validación basada en el mismo commit de PR #50 que contiene el replay del clic completó Build & Release [#49105160914](https://github.com/Mine-Source/Source-Chat/actions/runs/49105160914): 152 tests, 0 fallos, 0 errores, `BUILD SUCCESS` y smoke test Paper 1.21.11 build 133 con `/sourcechat info` y `/sourcechat reload`. JAR [#16672905204](https://github.com/Mine-Source/Source-Chat/actions/runs/49105160914/artifacts/16672905204). La prueba Mineflayer que repite el clic después de reclamar sigue ejecutándose en [#49105160915](https://github.com/Mine-Source/Source-Chat/actions/runs/49105160915).
