@@ -616,11 +616,12 @@ class ProductionSafeguardsTest {
 
     @Test
     void sourceMailRejectsEmptyOrAirAttachmentPayloads() {
-        assertFalse(MailService.validAttachmentItem((org.bukkit.inventory.ItemStack) null));
         assertFalse(MailService.validAttachmentPayload(null, 1));
-        assertFalse(MailService.validAttachmentPayload(org.bukkit.Material.AIR, 1));
-        assertFalse(MailService.validAttachmentPayload(org.bukkit.Material.DIAMOND, 0));
-        assertTrue(MailService.validAttachmentPayload(org.bukkit.Material.DIAMOND, 1));
+        assertFalse(MailService.validAttachmentPayload("AIR", 1));
+        assertFalse(MailService.validAttachmentPayload("CAVE_AIR", 1));
+        assertFalse(MailService.validAttachmentPayload("VOID_AIR", 1));
+        assertFalse(MailService.validAttachmentPayload("DIAMOND", 0));
+        assertTrue(MailService.validAttachmentPayload("DIAMOND", 1));
     }
 
     @Test
