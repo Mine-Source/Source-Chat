@@ -126,3 +126,6 @@ Verificación repetida del código actual de PR #50: ejecución exitosa [#491026
 
 
 La carga también rechaza un `mail.yml` existente de cero bytes como posible truncación; un archivo ausente sigue representando una instalación nueva. Se valida el tamaño permitido (1 byte a 16 MiB) con pruebas de límites.
+
+
+La deserialización de adjuntos rechaza payloads nulos o que representen un objeto AIR, tanto durante la carga como antes de la reclamación; los tests cubren null, AIR y un diamante válido.
