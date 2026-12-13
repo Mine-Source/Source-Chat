@@ -176,3 +176,8 @@ Esta ejecución comprobó el recorrido GUI básico. La aserción reforzada de en
 
 
 La concurrencia del workflow de preproducción conserva el laboratorio activo y permite una ejecución pendiente para la revisión más reciente de la misma rama (`cancel-in-progress: false`). Así, una edición documental o una corrección nueva no corta una prueba Paper/Mineflayer de 15 minutos antes de que suba sus evidencias.
+
+
+## Revalidación del test de doble clic — PR #50
+
+La rama aislada `feature/sourcemail-pr50-double-claim-validation` parte del mismo commit de PR #50 que incluye la aserción Mineflayer: tras recibir un diamante desde la GUI, repite el clic del slot 16 y exige que el inventario permanezca en exactamente uno. Esta rama permite ejecutar el workflow `feature/**` sobre el contenido exacto de la PR sin fusionarla.
