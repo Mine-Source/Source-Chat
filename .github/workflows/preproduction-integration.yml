@@ -97,7 +97,7 @@ jobs:
           mkdir -p lab-restart/plugins
           cp lab/paper.jar lab-restart/paper.jar
           cp lab/plugins/*.jar lab-restart/plugins/
-          printf 'eula=true\\n' > lab-restart/eula.txt
+          printf 'eula=true\n' > lab-restart/eula.txt
           cat > lab-restart/server.properties <<'EOF'
           online-mode=false
           server-port=25565
@@ -140,7 +140,7 @@ jobs:
           async function stopServer(){
             if(!server || server.exitCode!==null) return;
             const current=server;
-            current.stdin.write('stop\\n');
+            current.stdin.write('stop\n');
             const exited=await Promise.race([
               new Promise(resolve=>current.once('exit',()=>resolve(true))),
               wait(60000).then(()=>false)
@@ -150,7 +150,7 @@ jobs:
           }
           function command(text){
             if(!server || server.exitCode!==null) throw new Error('Consola Paper no disponible.');
-            server.stdin.write(text+'\\n');
+            server.stdin.write(text+'\n');
           }
           async function consoleCommand(text){command(text);await wait(1300);}
           async function connect(name){
@@ -182,8 +182,8 @@ jobs:
             await consoleCommand('lp user RestartSender permission set sourcechat.mail.use true');
             await consoleCommand('lp user RestartSender permission set sourcechat.mail.attach true');
             await consoleCommand('lp user RestartGuest permission set sourcechat.mail.use true');
-            await consoleCommand('give RestartSender minecraft:diamond 1');
             const sender=await connect('RestartSender');
+            await consoleCommand('give RestartSender minecraft:diamond 1');
             const initial=sender.inventory.items().find(item=>item.name==='diamond');
             if(!initial) throw new Error('No se pudo provisionar el diamante del remitente.');
             await sender.equip(initial,'hand');
