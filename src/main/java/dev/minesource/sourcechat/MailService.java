@@ -106,7 +106,7 @@ final class MailService implements TabExecutor, Listener {
             Object rawMessages = yaml.get("messages");
             if (!validMessageRows(rawMessages)) {
                 storageHealthy = false;
-                plugin.getLogger().severe("mail.yml contiene una lista messages inválida o filas que no son objetos; SourceMail se desactiva para no sobrescribir datos posiblemente dañados.");
+                plugin.getLogger().severe("mail.yml contiene filas inválidas, UUID ausentes/inválidos o IDs duplicados; SourceMail se desactiva para no sobrescribir datos posiblemente dañados.");
                 return;
             }
             var root = yaml.getMapList("messages");
