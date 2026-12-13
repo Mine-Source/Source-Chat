@@ -159,3 +159,17 @@ Ejecución exitosa [#49103395291](https://github.com/Mine-Source/Source-Chat/act
 - El test unitario de payloads se desacopló de la API Bukkit para ejecutarse sin servidor; en runtime el ItemStack real se valida por nombre de material y cantidad.
 
 La primera versión del test usó `Material` sin inicializar Bukkit y falló por el entorno de prueba. Se corrigió el test para no necesitar Bukkit; el build exitoso anterior valida el código corregido.
+
+
+## SourceMail GUI E2E — laboratorio exitoso #49101987214
+
+Ejecución completada correctamente [#49101987214](https://github.com/Mine-Source/Source-Chat/actions/runs/49101987214), commit `f6d2b7e790cb3bb4ffa6907ff30043a4eaec8b85`.
+
+- Ocho clientes Mineflayer conectados.
+- Recorrido SourceMail: se provisionó el diamante al remitente, se adjuntó mediante `/mail attach`, se verificó la retirada del inventario, el destinatario abrió inbox y detalle GUI, reclamó el adjunto y se confirmó su llegada al inventario.
+- 1.290 mensajes benignos sintéticos durante 15 minutos; sin falsos positivos en el corpus ni regresión en la regla de amenaza configurada como alerta.
+- LuckPerms, Vault/Economy y PlaceholderAPI completaron sus comprobaciones.
+- Discord Gateway autenticado y webhook saliente con respuesta HTTP 2xx.
+- Artefacto de evidencias: [sourcechat-preproduction-lab #16671054214](https://github.com/Mine-Source/Source-Chat/actions/runs/49101987214/artifacts/16671054214).
+
+Esta ejecución comprobó el recorrido GUI básico. La aserción reforzada que exige exactamente una unidad adjunta y exactamente una unidad reclamada se ejecuta por separado en [#49102851671](https://github.com/Mine-Source/Source-Chat/actions/runs/49102851671); hasta que termine, no se declara validada la protección contra duplicación en E2E.
