@@ -140,3 +140,6 @@ Ejecución exitosa [#49102984824](https://github.com/Mine-Source/Source-Chat/act
 - JAR: [SourceChat #16671154179](https://github.com/Mine-Source/Source-Chat/actions/runs/49102984824/artifacts/16671154179).
 - La prueba nueva valida que un archivo existente de cero bytes no se confunda con una instalación nueva; los archivos ausentes siguen siendo válidos para instalaciones nuevas.
 
+
+
+La prueba de adjuntos valida el tipo/material y la cantidad sin construir ItemStacks fuera de un servidor Bukkit; así evita depender de `Bukkit.server` en pruebas unitarias puras.
