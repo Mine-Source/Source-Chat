@@ -232,7 +232,7 @@ jobs:
             await wait(1800);
             if(admin.inventory.items().some(item=>item.name==='diamond'))
               throw new Error('SourceMail did not remove the attached item from sender inventory');
-            // Reload while the committed attachment is waiting in the recipient mailbox.
+            // Reload while the committed attachment is waiting in the recipient mailbox. This is a recovery regression check.
             // The mail snapshot must survive reload and remain claimable exactly once.
             const reloadMarker='Configuración e idiomas recargados.';
             const reloadsBefore=(fs.readFileSync('server.log','utf8').match(/Configuración e idiomas recargados\./g)||[]).length;
