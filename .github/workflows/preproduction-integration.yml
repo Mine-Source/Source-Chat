@@ -215,7 +215,6 @@ jobs:
             await consoleCommand('papi parse LabAdmin %sourcechat_language%');
             // Provision a real inventory item before closing the console input.
             await consoleCommand('give LabAdmin minecraft:diamond 1');
-            consoleInput.end();
             await wait(1000);
             if(!fs.readFileSync('server.log','utf8').includes('sourcechat-lab-admin was successfully created'))
               throw new Error('LuckPerms no creó el grupo de pruebas');
@@ -233,6 +232,15 @@ jobs:
             await wait(1800);
             if(admin.inventory.items().some(item=>item.name==='diamond'))
               throw new Error('SourceMail did not remove the attached item from sender inventory');
+            // Reload while the committed attachment is waiting in the recipient mailbox.
+            // The mail snapshot must survive reload and remain claimable exactly once.
+            const reloadMarker='Configuración e idiomas recargados.';
+            const reloadsBefore=(fs.readFileSync('server.log','utf8').match(/Configuración e idiomas recargados\\./g)||[]).length;
+            await consoleCommand('sourcechat reload');
+            await wait(1500);
+            const reloadsAfter=(fs.readFileSync('server.log','utf8').match(/Configuración e idiomas recargados\\./g)||[]).length;
+            if(reloadsAfter<=reloadsBefore || !fs.readFileSync('server.log','utf8').includes(reloadMarker))
+              throw new Error('SourceChat reload did not complete while SourceMail attachment was committed');
             guest.chat('/mail');
             const waitForWindow=async (bot,previous=null)=>{
               const started=Date.now();
@@ -261,6 +269,7 @@ jobs:
             if(diamondsAfterDuplicateClaim!==1)
               throw new Error('SourceMail accepted a duplicate GUI claim; diamond count is '+diamondsAfterDuplicateClaim);
             const sourceMailGuiPassed=true;
+            consoleInput.end();
 
             // Small benign corpus: each phrase should reach the observer unchanged (false-positive guard).
             for(let i=0;i<workers.length;i++) workers[i].chat(corpus[i]+' [FP-CORPUS-'+i+']');
