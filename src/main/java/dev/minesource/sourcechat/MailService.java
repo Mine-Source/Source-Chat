@@ -104,16 +104,18 @@ final class MailService implements TabExecutor, Listener {
             }
             YamlConfiguration yaml = YamlConfiguration.loadConfiguration(file.toFile());
             Object rawMessages = yaml.get("messages");
-            if (!(rawMessages instanceof List<?>)) {
+            if (!validMessageRows(rawMessages)) {
                 storageHealthy = false;
-                plugin.getLogger().severe("mail.yml no contiene una lista messages válida; SourceMail se desactiva para no sobrescribir datos posiblemente dañados.");
+                plugin.getLogger().severe("mail.yml contiene una lista messages inválida o filas que no son objetos; SourceMail se desactiva para no sobrescribir datos posiblemente dañados.");
                 return;
             }
             var root = yaml.getMapList("messages");
+            java.util.Set<UUID> seenMessageIds = new HashSet<>();
             long totalAttachmentBytes = 0L;
             for (var row : root) {
                 try {
                     UUID id = UUID.fromString(String.valueOf(row.get("id")));
+                    if (!seenMessageIds.add(id)) throw new IllegalArgumentException("ID de mensaje duplicado");
                     UUID from = UUID.fromString(String.valueOf(row.get("sender-id")));
                     UUID to = UUID.fromString(String.valueOf(row.get("recipient-id")));
                     String sender = bounded(String.valueOf(row.get("sender")), 16);
@@ -158,6 +160,13 @@ final class MailService implements TabExecutor, Listener {
             storageHealthy = false;
             plugin.getLogger().severe("SourceMail no puede leer mail.yml; el correo se desactiva para evitar sobrescribir datos: " + ex.getMessage());
         }
+    }
+
+    /** Reject malformed YAML list entries before getMapList can silently omit them. */
+    static boolean validMessageRows(Object rawMessages) {
+        if (!(rawMessages instanceof List<?> rows)) return false;
+        for (Object row : rows) if (!(row instanceof Map<?, ?>)) return false;
+        return true;
     }
 
     static boolean removeDeathDropForRecovery(String state) {
