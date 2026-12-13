@@ -120,3 +120,6 @@ Ejecución exitosa [#49100678807](https://github.com/Mine-Source/Source-Chat/act
 - La ejecución terminó correctamente y subió logs, resumen de clientes, muestras de heap y memoria nativa.
 
 Esta ejecución precede al nuevo escenario de SourceMail GUI; no valida todavía el envío/reclamación de adjuntos. Tampoco acredita estabilidad de horas/días ni una instalación online-mode de producción.
+
+
+Verificación repetida del código actual de PR #50: ejecución exitosa [#49102668716](https://github.com/Mine-Source/Source-Chat/actions/runs/49102668716), commit `2e3334f663bd6977796c5e6e2c9ad03743f5b7c3`. Repite los 150 tests sin fallos y el smoke test Paper 1.21.11 build 133. JAR: [SourceChat #16671062494](https://github.com/Mine-Source/Source-Chat/actions/runs/49102668716/artifacts/16671062494). La ejecución valida el código del plugin; los cambios posteriores del workflow Mineflayer se validarán con un laboratorio nuevo.
