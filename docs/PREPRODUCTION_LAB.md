@@ -40,6 +40,19 @@ Nunca subas tokens a archivos, commits, issues ni logs. Configura los secretos d
 - Las credenciales reales de Discord, la configuración exacta del servidor final y la evaluación humana del filtro siguen siendo datos externos que el repositorio no puede inventar.
 - Un workflow verde demuestra únicamente los escenarios descritos aquí. No significa que SourceChat esté certificado para producción.
 
+## SourceMail: recuperación tras /sourcechat reload — aprobada
+
+Ejecución aislada exitosa [#49174071516](https://github.com/Mine-Source/Source-Chat/actions/runs/49174071516), commit `6fc20ae9a2ec0ba657213ad86f2c74217ba17095`; evidencia [sourcechat-preproduction-lab #16702182316](https://github.com/Mine-Source/Source-Chat/actions/runs/49174071516/artifacts/16702182316). El artefacto `client-test-summary.json` registra explícitamente `sourceMailReloadRecoveryPreservedCommittedAttachment: true`.
+
+- Ocho clientes conectados; 1.290 mensajes sintéticos benignos ES/EN durante 900 segundos.
+- El remitente adjuntó el diamante, el escrow lo retiró del inventario, se ejecutó `/sourcechat reload` con el mensaje comprometido aún sin reclamar y el destinatario pudo volver a abrirlo en la GUI.
+- El destinatario reclamó el adjunto y la repetición del clic no produjo una segunda entrega (`sourceMailDuplicateClaimBlocked: true`).
+- Build/test, Paper, integraciones, permisos, Vault/Economy, PlaceholderAPI y Discord Gateway/webhook completaron el escenario; webhook saliente HTTP 2xx.
+- Se recogieron 31 muestras de heap a intervalos de 30 segundos; no se observó `OutOfMemoryError` ni `Can't keep up` en las señales archivadas. La prueba duró 15 minutos, no horas/días.
+- El servidor del laboratorio usa `online-mode=false` para los clientes sintéticos y EssentialsX avisa que falta userdata; esto no valida autenticación online ni reemplaza staging. SourceChat también detecta el conflicto de `/info` con EssentialsX y conserva `/sourcechat:info`.
+
+Esta prueba acredita recuperación tras el comando de recarga en un servidor vivo. **No acredita todavía persistencia después de detener y volver a iniciar Paper**, ni caída abrupta de JVM durante mutaciones reales del inventario. Esos escenarios permanecen pendientes.
+
 ## Ejecución
 
 Se ejecuta automáticamente al subir commits a `feature/**` y puede lanzarse manualmente desde Actions. Cada ejecución conserva un artefacto `sourcechat-preproduction-lab` durante 14 días.
