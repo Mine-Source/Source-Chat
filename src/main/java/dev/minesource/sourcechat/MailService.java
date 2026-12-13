@@ -166,11 +166,14 @@ final class MailService implements TabExecutor, Listener {
     }
 
     static boolean validAttachmentItem(ItemStack item) {
-        return item != null && validAttachmentPayload(item.getType(), item.getAmount());
+        return item != null && validAttachmentPayload(item.getType().name(), item.getAmount());
     }
 
-    static boolean validAttachmentPayload(Material type, int amount) {
-        return type != null && !type.isAir() && amount > 0;
+    static boolean validAttachmentPayload(String materialName, int amount) {
+        return materialName != null && !materialName.isBlank()
+                && !materialName.equalsIgnoreCase("AIR")
+                && !materialName.toUpperCase(java.util.Locale.ROOT).endsWith("_AIR")
+                && amount > 0;
     }
 
     static boolean validSnapshotSize(long size) {
