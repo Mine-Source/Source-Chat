@@ -146,3 +146,16 @@ La validación unitaria de adjuntos usa el par material/cantidad como entrada pu
 
 
 La validación de adjuntos se mantiene independiente de Bukkit en pruebas unitarias: usa el nombre del material para rechazar `AIR`, `CAVE_AIR` y `VOID_AIR` sin requerir un servidor Bukkit inicializado. En runtime, el `ItemStack` real aporta su nombre y cantidad.
+
+
+## Validación del guard de adjuntos AIR/nulos — Build & Release #49103395291
+
+Ejecución exitosa [#49103395291](https://github.com/Mine-Source/Source-Chat/actions/runs/49103395291), commit `26eabd04c9f89150f06914900a717e62a7538c32`.
+
+- 152 tests, 0 fallos, 0 errores y 0 omitidos.
+- Maven/Java 21: `BUILD SUCCESS`.
+- Smoke test Paper 1.21.11 build 133: SourceChat 4.1.1 arrancó y completó las comprobaciones de información y recarga.
+- JAR: [SourceChat #16671956388](https://github.com/Mine-Source/Source-Chat/actions/runs/49103395291/artifacts/16671956388).
+- El test unitario de payloads se desacopló de la API Bukkit para ejecutarse sin servidor; en runtime el ItemStack real se valida por nombre de material y cantidad.
+
+La primera versión del test usó `Material` sin inicializar Bukkit y falló por el entorno de prueba. Se corrigió el test para no necesitar Bukkit; el build exitoso anterior valida el código corregido.
