@@ -200,6 +200,9 @@ jobs:
             await stopServer();
             await startServer();
 
+            const senderAfterRestart=await connect('RestartSender');
+            if(diamondCount(senderAfterRestart)!==0)
+              throw new Error('El diamante retirado por escrow reapareció en el inventario del remitente tras reiniciar Paper.');
             const guest=await connect('RestartGuest');
             guest.chat('/mail');
             const inbox=await waitForWindow(guest);
