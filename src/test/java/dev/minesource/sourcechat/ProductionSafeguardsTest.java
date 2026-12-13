@@ -615,6 +615,41 @@ class ProductionSafeguardsTest {
     }
 
     @Test
+    void sourceMailRejectsEmptyOrAirAttachmentPayloads() {
+        assertFalse(MailService.validAttachmentPayload(null, 1));
+        assertFalse(MailService.validAttachmentPayload("AIR", 1));
+        assertFalse(MailService.validAttachmentPayload("CAVE_AIR", 1));
+        assertFalse(MailService.validAttachmentPayload("VOID_AIR", 1));
+        assertFalse(MailService.validAttachmentPayload("DIAMOND", 0));
+        assertTrue(MailService.validAttachmentPayload("DIAMOND", 1));
+    }
+
+    @Test
+    void sourceMailTreatsAnEmptyExistingSnapshotAsCorruption() {
+        assertFalse(MailService.validSnapshotSize(0L));
+        assertFalse(MailService.validSnapshotSize(-1L));
+        assertTrue(MailService.validSnapshotSize(1L));
+        assertTrue(MailService.validSnapshotSize(16L * 1024L * 1024L));
+        assertFalse(MailService.validSnapshotSize(16L * 1024L * 1024L + 1L));
+    }
+
+    @Test
+    void sourceMailRejectsMalformedRowsAndDuplicateMessageIdsBeforeSaving() {
+        String firstId = "00000000-0000-0000-0000-000000000001";
+        String secondId = "00000000-0000-0000-0000-000000000002";
+        assertTrue(MailService.validMessageRows(java.util.List.of(java.util.Map.of("id", firstId))));
+        assertTrue(MailService.validMessageRows(java.util.List.of()));
+        assertFalse(MailService.validMessageRows("not-a-list"));
+        assertFalse(MailService.validMessageRows(java.util.List.of("malformed-row")));
+        assertFalse(MailService.validMessageRows(java.util.List.of(java.util.Map.of("id", "not-a-uuid"))));
+        assertFalse(MailService.validMessageRows(java.util.Arrays.asList(java.util.Map.of("id", firstId), null)));
+        assertFalse(MailService.validMessageRows(java.util.List.of(
+                java.util.Map.of("id", firstId), java.util.Map.of("id", firstId))));
+        assertTrue(MailService.validMessageRows(java.util.List.of(
+                java.util.Map.of("id", firstId), java.util.Map.of("id", secondId))));
+    }
+
+    @Test
     void sourceMailEscrowRecoveryIsDeterministicAcrossCrashWindows() {
         assertEquals("abort", MailService.recoveryOutcome("prepared", false));
         assertEquals("abort", MailService.recoveryOutcome("prepared", true));

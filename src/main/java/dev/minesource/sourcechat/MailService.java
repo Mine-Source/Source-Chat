@@ -96,24 +96,27 @@ final class MailService implements TabExecutor, Listener {
         if (!Files.exists(file)) return;
         try {
             long fileSize = Files.size(file);
-            if (fileSize == 0L) return;
-            if (fileSize > 16L * 1024L * 1024L) {
+            if (!validSnapshotSize(fileSize)) {
                 storageHealthy = false;
-                plugin.getLogger().severe("mail.yml supera 16 MiB; SourceMail se desactiva para evitar consumo excesivo de memoria.");
+                plugin.getLogger().severe(fileSize == 0L
+                        ? "mail.yml está vacío; SourceMail se desactiva para no interpretar una posible truncación como un buzón nuevo."
+                        : "mail.yml supera 16 MiB; SourceMail se desactiva para evitar consumo excesivo de memoria.");
                 return;
             }
             YamlConfiguration yaml = YamlConfiguration.loadConfiguration(file.toFile());
             Object rawMessages = yaml.get("messages");
-            if (!(rawMessages instanceof List<?>)) {
+            if (!validMessageRows(rawMessages)) {
                 storageHealthy = false;
-                plugin.getLogger().severe("mail.yml no contiene una lista messages válida; SourceMail se desactiva para no sobrescribir datos posiblemente dañados.");
+                plugin.getLogger().severe("mail.yml contiene filas inválidas, UUID ausentes/inválidos o IDs duplicados; SourceMail se desactiva para no sobrescribir datos posiblemente dañados.");
                 return;
             }
             var root = yaml.getMapList("messages");
+            java.util.Set<UUID> seenMessageIds = new HashSet<>();
             long totalAttachmentBytes = 0L;
             for (var row : root) {
                 try {
                     UUID id = UUID.fromString(String.valueOf(row.get("id")));
+                    if (!seenMessageIds.add(id)) throw new IllegalArgumentException("ID de mensaje duplicado");
                     UUID from = UUID.fromString(String.valueOf(row.get("sender-id")));
                     UUID to = UUID.fromString(String.valueOf(row.get("recipient-id")));
                     String sender = bounded(String.valueOf(row.get("sender")), 16);
@@ -135,7 +138,9 @@ final class MailService implements TabExecutor, Listener {
                         totalAttachmentBytes += bytes.length;
                         if (totalAttachmentBytes > maxTotalAttachmentBytes())
                             throw new IllegalArgumentException("el buzón supera mail.max-total-attachment-bytes");
-                        ItemStack.deserializeBytes(bytes);
+                        ItemStack decodedAttachment = ItemStack.deserializeBytes(bytes);
+                        if (!validAttachmentItem(decodedAttachment))
+                            throw new IllegalArgumentException("adjunto vacío o inválido");
                         if (!List.of("prepared", "marked", "committed", "claim-prepared", "claim-added").contains(status))
                             throw new IllegalArgumentException("estado de adjunto inválido");
                         attachments.put(id, encoded);
@@ -158,6 +163,38 @@ final class MailService implements TabExecutor, Listener {
             storageHealthy = false;
             plugin.getLogger().severe("SourceMail no puede leer mail.yml; el correo se desactiva para evitar sobrescribir datos: " + ex.getMessage());
         }
+    }
+
+    static boolean validAttachmentItem(ItemStack item) {
+        return item != null && validAttachmentPayload(item.getType().name(), item.getAmount());
+    }
+
+    static boolean validAttachmentPayload(String materialName, int amount) {
+        return materialName != null && !materialName.isBlank()
+                && !materialName.equalsIgnoreCase("AIR")
+                && !materialName.toUpperCase(java.util.Locale.ROOT).endsWith("_AIR")
+                && amount > 0;
+    }
+
+    static boolean validSnapshotSize(long size) {
+        return size > 0L && size <= 16L * 1024L * 1024L;
+    }
+
+    /** Reject malformed YAML list entries before getMapList can silently omit them. */
+    static boolean validMessageRows(Object rawMessages) {
+        if (!(rawMessages instanceof List<?> rows)) return false;
+        java.util.Set<UUID> ids = new HashSet<>();
+        for (Object row : rows) {
+            if (!(row instanceof Map<?, ?> map)) return false;
+            Object rawId = map.get("id");
+            if (!(rawId instanceof String value)) return false;
+            try {
+                if (!ids.add(UUID.fromString(value))) return false;
+            } catch (IllegalArgumentException ex) {
+                return false;
+            }
+        }
+        return true;
     }
 
     static boolean removeDeathDropForRecovery(String state) {
@@ -452,7 +489,8 @@ final class MailService implements TabExecutor, Listener {
         try {
             byte[] bytes = Base64.getDecoder().decode(encoded);
             if (bytes.length > 65_536) return null;
-            return ItemStack.deserializeBytes(bytes);
+            ItemStack item = ItemStack.deserializeBytes(bytes);
+            return validAttachmentItem(item) ? item : null;
         } catch (RuntimeException ex) {
             plugin.getLogger().warning("Adjunto dañado en SourceMail " + id + ": " + ex.getMessage());
             return null;

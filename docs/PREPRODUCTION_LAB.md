@@ -40,6 +40,19 @@ Nunca subas tokens a archivos, commits, issues ni logs. Configura los secretos d
 - Las credenciales reales de Discord, la configuración exacta del servidor final y la evaluación humana del filtro siguen siendo datos externos que el repositorio no puede inventar.
 - Un workflow verde demuestra únicamente los escenarios descritos aquí. No significa que SourceChat esté certificado para producción.
 
+## SourceMail: recuperación tras /sourcechat reload — aprobada
+
+Ejecución aislada exitosa [#49174071516](https://github.com/Mine-Source/Source-Chat/actions/runs/49174071516), commit `6fc20ae9a2ec0ba657213ad86f2c74217ba17095`; evidencia [sourcechat-preproduction-lab #16702182316](https://github.com/Mine-Source/Source-Chat/actions/runs/49174071516/artifacts/16702182316). El artefacto `client-test-summary.json` registra explícitamente `sourceMailReloadRecoveryPreservedCommittedAttachment: true`.
+
+- Ocho clientes conectados; 1.290 mensajes sintéticos benignos ES/EN durante 900 segundos.
+- El remitente adjuntó el diamante, el escrow lo retiró del inventario, se ejecutó `/sourcechat reload` con el mensaje comprometido aún sin reclamar y el destinatario pudo volver a abrirlo en la GUI.
+- El destinatario reclamó el adjunto y la repetición del clic no produjo una segunda entrega (`sourceMailDuplicateClaimBlocked: true`).
+- Build/test, Paper, integraciones, permisos, Vault/Economy, PlaceholderAPI y Discord Gateway/webhook completaron el escenario; webhook saliente HTTP 2xx.
+- Se recogieron 31 muestras de heap a intervalos de 30 segundos; no se observó `OutOfMemoryError` ni `Can't keep up` en las señales archivadas. La prueba duró 15 minutos, no horas/días.
+- El servidor del laboratorio usa `online-mode=false` para los clientes sintéticos y EssentialsX avisa que falta userdata; esto no valida autenticación online ni reemplaza staging. SourceChat también detecta el conflicto de `/info` con EssentialsX y conserva `/sourcechat:info`.
+
+Esta prueba acredita recuperación tras el comando de recarga en un servidor vivo. **No acredita caída abrupta de JVM durante mutaciones reales del inventario ni pérdida de energía.**
+
 ## Ejecución
 
 Se ejecuta automáticamente al subir commits a `feature/**` y puede lanzarse manualmente desde Actions. Cada ejecución conserva un artefacto `sourcechat-preproduction-lab` durante 14 días.
@@ -84,3 +97,133 @@ Ejecución exitosa [#1682](https://github.com/Mine-Source/Source-Chat/actions/ru
 - Smoke test real sobre Paper 1.21.11 build 132: SourceChat 4.1.1 arrancó, `/sourcechat info` y `/sourcechat reload` respondieron y el servidor apagó limpiamente.
 - JAR generado como artefacto [SourceChat #16616064383](https://github.com/Mine-Source/Source-Chat/actions/runs/48974339086/artifacts/16616064383).
 - Este CI valida el commit de código indicado. Los cambios posteriores a README y checklist son documentación; su propio commit debe pasar su nuevo build/laboratorio.
+
+
+## SourceMail GUI / adjuntos
+
+El laboratorio Mineflayer ejecuta un recorrido con dos jugadores: provisiona un diamante en el inventario del remitente, lo adjunta con `/mail attach`, verifica que el objeto sale del inventario tras el escrow, abre el buzón y el detalle desde la GUI del destinatario, pulsa el botón de reclamar y confirma que el diamante llega al inventario receptor. La prueba valida el camino normal end-to-end; no sustituye pruebas de caída abrupta entre cada escritura de inventario y cada fsync ni un reinicio de servidor entre cada fase.
+
+
+El escenario inspecciona explícitamente la ranura 10 del buzón, la ranura 15 del adjunto en el detalle y la ranura 16 de la acción de reclamar; después comprueba que se reclama exactamente un diamante y que el inventario del destinatario contiene exactamente una unidad, detectando pérdidas o duplicaciones. Si la GUI cambia de layout, el test falla en vez de aceptar un recorrido incompleto.
+
+La carga de `mail.yml` valida que cada elemento de `messages` sea un objeto y que tenga un UUID válido y único antes de aceptar el archivo. Una fila malformada, un UUID inválido o uno duplicado deja SourceMail en modo seguro para no sobrescribir datos que podrían recuperarse manualmente.
+
+
+## Protección de integridad SourceMail — Build & Release #49102470029
+
+Ejecución exitosa [#49102470029](https://github.com/Mine-Source/Source-Chat/actions/runs/49102470029), commit `232e04b833f5cecd1b4d7e0b02788cef7a214fd5`.
+
+- Maven/Java 21: 150 tests, 0 fallos, 0 errores y 0 omitidos.
+- Smoke test Paper 1.21.11 build 133: SourceChat 4.1.1 arrancó y completó las comprobaciones de información y recarga.
+- JAR generado como artefacto [SourceChat #16671272843](https://github.com/Mine-Source/Source-Chat/actions/runs/49102470029/artifacts/16671272843).
+- Las pruebas nuevas rechazan filas YAML que no sean objetos, UUID inválidos y UUID de mensaje duplicados antes de aceptar el buzón.
+- El cambio no habilita escritura cuando la carga detecta corrupción; mantiene el modo seguro para evitar sobrescribir datos recuperables.
+
+Este build valida el guard de integridad y el smoke test. No sustituye la ejecución Mineflayer de la GUI ni la prueba de persistencia/crash del inventario.
+
+
+## Laboratorio extendido #49100678807
+
+Ejecución exitosa [#49100678807](https://github.com/Mine-Source/Source-Chat/actions/runs/49100678807), commit `0e3257f7f649e8014dd97ced879979ffe4f3049e`. Artefacto [sourcechat-preproduction-lab #16671092773](https://github.com/Mine-Source/Source-Chat/actions/runs/49100678807/artifacts/16671092773).
+
+- Ocho clientes Mineflayer conectados y 1.290 mensajes benignos sintéticos enviados durante el período de carga de 15 minutos.
+- LuckPerms y PlaceholderAPI pasaron sus comprobaciones de configuración y permisos; el corpus benigno y la regresión de amenaza sintética finalizaron sin fallos.
+- Discord Gateway autenticó y conectó el bot al canal configurado.
+- Discord saliente registró entrega HTTP 2xx.
+- La ejecución terminó correctamente y subió logs, resumen de clientes, muestras de heap y memoria nativa.
+
+Esta ejecución precede al nuevo escenario de SourceMail GUI; no valida todavía el envío/reclamación de adjuntos. Tampoco acredita estabilidad de horas/días ni una instalación online-mode de producción.
+
+
+Verificación repetida del código actual de PR #50: ejecución exitosa [#49102668716](https://github.com/Mine-Source/Source-Chat/actions/runs/49102668716), commit `2e3334f663bd6977796c5e6e2c9ad03743f5b7c3`. Repite los 150 tests sin fallos y el smoke test Paper 1.21.11 build 133. JAR: [SourceChat #16671062494](https://github.com/Mine-Source/Source-Chat/actions/runs/49102668716/artifacts/16671062494). La ejecución valida el código del plugin; los cambios posteriores del workflow Mineflayer se validarán con un laboratorio nuevo.
+
+
+La carga también rechaza un `mail.yml` existente de cero bytes como posible truncación; un archivo ausente sigue representando una instalación nueva. Se valida el tamaño permitido (1 byte a 16 MiB) con pruebas de límites.
+
+
+La deserialización de adjuntos rechaza payloads nulos o que representen un objeto AIR, tanto durante la carga como antes de la reclamación; los tests cubren null, AIR y un diamante válido.
+
+
+## Protección contra snapshots vacíos — Build & Release #49102984824
+
+Ejecución exitosa [#49102984824](https://github.com/Mine-Source/Source-Chat/actions/runs/49102984824), commit `e771de223b5578c983ee9332c402e15cf86d39cd`.
+
+- Maven/Java 21: 151 tests, 0 fallos, 0 errores y 0 omitidos.
+- Smoke test Paper 1.21.11 build 133 aprobado: SourceChat 4.1.1 arrancó y completó información/recarga.
+- JAR: [SourceChat #16671154179](https://github.com/Mine-Source/Source-Chat/actions/runs/49102984824/artifacts/16671154179).
+- La prueba nueva valida que un archivo existente de cero bytes no se confunda con una instalación nueva; los archivos ausentes siguen siendo válidos para instalaciones nuevas.
+
+
+
+La validación unitaria de adjuntos usa el par material/cantidad como entrada pura, sin construir un ItemStack que requiere un servidor Bukkit; la integración real de Mineflayer sí comprueba el objeto dentro de Paper.
+
+
+La validación de adjuntos se mantiene independiente de Bukkit en pruebas unitarias: usa el nombre del material para rechazar `AIR`, `CAVE_AIR` y `VOID_AIR` sin requerir un servidor Bukkit inicializado. En runtime, el `ItemStack` real aporta su nombre y cantidad.
+
+
+## Validación del guard de adjuntos AIR/nulos — Build & Release #49103395291
+
+Ejecución exitosa [#49103395291](https://github.com/Mine-Source/Source-Chat/actions/runs/49103395291), commit `26eabd04c9f89150f06914900a717e62a7538c32`.
+
+- 152 tests, 0 fallos, 0 errores y 0 omitidos.
+- Maven/Java 21: `BUILD SUCCESS`.
+- Smoke test Paper 1.21.11 build 133: SourceChat 4.1.1 arrancó y completó las comprobaciones de información y recarga.
+- JAR: [SourceChat #16671956388](https://github.com/Mine-Source/Source-Chat/actions/runs/49103395291/artifacts/16671956388).
+- El test unitario de payloads se desacopló de la API Bukkit para ejecutarse sin servidor; en runtime el ItemStack real se valida por nombre de material y cantidad.
+
+La primera versión del test usó `Material` sin inicializar Bukkit y falló por el entorno de prueba. Se corrigió el test para no necesitar Bukkit; el build exitoso anterior valida el código corregido.
+
+
+## SourceMail GUI E2E — laboratorio exitoso #49101987214
+
+Ejecución completada correctamente [#49101987214](https://github.com/Mine-Source/Source-Chat/actions/runs/49101987214), commit `f6d2b7e790cb3bb4ffa6907ff30043a4eaec8b85`.
+
+- Ocho clientes Mineflayer conectados.
+- Recorrido SourceMail: se provisionó el diamante al remitente, se adjuntó mediante `/mail attach`, se verificó la retirada del inventario, el destinatario abrió inbox y detalle GUI, reclamó el adjunto y se confirmó su llegada al inventario.
+- 1.290 mensajes benignos sintéticos durante 15 minutos; sin falsos positivos en el corpus ni regresión en la regla de amenaza configurada como alerta.
+- LuckPerms, Vault/Economy y PlaceholderAPI completaron sus comprobaciones.
+- Discord Gateway autenticado y webhook saliente con respuesta HTTP 2xx.
+- Artefacto de evidencias: [sourcechat-preproduction-lab #16671054214](https://github.com/Mine-Source/Source-Chat/actions/runs/49101987214/artifacts/16671054214).
+
+Esta ejecución comprobó el recorrido GUI básico. La aserción reforzada de entrega exacta [#49102851671](https://github.com/Mine-Source/Source-Chat/actions/runs/49102851671) terminó correctamente: el detalle GUI mostró un diamante y el inventario del destinatario terminó con exactamente uno; el laboratorio completó 1.290 mensajes/15 minutos, ocho clientes, integraciones LuckPerms/Vault/PlaceholderAPI y Discord Gateway + webhook HTTP 2xx. Build del mismo run: 150 tests sin fallos y `BUILD SUCCESS`. Evidencias: [#16671703171](https://github.com/Mine-Source/Source-Chat/actions/runs/49102851671/artifacts/16671703171). La repetición del mismo clic se validó posteriormente en [#49105160915](https://github.com/Mine-Source/Source-Chat/actions/runs/49105160915), descrita abajo.
+
+
+La concurrencia del workflow de preproducción conserva el laboratorio activo y permite una ejecución pendiente para la revisión más reciente de la misma rama (`cancel-in-progress: false`). Así, una edición documental o una corrección nueva no corta una prueba Paper/Mineflayer de 15 minutos antes de que suba sus evidencias.
+
+
+## Build del escenario de doble reclamación — #49105160914
+
+La rama de validación basada en el mismo snapshot de código de PR #50 que contiene el replay del clic completó Build & Release [#49105160914](https://github.com/Mine-Source/Source-Chat/actions/runs/49105160914): 152 tests, 0 fallos, 0 errores, `BUILD SUCCESS` y smoke test Paper 1.21.11 build 133 con `/sourcechat info` y `/sourcechat reload`. JAR [#16672905204](https://github.com/Mine-Source/Source-Chat/actions/runs/49105160914/artifacts/16672905204).
+
+## E2E de doble reclamación — #49105160915
+
+Ejecución completada correctamente [#49105160915](https://github.com/Mine-Source/Source-Chat/actions/runs/49105160915), sobre la rama aislada `feature/sourcemail-pr50-double-claim-validation` y el commit de código `c9d9b89131ece438574de5bcb9ad2e0fe608188d`, que contiene la aserción de replay añadida a PR #50. El resumen descargable confirma ocho clientes (`LabAdmin`, `LabGuest` y seis emisores), 1.290 mensajes sintéticos ES/EN en 900 segundos, permisos admin/guest, escrow y retirada del diamante al remitente, reclamación del destinatario y `sourceMailDuplicateClaimBlocked: true`. El test repitió el clic en la ranura 16 después de la reclamación y exigió que el inventario siguiera conteniendo exactamente un diamante; de lo contrario el workflow fallaba. Discord Gateway autenticó y conectó; el webhook saliente devolvió HTTP 2xx. Evidencias [#16673097312](https://github.com/Mine-Source/Source-Chat/actions/runs/49105160915/artifacts/16673097312).
+
+Las 31 muestras de heap se tomaron cada 30 segundos durante el laboratorio extendido; no se detectaron `OutOfMemoryError` ni `Can't keep up` en las señales extraídas. Esto no es una prueba de estabilidad de horas/días ni un benchmark de producción. La prueba de doble clic queda aprobada para este flujo GUI. Siguen pendientes las pruebas de recuperación de transacciones de inventario con reinicios/crash reales en staging, y los demás escenarios marcados en `PREPRODUCTION_CHECKLIST.md`.
+
+
+## E2E de recarga con adjunto comprometido — aprobado
+
+Ejecución exitosa [#49171091085](https://github.com/Mine-Source/Source-Chat/actions/runs/49171091085), sobre la rama aislada `feature/sourcemail-reload-recovery-lab-v2`, commit probado `4cd3f3f2187244fe47104550b92895b652518984`. Artefacto [sourcechat-preproduction-lab #16700364703](https://github.com/Mine-Source/Source-Chat/actions/runs/49171091085/artifacts/16700364703).
+
+- El job completo terminó en `success`; Maven/Java 21: 152 tests, 0 fallos, 0 errores y 0 omitidos (`BUILD SUCCESS`).
+- El código ejecutado crea el adjunto y lo deja comprometido en el buzón; antes de que el destinatario abra el correo, ejecuta `/sourcechat reload` y exige una nueva confirmación de `Configuración e idiomas recargados.` en el log.
+- Después de la recarga, Mineflayer exige que el inbox muestre el correo, que el detalle presente exactamente un diamante en la ranura 15 y la acción de reclamar en la 16, y que el destinatario reciba exactamente un diamante.
+- El mismo clic se repite y el test exige que el inventario siga conteniendo exactamente una unidad.
+- Ocho clientes conectados, 1.290 mensajes benignos sintéticos ES/EN en 900 segundos, integraciones de permisos/economía/placeholders, Discord Gateway autenticado y webhook saliente HTTP 2xx.
+- Las muestras de heap/memoria y logs se conservaron en el artefacto. El resumen JSON registra la reclamación única y la carga, pero no incluye un campo separado para la aserción de reload; esa comprobación queda respaldada por el código del test, el éxito del job completo y la ausencia de excepción.
+
+Esta prueba acredita recuperación ante `/sourcechat reload` con el servidor vivo. No equivale a un cierre abrupto de JVM, reinicio físico, pérdida de energía ni crash entre escrituras del inventario Bukkit. Esas pruebas destructivas y el staging prolongado siguen pendientes.
+
+
+## SourceMail: persistencia tras reinicio limpio de Paper — aprobada
+
+Ejecución completa exitosa [#49177910943](https://github.com/Mine-Source/Source-Chat/actions/runs/49177910943), commit de laboratorio `fa27d90f6e761b8829adbc6f60649e9b43148c72`; artefacto [sourcechat-preproduction-lab #16703744801](https://github.com/Mine-Source/Source-Chat/actions/runs/49177910943/artifacts/16703744801).
+
+- El workflow completo terminó en `success`: build, escenario de reinicio, integraciones Paper con ocho clientes y carga sostenida; el artefacto se subió correctamente.
+- `lab-restart/restart-test-summary.json` registra los cinco flags en `true`: `cleanPaperRestart`, `sourceMailCommittedSnapshotBeforeRestart`, `sourceMailRestartPreservedCommittedAttachment`, `sourceMailRecipientClaimedExactlyOnce` y `sourceMailDuplicateClaimBlockedAfterRestart`.
+- El log confirma arranque inicial de Paper, conexión de RestartSender y RestartGuest, envío del diamante y `/mail attach`, desconexión de ambos, `Stopping the server`, `Saving players`, `Saving worlds`, nuevo arranque de Paper con el mismo directorio y reconexión de ambos jugadores.
+- Tras el reinicio, el test comprobó que el diamante no reapareció en el inventario del remitente, que el destinatario volvió a ver el adjunto en la GUI y que lo reclamó exactamente una vez; el segundo clic no duplicó el objeto.
+- El mismo workflow completó las integraciones generales: ocho clientes, 1.290 mensajes benignos ES/EN en 900 segundos, permisos admin/guest y escenarios SourceMail de escrow, reclamación, doble clic y recuperación tras reload.
+
+**Alcance:** esto valida un apagado limpio y reinicio del proceso Paper con persistencia en el mismo directorio. No simula `SIGKILL` durante la mutación del inventario, caída del host, pérdida de energía ni fallos de almacenamiento. Tampoco sustituye la prueba prolongada de horas/días ni staging con la configuración real.

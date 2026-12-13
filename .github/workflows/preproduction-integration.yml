@@ -16,9 +16,9 @@ permissions:
   contents: read
 
 concurrency:
-  # Push and pull_request events for the same head branch share one lab slot.
+  # Keep an active 15-minute integration/load run alive; queue newer commits for the same branch.
   group: sourcechat-preproduction-${{ github.event.pull_request.head.ref || github.ref_name }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   paper-integrations-and-load:
@@ -213,7 +213,8 @@ jobs:
             await consoleCommand('lp user LabGuest permission set sourcechat.filter.stats false');
             await consoleCommand('eco give LabAdmin 100');
             await consoleCommand('papi parse LabAdmin %sourcechat_language%');
-            consoleInput.end();
+            // Provision a real inventory item before closing the console input.
+            await consoleCommand('give LabAdmin minecraft:diamond 1');
             await wait(1000);
             if(!fs.readFileSync('server.log','utf8').includes('sourcechat-lab-admin was successfully created'))
               throw new Error('LuckPerms no creó el grupo de pruebas');
@@ -221,6 +222,55 @@ jobs:
               throw new Error('PlaceholderAPI no resolvió %sourcechat_language% para un jugador conectado');
             const guest=bots.find(b=>b.username==='LabGuest'),admin=bots.find(b=>b.username==='LabAdmin');
             const workers=bots.filter(b=>!['LabAdmin','LabGuest'].includes(b.username));
+
+            // End-to-end SourceMail GUI attachment escrow: sender attaches an actual inventory
+            // item, recipient opens inbox/detail and claims it through the hopper GUI action.
+            const diamond=admin.inventory.items().find(item=>item.name==='diamond');
+            if(!diamond) throw new Error('SourceMail setup did not provision the sender diamond');
+            await admin.equip(diamond,'hand');
+            admin.chat('/mail attach LabGuest CI-attachment | SourceMail GUI escrow test');
+            await wait(1800);
+            if(admin.inventory.items().some(item=>item.name==='diamond'))
+              throw new Error('SourceMail did not remove the attached item from sender inventory');
+            // Reload while the committed attachment is waiting in the recipient mailbox.
+            // The mail snapshot must survive reload and remain claimable exactly once.
+            const reloadMarker='Configuración e idiomas recargados.';
+            const reloadsBefore=(fs.readFileSync('server.log','utf8').match(/Configuración e idiomas recargados\./g)||[]).length;
+            await consoleCommand('sourcechat reload');
+            await wait(1500);
+            const reloadsAfter=(fs.readFileSync('server.log','utf8').match(/Configuración e idiomas recargados\./g)||[]).length;
+            if(reloadsAfter<=reloadsBefore || !fs.readFileSync('server.log','utf8').includes(reloadMarker))
+              throw new Error('SourceChat reload did not complete while SourceMail attachment was committed');
+            guest.chat('/mail');
+            const waitForWindow=async (bot,previous=null)=>{
+              const started=Date.now();
+              while(Date.now()-started<10000){if(bot.currentWindow && bot.currentWindow!==previous)return bot.currentWindow;await wait(100);}
+              throw new Error(bot.username+' did not receive the next SourceMail GUI window');
+            };
+            const inboxWindow=await waitForWindow(guest);
+            if(!inboxWindow.slots?.[10]) throw new Error('SourceMail inbox did not render the new message in slot 10');
+            await guest.clickWindow(10,0,0);
+            await wait(700);
+            const detailWindow=await waitForWindow(guest,inboxWindow);
+            if(detailWindow.slots?.[15]?.name!=='diamond' || detailWindow.slots?.[15]?.count!==1
+                || detailWindow.slots?.[16]?.name!=='hopper')
+              throw new Error('SourceMail detail GUI did not show exactly one attachment and the claim action');
+            await guest.clickWindow(16,0,0);
+            await wait(1800);
+            const countGuestDiamonds=()=>guest.inventory.items().filter(item=>item.name==='diamond')
+              .reduce((total,item)=>total+item.count,0);
+            const claimedDiamonds=countGuestDiamonds();
+            if(claimedDiamonds!==1)
+              throw new Error('SourceMail GUI claim should deliver exactly one diamond; received '+claimedDiamonds);
+            // Replay the same claim action after delivery; it must not mint another item.
+            await guest.clickWindow(16,0,0);
+            await wait(1000);
+            const diamondsAfterDuplicateClaim=countGuestDiamonds();
+            if(diamondsAfterDuplicateClaim!==1)
+              throw new Error('SourceMail accepted a duplicate GUI claim; diamond count is '+diamondsAfterDuplicateClaim);
+            const sourceMailReloadRecoveryPassed=true;
+            const sourceMailGuiPassed=true;
+            consoleInput.end();
 
             // Small benign corpus: each phrase should reach the observer unchanged (false-positive guard).
             for(let i=0;i<workers.length;i++) workers[i].chat(corpus[i]+' [FP-CORPUS-'+i+']');
@@ -266,6 +316,10 @@ jobs:
             fs.writeFileSync('client-test-summary.json',JSON.stringify({
               connected:bots.map(b=>b.username),messagesSent:sent,durationSeconds:900,
               permissionGuestDenied:true,permissionAdminAllowed:true,
+              sourceMailGuiAttachmentEscrow:sourceMailGuiPassed,
+              sourceMailSenderItemRemoved:true,sourceMailRecipientClaimed:true,
+              sourceMailDuplicateClaimBlocked:true,
+              sourceMailReloadRecoveryPreservedCommittedAttachment:sourceMailReloadRecoveryPassed,
               conversationCorpus:'benign synthetic ES/EN'
             },null,2));
             console.log('Client/load test passed; messages sent='+sent);
