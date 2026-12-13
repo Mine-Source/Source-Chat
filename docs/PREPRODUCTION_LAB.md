@@ -146,3 +146,6 @@ La validación unitaria de adjuntos usa el par material/cantidad como entrada pu
 
 
 La validación de adjuntos se mantiene independiente de Bukkit en pruebas unitarias: usa el nombre del material para rechazar `AIR`, `CAVE_AIR` y `VOID_AIR` sin requerir un servidor Bukkit inicializado. En runtime, el `ItemStack` real aporta su nombre y cantidad.
+
+
+Verificación de CI para el guard de adjuntos desacoplado de Bukkit: esta rama ejecuta Build & Release para confirmar compilación, pruebas unitarias y smoke test Paper.
