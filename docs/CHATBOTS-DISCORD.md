@@ -62,7 +62,7 @@ No configures webhooks en repositorios públicos ni compartas sus URLs. Usa cana
 `discord.inbound.channels` admite dos formatos:
 
 - `ID: "etiqueta"` se sigue leyendo para compatibilidad, pero ahora queda sin confianza y no retransmite mensajes.
-- `ID: { label, trusted, allow-unmoderated, permission, console }` define la ruta. `trusted` y `allow-unmoderated` deben ser `true` para retransmitir; ambos valores predeterminados son `false`. `allow-unmoderated` es una aceptación explícita de retransmisión sin filtros, no un modo moderado. Si se configura `permission`, solo los jugadores con ese permiso reciben los mensajes y la consola queda excluida por defecto. `console: true` habilita la consola explícitamente.
+- `ID: { label, trusted, allow-unmoderated, permission, console }` define la ruta. `trusted` y `allow-unmoderated` deben ser `true` para retransmitir; ambos valores predeterminados son `false`. `allow-unmoderated` es una aceptación explícita de retransmisión sin filtros, no un modo moderado. Si se configura `permission`, solo los jugadores con ese permiso reciben los mensajes y la consola queda excluida por defecto. `console` ahora es `false` por defecto, incluso cuando no hay permiso configurado; solo `console: true` habilita la consola explícitamente.
 
 Ejemplo de canal privado:
 
@@ -75,7 +75,7 @@ inbound:
       trusted: true # declara confianza administrativa; no aplica filtros
       allow-unmoderated: false # mantener false hasta integrar Filters
       permission: "sourcechat.discord.inbound.staff"
-      console: false
+      console: false # la consola no recibe mensajes salvo opt-in explícito
 ```
 
 No agregues canales privados como rutas públicas de cadena. Configura permisos separados para cada ruta y verifica que el ID sea el del canal correcto.
