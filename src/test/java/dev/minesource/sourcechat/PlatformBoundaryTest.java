@@ -15,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * Architectural guard for known Paper-only imports while platform adapters
  * are being extracted. The allowlist is temporary and deliberately explicit:
- * ChatListener uses Paper's chat event API; Items and PaperSkinProfile use Paper's profile APIs.
+ * PaperChatListener uses Paper's chat event API; Items and PaperSkinProfile use Paper's profile APIs.
  * These checks are not proof that the plugin can run on Spigot.
  */
 class PlatformBoundaryTest {
@@ -23,7 +23,7 @@ class PlatformBoundaryTest {
     private static final Path SOURCE_ROOT = Path.of("src/main/java/dev/minesource/sourcechat");
 
     private static final Set<String> KNOWN_PAPER_BOUNDARIES = Set.of(
-            "ChatListener.java",
+            "PaperChatListener.java",
             "Items.java",
             "PaperSkinProfile.java"
     );
@@ -76,4 +76,15 @@ class PlatformBoundaryTest {
         assertTrue(bridge.contains("ProfileProperty"),
                 "Paper profile-property access must remain isolated in the Paper bridge");
     }
+    @Test
+    void paperChatAdapterIsLoadedReflectivelyInsteadOfFromThePluginEntrypoint() throws IOException {
+        String entrypoint = Files.readString(SOURCE_ROOT.resolve("SourceChat.java"));
+        assertTrue(entrypoint.contains("Class.forName(\\\"dev.minesource.sourcechat.PaperChatListener\\\")"),
+                "The Paper event adapter must be loaded only at runtime through its isolated boundary");
+        assertFalse(entrypoint.contains("new PaperChatListener(this)"),
+                "The plugin entrypoint must not statically instantiate the Paper-only listener");
+        assertTrue(Files.exists(SOURCE_ROOT.resolve("PaperChatListener.java")),
+                "The isolated Paper adapter source must exist");
+    }
+
 }
