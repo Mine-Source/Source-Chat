@@ -2,7 +2,7 @@
 
 **Estado:** bloqueado; no declarar SourceChat compatible con Spigot todavía.  
 **Rama auditada:** `feature/sourcemail-2h-stability-lab`  
-**HEAD auditado:** `c77fb097c4d5b39f7c4d1b8b3f8eae410aaef6e2`  
+**HEAD auditado:** `ea044c6721cb8c882b04f3f8b71d0088e45748e7`  
 **Ejecución reproducible:** [Platform compatibility #49260682692](https://github.com/Mine-Source/Source-Chat/actions/runs/49260682692)
 
 ## Resultado verificado
@@ -30,6 +30,8 @@ El fallo ocurre cuando `SourceChat.onEnable()` construye `Settings` (`new Settin
 3. Adventure está extendido por múltiples módulos; no es un import aislado. Entre los archivos revisados están `Text`, `Commands`, `AdminCommand`, `ChatListener`, `Menus`, `FilterListener`, `JoinListener`, `Names`, `Fx`, `Toast`, `Announcer`, `Motd` y `GameManager`.
 4. `ChatListener` depende directamente de `io.papermc.paper.event.player.AsyncChatEvent`, `ChatRenderer`, `SignedMessage` y `Audience`. Ese listener no puede ser el listener común de Spigot.
 5. `Fx` utiliza métodos Adventure de `Player` para títulos, action bars y boss bars. Empaquetar únicamente clases Adventure no garantiza que los métodos Paper invocados por bytecode existan en Spigot.
+6. `Items` importa `com.destroystokyo.paper.profile.PlayerProfile` y `ProfileProperty`, crea perfiles mediante `Bukkit.createProfile(...)` y llama `SkullMeta.setPlayerProfile(...)`. Es otra dependencia Paper que debe aislarse detrás de una implementación por plataforma.
+7. `Items` invoca `ItemMeta.displayName(Component)` y `ItemMeta.lore(List<Component>)`. Estas sobrecargas Adventure no forman parte del contrato Bukkit/Spigot clásico; el adaptador de ítems debe ofrecer una ruta compatible sin cargar ni enlazar esas firmas en Spigot.
 
 ## Plan técnico obligatorio antes de habilitar Spigot
 
@@ -48,9 +50,11 @@ El fallo ocurre cuando `SourceChat.onEnable()` construye `Settings` (`new Settin
 - Seleccionar el listener según la plataforma antes de cargar la clase concreta; no usar imports Paper en el camino común.
 - Preservar filtros, cooldowns, canales, mensajes privados, menciones, logs y protección de seguridad. Documentar explícitamente las diferencias inevitables de metadatos de mensajes firmados en Spigot.
 
-### 3. Aislar efectos y otras APIs específicas
+### 3. Aislar efectos, perfiles e ítems
 
 - Crear adaptadores para title, action bar y boss bar.
+- Extraer la creación de cabezas/texturas a un adaptador: perfil Paper (`PlayerProfile`/`ProfileProperty`) y alternativa Spigot compatible, sin referencias Paper en clases comunes.
+- Crear un adaptador de metadatos de ítems para nombres y lore. En Spigot, usar el contrato Bukkit disponible y definir explícitamente cómo se representa el texto; conservar componentes enriquecidos donde la plataforma lo permita.
 - Auditar inventarios, metadatos, comandos, eventos y métodos Paper usados en el resto del código.
 - Si una función no tiene equivalente seguro en Spigot, desactivarla de forma explícita y explicar la limitación; no dejar que provoque un error de linkage.
 
