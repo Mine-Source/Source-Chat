@@ -56,7 +56,7 @@ final class FilterListener implements Listener {
         for (UUID u : plugin.state().cmdSpies) {
             Player s = Bukkit.getPlayer(u);
             if (s == null || s.equals(p) || !s.hasPermission("sourcechat.spy.commands")) continue;
-            s.sendMessage(st.fmt(s, "spy-cmd", Placeholder.unparsed("player", p.getName()), Placeholder.unparsed("command", msg)));
+            s.sendMessage(plugin.messages().fmt(s, "spy-cmd", Placeholder.unparsed("player", p.getName()), Placeholder.unparsed("command", msg)));
         }
     }
 
