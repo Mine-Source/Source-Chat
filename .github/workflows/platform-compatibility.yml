@@ -130,17 +130,32 @@ jobs:
             sleep 2
           done
           if [ "${ready}" != true ]; then cat server.log; echo "Server startup timed out"; exit 1; fi
-          grep -q 'Enabling SourceChat v4.1.1' server.log
+          require_log() {
+            local pattern="$1"
+            local description="$2"
+            if ! grep -qE "$pattern" server.log; then
+              echo "$description" >&2
+              cat server.log
+              exit 1
+            fi
+          }
+          require_log 'Enabling SourceChat v4\\.1\\.1' "SourceChat was not enabled on ${{ matrix.platform }}."
+          if grep -E 'Error occurred while enabling SourceChat|Could not load .?SourceChat|NoClassDefFoundError|NoSuchMethodError' server.log; then
+            echo "SourceChat reported a class-loading or enable failure on ${{ matrix.platform }}." >&2
+            cat server.log
+            exit 1
+          fi
           printf 'sourcechat info\n' >&3
           sleep 2
-          grep -q 'Módulos activos:' server.log
+          require_log 'Módulos activos:' "The /sourcechat info command did not return on ${{ matrix.platform }}."
           printf 'sourcechat reload\n' >&3
           sleep 3
-          grep -q 'Configuración e idiomas recargados' server.log
+          require_log 'Configuración e idiomas recargados' "The /sourcechat reload command did not complete on ${{ matrix.platform }}."
           printf 'stop\n' >&3
           wait "${server_pid}"
           trap - EXIT
           if grep -E 'Error occurred while enabling SourceChat|Could not load .?SourceChat|NoClassDefFoundError|NoSuchMethodError' server.log; then
+            echo "SourceChat logged a class-loading or enable failure on ${{ matrix.platform }}." >&2
             cat server.log
             exit 1
           fi
