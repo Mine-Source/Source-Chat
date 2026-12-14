@@ -1,14 +1,14 @@
 # SourceChat — inventario de acoplamiento de plataforma
 
 **Rama:** `audit/sourcechat-spigot-platform-boundary`  
-**Base de código inspeccionada:** commit `32b9db90de79f3578ef6a96713bffb4d41c44fd6`  
+**Base de código inspeccionada:** commit `50480d7c90580454cc98bb379de2fe9bb5cbb018`  
 **Estado:** inventario estático complementado con prueba runtime; no es una corrección ni una certificación de compatibilidad.
 
 ## Resultado clave
 
-El límite de plataforma actual es incompleto. `SourceChat.java` carga `PaperChatListener` reflectivamente, pero clases compartidas todavía enlazan directamente Adventure y APIs Paper. La migración reciente quitó Adventure de las firmas de `Settings` y trasladó el renderizado a `PaperMessages`, pero ese renderer continúa en la ruta de inicialización común.
+El límite de plataforma actual es incompleto. `SourceChat.java` carga `PaperChatListener` reflectivamente, pero clases compartidas todavía enlazan directamente Adventure y APIs Paper. La extracción del renderizado desde `Settings` a `PaperMessages` no elimina el acoplamiento: `SourceChat.onEnable()` construye directamente ese renderer.
 
-La prueba runtime del commit indicado confirma el bloqueo: Spigot 1.21.11 compila y arranca el servidor, pero SourceChat falla al habilitarse con `NoClassDefFoundError: net/kyori/adventure/text/ComponentLike` en `SourceChat.onEnable` línea 77, al ejecutar `new PaperMessages(this)`. Paper y Purpur pasan su smoke test en ese mismo workflow.
+La prueba runtime del commit indicado confirma el bloqueo: Spigot 1.21.11 compila y arranca el servidor, pero SourceChat falla al habilitarse con `NoClassDefFoundError: net/kyori/adventure/text/ComponentLike` en `SourceChat.onEnable` línea 77, al ejecutar `new PaperMessages(this)`. Paper y Purpur pasan su smoke test en el mismo workflow. El build Maven informa 183 pruebas correctas.
 
 ## Referencias verificadas en el código
 
@@ -17,7 +17,9 @@ La prueba runtime del commit indicado confirma el bloqueo: Spigot 1.21.11 compil
 | `Settings.java` | Se eliminaron los tipos Adventure del runtime contract de la clase; conserva texto crudo mediante `raw(...)`. | Progreso real, pero no neutraliza a sus consumidores ni al renderer. |
 | `PaperMessages.java` | Métodos retornan `Component` y aceptan `TagResolver`; usa `Text.MM`. | La clase no puede ser parte del arranque común en Spigot sin una frontera real; su creación directa ya reproduce el error. |
 | `SourceChat.java` | Campo y getter concretos `PaperMessages`; inicialización directa en `onEnable`. | El tipo y la construcción del renderer Paper siguen expuestos a la clase principal. |
-| `Text.java` | API pública de utilidades con `Component`, MiniMessage y TagResolver. | Dependencia transversal; cambiar solo el listener no evita la resolución de clases. |
+| `PaperMessageService.java` | Implementa el contrato neutral, pero aún no se conecta ni se instancia desde `SourceChat`. | No es todavía un backend operativo ni sustituye a `PaperMessages`. |
+| `MessageService.java` / `MessageRequest.java` | Contrato y datos neutrales sin tipos Adventure/Paper. | Buen primer corte; ningún consumidor principal se ha migrado aún al contrato. |
+| `Text.java` | API de utilidades con `Component`, MiniMessage y TagResolver. | Dependencia transversal; cambiar solo el listener no evita la resolución de clases. |
 | `Gui.java` | Constructor recibe `Component title` y llama `Bukkit.createInventory(holder, type, title)`. | La firma y sobrecarga no forman una frontera común segura para Spigot. |
 | `PaperChatListener.java` | `AsyncChatEvent`, `ChatRenderer`, `SignedMessage`, `Audience` y componentes Adventure. | Debe seguir siendo un adaptador Paper aislado; hace falta un listener Spigot distinto. |
 | `Items.java` | Imports `com.destroystokyo.paper.profile.PlayerProfile`, `ProfileProperty`, `Component`; usa `ItemMeta.displayName(Component)` y `ItemMeta.lore(List<Component>)`. | No está aislada: el test actual la incluye en una allowlist de excepciones, pero la clase común aún enlaza las APIs. |
@@ -51,4 +53,4 @@ La prueba runtime del commit indicado confirma el bloqueo: Spigot 1.21.11 compil
 - No afirmar soporte Spigot basándose solo en que el JAR compila o habilita.
 - No modificar SourceGames ni introducir Velocity, BungeeCord o MySQL en este trabajo.
 
-**Conclusión:** el primer aislamiento del listener Paper y la extracción de mensajes de `Settings` son pasos útiles, pero el renderer, la utilidad de texto, inventarios, efectos, listeners y API pública siguen contaminando la ruta común. El port debe hacerse por capas y con compatibilidad de API explícita.
+**Conclusión:** el contrato neutral ya está escrito y probado, pero todavía no está conectado al plugin. El próximo cambio de código debe empezar por separar el arranque y migrar los call sites en grupos pequeños; no se debe ocultar el fallo de Spigot mediante una captura de `LinkageError` ni por sombreado indiscriminado de Adventure.
