@@ -121,6 +121,7 @@ class PlatformBoundaryTest {
         int saveConfig = entrypoint.indexOf("saveDefaultConfig()");
         int settings = entrypoint.indexOf("new Settings(this)");
         int renderer = entrypoint.indexOf("new PaperMessages(this)");
+        int messageService = entrypoint.indexOf("new PaperMessageService(this)");
         int services = entrypoint.indexOf("getServicesManager().register");
 
         assertTrue(guard >= 0, "The runtime capability guard must exist in onEnable");
@@ -128,6 +129,7 @@ class PlatformBoundaryTest {
         assertTrue(saveConfig > guard, "The guard must run before creating or migrating plugin files");
         assertTrue(settings > guard, "The guard must run before initializing shared settings");
         assertTrue(renderer > guard, "The guard must run before constructing the Paper-only renderer");
+        assertTrue(messageService > renderer, "The neutral service must be wired only after the platform guard and Paper renderer bootstrap");
         assertTrue(services > guard, "The guard must run before registering public services");
     }
 
