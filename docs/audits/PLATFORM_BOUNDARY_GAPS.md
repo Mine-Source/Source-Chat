@@ -63,3 +63,12 @@ El arranque ahora comprueba `net.kyori.adventure.text.ComponentLike` antes de in
 ## Actualización de validación — HEAD bc96035
 
 Se extrajo la detección del runtime a `PlatformRuntime`, con pruebas para presencia, ausencia y enlace roto de Adventure. Build & Release [49298444030](https://github.com/Mine-Source/Source-Chat/actions/runs/49298444030) pasa, incluyendo Maven verify. La matriz [49298444037](https://github.com/Mine-Source/Source-Chat/actions/runs/49298444037) confirma Paper y Purpur correctos y Spigot fallido por desactivación preventiva. La integración/preproducción [49298443943](https://github.com/Mine-Source/Source-Chat/actions/runs/49298443943) continúa ejecutando la prueba larga de estabilidad Paper. El límite de plataforma sigue incompleto; no hay soporte Spigot funcional.
+
+
+## Evidencia de CI — HEAD d249f1a (14-12-2026)
+
+- Build & Release [49306743024](https://github.com/Mine-Source/Source-Chat/actions/runs/49306743024): correcto; incluye la prueba de regresión que exige ejecutar el guard antes de efectos secundarios y de construir el renderer Paper.
+- Platform compatibility [49306743036](https://github.com/Mine-Source/Source-Chat/actions/runs/49306743036): Paper y Purpur correctos; Spigot sigue fallando deliberadamente en el smoke de comandos. El log muestra que el guard detecta que falta Adventure, emite el mensaje de requisito Paper/Purpur y desactiva SourceChat; el comando falla después porque el plugin está desactivado. No reaparece el NoClassDefFoundError original durante el bootstrap.
+- Preproduction lab [49298443943](https://github.com/Mine-Source/Source-Chat/actions/runs/49298443943) continúa en ejecución; no se considera aceptado hasta que finalice.
+
+La frontera sigue incompleta: el guard evita un arranque parcial, pero no implementa mensajería, listener ni funciones compartidas en Spigot.
