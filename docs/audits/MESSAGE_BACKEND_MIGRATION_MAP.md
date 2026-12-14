@@ -1,7 +1,7 @@
 # SourceChat — mapa de migración del backend de mensajes
 
 **Rama:** audit/sourcechat-spigot-platform-boundary  
-**Última revisión:** commit 50480d7c90580454cc98bb379de2fe9bb5cbb018 más auditoría runtime del 14-12-2026.  
+**Última revisión:** HEAD `0b10e73f450bba43cb60c187b36d7b6536e1814f` y validación runtime repetida el 14-12-2026 (run `49284155944`).  
 **Estado:** contrato neutral implementado y probado; backend Paper neutral y backend Spigot aún no están conectados al arranque ni a los consumidores existentes.
 
 ## Estado real del código
@@ -20,14 +20,14 @@ Todavía falta:
 
 ## Hallazgo operativo
 
-En commit 50480d7c90580454cc98bb379de2fe9bb5cbb018, el smoke runtime de Spigot 1.21.11 falla en SourceChat.onEnable(SourceChat.java:77) con:
+En HEAD `0b10e73f450bba43cb60c187b36d7b6536e1814f`, el smoke runtime de Spigot 1.21.11 vuelve a fallar en `SourceChat.onEnable(SourceChat.java:77)` con el mismo error. Evidencia más reciente: [Platform compatibility run #49284155944](https://github.com/Mine-Source/Source-Chat/actions/runs/49284155944).
 
 ```text
 NoClassDefFoundError: net/kyori/adventure/text/ComponentLike
 at dev.minesource.sourcechat.SourceChat.onEnable(SourceChat.java:77)
 ```
 
-La línea que dispara el error es new PaperMessages(this). Paper y Purpur pasan sus smoke tests. Maven build/tests pasan (183 tests). Evidencia: [Platform compatibility run #49282325965](https://github.com/Mine-Source/Source-Chat/actions/runs/49282325965).
+La línea que dispara el error es new PaperMessages(this). Paper y Purpur pasan sus smoke tests. Maven build/tests pasan (183 tests). Evidencia inicial: [run #49282325965](https://github.com/Mine-Source/Source-Chat/actions/runs/49282325965); reproducción en HEAD: [run #49284155944](https://github.com/Mine-Source/Source-Chat/actions/runs/49284155944).
 
 No es seguro resolverlo moviendo esa construcción detrás de reflexión: el resto de consumidores siguen exigiendo Component/TagResolver, por lo que el fallo solo se desplazaría a la primera ruta que invoque plugin.messages().
 
@@ -43,7 +43,7 @@ No es seguro resolverlo moviendo esa construcción detrás de reflexión: el res
 | Discord | DiscordGateway | Respuestas localizadas al jugador y a consola. |
 | Auditoría de chat | ChatLog | Registros de componentes y botón de eliminación con hover/click. |
 
-La lista es un mapa de call sites revisados, no un inventario exhaustivo de cada referencia del repositorio.
+La lista es un mapa de call sites revisados, no un inventario exhaustivo de cada referencia del repositorio. La inspección adicional confirma bloqueos fuera del backend de mensajes: `Gui` usa el título de inventario Adventure; `Items` depende de `com.destroystokyo.paper.profile` y metadatos de ítems con `Component`; `Fx` depende de bossbars/títulos/actionbar Adventure; y `SourceChatAPI` expone `Component` en su contrato público. Estas áreas requieren adaptadores separados y compatibilidad/versionado explícitos.
 
 ## Diseño objetivo
 
@@ -73,3 +73,9 @@ La lista es un mapa de call sites revisados, no un inventario exhaustivo de cada
 - No perder placeholders escapados, contenido de usuario sin confianza, permisos, destinatarios ni reglas de privacidad.
 - No declarar soporte Spigot hasta que la matriz runtime completa esté verde.
 - No tocar SourceGames ni introducir Velocity, BungeeCord o MySQL en este trabajo.
+
+## Estado de CI en la última revisión
+
+- Build & Release (`49284155873`): éxito.
+- Platform compatibility (`49284155944`): fallo por el smoke runtime Spigot descrito arriba; Paper y Purpur pasan.
+- Preproduction integration lab (`49284155908`): pendiente en el último sondeo. No se considera aceptación completada.
