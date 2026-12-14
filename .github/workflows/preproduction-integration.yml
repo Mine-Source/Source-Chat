@@ -4,6 +4,10 @@ on:
   workflow_dispatch:
   push:
     branches: ["feature/**"]
+    paths:
+      - "src/**"
+      - "pom.xml"
+      - ".github/workflows/preproduction-integration.yml"
   # Las ramas feature/** ya se validan con push; limitar pull_request a las ramas de integración evita duplicar y cancelar el mismo laboratorio.
   pull_request:
     branches: [main, master]
