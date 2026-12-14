@@ -161,7 +161,7 @@ jobs:
               cat server.log
               exit 1
             fi
-            printf 'stop\\n' >&3
+            printf 'stop\n' >&3
             wait "${server_pid}"
             trap - EXIT
             echo "Spigot safe-rejection check passed: missing Adventure was detected before plugin bootstrap."
