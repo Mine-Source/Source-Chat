@@ -23,6 +23,7 @@ public final class SourceChat extends JavaPlugin {
 
     private Lang lang;
     private Settings settings;
+    private PaperMessages messages;
     private ProfileStore profiles;
     private Eco eco;
     private Prompts prompts;
@@ -67,6 +68,7 @@ public final class SourceChat extends JavaPlugin {
         lang = new Lang(this);
         lang.load();
         settings = new Settings(this);
+        messages = new PaperMessages(this);
         profiles = new ProfileStore(this);
         profiles.load();
         profiles.start();
@@ -389,6 +391,7 @@ public final class SourceChat extends JavaPlugin {
     Extras extras() { return extras; }
     Lang lang() { return lang; }
     Settings settings() { return settings; }
+    PaperMessages messages() { return messages; }
     ProfileStore profiles() { return profiles; }
     Eco eco() { return eco; }
     Prompts prompts() { return prompts; }
