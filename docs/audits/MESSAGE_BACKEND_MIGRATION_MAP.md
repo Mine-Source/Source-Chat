@@ -79,3 +79,8 @@ La lista es un mapa de call sites revisados, no un inventario exhaustivo de cada
 - Build & Release (`49284155873`): éxito.
 - Platform compatibility (`49284155944`): fallo por el smoke runtime Spigot descrito arriba; Paper y Purpur pasan.
 - Preproduction integration lab (`49284155908`): pendiente en el último sondeo. No se considera aceptación completada.
+
+## Validación más reciente — HEAD f5a4619
+
+El guard previo al bootstrap evita cargar `PaperMessages` en Spigot sin Adventure: el servidor registra el mensaje explícito de requisito Paper/Purpur y desactiva SourceChat antes de crear servicios o módulos. El job Spigot permanece **fallido** porque el plugin no queda habilitado y el comando de verificación no está disponible. Paper y Purpur pasan; build/tests y Paper smoke pasan. Este resultado confirma únicamente un cierre seguro del arranque incompatible, no la migración del backend ni la compatibilidad Spigot. La siguiente fase sigue siendo migrar consumidores al contrato neutral e implementar el renderer/listener Bukkit.
+
