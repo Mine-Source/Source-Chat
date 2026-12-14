@@ -59,6 +59,20 @@ class FiltersRegexTest {
     }
 
     @Test
+    void externalPipelineMapsFoldedUnicodeReplacementBackToWholeSourceCodePoints() {
+        Filters.Rule replace = externalRule(Filters.Act.REPLACE, Filters.View.FOLD, "strasse",
+                "[oculto]", Set.of(), "");
+
+        Filters.Verdict verdict = Filters.evaluateExternalContent("😀 Straße! e\\u0301",
+                java.util.Map.of("offense", java.util.List.of(replace)), Set.of("offense"), 10_000, 100);
+
+        assertNotNull(verdict);
+        assertFalse(verdict.blocked());
+        assertEquals("😀 [oculto]! e\\u0301", verdict.text(),
+                "Expanded sharp-s and supplementary characters must map to intact original UTF-16 spans");
+    }
+
+    @Test
     void externalPipelineFailsClosedForContextScopedRulesAndAdsReplacement() {
         Filters.Rule worldScoped = externalRule(Filters.Act.BLOCK, Filters.View.RAW, "never-matches",
                 "", Set.of("world_nether"), "");
