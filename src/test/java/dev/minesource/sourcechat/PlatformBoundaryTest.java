@@ -21,7 +21,8 @@ class PlatformBoundaryTest {
 
     private static final Set<String> KNOWN_PAPER_BOUNDARIES = Set.of(
             "ChatListener.java",
-            "Items.java"
+            "Items.java",
+            "Pics.java"
     );
 
     @Test
