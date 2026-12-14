@@ -69,3 +69,10 @@ For HEAD `0b10e73f450bba43cb60c187b36d7b6536e1814f`, Build & Release run `492841
 - This is a fail-fast guard, **not Spigot support**. The matrix must remain failing until a real Spigot backend starts and passes command/chat functionality.
 - Preproduction integration lab run [49288081329](https://github.com/Mine-Source/Source-Chat/actions/runs/49288081329) was pending at the time of review.
 
+## Validation — HEAD bc96035a04a6495444a772541d15ce78c2bf7ddc
+
+- Build & Release run [49298444030](https://github.com/Mine-Source/Source-Chat/actions/runs/49298444030): **success**. Maven verification, unit tests, and Paper smoke passed.
+- Platform compatibility run [49298444037](https://github.com/Mine-Source/Source-Chat/actions/runs/49298444037): Paper **success**, Purpur **success**, Spigot **failure** at the intentional fail-fast state. BuildTools and server preparation passed; the plugin is disabled because Spigot lacks the Adventure runtime required by the current shared implementation. The `sourcechat info` smoke cannot pass until a Spigot backend exists.
+- Added `PlatformRuntime` so capability detection is independently testable, plus tests for Adventure present, absent, and broken linkage. Build & Release success validates these tests.
+- Preproduction integration lab [49298443943](https://github.com/Mine-Source/Source-Chat/actions/runs/49298443943) is still running its live Paper integrations and two-hour stability load; its result is not yet available.
+- This remains a safety guard only. No Spigot support claim is made.
