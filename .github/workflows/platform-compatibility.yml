@@ -89,7 +89,19 @@ jobs:
           mkdir spigot-build
           cd spigot-build
           curl -fL --retry 3 "https://hub.spigotmc.org/jenkins/job/BuildTools/lastSuccessfulBuild/artifact/target/BuildTools.jar" -o BuildTools.jar
-          java -jar BuildTools.jar --rev "${MINECRAFT_VERSION}" --compile SPIGOT
+          built=false
+          for attempt in 1 2 3; do
+            echo "BuildTools attempt ${attempt}/3"
+            if java -jar BuildTools.jar --rev "${MINECRAFT_VERSION}" --compile SPIGOT; then
+              built=true
+              break
+            fi
+            if [ "${attempt}" -lt 3 ]; then
+              echo "BuildTools failed; retrying after a short delay (transient Maven Central rate limits are common in CI)."
+              sleep $((attempt * 30))
+            fi
+          done
+          test "${built}" = true
           test -s "spigot-${MINECRAFT_VERSION}.jar"
           cp "spigot-${MINECRAFT_VERSION}.jar" ../server.jar
       - name: Prepare server
