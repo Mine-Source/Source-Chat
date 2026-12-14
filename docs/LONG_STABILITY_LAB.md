@@ -2,7 +2,7 @@
 
 ## Estado
 
-<badge>APROBADO — laboratorio sintético de 2 horas</badge>
+**Estado: aprobado — laboratorio sintético de 2 horas.**
 
 Preparado y ejecutado en la rama `feature/sourcemail-2h-stability-lab`. La ejecución final de preproducción terminó en `success`; el build independiente también terminó en `success`.
 
