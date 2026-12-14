@@ -26,6 +26,18 @@ class LegacyTextTest {
     }
 
     @Test
+    void handlesTrailingAmpersandsMalformedHexAndMixedCaseCodes() {
+        assertEquals("tail & <green>ok", LegacyText.toMini("tail & &Aok"));
+        assertEquals("&#12345 &x", LegacyText.toMini("&#12345 &x"));
+        assertEquals("<#ABCDEF>hex", LegacyText.toMini("&#ABCDEFhex"));
+    }
+
+    @Test
+    void convertsSectionSignWithoutAmpersandCodes() {
+        assertEquals("<yellow>warning", LegacyText.toMini("§ewarning"));
+    }
+
+    @Test
     void handlesNullAndEmptyInput() {
         assertNull(LegacyText.toMini(null));
         assertEquals("", LegacyText.toMini(""));
