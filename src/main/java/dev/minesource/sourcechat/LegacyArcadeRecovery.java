@@ -18,14 +18,14 @@ final class LegacyArcadeRecovery {
         if (!plugin.eco().deposit(player, pending)) {
             plugin.getLogger().severe("No se pudo devolver el saldo pendiente del Arcade a " + player.getName()
                     + " (" + pending + "). Se conserva en data.yml para reintentar.");
-            player.sendMessage(plugin.settings().msg(player, "arcade-refund-failed",
+            player.sendMessage(plugin.messages().msg(player, "arcade-refund-failed",
                     Placeholder.unparsed("coins", plugin.eco().fmt(pending))));
             return;
         }
         profile.arcadeStake = 0;
         plugin.profiles().touch();
         plugin.profiles().flush();
-        player.sendMessage(plugin.settings().msg(player, "arcade-refund",
+        player.sendMessage(plugin.messages().msg(player, "arcade-refund",
                 Placeholder.unparsed("coins", plugin.eco().fmt(pending))));
     }
 }
