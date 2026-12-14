@@ -88,3 +88,12 @@ El guard previo al bootstrap evita cargar `PaperMessages` en Spigot sin Adventur
 ## Último cambio y validación — HEAD bc96035
 
 `PlatformRuntime` separa la comprobación de Adventure del entrypoint y permite probar los casos de runtime disponible, ausente y con `LinkageError`. Build & Release [49298444030](https://github.com/Mine-Source/Source-Chat/actions/runs/49298444030) pasó. Platform compatibility [49298444037](https://github.com/Mine-Source/Source-Chat/actions/runs/49298444037): Paper/Purpur pasan; Spigot permanece fallido porque el plugin se desactiva intencionalmente antes de cargar componentes incompatibles. Preproduction lab [49298443943](https://github.com/Mine-Source/Source-Chat/actions/runs/49298443943) está ejecutando la carga larga sobre Paper. El backend neutral sigue sin estar conectado a los consumidores y no existe renderer/listener Spigot.
+
+
+## Validación CI — HEAD d249f1a (14-12-2026)
+
+- Build & Release [49306743024](https://github.com/Mine-Source/Source-Chat/actions/runs/49306743024): **success**.
+- Platform compatibility [49306743036](https://github.com/Mine-Source/Source-Chat/actions/runs/49306743036): Paper/Purpur pasan; Spigot permanece en fallo esperado porque el guard desactiva el plugin al no encontrar Adventure. El comando de smoke no puede pasar hasta que exista un backend Spigot operativo. El log confirma que el error de enlace original se evita mediante rechazo temprano, no que se haya resuelto la compatibilidad.
+- Preproduction lab [49298443943](https://github.com/Mine-Source/Source-Chat/actions/runs/49298443943) sigue en progreso con integraciones Paper y prueba de estabilidad de dos horas.
+
+Siguiente fase técnica: ampliar el modelo neutral a segmentos con placeholders, contenido de jugador y acciones por segmento; completar equivalencia del backend Paper; migrar consumidores por grupos antes de añadir SpigotMessageService y el listener Bukkit. El contrato neutral inicial todavía no está conectado a los consumidores.
