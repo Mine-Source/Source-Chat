@@ -39,7 +39,7 @@ final class JoinListener implements Listener {
             Component message = Cosmo.message(p, Cosmo.JOINMSG, plugin.names().name(p, pr));
             if (message == null && joinQuit != null) message = joinQuit.joinMessage(p, joinProfile, !p.hasPlayedBefore());
             if (message == null) {
-                message = s.fmt("join", Placeholder.unparsed("player", p.getName()),
+                message = plugin.messages().fmt("join", Placeholder.unparsed("player", p.getName()),
                         Placeholder.component("displayname", plugin.names().name(p, pr)));
             }
             e.joinMessage(message);
@@ -79,7 +79,7 @@ final class JoinListener implements Listener {
             JoinQuit jq = plugin.joinQuit();
             Component message = custom != null ? custom : jq == null ? null : jq.quitMessage(p, jq.pick(p));
             if (message == null) {
-                message = s.fmt("quit", Placeholder.unparsed("player", p.getName()),
+                message = plugin.messages().fmt("quit", Placeholder.unparsed("player", p.getName()),
                         Placeholder.component("displayname", plugin.names().name(p, pr)));
             }
             if (jq == null || jq.logToConsole()) {
