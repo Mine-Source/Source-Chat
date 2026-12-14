@@ -296,3 +296,11 @@ La compilación y las pruebas automatizadas del repositorio son necesarias, pero
 - [x] Build & Release #49256508967, commit `3c7119dd4cba54cab101048e22f4cc4bd74de953`: build, suite Maven y smoke test Paper 1.21.11 completados correctamente; publicación de release omitida por tratarse de rama de trabajo.
 - [ ] Esta matriz valida arranque y comandos básicos, no todas las funciones en cada fork.
 
+## Moderación externa Discord — pruebas deterministas
+
+- [x] Se extrajo el motor de moderación de contenido externo a `Filters.evaluateExternalContent`, una ruta pura que reutiliza normalización, límites regex, allowlists, reglas y sustitución sin crear un jugador Bukkit ni ejecutar sanciones.
+- [x] El adaptador real `checkExternalContent` exige hilo principal y pasa únicamente los módulos realmente habilitados en la configuración. Se añadió prueba de selección de módulos para evitar moderar categorías desactivadas.
+- [x] Pruebas añadidas para BLOCK, WARN, REPLACE de todas las coincidencias, reglas dependientes de mundo (fail-closed), REPLACE de anuncios (sigue bloqueando), módulos desactivados y entrada nula.
+- [x] CI #49257328095 completó el paso Maven de build y verificación en el commit `e173f06d37a5f6486e1067818b3843ad3cb6fe98`; el smoke test Paper continuaba en ejecución al registrar esta nota.
+- [ ] La prueba explícita de agotamiento del presupuesto regex se añadió después, en `a542a1e564966163c00d8e0ae457588d2f1dd963`; requiere confirmar el siguiente build antes de aceptarla.
+- [ ] La E2E con un mensaje real de Discord desde un autor no-bot sigue pendiente.
