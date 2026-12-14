@@ -8,22 +8,22 @@ class ChatListenerPrivacyTest {
 
     @Test
     void publicSelectedChannelCanBeForwarded() {
-        assertTrue(ChatListener.shouldForwardToDiscord(true, false, false));
+        assertTrue(PaperChatListener.shouldForwardToDiscord(true, false, false));
     }
 
     @Test
     void unselectedChannelIsNeverForwarded() {
-        assertFalse(ChatListener.shouldForwardToDiscord(false, false, true));
-        assertFalse(ChatListener.shouldForwardToDiscord(false, true, true));
+        assertFalse(PaperChatListener.shouldForwardToDiscord(false, false, true));
+        assertFalse(PaperChatListener.shouldForwardToDiscord(false, true, true));
     }
 
     @Test
     void restrictedChannelsArePrivateByDefault() {
-        assertFalse(ChatListener.shouldForwardToDiscord(true, true, false));
+        assertFalse(PaperChatListener.shouldForwardToDiscord(true, true, false));
     }
 
     @Test
     void restrictedChannelRequiresExplicitOptIn() {
-        assertTrue(ChatListener.shouldForwardToDiscord(true, true, true));
+        assertTrue(PaperChatListener.shouldForwardToDiscord(true, true, true));
     }
 }
