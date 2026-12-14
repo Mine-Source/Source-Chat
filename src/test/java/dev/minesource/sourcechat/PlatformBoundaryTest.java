@@ -113,4 +113,22 @@ class PlatformBoundaryTest {
                 "The isolated Paper adapter source must exist");
     }
 
+    @Test
+    void runtimeGuardRunsBeforeBootstrapSideEffectsAndPaperRendererConstruction() throws IOException {
+        String entrypoint = Files.readString(SOURCE_ROOT.resolve("SourceChat.java"));
+        int guard = entrypoint.indexOf("if (!PlatformRuntime.hasAdventure(");
+        int disable = entrypoint.indexOf("disablePlugin(this)", guard);
+        int saveConfig = entrypoint.indexOf("saveDefaultConfig()");
+        int settings = entrypoint.indexOf("new Settings(this)");
+        int renderer = entrypoint.indexOf("new PaperMessages(this)");
+        int services = entrypoint.indexOf("getServicesManager().register");
+
+        assertTrue(guard >= 0, "The runtime capability guard must exist in onEnable");
+        assertTrue(disable > guard, "Unsupported runtimes must be disabled by the guard");
+        assertTrue(saveConfig > guard, "The guard must run before creating or migrating plugin files");
+        assertTrue(settings > guard, "The guard must run before initializing shared settings");
+        assertTrue(renderer > guard, "The guard must run before constructing the Paper-only renderer");
+        assertTrue(services > guard, "The guard must run before registering public services");
+    }
+
 }
