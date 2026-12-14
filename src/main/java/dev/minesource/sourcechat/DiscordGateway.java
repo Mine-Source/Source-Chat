@@ -128,7 +128,7 @@ final class DiscordGateway implements WebSocket.Listener {
             }
             String label = clean(route.getString("label", id), 48);
             String permission = java.util.Objects.requireNonNullElse(route.getString("permission", ""), "").trim();
-            boolean console = route.getBoolean("console", permission.isBlank());
+            boolean console = consoleEnabled(route);
             boolean trusted = route.getBoolean("trusted", false);
             // Until Discord messages use the full player-aware Filters pipeline, never relay them by default.
             boolean allowUnmoderated = route.getBoolean("allow-unmoderated", false);
@@ -337,6 +337,11 @@ final class DiscordGateway implements WebSocket.Listener {
                         Placeholder.unparsed("reply", fReply)));
             }
         });
+    }
+
+    /** Console delivery is opt-in; an empty permission must never imply public console visibility. */
+    static boolean consoleEnabled(ConfigurationSection route) {
+        return route != null && route.getBoolean("console", false);
     }
 
     static boolean shouldDeliverInbound(boolean trusted, boolean allowUnmoderated, boolean hasContent, boolean allowedAuthor) {
