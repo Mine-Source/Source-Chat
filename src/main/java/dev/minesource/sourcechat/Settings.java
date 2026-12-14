@@ -23,7 +23,7 @@ final class Settings {
     record Format(String permission, String format, List<String> worlds, int priority) {
     }
 
-    /** Placeholder personalizado: texto del chat que se convierte en un componente interactivo. */
+    /** Placeholder personalizado: configuración neutral de texto y acciones. */
     record Custom(String trigger, String text, String hover, String clickAction, String clickValue, String permission) {
     }
 
