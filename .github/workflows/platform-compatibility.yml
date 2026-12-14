@@ -15,6 +15,10 @@ on:
       - ".github/workflows/platform-compatibility.yml"
   workflow_dispatch:
 
+concurrency:
+  group: sourcechat-platform-compat-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
