@@ -59,6 +59,17 @@ public final class SourceChat extends JavaPlugin {
 
     @Override
     public void onEnable() {
+        // Fail before creating files, services, tasks, or listeners when the runtime
+        // lacks Adventure. The current implementation still has Paper-bound
+        // consumers; this guard makes the unsupported Spigot state explicit and
+        // prevents a half-enabled plugin with a linkage error during bootstrap.
+        if (!hasAdventureRuntime()) {
+            getLogger().severe("Este build de SourceChat requiere Paper o Purpur: falta Adventure en el runtime. "
+                    + "El plugin se desactivará sin inicializar módulos ni registrar servicios.");
+            getServer().getPluginManager().disablePlugin(this);
+            return;
+        }
+
         saveDefaultConfig();
         Cfg.migrate(this);
         defaultImages();
