@@ -8,6 +8,8 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.TextReplacementConfig;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.event.HoverEvent;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextColor;
 import net.kyori.adventure.text.format.TextDecoration;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
@@ -485,6 +487,11 @@ final class PaperChatListener implements Listener {
      * Resuelve @nombre SOLO entre los destinatarios del mensaje (sin llamar a la API de Bukkit desde el hilo asíncrono).
      * Funciona con nombres no premium, Bedrock (.Nombre), apodos y prefijos únicos; admite @everyone si hay permiso.
      */
+    private static TextColor mentionColor(String configured) {
+        TextColor color = TextColor.fromHexString(configured);
+        return color != null ? color : NamedTextColor.AQUA;
+    }
+
     private Component customComponent(Settings.Custom custom) {
         Component component = Text.MM.deserialize(custom.text());
         if (!custom.hover().isEmpty()) {
@@ -542,7 +549,7 @@ final class PaperChatListener implements Listener {
             }
             if (!all && t == null) return b;
             Component shown = Component.text("@" + (all ? word : t.getName()))
-                    .color(s.mentionColor()).decorate(TextDecoration.BOLD);
+                    .color(mentionColor(s.mentionColor())).decorate(TextDecoration.BOLD);
             if (all) hitAll[0] = true;
             else out.add(t);
             return rest.isEmpty() ? shown : shown.append(Component.text(rest).color(null).decoration(TextDecoration.BOLD, false));
