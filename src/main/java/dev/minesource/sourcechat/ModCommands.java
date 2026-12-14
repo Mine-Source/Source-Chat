@@ -197,14 +197,14 @@ final class ModCommands implements TabExecutor {
             if (!p.hasPermission("sourcechat.bypass.clear")) p.sendMessage(blank);
         }
         plugin.modlog().record(s.getName(), "clearchat", "", "");
-        Bukkit.broadcast(plugin.settings().msg("clearchat-done", Placeholder.unparsed("player", s.getName())));
+        Bukkit.broadcast(plugin.messages().msg("clearchat-done", Placeholder.unparsed("player", s.getName())));
     }
 
     private void lock(CommandSender s) {
         ChatState state = plugin.state();
         state.locked = !state.locked;
         plugin.modlog().record(s.getName(), state.locked ? "lockchat-on" : "lockchat-off", "", "");
-        Bukkit.broadcast(plugin.settings().msg(state.locked ? "lock-on" : "lock-off",
+        Bukkit.broadcast(plugin.messages().msg(state.locked ? "lock-on" : "lock-off",
                 Placeholder.unparsed("player", s.getName())));
     }
 
