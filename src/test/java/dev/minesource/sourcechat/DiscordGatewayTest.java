@@ -18,15 +18,22 @@ class DiscordGatewayTest {
 
     @Test
     void inboundDeliveryRequiresExplicitTrustValidContentAndHumanAuthor() {
-        assertFalse(DiscordGateway.shouldDeliverInbound(false, true, true));
-        assertFalse(DiscordGateway.shouldDeliverInbound(true, false, true));
-        assertFalse(DiscordGateway.shouldDeliverInbound(true, true, false));
-        assertTrue(DiscordGateway.shouldDeliverInbound(true, true, true));
+        assertFalse(DiscordGateway.shouldDeliverInbound(false, true, true, true));
+        assertFalse(DiscordGateway.shouldDeliverInbound(true, false, true, true));
+        assertFalse(DiscordGateway.shouldDeliverInbound(true, true, false, true));
+        assertFalse(DiscordGateway.shouldDeliverInbound(true, true, true, false));
+        assertTrue(DiscordGateway.shouldDeliverInbound(true, true, true, true));
     }
 
     @Test
     void inboundDeliveryFailsClosedForLegacyRoutesWithoutTrustFlag() {
-        assertFalse(DiscordGateway.shouldDeliverInbound(false, true, true));
+        assertFalse(DiscordGateway.shouldDeliverInbound(false, false, true, true));
+    }
+
+    @Test
+    void inboundDeliveryFailsClosedUnlessUnmoderatedRelayIsExplicitlyEnabled() {
+        assertFalse(DiscordGateway.shouldDeliverInbound(true, false, true, true));
+        assertTrue(DiscordGateway.shouldDeliverInbound(true, true, true, true));
     }
 
     @Test
