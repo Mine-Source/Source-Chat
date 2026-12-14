@@ -43,7 +43,7 @@ final class ProfileCommands implements TabExecutor {
 
     private Player player(CommandSender s) {
         if (s instanceof Player p) return p;
-        s.sendMessage(plugin.settings().msg(s, "only-players"));
+        s.sendMessage(plugin.messages().msg(s, "only-players"));
         return null;
     }
 
