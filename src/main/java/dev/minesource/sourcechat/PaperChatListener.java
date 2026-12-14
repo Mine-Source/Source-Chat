@@ -102,18 +102,18 @@ final class PaperChatListener implements Listener {
         // 1) Silencio, chat oculto y chat bloqueado.
         if (me.muted()) {
             e.setCancelled(true);
-            p.sendMessage(s.muted(p, me));
+            p.sendMessage(plugin.messages().muted(p, me));
             return;
         }
         if (!me.chat) {
             e.setCancelled(true);
-            p.sendMessage(s.msg(p, "chat-hidden-self"));
+            p.sendMessage(plugin.messages().msg(p, "chat-hidden-self"));
             return;
         }
         boolean bypassFilter = p.hasPermission("sourcechat.bypass.filter");
         if (plugin.state().locked && !p.hasPermission("sourcechat.bypass.lock")) {
             e.setCancelled(true);
-            p.sendMessage(s.msg(p, "chat-locked"));
+            p.sendMessage(plugin.messages().msg(p, "chat-locked"));
             return;
         }
 
@@ -121,13 +121,13 @@ final class PaperChatListener implements Listener {
         if (xt != null && !bypassFilter) {
             if (xt.antibotBlocked(p)) {
                 e.setCancelled(true);
-                p.sendMessage(s.msg(p, "antibot-chat"));
+                p.sendMessage(plugin.messages().msg(p, "antibot-chat"));
                 return;
             }
             long left = xt.newbieChatLeft(p);
             if (left > 0) {
                 e.setCancelled(true);
-                p.sendMessage(s.msg(p, "newbie-chat", Placeholder.unparsed("time", Durations.format(left * 1000L))));
+                p.sendMessage(plugin.messages().msg(p, "newbie-chat", Placeholder.unparsed("time", Durations.format(left * 1000L))));
                 return;
             }
         }
@@ -153,7 +153,7 @@ final class PaperChatListener implements Listener {
                 Player partner = Bukkit.getPlayer(partnerId);
                 if (partner == null || !partner.isOnline()) {
                     me.conv = null;
-                    p.sendMessage(s.msg(p, "conv-off"));
+                    p.sendMessage(plugin.messages().msg(p, "conv-off"));
                 } else {
                     plugin.commands().whisper(p, partner, pm);
                 }
@@ -173,7 +173,7 @@ final class PaperChatListener implements Listener {
         if (chMute > 0) {
             e.setCancelled(true);
             String left = chMute == Long.MAX_VALUE ? s.raw(p, "time-permanent") : Durations.format(chMute - System.currentTimeMillis());
-            p.sendMessage(s.msg(p, "channel-muted", Placeholder.unparsed("channel", ch.id()), Placeholder.parsed("time", left)));
+            p.sendMessage(plugin.messages().msg(p, "channel-muted", Placeholder.unparsed("channel", ch.id()), Placeholder.parsed("time", left)));
             return;
         }
         if (ch.cooldown() > 0 && !p.hasPermission("sourcechat.bypass.filter")) {
@@ -181,7 +181,7 @@ final class PaperChatListener implements Listener {
             Long lc = channelLast.get(id + "|" + ch.id());
             if (lc != null && nowC - lc < ch.cooldown() * 1000L) {
                 e.setCancelled(true);
-                p.sendMessage(s.msg(p, "cooldown", Placeholder.unparsed("seconds",
+                p.sendMessage(plugin.messages().msg(p, "cooldown", Placeholder.unparsed("seconds",
                         String.valueOf((ch.cooldown() * 1000L - (nowC - lc)) / 1000 + 1))));
                 return;
             }
@@ -199,7 +199,7 @@ final class PaperChatListener implements Listener {
                     plugin.failModule("filters", ex);
                     e.setCancelled(true);
                     try {
-                        p.sendMessage(s.msg(p, "blocked"));
+                        p.sendMessage(plugin.messages().msg(p, "blocked"));
                     } catch (RuntimeException ignored) {
                         p.sendMessage(Component.text("Este mensaje no se pudo verificar y fue bloqueado por seguridad."));
                     }
@@ -224,13 +224,13 @@ final class PaperChatListener implements Listener {
             if (last != null && now - last < wait) {
                 e.setCancelled(true);
                 double left = (wait - (now - last)) / 1000.0;
-                p.sendMessage(s.msg(p, "cooldown", Placeholder.unparsed("seconds", String.format(Locale.ROOT, "%.1f", left))));
+                p.sendMessage(plugin.messages().msg(p, "cooldown", Placeholder.unparsed("seconds", String.format(Locale.ROOT, "%.1f", left))));
                 return;
             }
             String prev = lastText.get(id);
             if (s.blockDupes() && prev != null && prev.equalsIgnoreCase(plain)) {
                 e.setCancelled(true);
-                p.sendMessage(s.msg(p, "duplicate"));
+                p.sendMessage(plugin.messages().msg(p, "duplicate"));
                 return;
             }
             int[] legacyRegexBudget = {50_000 + Math.min(plain.length(), 4096) * 200};
@@ -239,12 +239,12 @@ final class PaperChatListener implements Listener {
                 if (matches == null) {
                     warnRegexBudget(pt);
                     e.setCancelled(true);
-                    p.sendMessage(s.msg(p, "blocked"));
+                    p.sendMessage(plugin.messages().msg(p, "blocked"));
                     return;
                 }
                 if (!matches.isEmpty()) {
                     e.setCancelled(true);
-                    p.sendMessage(s.msg(p, "blocked"));
+                    p.sendMessage(plugin.messages().msg(p, "blocked"));
                     return;
                 }
             }
@@ -253,12 +253,12 @@ final class PaperChatListener implements Listener {
                 if (badLink == null) {
                     warnRegexBudget(s.linkPattern());
                     e.setCancelled(true);
-                    p.sendMessage(s.msg(p, "blocked"));
+                    p.sendMessage(plugin.messages().msg(p, "blocked"));
                     return;
                 }
                 if (badLink) {
                     e.setCancelled(true);
-                    p.sendMessage(s.msg(p, "link-blocked"));
+                    p.sendMessage(plugin.messages().msg(p, "link-blocked"));
                     return;
                 }
             }
@@ -277,7 +277,7 @@ final class PaperChatListener implements Listener {
                     if (allowed == null) {
                         warnRegexBudget(uni);
                         e.setCancelled(true);
-                        p.sendMessage(s.msg(p, "blocked"));
+                        p.sendMessage(plugin.messages().msg(p, "blocked"));
                         return;
                     }
                     if (allowed) sb.appendCodePoint(cp);
@@ -285,7 +285,7 @@ final class PaperChatListener implements Listener {
                 }
                 if (removed && s.unicodeBlock()) {
                     e.setCancelled(true);
-                    p.sendMessage(s.msg(p, "unicode-blocked"));
+                    p.sendMessage(plugin.messages().msg(p, "unicode-blocked"));
                     return;
                 }
                 plain = sb.toString();
@@ -434,7 +434,7 @@ final class PaperChatListener implements Listener {
             Bukkit.getScheduler().runTask(plugin, () -> {
                 mentioned.forEach(t -> notifyMention(p, t));
                 for (Player sp : spies) {
-                    sp.sendMessage(s.fmt(sp, "spy-chat",
+                    sp.sendMessage(plugin.messages().fmt(sp, "spy-chat",
                             Placeholder.unparsed("channel", ch.id()),
                             Placeholder.unparsed("player", p.getName()),
                             Placeholder.unparsed("message", text)));
@@ -578,7 +578,7 @@ final class PaperChatListener implements Listener {
         if (!tp.mentions) return;
         if (tp.ignored.contains(plugin.profiles().id(from)) && !from.hasPermission("sourcechat.bypass.ignore")) return;
         Settings s = plugin.settings();
-        to.sendActionBar(s.fmt(to, "mention-actionbar", Placeholder.unparsed("player", from.getName())));
+        to.sendActionBar(plugin.messages().fmt(to, "mention-actionbar", Placeholder.unparsed("player", from.getName())));
         plugin.sounds().play(to, "mention");
     }
 
