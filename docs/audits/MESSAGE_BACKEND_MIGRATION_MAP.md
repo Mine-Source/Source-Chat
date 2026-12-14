@@ -84,3 +84,7 @@ La lista es un mapa de call sites revisados, no un inventario exhaustivo de cada
 
 El guard previo al bootstrap evita cargar `PaperMessages` en Spigot sin Adventure: el servidor registra el mensaje explícito de requisito Paper/Purpur y desactiva SourceChat antes de crear servicios o módulos. El job Spigot permanece **fallido** porque el plugin no queda habilitado y el comando de verificación no está disponible. Paper y Purpur pasan; build/tests y Paper smoke pasan. Este resultado confirma únicamente un cierre seguro del arranque incompatible, no la migración del backend ni la compatibilidad Spigot. La siguiente fase sigue siendo migrar consumidores al contrato neutral e implementar el renderer/listener Bukkit.
 
+
+## Último cambio y validación — HEAD bc96035
+
+`PlatformRuntime` separa la comprobación de Adventure del entrypoint y permite probar los casos de runtime disponible, ausente y con `LinkageError`. Build & Release [49298444030](https://github.com/Mine-Source/Source-Chat/actions/runs/49298444030) pasó. Platform compatibility [49298444037](https://github.com/Mine-Source/Source-Chat/actions/runs/49298444037): Paper/Purpur pasan; Spigot permanece fallido porque el plugin se desactiva intencionalmente antes de cargar componentes incompatibles. Preproduction lab [49298443943](https://github.com/Mine-Source/Source-Chat/actions/runs/49298443943) está ejecutando la carga larga sobre Paper. El backend neutral sigue sin estar conectado a los consumidores y no existe renderer/listener Spigot.
