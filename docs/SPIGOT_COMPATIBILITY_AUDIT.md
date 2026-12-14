@@ -99,3 +99,14 @@ En la rama de laboratorio se ha extraído el acceso a ProfileProperty desde Pics
 - Esto desacopla solamente la consulta opcional de skins. No corrige el evento Paper de ChatListener, las dependencias Adventure compartidas ni las llamadas de presentación/inventario descritas arriba.
 
 **Validación pendiente:** el cambio está en CI; hasta que el mismo JAR pase arranque en Spigot y se pruebe el fallback de skins, esto es una mejora de aislamiento, no evidencia de soporte Spigot.
+
+## Segundo aislamiento — carga reflectiva del adaptador de chat Paper
+
+En la rama de laboratorio, el listener que consume `AsyncChatEvent` y `ChatRenderer` se movió a `PaperChatListener.java`. El punto de entrada `SourceChat` ya no instancia esa clase directamente: intenta cargarla por nombre y registra el objeto como `Listener` solo si el runtime puede resolver sus tipos.
+
+- El guard de arquitectura ahora identifica `PaperChatListener.java` como la frontera del evento Paper.
+- Una prueba verifica que `SourceChat` use carga reflectiva y no instanciación estática del adaptador.
+- Si el adaptador Paper no puede cargarse, el plugin registra un error explícito y avisa que el chat de jugadores no estará disponible.
+- **No existe todavía un adaptador Spigot de chat.** Este cambio evita que la clase principal resuelva anticipadamente el tipo Paper, pero no convierte el pipeline en compatible con Spigot ni sustituye Adventure, Items o las demás APIs Paper-only.
+
+**Validación pendiente:** ejecutar Build & Release y la matriz Paper/Purpur/Spigot sobre este commit. Aunque el arranque Spigot superase esta frontera, seguiría siendo necesario implementar el backend Spigot y probar chat funcional antes de declarar soporte.
