@@ -52,22 +52,22 @@ final class ProfileCommands implements TabExecutor {
     private void nick(CommandSender s, String[] a) {
         Settings st = plugin.settings();
         if (!s.hasPermission("sourcechat.nick")) {
-            s.sendMessage(st.msg(s, "no-permission"));
+            s.sendMessage(plugin.messages().msg(s, "no-permission"));
             return;
         }
         if (a.length == 0) {
             if (s instanceof Player p) {
                 Profile pr = plugin.profiles().of(p);
-                s.sendMessage(st.msg(s, "nick-current", Placeholder.component("nick", plugin.names().name(p, pr))));
+                s.sendMessage(plugin.messages().msg(s, "nick-current", Placeholder.component("nick", plugin.names().name(p, pr))));
             }
-            s.sendMessage(st.msg(s, "nick-usage"));
+            s.sendMessage(plugin.messages().msg(s, "nick-usage"));
             return;
         }
         // /nick <jugador> <apodo|off> (admin)
         Player other = a.length >= 2 ? Bukkit.getPlayerExact(a[0]) : null;
         if (other != null && !other.equals(s)) {
             if (!s.hasPermission("sourcechat.nick.others")) {
-                s.sendMessage(st.msg(s, "no-permission"));
+                s.sendMessage(plugin.messages().msg(s, "no-permission"));
                 return;
             }
             String rest = String.join(" ", Arrays.copyOfRange(a, 1, a.length));
@@ -90,15 +90,15 @@ final class ProfileCommands implements TabExecutor {
     private void realname(CommandSender s, String[] a) {
         Settings st = plugin.settings();
         if (a.length == 0) {
-            s.sendMessage(st.msg(s, "realname-usage"));
+            s.sendMessage(plugin.messages().msg(s, "realname-usage"));
             return;
         }
         Player t = plugin.names().byName(String.join(" ", a));
         if (t == null) {
-            s.sendMessage(st.msg(s, "realname-none"));
+            s.sendMessage(plugin.messages().msg(s, "realname-none"));
             return;
         }
-        s.sendMessage(st.msg(s, "realname-result", Placeholder.unparsed("input", String.join(" ", a)),
+        s.sendMessage(plugin.messages().msg(s, "realname-result", Placeholder.unparsed("input", String.join(" ", a)),
                 Placeholder.unparsed("player", t.getName())));
     }
 
@@ -107,22 +107,22 @@ final class ProfileCommands implements TabExecutor {
     private void coins(CommandSender s, String[] a) {
         Settings st = plugin.settings();
         if (!plugin.eco().available()) {
-            s.sendMessage(st.msg(s, "economy-error"));
+            s.sendMessage(plugin.messages().msg(s, "economy-error"));
             return;
         }
         if (a.length == 0) {
             Player p = player(s);
             if (p != null) {
-                p.sendMessage(st.msg(p, "coins-balance", Placeholder.unparsed("coins", plugin.eco().fmt(plugin.eco().balance(p)))));
+                p.sendMessage(plugin.messages().msg(p, "coins-balance", Placeholder.unparsed("coins", plugin.eco().fmt(plugin.eco().balance(p)))));
             }
             return;
         }
         Player t = Bukkit.getPlayerExact(a[0]);
         if (t == null) {
-            s.sendMessage(st.msg(s, "player-not-found"));
+            s.sendMessage(plugin.messages().msg(s, "player-not-found"));
             return;
         }
-        s.sendMessage(st.msg(s, "coins-balance-other", Placeholder.unparsed("player", t.getName()),
+        s.sendMessage(plugin.messages().msg(s, "coins-balance-other", Placeholder.unparsed("player", t.getName()),
                 Placeholder.unparsed("coins", plugin.eco().fmt(plugin.eco().balance(t)))));
     }
 
@@ -131,20 +131,20 @@ final class ProfileCommands implements TabExecutor {
         if (p == null) return;
         Settings st = plugin.settings();
         if (!plugin.eco().available()) {
-            p.sendMessage(st.msg(p, "economy-error"));
+            p.sendMessage(plugin.messages().msg(p, "economy-error"));
             return;
         }
         if (a.length < 2) {
-            p.sendMessage(st.msg(p, "pay-usage"));
+            p.sendMessage(plugin.messages().msg(p, "pay-usage"));
             return;
         }
         Player t = Bukkit.getPlayerExact(a[0]);
         if (t == null) {
-            p.sendMessage(st.msg(p, "player-not-found"));
+            p.sendMessage(plugin.messages().msg(p, "player-not-found"));
             return;
         }
         if (t.equals(p)) {
-            p.sendMessage(st.msg(p, "pay-self"));
+            p.sendMessage(plugin.messages().msg(p, "pay-self"));
             return;
         }
         long amount;
@@ -154,25 +154,25 @@ final class ProfileCommands implements TabExecutor {
             amount = -1;
         }
         if (amount <= 0) {
-            p.sendMessage(st.msg(p, "pay-invalid"));
+            p.sendMessage(plugin.messages().msg(p, "pay-invalid"));
             return;
         }
         if (!plugin.eco().withdraw(p, amount)) {
-            p.sendMessage(st.msg(p, "pay-notenough"));
+            p.sendMessage(plugin.messages().msg(p, "pay-notenough"));
             return;
         }
         if (!plugin.eco().deposit(t, amount)) {
             if (!plugin.eco().deposit(p, amount)) {
                 plugin.getLogger().severe("No se pudo completar ni reembolsar /pay de " + p.getName() + " a " + t.getName() + " por " + amount + ".");
-                p.sendMessage(st.msg(p, "pay-refund-failed"));
+                p.sendMessage(plugin.messages().msg(p, "pay-refund-failed"));
             } else {
-                p.sendMessage(st.msg(p, "pay-failed"));
+                p.sendMessage(plugin.messages().msg(p, "pay-failed"));
             }
             return;
         }
-        p.sendMessage(st.msg(p, "pay-done", Placeholder.unparsed("player", t.getName()),
+        p.sendMessage(plugin.messages().msg(p, "pay-done", Placeholder.unparsed("player", t.getName()),
                 Placeholder.unparsed("coins", plugin.eco().fmt(amount))));
-        t.sendMessage(st.msg(t, "pay-received", Placeholder.unparsed("player", p.getName()),
+        t.sendMessage(plugin.messages().msg(t, "pay-received", Placeholder.unparsed("player", p.getName()),
                 Placeholder.unparsed("coins", plugin.eco().fmt(amount))));
     }
 
@@ -188,12 +188,12 @@ final class ProfileCommands implements TabExecutor {
         }
         String code = a[0].toLowerCase(Locale.ROOT);
         if (!plugin.lang().has(code)) {
-            p.sendMessage(st.msg(p, "lang-unknown", Placeholder.unparsed("list", String.join(", ", plugin.lang().codes()))));
+            p.sendMessage(plugin.messages().msg(p, "lang-unknown", Placeholder.unparsed("list", String.join(", ", plugin.lang().codes()))));
             return;
         }
         plugin.profiles().of(p).lang = code;
         plugin.profiles().touch();
-        p.sendMessage(st.msg(p, "language-set", Placeholder.unparsed("language", Styler.plain(plugin.lang().meta(code).name(), 30))));
+        p.sendMessage(plugin.messages().msg(p, "language-set", Placeholder.unparsed("language", Styler.plain(plugin.lang().meta(code).name(), 30))));
     }
 
     // ---------------------------------------------------------------- tab
