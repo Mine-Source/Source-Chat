@@ -289,8 +289,9 @@ La compilación y las pruebas automatizadas del repositorio son necesarias, pero
 
 - [x] Se añadió `.github/workflows/platform-compatibility.yml` para compilar una vez y probar el mismo JAR en tres servidores separados: Paper 1.21.11, Purpur 1.21.11 y Spigot 1.21.11 construido con BuildTools.
 - [x] Cada servidor debe iniciar SourceChat 4.1.1, responder `/sourcechat info`, completar `/sourcechat reload` y no registrar errores de enlace como `NoClassDefFoundError` o `NoSuchMethodError`.
-- [x] Primera ejecución de matriz #49255499061: smoke test de Paper 1.21.11 y Purpur 1.21.11 completados correctamente (arranque, `/sourcechat info`, `/sourcechat reload` y ausencia de errores de enlace).
-- [ ] Spigot 1.21.11 sigue compilándose mediante BuildTools en esa ejecución; no declarar compatibilidad completa hasta que su smoke test termine en verde.
-- [ ] Esta matriz valida arranque y comandos básicos, no todas las funciones en cada fork.
+- [x] Primera ejecución de matriz #49255499061: Paper 1.21.11 y Purpur 1.21.11 completaron correctamente arranque, `/sourcechat info` y `/sourcechat reload`.
+- [x] Spigot 1.21.11 construido mediante BuildTools y arrancado, pero SourceChat **falló al habilitarse** con `NoClassDefFoundError: net/kyori/adventure/text/event/HoverEventSource`. Evidencia: [artifact sourcechat-spigot-smoke](https://github.com/Mine-Source/Source-Chat/actions/runs/49255499061).
+- [x] Se documentó la causa y el plan de portabilidad en `docs/SPIGOT_COMPATIBILITY_AUDIT.md`. El soporte Spigot no se declara hasta separar el listener Paper `AsyncChatEvent`, crear backend de mensajería multiplataforma y auditar las demás APIs Paper-only.
 - [x] Se configuró `cancel-in-progress: false` para que los nuevos commits no cancelen una matriz que ya está ejecutando pruebas.
+- [ ] Esta matriz valida arranque y comandos básicos, no todas las funciones en cada fork.
 
