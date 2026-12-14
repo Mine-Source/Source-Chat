@@ -15,9 +15,7 @@ import java.util.Objects;
 
 /**
  * Paper-only implementation of the neutral message contract.
- *
- * <p>Keep this implementation behind the Paper adapter boundary. Spigot must
- * never load this class because its method bodies link Adventure classes.</p>
+ * Keep this class behind the Paper adapter boundary; Spigot must never load it.
  */
 final class PaperMessageService implements MessageService {
 
@@ -39,18 +37,10 @@ final class PaperMessageService implements MessageService {
 
     @Override
     public InteractionResult sendInteractive(CommandSender recipient, MessageRequest request,
-                                              List<MessageInteraction> interactions) {
-        Objects.requireNonNull(interactions, "interactions");
-        if (interactions.isEmpty()) {
-            send(recipient, request);
-            return InteractionResult.DELIVERED;
-        }
-
+                                              MessageInteraction interaction) {
+        Objects.requireNonNull(interaction, "interaction");
         Component component = render(recipient, request);
-        for (MessageInteraction interaction : interactions) {
-            component = apply(component, interaction);
-        }
-        recipient.sendMessage(component);
+        recipient.sendMessage(apply(component, interaction));
         return InteractionResult.DELIVERED;
     }
 
