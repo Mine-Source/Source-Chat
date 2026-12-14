@@ -36,7 +36,7 @@ El workflow `.github/workflows/preproduction-integration.yml` construye un Paper
 - [x] Ocho clientes conectados; 1.290 mensajes benignos ES/EN en 15 minutos; 31 muestras de heap. TPS observado: 20,0; heap usado entre ~428 y ~937 MB y ~650 MB en la muestra final; sin OOM ni `Can't keep up`.
 - [x] Discord saliente: 59 entregas registradas por SourceChat con HTTP 204; además, el usuario confirmó la recepción de los mensajes en Discord.
 - [x] Discord Gateway entrante: autenticación y conexión verificadas en el laboratorio #104 y en la ronda extendida #49218908969. Esto valida la conexión, no la moderación ni la entrega segura a jugadores.
-- [x] Barrera fail-closed: las rutas requieren `trusted: true` Y `allow-unmoderated: true` para retransmitir; ambos son false por defecto. Se ignoran bots/webhooks, contenido vacío y se limita el flujo a 5 mensajes por ventana deslizante de 10 segundos. Tests unitarios cubren los gates y el limitador.
+- [x] Barrera fail-closed: las rutas requieren `trusted: true`; si Filters está disponible, los mensajes se moderan siempre y `allow-unmoderated` no lo omite. Si Filters no está disponible, el fallback solo retransmite con `allow-unmoderated: true` explícito (false por defecto). Se ignoran bots/webhooks, contenido vacío y se limita el flujo a 5 mensajes por ventana deslizante de 10 segundos.
 - [x] Pipeline Discord → Filters: los mensajes entrantes de autores humanos en rutas confiables se moderan con los módulos globales activos; reglas que requieren mundo/permisos fallan cerradas. No se atribuyen sanciones ni historial a los jugadores receptores. La E2E con Discord real sigue pendiente.
 - [x] La prueba de 15 minutos es sintética; no certifica estabilidad de horas/días ni tasas reales de falsos positivos/negativos.
 
