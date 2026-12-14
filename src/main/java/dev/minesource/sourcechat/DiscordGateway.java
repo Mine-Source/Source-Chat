@@ -130,7 +130,7 @@ final class DiscordGateway implements WebSocket.Listener {
             String permission = java.util.Objects.requireNonNullElse(route.getString("permission", ""), "").trim();
             boolean console = consoleEnabled(route);
             boolean trusted = route.getBoolean("trusted", false);
-            // Until Discord messages use the full player-aware Filters pipeline, never relay them by default.
+            // Emergency fallback only: with Filters available, external messages are always moderated.
             boolean allowUnmoderated = route.getBoolean("allow-unmoderated", false);
             if (!label.isEmpty() && permission.length() <= 128) {
                 channels.put(id, new ChannelRoute(label, permission, console, trusted, allowUnmoderated));
