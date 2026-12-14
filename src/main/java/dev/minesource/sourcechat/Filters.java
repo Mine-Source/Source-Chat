@@ -1396,8 +1396,12 @@ final class Filters {
         return new Verdict(false, cur, null);
     }
 
-    private static Set<String> enabledExternalModules() {
-        return Set.of("security", "client", "advertisement", "offense", "toxicity");
+    private Set<String> enabledExternalModules() {
+        java.util.Set<String> active = new java.util.HashSet<>();
+        for (String module : List.of("security", "client", "advertisement", "offense", "toxicity")) {
+            if (enabled(module)) active.add(module);
+        }
+        return Set.copyOf(active);
     }
 
     /** Same bounded matcher used by player filters, but isolated from Bukkit logging/state for deterministic tests. */
