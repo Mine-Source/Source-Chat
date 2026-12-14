@@ -59,6 +59,16 @@ class PlatformBoundaryTest {
     }
 
     @Test
+    void customPlaceholderConfigurationDoesNotExposeAdventureTypes() {
+        var components = Settings.Custom.class.getRecordComponents();
+        assertTrue(components != null, "Custom placeholder configuration must remain a record");
+        for (var component : components) {
+            assertTrue(component.getType() == String.class,
+                    "Custom placeholder field must be platform-neutral: " + component.getName());
+        }
+    }
+
+    @Test
     void optionalPaperSkinBridgeIsLoadedThroughItsPublicReflectiveContract() throws IOException {
         String pics = Files.readString(SOURCE_ROOT.resolve("Pics.java"));
         String bridge = Files.readString(SOURCE_ROOT.resolve("PaperSkinProfile.java"));
