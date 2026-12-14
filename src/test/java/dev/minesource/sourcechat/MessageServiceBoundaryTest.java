@@ -41,7 +41,7 @@ class MessageServiceBoundaryTest {
 
     @Test
     void interactionRequiresAnActionAndNonBlankValue() {
-        assertThrows(NullPointerException.class,
+        assertThrows(IllegalArgumentException.class,
                 () -> new MessageService.MessageInteraction(null, "/help", ""));
         assertThrows(IllegalArgumentException.class,
                 () -> new MessageService.MessageInteraction(MessageService.Action.RUN_COMMAND, " ", ""));
