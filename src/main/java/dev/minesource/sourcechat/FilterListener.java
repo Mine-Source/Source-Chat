@@ -217,7 +217,7 @@ final class FilterListener implements Listener {
             return filters.checkAnvilContent(player, text);
         } catch (RuntimeException ex) {
             reportFailure("anvil-check", ex);
-            return new Filters.Verdict(true, text, plugin.settings().msg(player, "blocked"));
+            return new Filters.Verdict(true, text, plugin.messages().msg(player, "blocked"));
         }
     }
 
@@ -232,7 +232,7 @@ final class FilterListener implements Listener {
 
     private Component blockedMessage(Player player) {
         try {
-            return plugin.settings().msg(player, "blocked");
+            return plugin.messages().msg(player, "blocked");
         } catch (RuntimeException ignored) {
             return Component.text("Este contenido o comando no está permitido.");
         }
