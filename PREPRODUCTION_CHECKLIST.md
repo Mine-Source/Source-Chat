@@ -35,7 +35,9 @@ El workflow `.github/workflows/preproduction-integration.yml` construye un Paper
 - [x] PlaceholderAPI resolvió `%sourcechat_language%` como `es`.
 - [x] Ocho clientes conectados; 1.290 mensajes benignos ES/EN en 15 minutos; 31 muestras de heap. TPS observado: 20,0; heap usado entre ~428 y ~937 MB y ~650 MB en la muestra final; sin OOM ni `Can't keep up`.
 - [x] Discord saliente: 59 entregas registradas por SourceChat con HTTP 204; además, el usuario confirmó la recepción de los mensajes en Discord.
-- [x] Discord Gateway entrante: autenticación y conexión verificadas en el laboratorio #104. Las rutas ahora requieren `trusted: true` explícito; las rutas antiguas/sin bandera se descartan. Esta bandera expresa confianza administrativa y no sustituye filtros; mantener desactivado o sin confianza cualquier canal que no esté controlado por moderadores. Repetir la prueba de entrega en staging definitivo.
+- [x] Discord Gateway entrante: autenticación y conexión verificadas en el laboratorio #104 y en la ronda extendida #49218908969. Esto valida la conexión, no la moderación ni la entrega segura a jugadores.
+- [x] Barrera fail-closed: las rutas requieren `trusted: true` Y `allow-unmoderated: true` para retransmitir; ambos son false por defecto. Se ignoran bots/webhooks, contenido vacío y se limita el flujo a 5 mensajes por ventana deslizante de 10 segundos. Tests unitarios cubren los gates y el limitador.
+- [ ] Pipeline Discord → Filters → decisión por identidad/permiso → alertas/historial/sanciones. No existe todavía; no activar `allow-unmoderated` en canales públicos ni presentar el Gateway como moderado.
 - [x] La prueba de 15 minutos es sintética; no certifica estabilidad de horas/días ni tasas reales de falsos positivos/negativos.
 
 ## 1. Entorno y respaldo
@@ -140,10 +142,10 @@ El workflow `.github/workflows/preproduction-integration.yml` construye un Paper
 ## 6.5 Discord
 
 - [ ] Probar Discord Gateway desconectado, reconexión, heartbeat y apagado limpio.
-- [ ] Definir y probar la política de moderación para mensajes Discord → Minecraft: `DiscordGateway` entrega el texto directamente con `Player.sendMessage`/consola y no pasa por `ChatListener` ni `Filters`; por tanto, el filtro de chat de Minecraft no inspecciona actualmente ese contenido entrante. Confirmar si se acepta como canal externo de confianza o implementar un pipeline explícito antes de producción.
+- [ ] Implementar y probar el pipeline Discord → Filters → política de identidad/permisos. Actualmente el Gateway no pasa por `ChatListener` ni `Filters`; `allow-unmoderated` es un bypass explícito y desactivado por defecto. No confundir confianza de canal con moderación ni ejecutar sanciones sobre los destinatarios como si fueran autores.
 - [ ] Seleccionar el canal staff/local y canales limitados por mundo en discord.channels con include-restricted=false: ningún mensaje restringido debe salir al webhook.
 - [ ] Configurar un canal entrante como ruta con label, permission y console: false: solo los jugadores con permiso deben recibirlo; la consola no debe verlo.
-- [ ] Confirmar que las rutas antiguas de tipo cadena siguen siendo públicas y que el administrador entiende esa compatibilidad.
+- [x] Confirmar que las rutas antiguas de tipo cadena no retransmiten por defecto; requieren la estructura nueva y las dos banderas explícitas.
 - [ ] Confirmar que discord.command-logs.enabled está desactivado por defecto; activarlo explícitamente solo tras revisar las exclusiones.
 - [ ] Activar include-restricted=true solo en un entorno de prueba y confirmar que el envío es explícito y limitado a los canales seleccionados.
 - [ ] Confirmar que la cola reintenta HTTP 429 (incluido Retry-After como fecha) /5xx y errores de red sin imprimir webhook ni token; respetar el límite de peticiones del webhook.
@@ -256,3 +258,11 @@ La compilación y las pruebas automatizadas del repositorio son necesarias, pero
 - [x] LuckPerms, Vault/Economy, PlaceholderAPI y Discord Gateway entrante autenticaron/conectaron; Discord saliente confirmó respuesta HTTP 2xx.
 - [x] Se subió el artefacto `sourcechat-preproduction-lab` con logs, resumen de clientes, heap, memoria nativa y señales de estabilidad: [artefacto 16726363213](https://github.com/Mine-Source/Source-Chat/actions/runs/49218908969/artifacts/16726363213).
 - [ ] Esta ejecución sigue siendo carga sintética en laboratorio. No demuestra uso real de jugadores, prueba multidiaria ni terminación abrupta de Paper durante cada frontera de persistencia de inventario; el bloqueo descrito en `docs/SOURCEMAIL_CRASH_RECOVERY.md` permanece abierto.
+
+
+## Revalidación de seguridad Discord — commit c602911fa04ec26901e4cd20afa0bf5c80adb49e
+
+- [x] Build & Release #1738 terminó con éxito: compilación, suite de pruebas, smoke test Paper 1.21.11 y subida del JAR. [Ejecución #49250295132](https://github.com/Mine-Source/Source-Chat/actions/runs/49250295132).
+- [x] La suite incluye pruebas de fail-closed para rutas sin confianza, sin autorización explícita de retransmisión, autores bot y contenido vacío; también cubre el límite de cinco mensajes por diez segundos y su concurrencia.
+- [ ] La ejecución de integración #159 ([#49249941479](https://github.com/Mine-Source/Source-Chat/actions/runs/49249941479)) fue cancelada; no cuenta como validación superada. Debe repetirse.
+- [ ] La moderación real de Discord entrante y el crash abrupto de SourceMail continúan abiertos.
