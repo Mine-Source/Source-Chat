@@ -60,3 +60,12 @@ This audit branch is based on the Spigot platform-boundary investigation. It doe
 ## Latest workflow state
 
 For HEAD `0b10e73f450bba43cb60c187b36d7b6536e1814f`, Build & Release run `49284155873` completed successfully, Platform compatibility run `49284155944` completed with failure specifically in the Spigot runtime smoke, and Preproduction integration lab run `49284155908` was pending at the time of this audit. The latest Spigot log again fails at `SourceChat.java:77` while constructing `PaperMessages`; this is not a new failure mode and no Java compatibility fix has landed in this branch.
+
+## Latest validation — HEAD f5a4619551c6c5e44ba422d3fdbbf0e8befcf4c0
+
+- Build & Release run [49288081326](https://github.com/Mine-Source/Source-Chat/actions/runs/49288081326): **success**; Maven verification and Paper 1.21.11 smoke passed.
+- Platform compatibility run [49288081384](https://github.com/Mine-Source/Source-Chat/actions/runs/49288081384): **failure** in Spigot smoke; Paper and Purpur smoke passed.
+- Spigot now detects the missing `ComponentLike` runtime before shared initialization and disables SourceChat cleanly. The log confirms there is no `NoClassDefFoundError` during bootstrap; the subsequent `sourcechat info` check fails because the plugin is deliberately disabled.
+- This is a fail-fast guard, **not Spigot support**. The matrix must remain failing until a real Spigot backend starts and passes command/chat functionality.
+- Preproduction integration lab run [49288081329](https://github.com/Mine-Source/Source-Chat/actions/runs/49288081329) was pending at the time of review.
+
