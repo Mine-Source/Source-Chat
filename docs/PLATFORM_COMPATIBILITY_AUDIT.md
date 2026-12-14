@@ -1,44 +1,56 @@
 # SourceChat platform compatibility audit
 
-Status: investigation baseline; no runtime fix is claimed.
+Status: **Spigot runtime compatibility is not fixed.** This branch is an active migration; no release-ready Spigot support is claimed.
 
-## Reproduced failure
+## Latest reproduced result
 
-At commit `1a390c9b746ed5e41ca9258e69e4868afe69170c`, the Platform compatibility workflow builds SourceChat and starts Spigot 1.21.11, but SourceChat fails during enable:
+At commit `32b9db90de79f3578ef6a96713bffb4d41c44fd6`, workflow run [49270215541](https://github.com/Mine-Source/Source-Chat/actions/runs/49270215541) completed with:
+
+- Maven build and tests: success.
+- Paper 1.21.11 smoke: success.
+- Purpur 1.21.11 smoke: success.
+- Spigot 1.21.11 BuildTools: success.
+- Spigot plugin enable/smoke: **failure**.
+
+The Spigot server log reports:
 
 ```text
-java.lang.NoClassDefFoundError: net/kyori/adventure/text/event/HoverEventSource
-    at dev.minesource.sourcechat.SourceChat.onEnable(SourceChat.java:69)
-Caused by: java.lang.ClassNotFoundException: net.kyori.adventure.text.event.HoverEventSource
+[SourceChat] Enabling SourceChat v4.1.1
+java.lang.NoClassDefFoundError: net/kyori/adventure/text/ComponentLike
+    at dev.minesource.sourcechat.SourceChat.onEnable(SourceChat.java:77)
+Caused by: java.lang.ClassNotFoundException: net.kyori.adventure.text.ComponentLike
+    at org.bukkit.plugin.java.PluginClassLoader.loadClass0(...)
 ```
 
-This is a runtime linkage failure, not a BuildTools failure.
+Line 77 is the direct initialization of `new PaperMessages(this)`. The `PaperMessages` class exposes Adventure types in method signatures (`Component`, `TagResolver`) and depends on `Text.MM`. The class is therefore still part of the shared enable path even though rendering was extracted from `Settings`.
 
 ## Root cause and risk
 
-The Maven project compiles against `io.papermc.paper:paper-api` with `provided` scope. Shared production code uses Adventure components in many classes, including `Settings`, `Text`, `Gui`, `MailService`, `Filters`, `ChatBots`, `Announcer`, and `Extras`. Paper supplies Adventure at runtime; Spigot does not supply the same runtime API surface.
+The Maven project compiles against `io.papermc.paper:paper-api` with `provided` scope. Paper supplies Adventure at runtime; Spigot does not supply the same runtime API surface.
 
-Bundling Adventure alone is not a complete compatibility fix. Shared code may also invoke Paper-only Bukkit API overloads (component messaging, item metadata, titles, boss bars, and related signatures). Resolving the first missing class could simply expose a subsequent `NoSuchMethodError` or another linkage failure.
+The latest migration removed Adventure types from the `Settings` runtime contract and routed many message consumers through `PaperMessages`. This is useful boundary progress, but it is not a platform-neutral messaging implementation: `SourceChat` still stores and returns the concrete `PaperMessages` type, constructs it directly during enable, and its methods expose Adventure types.
 
-The existing `PlatformBoundaryTest` checks explicit Paper namespace imports, but it does not inspect method signatures or prove runtime compatibility. Its own documentation acknowledges this limitation.
+Bundling Adventure alone is not accepted as the compatibility fix. Shared code may also invoke Paper-only Bukkit API overloads (component messaging, item metadata, titles, boss bars, and related signatures). Resolving the first missing class could simply expose a subsequent `NoSuchMethodError` or another linkage failure.
 
 ## Required implementation sequence
 
-1. Establish Spigot/Bukkit as the compile-time baseline for shared production code, or enforce an equally strict shared API boundary. Keep Paper-only functionality in optional adapters loaded reflectively.
-2. Inventory all Adventure types and Paper-only method signatures used by shared code. Inspect method calls, return types, fields, lambdas, and static initialization—not just imports.
-3. Introduce a platform messaging/component adapter. Preserve rich components on Paper/Purpur and provide deliberate Spigot-compatible rendering without exposing Paper classes in shared signatures.
-4. Isolate Paper-only chat events, profile APIs, item metadata, boss bars/titles, and other unsupported extensions. Define safe fallbacks for Spigot.
-5. Add architecture tests that reject forbidden Paper signatures in shared classes, plus runtime smoke tests for enable, command response, reload, and shutdown on all three platforms.
-6. Re-run Maven tests and all three platform smoke jobs. A passing compile or resolving one class error is not acceptance.
+1. Keep Adventure-bearing implementation classes out of shared class signatures and eager initialization. Use a genuinely neutral shared contract; load Paper implementation only behind a reflective platform boundary.
+2. Inventory all consumers of message rendering and migrate their shared contracts/call sites deliberately. Do not replace types with `Object` or suppress linkage errors.
+3. Implement a Spigot-compatible message backend with legacy text and Bukkit sender APIs; retain rich Adventure rendering in the Paper/Purpur backend.
+4. Isolate Paper-only chat events, profile APIs, item metadata, boss bars/titles, and other unsupported extensions. Define explicit safe fallbacks for Spigot.
+5. Preserve the public `SourceChatAPI` compatibility contract; any public API change needs deliberate versioning rather than an incidental refactor.
+6. Add architecture tests that reject forbidden Paper/Adventure signatures in shared classes, plus runtime smoke tests for enable, command response, reload, chat, and shutdown on all three platforms.
+7. Re-run Maven tests and all three platform smoke jobs. A passing compile or resolving one class error is not acceptance.
 
 ## Acceptance criteria
 
 - SourceChat enables without class-loading/linkage errors on Paper, Spigot, and Purpur 1.21.11 / Java 21.
 - `sourcechat info` and `sourcechat reload` complete on all three platforms.
+- Shared messaging works on Spigot using supported Bukkit APIs; Paper/Purpur retain rich chat behavior.
 - Optional Paper features fail soft and do not prevent shared plugin startup on Spigot.
-- Existing Paper/Purpur rich chat behavior and SourceMail storage/inventory safeguards remain covered.
+- Existing Paper/Purpur behavior and SourceMail storage/inventory safeguards remain covered.
 - The three-platform compatibility workflow is green.
 
 ## Scope
 
-This audit branch is based on the failing compatibility commit. It does not modify or merge SourceMail/moderation branches and does not claim that Spigot support is fixed.
+This audit branch is based on the Spigot platform-boundary investigation. It does not modify or merge SourceMail/moderation branches and does not claim that Spigot support is fixed.
