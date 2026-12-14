@@ -157,6 +157,15 @@ public final class SourceChat extends JavaPlugin {
                 + (profiles.nameMode() ? "nombre (servidor no premium)" : "UUID") + " · idiomas: " + lang.codes());
     }
 
+    private boolean hasAdventureRuntime() {
+        try {
+            Class.forName("net.kyori.adventure.text.ComponentLike", false, getClass().getClassLoader());
+            return true;
+        } catch (ClassNotFoundException | LinkageError ex) {
+            return false;
+        }
+    }
+
     /**
      * Loads the Paper chat adapter only when the runtime provides its API.
      * Keeping the Paper event class behind reflection prevents SourceChat's main
