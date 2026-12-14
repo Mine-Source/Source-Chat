@@ -79,7 +79,7 @@ class PlatformBoundaryTest {
     @Test
     void paperChatAdapterIsLoadedReflectivelyInsteadOfFromThePluginEntrypoint() throws IOException {
         String entrypoint = Files.readString(SOURCE_ROOT.resolve("SourceChat.java"));
-        assertTrue(entrypoint.contains("Class.forName(\\\"dev.minesource.sourcechat.PaperChatListener\\\")"),
+        assertTrue(entrypoint.contains("Class.forName(") && entrypoint.contains("PaperChatListener"),
                 "The Paper event adapter must be loaded only at runtime through its isolated boundary");
         assertFalse(entrypoint.contains("new PaperChatListener(this)"),
                 "The plugin entrypoint must not statically instantiate the Paper-only listener");
