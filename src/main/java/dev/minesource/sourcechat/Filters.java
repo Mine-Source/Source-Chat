@@ -1744,24 +1744,24 @@ final class Filters {
         Settings st = plugin.settings();
         if (!canViewLexiconStats(sender.hasPermission("sourcechat.filter.stats"),
                 sender.hasPermission("sourcechat.admin"))) {
-            sender.sendMessage(st.msg(sender, "no-permission"));
+            sender.sendMessage(plugin.messages().msg(sender, "no-permission"));
             return;
         }
         String bySource = offenseSourceCounts.entrySet().stream()
                 .sorted(Map.Entry.comparingByKey())
                 .map(entry -> entry.getKey() + "=" + entry.getValue())
                 .collect(java.util.stream.Collectors.joining(", "));
-        sender.sendMessage(st.msg(sender, "filter-stats-header"));
-        sender.sendMessage(st.msg(sender, "filter-stats-terms",
+        sender.sendMessage(plugin.messages().msg(sender, "filter-stats-header"));
+        sender.sendMessage(plugin.messages().msg(sender, "filter-stats-terms",
                 Placeholder.unparsed("terms", String.valueOf(offenseTermCount)),
                 Placeholder.unparsed("patterns", String.valueOf(offensePatternCount))));
-        sender.sendMessage(st.msg(sender, "filter-stats-sources",
+        sender.sendMessage(plugin.messages().msg(sender, "filter-stats-sources",
                 Placeholder.unparsed("sources", bySource.isBlank() ? "-" : bySource)));
-        sender.sendMessage(st.msg(sender, "filter-stats-quality",
+        sender.sendMessage(plugin.messages().msg(sender, "filter-stats-quality",
                 Placeholder.unparsed("duplicates", String.valueOf(offenseDuplicates)),
                 Placeholder.unparsed("rejected", String.valueOf(offenseRejected)),
                 Placeholder.unparsed("truncated", String.valueOf(offenseTruncated))));
-        sender.sendMessage(st.msg(sender, "filter-stats-note"));
+        sender.sendMessage(plugin.messages().msg(sender, "filter-stats-note"));
     }
 
     /** @return null si el comando puede ejecutarse; si no, el mensaje a mostrar. */
@@ -2359,7 +2359,7 @@ final class Filters {
         for (String a : acts) {
             String low = a.toLowerCase(Locale.ROOT);
             if (low.equals("warn")) {
-                p.sendMessage(st.msg(p, "filter-points-warn", Placeholder.unparsed("points", pts)));
+                p.sendMessage(plugin.messages().msg(p, "filter-points-warn", Placeholder.unparsed("points", pts)));
                 plugin.sounds().play(p, "warn");
             } else if (low.startsWith("mute:")) {
                 long ms = Durations.parse(a.substring(5).trim());
@@ -2367,9 +2367,9 @@ final class Filters {
                 Profile pr = plugin.profiles().of(p);
                 pr.muteUntil = ms == 0 ? Long.MAX_VALUE : System.currentTimeMillis() + ms;
                 pr.muteReason = st.raw(p, "filter-mute-reason");
-                p.sendMessage(st.muted(p, pr));
+                p.sendMessage(plugin.messages().muted(p, pr));
             } else if (low.equals("kick")) {
-                p.kick(st.msg(p, "filter-kick"));
+                p.kick(plugin.messages().msg(p, "filter-kick"));
             } else if (low.startsWith("command:")) {
                 runCommand(p, a.substring(8).trim());
             }
@@ -2387,7 +2387,7 @@ final class Filters {
         Settings st = plugin.settings();
         for (Player s : Bukkit.getOnlinePlayers()) {
             if (!s.hasPermission("sourcechat.alerts")) continue;
-            s.sendMessage(st.fmt(s, "filter-alert", Placeholder.unparsed("player", i.player()),
+            s.sendMessage(plugin.messages().fmt(s, "filter-alert", Placeholder.unparsed("player", i.player()),
                     Placeholder.unparsed("module", i.module()), Placeholder.unparsed("rule", i.rule()),
                     Placeholder.unparsed("file", i.file()), Placeholder.unparsed("content", i.content()),
                     Placeholder.unparsed("action", i.action())));
@@ -3110,13 +3110,13 @@ final class Filters {
             default -> "list";
         };
         if (!s.hasPermission(perm) && !s.hasPermission("sourcechat.admin")) {
-            s.sendMessage(st.msg(s, "no-permission"));
+            s.sendMessage(plugin.messages().msg(s, "no-permission"));
             return;
         }
         switch (sub) {
             case "toggle" -> {
                 if (a.length < 2 || !MODULES.contains(a[1].toLowerCase(Locale.ROOT))) {
-                    s.sendMessage(st.fmt(s, "filter-usage"));
+                    s.sendMessage(plugin.messages().fmt(s, "filter-usage"));
                     return;
                 }
                 String m = a[1].toLowerCase(Locale.ROOT);
@@ -3126,15 +3126,15 @@ final class Filters {
                 y.set("enabled", now);
                 if (!saveFilterFile(m)) {
                     y.set("enabled", previous);
-                    s.sendMessage(st.msg(s, "filter-gui-save-failed"));
+                    s.sendMessage(plugin.messages().msg(s, "filter-gui-save-failed"));
                     return;
                 }
-                s.sendMessage(st.msg(s, "filter-toggled", Placeholder.unparsed("module", m),
+                s.sendMessage(plugin.messages().msg(s, "filter-toggled", Placeholder.unparsed("module", m),
                         Placeholder.parsed("state", st.raw(s, now ? "state-on" : "state-off"))));
             }
             case "reload" -> {
                 load();
-                s.sendMessage(st.msg(s, "filter-reloaded"));
+                s.sendMessage(plugin.messages().msg(s, "filter-reloaded"));
             }
             case "stats" -> sendLexiconStats(s);
             case "log" -> {
@@ -3149,13 +3149,13 @@ final class Filters {
                     list.addAll(recent);
                 }
                 if (list.isEmpty()) {
-                    s.sendMessage(st.msg(s, "filter-history-empty"));
+                    s.sendMessage(plugin.messages().msg(s, "filter-history-empty"));
                     return;
                 }
-                s.sendMessage(st.fmt(s, "filter-log-header", Placeholder.unparsed("count", String.valueOf(list.size()))));
+                s.sendMessage(plugin.messages().fmt(s, "filter-log-header", Placeholder.unparsed("count", String.valueOf(list.size()))));
                 for (int i = Math.max(0, list.size() - 10); i < list.size(); i++) {
                     Inf n = list.get(i);
-                    s.sendMessage(st.fmt(s, "filter-log-line",
+                    s.sendMessage(plugin.messages().fmt(s, "filter-log-line",
                             Placeholder.unparsed("time", String.format(Locale.ROOT, "%tF %<tR", n.time())),
                             Placeholder.unparsed("player", n.player()), Placeholder.unparsed("module", n.module()),
                             Placeholder.unparsed("rule", n.rule()), Placeholder.unparsed("action", n.action()),
@@ -3165,36 +3165,36 @@ final class Filters {
             case "points" -> {
                 var t = a.length > 1 ? plugin.profiles().target(a[1]) : null;
                 if (t == null) {
-                    s.sendMessage(st.msg(s, "player-not-found"));
+                    s.sendMessage(plugin.messages().msg(s, "player-not-found"));
                     return;
                 }
                 PState ps = points.get(t.id());
                 double v = ps == null ? 0 : current(ps, System.currentTimeMillis());
-                s.sendMessage(st.msg(s, "filter-points", Placeholder.unparsed("player", t.name()),
+                s.sendMessage(plugin.messages().msg(s, "filter-points", Placeholder.unparsed("player", t.name()),
                         Placeholder.unparsed("points", String.format(Locale.ROOT, "%.1f", v))));
             }
             case "clear" -> {
                 var t = a.length > 1 ? plugin.profiles().target(a[1]) : null;
                 if (t == null) {
-                    s.sendMessage(st.msg(s, "player-not-found"));
+                    s.sendMessage(plugin.messages().msg(s, "player-not-found"));
                     return;
                 }
                 clearPlayerRecords(t.id(), points, history, recent);
                 queueHistorySave();
-                s.sendMessage(st.msg(s, "filter-cleared", Placeholder.unparsed("player", t.name())));
+                s.sendMessage(plugin.messages().msg(s, "filter-cleared", Placeholder.unparsed("player", t.name())));
             }
             case "test" -> {
                 if (!(s instanceof Player p) || a.length < 2) {
-                    s.sendMessage(st.fmt(s, "filter-usage"));
+                    s.sendMessage(plugin.messages().fmt(s, "filter-usage"));
                     return;
                 }
                 String text = String.join(" ", java.util.Arrays.copyOfRange(a, 1, a.length));
                 for (String line : test(p, text)) s.sendMessage(Component.text("  " + line, net.kyori.adventure.text.format.NamedTextColor.GRAY));
             }
             default -> {
-                s.sendMessage(st.fmt(s, "filter-usage"));
+                s.sendMessage(plugin.messages().fmt(s, "filter-usage"));
                 for (String m : MODULES) {
-                    s.sendMessage(st.msg(s, "module-line", Placeholder.unparsed("module", m),
+                    s.sendMessage(plugin.messages().msg(s, "module-line", Placeholder.unparsed("module", m),
                             Placeholder.parsed("state", st.raw(s, enabled(m) ? "state-on" : "state-off"))));
                 }
             }
