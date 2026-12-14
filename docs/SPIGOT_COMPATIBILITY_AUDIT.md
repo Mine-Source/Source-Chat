@@ -68,3 +68,23 @@ La ejecución más reciente confirma que el reintento de BuildTools evita que un
 Ejecución: [#49260682692](https://github.com/Mine-Source/Source-Chat/actions/runs/49260682692).
 
 El reintento de BuildTools queda validado como resiliencia de CI, no como solución de compatibilidad. La siguiente implementación debe separar la capa común Bukkit de los adaptadores de chat/presentación por plataforma. No se debe añadir Adventure sombreado como parche aislado: el JAR también enlaza eventos Paper-only y métodos de presentación/inventario con tipos Adventure. Hasta que exista un backend Spigot completo y pase smoke de chat funcional, Spigot continúa no soportado.
+
+## Inventario de acoplamiento — revisión de código posterior a c77fb097
+
+La revisión estática del código confirma que el fallo no se resuelve únicamente empaquetando Adventure:
+
+1. `ChatListener` importa `io.papermc.paper.event.player.AsyncChatEvent` y `io.papermc.paper.chat.ChatRenderer`. También consume `SignedMessage`, `Audience`, modifica `message`, `renderer` y los `viewers`. Este archivo concentra el acoplamiento del pipeline de chat al modelo Paper.
+2. `Component` de Adventure cruza varias capas del plugin: API pública (`SourceChatAPI`), formato y utilidades (`Text`), GUI (`Gui`, `Menus`), objetos (`Items`) y comandos/moderación (`Commands`, `ModCommands`, `FilterListener`). Spigot no debe recibir llamadas Paper-only de envío de componentes a través de esas capas.
+3. El pipeline de chat también usa metadatos de mensaje firmado y renderer por destinatario. Un reemplazo con `AsyncPlayerChatEvent` no puede prometer equivalencia de firma, decoración por viewer ni semántica de chat moderna. La implementación Spigot deberá documentar esta diferencia sin debilitar filtros, canales, privacidad ni restricciones de destinatarios.
+4. La matriz actual solo verifica enable, `/sourcechat info` y `/sourcechat reload`; todavía no verifica envío, renderizado, filtros, canales ni mensajes privados con un cliente conectado. Por tanto, incluso un smoke verde de arranque no bastará para certificar compatibilidad funcional.
+
+### Diseño requerido antes de declarar Spigot compatible
+
+- Extraer un contrato pequeño de plataforma para registro/recepción de chat y envío de componentes.
+- Mantener el adaptador Paper aislado en clases que no se carguen en Spigot (carga por nombre/reflexión o módulos separados); no basta con una rama `if` si el verificador de clases resuelve tipos Paper al cargar la clase.
+- Implementar el adaptador Spigot con APIs Bukkit/Spigot presentes en el servidor y una serialización explícita de componentes compatible; definir con claridad qué capacidades visuales no existen en Spigot.
+- Mantener el modelo interno de filtros, canales, destinatarios, ignorados, privacidad, Discord y registro independiente del evento de plataforma.
+- Añadir pruebas unitarias del contrato y pruebas de integración con un cliente automatizado para chat público, canal restringido, mensaje bloqueado, jugador ignorado y mensaje privado.
+- Añadir un guard de arquitectura que impida nuevas referencias Paper fuera del adaptador Paper una vez extraído.
+
+**Estado:** este inventario es análisis estático, no implementación ni prueba de compatibilidad. Paper/Purpur siguen siendo los únicos targets confirmados. Spigot continúa experimental/no soportado hasta completar todas las fases y la matriz funcional.
