@@ -289,5 +289,8 @@ La compilación y las pruebas automatizadas del repositorio son necesarias, pero
 
 - [x] Se añadió `.github/workflows/platform-compatibility.yml` para compilar una vez y probar el mismo JAR en tres servidores separados: Paper 1.21.11, Purpur 1.21.11 y Spigot 1.21.11 construido con BuildTools.
 - [x] Cada servidor debe iniciar SourceChat 4.1.1, responder `/sourcechat info`, completar `/sourcechat reload` y no registrar errores de enlace como `NoClassDefFoundError` o `NoSuchMethodError`.
-- [ ] Resultado pendiente de CI: no declarar compatibilidad hasta que los tres jobs de smoke test terminen en verde. Esta matriz valida arranque y comandos básicos, no todas las funciones en cada fork.
+- [x] Primera ejecución de matriz #49255499061: smoke test de Paper 1.21.11 y Purpur 1.21.11 completados correctamente (arranque, `/sourcechat info`, `/sourcechat reload` y ausencia de errores de enlace).
+- [ ] Spigot 1.21.11 sigue compilándose mediante BuildTools en esa ejecución; no declarar compatibilidad completa hasta que su smoke test termine en verde.
+- [ ] Esta matriz valida arranque y comandos básicos, no todas las funciones en cada fork.
+- [x] Se configuró `cancel-in-progress: false` para que los nuevos commits no cancelen una matriz que ya está ejecutando pruebas.
 
