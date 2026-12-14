@@ -126,7 +126,7 @@ public final class SourceChat extends JavaPlugin {
         getServer().getPluginManager().registerEvents(logs, this);
         getServer().getPluginManager().registerEvents(deaths, this);
         getServer().getPluginManager().registerEvents(extras, this);
-        getServer().getPluginManager().registerEvents(new ChatListener(this), this);
+        registerPaperChatListener();
         getServer().getPluginManager().registerEvents(new JoinListener(this), this);
         getServer().getPluginManager().registerEvents(new MenuListener(this), this);
         getServer().getPluginManager().registerEvents(mail, this);
@@ -142,6 +142,26 @@ public final class SourceChat extends JavaPlugin {
 
         getLogger().info("SourceChat " + getPluginMeta().getVersion() + " listo · identidad: "
                 + (profiles.nameMode() ? "nombre (servidor no premium)" : "UUID") + " · idiomas: " + lang.codes());
+    }
+
+    /**
+     * Loads the Paper chat adapter only when the runtime provides its API.
+     * Keeping the Paper event class behind reflection prevents SourceChat's main
+     * plugin class from eagerly resolving AsyncChatEvent on non-Paper servers.
+     * A missing adapter is reported explicitly; this is not a Spigot chat fallback.
+     */
+    private void registerPaperChatListener() {
+        try {
+            Class<?> adapter = Class.forName("dev.minesource.sourcechat.PaperChatListener");
+            Object instance = adapter.getDeclaredConstructor(SourceChat.class).newInstance(this);
+            if (!(instance instanceof org.bukkit.event.Listener listener)) {
+                throw new IllegalStateException("PaperChatListener no implementa Listener");
+            }
+            getServer().getPluginManager().registerEvents(listener, this);
+        } catch (ReflectiveOperationException | LinkageError ex) {
+            getLogger().log(Level.SEVERE,
+                    "No se pudo cargar el adaptador de chat Paper. El chat de jugadores no estará disponible en este servidor.", ex);
+        }
     }
 
     /** Añade imágenes de ejemplo que falten sin sobrescribir archivos personalizados. */
