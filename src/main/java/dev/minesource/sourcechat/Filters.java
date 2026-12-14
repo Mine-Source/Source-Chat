@@ -1397,9 +1397,13 @@ final class Filters {
     }
 
     private Set<String> enabledExternalModules() {
+        return externalEnabledModules(on);
+    }
+
+    static Set<String> externalEnabledModules(Map<String, Boolean> moduleStates) {
         java.util.Set<String> active = new java.util.HashSet<>();
         for (String module : List.of("security", "client", "advertisement", "offense", "toxicity")) {
-            if (enabled(module)) active.add(module);
+            if (Boolean.TRUE.equals(moduleStates.get(module))) active.add(module);
         }
         return Set.copyOf(active);
     }
