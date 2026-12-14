@@ -6,8 +6,6 @@ import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import net.kyori.adventure.text.minimessage.tag.standard.StandardTags;
 import org.bukkit.command.CommandSender;
 
-import java.util.regex.Pattern;
-
 /** Utilidades de texto: MiniMessage completo (config) y MiniMessage restringido (jugadores). */
 public final class Text {
 
@@ -24,9 +22,16 @@ public final class Text {
                     StandardTags.reset()))
             .build();
 
-    /** Convierte códigos legacy (&a, &#rrggbb, §a) a MiniMessage sin depender de Adventure. */
+    private Text() {
+    }
+
+    /** Convierte el texto de un jugador a Component respetando su permiso sourcechat.minimessage. */
+    public static Component user(CommandSender sender, String raw) {
+        return sender.hasPermission("sourcechat.minimessage") ? SAFE.deserialize(raw) : Component.text(raw);
+    }
+
+    /** Convierte códigos legacy (&a, &#rrggbb, §a) a MiniMessage sin duplicar el parser. */
     public static String legacyToMini(String s) {
         return LegacyText.toMini(s);
     }
-
 }
