@@ -203,6 +203,7 @@ final class MailService implements TabExecutor, Listener {
     }
 
     static String recoveryOutcome(String state, boolean markerFound) {
+        if (state == null) return "invalid";
         return switch (state) {
             case "prepared" -> "abort";
             case "marked" -> markerFound ? "abort" : "committed";
