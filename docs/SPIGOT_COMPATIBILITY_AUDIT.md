@@ -18,6 +18,20 @@ El artefacto de evidencia es `sourcechat-spigot-smoke` (run #49255499061, artifa
 2. `ChatListener` importa `io.papermc.paper.event.player.AsyncChatEvent`, evento que no forma parte de Spigot API.
 3. El código usa `net.kyori.adventure.text.Component`, MiniMessage, `sendActionBar` y `showTitle` directamente en numerosas rutas. Añadir solamente `adventure-api` al JAR no resuelve el problema: también hay llamadas de API Paper-only y hay que evitar incompatibilidades de identidad de clases entre el Adventure incluido por el servidor Paper y el del plugin.
 
+## Alcance real del port
+
+La incompatibilidad no está aislada en el listener de chat. El inventario confirmado de imports y llamadas muestra que Adventure forma parte de varias capas compartidas:
+
+| Área | Clases confirmadas | Motivo del desacople |
+|---|---|---|
+| Evento y renderizado del chat | `ChatListener` | `AsyncChatEvent`, `ChatRenderer`, `SignedMessage`, viewers y componentes. Requiere listener Paper separado y evento Spigot equivalente. |
+| Moderación | `Filters` | Mensajes `Component`, ActionBar, títulos y pantallas GUI con lore Adventure. |
+| Presentación y configuración | `Text`, `Settings` | MiniMessage, placeholders, colores, click/hover y componentes. |
+| Inventarios y menús | `Items`, `Menus`, `MailService` | Títulos, nombres y lore de ítems en formato Component; las firmas de Bukkit/Paper no son intercambiables. |
+| Eventos de jugador | `JoinListener` | Mensajes y placeholders Adventure durante conexión y desconexión. |
+
+Por tanto, el port debe desacoplar también las firmas de métodos y los objetos de inventario, no limitarse a cambiar `AsyncChatEvent`. Un JAR que simplemente incluya Adventure podría superar la primera carga de clases y fallar después al invocar métodos Paper-only de Bukkit. No se debe intentar resolver esto sombreando librerías sin un backend de plataforma probado.
+
 ## Plan técnico requerido antes de declarar soporte Spigot
 
 - Introducir una capa de mensajería interna que no exponga tipos Adventure en firmas públicas compartidas.
