@@ -69,6 +69,22 @@ class PlatformBoundaryTest {
     }
 
     @Test
+    void settingsDoesNotExposeAdventureTypesInItsRuntimeContract() {
+        for (var field : Settings.class.getDeclaredFields()) {
+            assertFalse(field.getType().getName().startsWith("net.kyori.adventure."),
+                    "Settings field must remain platform-neutral: " + field.getName());
+        }
+        for (var method : Settings.class.getDeclaredMethods()) {
+            assertFalse(method.getReturnType().getName().startsWith("net.kyori.adventure."),
+                    "Settings return type must remain platform-neutral: " + method.getName());
+            for (var parameter : method.getParameterTypes()) {
+                assertFalse(parameter.getName().startsWith("net.kyori.adventure."),
+                        "Settings parameter must remain platform-neutral: " + method.getName());
+            }
+        }
+    }
+
+    @Test
     void optionalPaperSkinBridgeIsLoadedThroughItsPublicReflectiveContract() throws IOException {
         String pics = Files.readString(SOURCE_ROOT.resolve("Pics.java"));
         String bridge = Files.readString(SOURCE_ROOT.resolve("PaperSkinProfile.java"));
