@@ -139,7 +139,7 @@ jobs:
               exit 1
             fi
           }
-          require_log 'Enabling SourceChat v4\\.1\\.1' "SourceChat was not enabled on ${{ matrix.platform }}."
+          require_log 'Enabling SourceChat v4[.]1[.]1' "SourceChat was not enabled on ${{ matrix.platform }}."
           if grep -E 'Error occurred while enabling SourceChat|Could not load .?SourceChat|NoClassDefFoundError|NoSuchMethodError' server.log; then
             echo "SourceChat reported a class-loading or enable failure on ${{ matrix.platform }}." >&2
             cat server.log
