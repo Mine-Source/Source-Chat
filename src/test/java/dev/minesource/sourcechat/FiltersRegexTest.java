@@ -12,6 +12,24 @@ import static org.junit.jupiter.api.Assertions.*;
 class FiltersRegexTest {
 
     @Test
+    void externalModerationAcceptsOnlyRulesWithoutPlayerOrWorldContext() {
+        Filters.Rule global = new Filters.Rule("offense", "filters/offense.yml", "word",
+                Pattern.compile("bad"), Filters.View.RAW, Filters.Act.BLOCK, "", 1.0, "", true,
+                java.util.List.of(), Set.of(), "", java.util.List.of(), 0, false);
+        Filters.Rule worldScoped = new Filters.Rule("offense", "filters/offense.yml", "word",
+                Pattern.compile("bad"), Filters.View.RAW, Filters.Act.BLOCK, "", 1.0, "", true,
+                java.util.List.of(), Set.of("world_nether"), "", java.util.List.of(), 0, false);
+        Filters.Rule permissionScoped = new Filters.Rule("offense", "filters/offense.yml", "word",
+                Pattern.compile("bad"), Filters.View.RAW, Filters.Act.BLOCK, "", 1.0, "", true,
+                java.util.List.of(), Set.of(), "sourcechat.bypass.filter.offense", java.util.List.of(), 0, false);
+
+        assertTrue(Filters.externalRuleScopeSupported(global));
+        assertFalse(Filters.externalRuleScopeSupported(worldScoped));
+        assertFalse(Filters.externalRuleScopeSupported(permissionScoped));
+        assertFalse(Filters.externalRuleScopeSupported(null));
+    }
+
+    @Test
     void lexiconStatsRequireDedicatedPermissionOrAdmin() {
         assertFalse(Filters.canViewLexiconStats(false, false));
         assertTrue(Filters.canViewLexiconStats(true, false));
