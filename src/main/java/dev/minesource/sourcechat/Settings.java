@@ -1,8 +1,6 @@
 package dev.minesource.sourcechat;
 
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.format.NamedTextColor;
-import net.kyori.adventure.text.format.TextColor;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import org.bukkit.command.CommandSender;
@@ -69,7 +67,7 @@ final class Settings {
     private volatile List<String> linkWhitelist = List.of();
     private volatile Pattern floodPattern;
     private volatile String floodReplacement = "";
-    private volatile TextColor mentionColor = NamedTextColor.AQUA;
+    private volatile String mentionColor = "#55FFFF";
     private volatile String mentionSound = "block.note_block.bell";
     private volatile long snapshotMs;
     private volatile Set<String> discordChannels = Set.of();
@@ -154,8 +152,9 @@ final class Settings {
         }
         emojis = Map.copyOf(em);
 
-        TextColor col = TextColor.fromHexString(c.getString("mentions.color", "#22D3EE"));
-        mentionColor = col != null ? col : NamedTextColor.AQUA;
+        String configuredMentionColor = c.getString("mentions.color", "#22D3EE");
+        mentionColor = configuredMentionColor == null || configuredMentionColor.isBlank()
+                ? "#22D3EE" : configuredMentionColor;
         mentionSound = c.getString("mentions.sound", "block.note_block.bell");
 
         snapshotMs = Math.max(1, c.getLong("tokens.snapshot-minutes", 10)) * 60_000L;
@@ -441,7 +440,7 @@ final class Settings {
     String defaultChannel() { return defaultChannel; }
     List<Custom> customs() { return customs; }
     Map<String, String> emojis() { return emojis; }
-    TextColor mentionColor() { return mentionColor; }
+    String mentionColor() { return mentionColor; }
     String mentionSound() { return mentionSound; }
     long snapshotMs() { return snapshotMs; }
     Set<String> discordChannels() { return discordChannels; }
