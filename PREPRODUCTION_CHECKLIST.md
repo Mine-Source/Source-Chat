@@ -266,3 +266,12 @@ La compilación y las pruebas automatizadas del repositorio son necesarias, pero
 - [x] La suite incluye pruebas de fail-closed para rutas sin confianza, sin autorización explícita de retransmisión, autores bot y contenido vacío; también cubre el límite de cinco mensajes por diez segundos y su concurrencia.
 - [ ] La ejecución de integración #159 ([#49249941479](https://github.com/Mine-Source/Source-Chat/actions/runs/49249941479)) fue cancelada; no cuenta como validación superada. Debe repetirse.
 - [ ] La moderación real de Discord entrante y el crash abrupto de SourceMail continúan abiertos.
+
+## Revalidación final de seguridad Discord — 14 dic 2026
+
+- [x] Build & Release #1744 terminó correctamente en el commit `ee30eb386f4fd2d831f4ce73dffef624c18a1bce`: 154 pruebas, 0 fallos, 0 errores y 0 omitidas; `BUILD SUCCESS`.
+- [x] Smoke test real de arranque en Paper 1.21.11 build 133: SourceChat 4.1.1 habilitó correctamente y completó `/sourcechat info` y `/sourcechat reload`.
+- [x] El JAR se conservó como artefacto de CI [SourceChat #16734147724](https://github.com/Mine-Source/Source-Chat/actions/runs/49252831860).
+- [x] La suite incluye 15 pruebas de `DiscordGatewayTest`, incluidas las guardas de retransmisión a consola opt-in explícita.
+- [ ] Esta ejecución no valida todavía Discord entrante contra `Filters`: la ruta sigue siendo un bypass explícito solo para canales de confianza y configuraciones que lo habiliten. Tampoco valida compatibilidad Spigot/Purpur ni crash abrupto de Paper durante las transacciones de inventario de SourceMail.
+
