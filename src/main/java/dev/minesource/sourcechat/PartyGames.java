@@ -76,7 +76,7 @@ final class PartyGames {
     }
 
     private void broadcast(String key, net.kyori.adventure.text.minimessage.tag.resolver.TagResolver... r) {
-        for (Player p : Bukkit.getOnlinePlayers()) p.sendMessage(st().fmt(p, key, r));
+        for (Player p : Bukkit.getOnlinePlayers()) p.sendMessage(plugin.messages().fmt(p, key, r));
     }
 
     private int minPlayers() {
@@ -91,7 +91,7 @@ final class PartyGames {
         alive.clear();
         int secs = Math.max(5, gm.gc().getInt("party.join-seconds", 25));
         for (Player p : Bukkit.getOnlinePlayers()) {
-            p.sendMessage(st().fmt(p, "party-announce", Placeholder.parsed("title", st().raw(p, "party-title-" + k)),
+            p.sendMessage(plugin.messages().fmt(p, "party-announce", Placeholder.parsed("title", st().raw(p, "party-title-" + k)),
                     Placeholder.unparsed("seconds", String.valueOf(secs)),
                     Placeholder.component("button", button(p, "party-join-button", "/chatgame join", "party-join-hover"))));
             plugin.sounds().play(p, "game-start");
@@ -107,15 +107,15 @@ final class PartyGames {
 
     boolean join(Player p) {
         if (kind == null || !joining) {
-            p.sendMessage(st().msg(p, "party-none"));
+            p.sendMessage(plugin.messages().msg(p, "party-none"));
             return false;
         }
         if (!alive.add(p.getUniqueId())) {
-            p.sendMessage(st().msg(p, "party-already"));
+            p.sendMessage(plugin.messages().msg(p, "party-already"));
             return false;
         }
         plugin.sounds().play(p, "success");
-        p.sendMessage(st().msg(p, "party-joined", Placeholder.unparsed("count", String.valueOf(alive.size()))));
+        p.sendMessage(plugin.messages().msg(p, "party-joined", Placeholder.unparsed("count", String.valueOf(alive.size()))));
         return true;
     }
 
@@ -137,7 +137,7 @@ final class PartyGames {
         seated.remove(id);
         Player p = Bukkit.getPlayer(id);
         if (p != null) {
-            p.sendMessage(st().msg(p, "party-out"));
+            p.sendMessage(plugin.messages().msg(p, "party-out"));
             plugin.sounds().play(p, "error");
         }
     }
@@ -150,7 +150,7 @@ final class PartyGames {
             long base = Math.max(0, gm.gc().getLong("party.reward", 150));
             long coins = gm.payout(w, "normal", base, 3);
             gm.recordChallengeWin(w);
-            if (coins > 0) w.sendMessage(st().msg(w, "game-reward", Placeholder.unparsed("coins", plugin.eco().fmt(coins))));
+            if (coins > 0) w.sendMessage(plugin.messages().msg(w, "game-reward", Placeholder.unparsed("coins", plugin.eco().fmt(coins))));
             plugin.sounds().playAsync(w, "game-win");
         }
         stop();
@@ -197,9 +197,9 @@ final class PartyGames {
                     .clickEvent(ClickEvent.runCommand("/chatgame pass " + ap.getName()))
                     .hoverEvent(HoverEvent.showText(Component.text(st().raw(h, "party-pass-hover")))));
         }
-        h.sendMessage(st().fmt(h, "party-potato-pass", Placeholder.unparsed("seconds", String.valueOf(secs)),
+        h.sendMessage(plugin.messages().fmt(h, "party-potato-pass", Placeholder.unparsed("seconds", String.valueOf(secs)),
                 Placeholder.component("players", list)));
-        h.showTitle(net.kyori.adventure.title.Title.title(st().fmt(h, "party-potato-title"), Component.empty()));
+        h.showTitle(net.kyori.adventure.title.Title.title(plugin.messages().fmt(h, "party-potato-title"), Component.empty()));
         plugin.sounds().play(h, "warn");
     }
 
@@ -232,12 +232,12 @@ final class PartyGames {
     /** /chatgame pass <jugador>: solo vale si eres quien tiene la patata y el objetivo sigue vivo. */
     boolean pass(Player p, String target) {
         if (kind == null || !kind.equals("hotpotato") || joining || holder == null || !p.getUniqueId().equals(holder)) {
-            p.sendMessage(st().msg(p, "party-none"));
+            p.sendMessage(plugin.messages().msg(p, "party-none"));
             return false;
         }
         Player t = Bukkit.getPlayerExact(target);
         if (t == null || t.equals(p) || !alive.contains(t.getUniqueId())) {
-            p.sendMessage(st().msg(p, "player-not-found"));
+            p.sendMessage(plugin.messages().msg(p, "player-not-found"));
             return false;
         }
         plugin.sounds().play(t, "mention");
@@ -257,7 +257,7 @@ final class PartyGames {
             music = false;
             int window = Math.max(2, gm.gc().getInt("party.sit-seconds", 4));
             for (Player p : Bukkit.getOnlinePlayers()) {
-                p.sendMessage(st().fmt(p, "party-sit", Placeholder.unparsed("chairs", String.valueOf(chairs)),
+                p.sendMessage(plugin.messages().fmt(p, "party-sit", Placeholder.unparsed("chairs", String.valueOf(chairs)),
                         Placeholder.component("button", button(p, "party-sit-button", "/chatgame sit", "party-sit-hover"))));
                 plugin.sounds().play(p, "warn");
             }
@@ -279,7 +279,7 @@ final class PartyGames {
     /** /chatgame sit: durante la música eliminas; al parar, solo caben "sillas" jugadores. */
     boolean sit(Player p) {
         if (kind == null || !kind.equals("chairs") || joining || !alive.contains(p.getUniqueId())) {
-            p.sendMessage(st().msg(p, "party-none"));
+            p.sendMessage(plugin.messages().msg(p, "party-none"));
             return false;
         }
         if (music) {
@@ -290,12 +290,12 @@ final class PartyGames {
         }
         if (seated.contains(p.getUniqueId())) return false;
         if (seated.size() >= chairs) {
-            p.sendMessage(st().msg(p, "party-no-chair"));
+            p.sendMessage(plugin.messages().msg(p, "party-no-chair"));
             return false;
         }
         seated.add(p.getUniqueId());
         plugin.sounds().play(p, "success");
-        p.sendMessage(st().msg(p, "party-seated", Placeholder.unparsed("n", String.valueOf(seated.size())),
+        p.sendMessage(plugin.messages().msg(p, "party-seated", Placeholder.unparsed("n", String.valueOf(seated.size())),
                 Placeholder.unparsed("chairs", String.valueOf(chairs))));
         return true;
     }
