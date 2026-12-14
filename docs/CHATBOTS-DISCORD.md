@@ -62,7 +62,7 @@ No configures webhooks en repositorios públicos ni compartas sus URLs. Usa cana
 `discord.inbound.channels` admite dos formatos:
 
 - `ID: "etiqueta"` se sigue leyendo para compatibilidad, pero ahora queda sin confianza y no retransmite mensajes.
-- `ID: { label, trusted, permission, console }` define la ruta. `trusted` debe ser `true` para permitir retransmisión; su valor predeterminado es `false`. Si se configura `permission`, solo los jugadores con ese permiso reciben los mensajes y la consola queda excluida por defecto. `console: true` habilita la consola explícitamente.
+- `ID: { label, trusted, allow-unmoderated, permission, console }` define la ruta. `trusted` y `allow-unmoderated` deben ser `true` para retransmitir; ambos valores predeterminados son `false`. `allow-unmoderated` es una aceptación explícita de retransmisión sin filtros, no un modo moderado. Si se configura `permission`, solo los jugadores con ese permiso reciben los mensajes y la consola queda excluida por defecto. `console: true` habilita la consola explícitamente.
 
 Ejemplo de canal privado:
 
@@ -72,7 +72,8 @@ inbound:
   channels:
     "123456789012345678":
       label: "Discord Staff"
-      trusted: true # solo si el canal está controlado por moderadores
+      trusted: true # declara confianza administrativa; no aplica filtros
+      allow-unmoderated: false # mantener false hasta integrar Filters
       permission: "sourcechat.discord.inbound.staff"
       console: false
 ```
@@ -89,7 +90,7 @@ Antes de producción comprueba:
 4. Los comandos de login, contraseñas, 2FA, recuperación, mensajes privados y correo nunca aparecen en los logs de comandos.
 5. Los botones FAQ no permiten `op`, `stop`, `reload`, namespaces ni comandos fuera de la allowlist.
 6. Las respuestas de los bots se entregan solo al jugador que activó la regla.
-7. Los canales privados de Discord entrantes usan una ruta con permiso explícito y `console: false`; no se configuran como cadenas públicas.
+7. Los canales privados de Discord entrantes usan una ruta con permiso explícito, `console: false` y `allow-unmoderated: false`; no se configuran como cadenas públicas.
 
 La integración no debe utilizarse para publicar conversaciones privadas ni datos de autenticación. La existencia de un webhook no convierte un canal privado en público.
 
