@@ -2,6 +2,8 @@ package dev.minesource.sourcechat;
 
 import org.bukkit.command.CommandSender;
 
+import java.net.URI;
+
 /**
  * Common Bukkit-facing message contract shared by Paper and Spigot adapters.
  * No Adventure, MiniMessage, or Paper types may appear in this API.
@@ -31,6 +33,20 @@ public interface MessageService {
         public MessageInteraction {
             if (action == null) throw new IllegalArgumentException("action must not be null");
             if (value == null || value.isBlank()) throw new IllegalArgumentException("value must not be blank");
+            if (action == Action.OPEN_URL) {
+                URI uri;
+                try {
+                    uri = URI.create(value);
+                } catch (IllegalArgumentException exception) {
+                    throw new IllegalArgumentException("OPEN_URL requires a valid absolute HTTP(S) URL", exception);
+                }
+                String scheme = uri.getScheme();
+                if (!uri.isAbsolute() || scheme == null
+                        || !(scheme.equalsIgnoreCase("https") || scheme.equalsIgnoreCase("http"))
+                        || uri.getHost() == null || uri.getHost().isBlank()) {
+                    throw new IllegalArgumentException("OPEN_URL requires a valid absolute HTTP(S) URL");
+                }
+            }
             hoverText = hoverText == null ? "" : hoverText;
         }
     }
