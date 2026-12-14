@@ -57,7 +57,7 @@ final class ChatLog {
     /** Botón [✖] que ven los usuarios con sourcechat.delete al final de cada mensaje. */
     Component button(long id, Player viewer) {
         return Component.text(" ✖", NamedTextColor.RED)
-                .hoverEvent(HoverEvent.showText(plugin.settings().fmt(viewer, "delete-hover")))
+                .hoverEvent(HoverEvent.showText(plugin.messages().fmt(viewer, "delete-hover")))
                 .clickEvent(ClickEvent.runCommand("/" + plugin.getConfig().getString("chat.delete.command", "sourcechat") + " delmsg " + id));
     }
 
@@ -129,7 +129,7 @@ final class ChatLog {
         plugin.modlog().record(by, "delete-message", target.name(), auditText(target.restricted(), target.text()));
         for (Player st : Bukkit.getOnlinePlayers()) {
             if (st.hasPermission("sourcechat.delete")) {
-                st.sendMessage(plugin.settings().msg(st, "delete-done", Placeholder.unparsed("player", target.name()),
+                st.sendMessage(plugin.messages().msg(st, "delete-done", Placeholder.unparsed("player", target.name()),
                         Placeholder.unparsed("by", by)));
             }
         }
