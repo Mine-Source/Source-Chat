@@ -503,7 +503,7 @@ final class MailService implements TabExecutor, Listener {
     }
 
     private void tell(CommandSender who, String key, TagResolver... tags) {
-        who.sendMessage(plugin.settings().msg(who, key, tags));
+        who.sendMessage(plugin.messages().msg(who, key, tags));
     }
 
     static String bounded(String value, int max) {
@@ -767,7 +767,7 @@ final class MailService implements TabExecutor, Listener {
             return true;
         }
         if (plugin.profiles().of(sender).muted() && plugin.getConfig().getBoolean("mail.block-muted-senders", true)) {
-            sender.sendMessage(plugin.settings().muted(sender, plugin.profiles().of(sender)));
+            sender.sendMessage(plugin.messages().muted(sender, plugin.profiles().of(sender)));
             return true;
         }
         Profile recipientProfile = plugin.profiles().get(target.id());
@@ -912,11 +912,11 @@ final class MailService implements TabExecutor, Listener {
             return true;
         }
         if (!(sender instanceof Player player)) {
-            sender.sendMessage(plugin.settings().msg(sender, "mail-only-players"));
+            sender.sendMessage(plugin.messages().msg(sender, "mail-only-players"));
             return true;
         }
         if (!player.hasPermission("sourcechat.mail.use")) {
-            player.sendMessage(plugin.settings().msg(player, "no-permission"));
+            player.sendMessage(plugin.messages().msg(player, "no-permission"));
             return true;
         }
         if (args.length == 0 || args[0].equalsIgnoreCase("inbox")) {
@@ -940,7 +940,7 @@ final class MailService implements TabExecutor, Listener {
             }
             case "attach" -> {
                 if (!player.hasPermission("sourcechat.mail.attach")) {
-                    player.sendMessage(plugin.settings().msg(player, "no-permission"));
+                    player.sendMessage(plugin.messages().msg(player, "no-permission"));
                     return true;
                 }
                 if (args.length < 4) {
