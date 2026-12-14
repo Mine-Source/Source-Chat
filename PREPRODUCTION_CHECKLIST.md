@@ -301,6 +301,7 @@ La compilación y las pruebas automatizadas del repositorio son necesarias, pero
 - [x] Se extrajo el motor de moderación de contenido externo a `Filters.evaluateExternalContent`, una ruta pura que reutiliza normalización, límites regex, allowlists, reglas y sustitución sin crear un jugador Bukkit ni ejecutar sanciones.
 - [x] El adaptador real `checkExternalContent` exige hilo principal y pasa únicamente los módulos realmente habilitados en la configuración. Se añadió prueba de selección de módulos para evitar moderar categorías desactivadas.
 - [x] Pruebas añadidas para BLOCK, WARN, REPLACE de todas las coincidencias, reglas dependientes de mundo (fail-closed), REPLACE de anuncios (sigue bloqueando), módulos desactivados y entrada nula.
-- [x] CI #49257328095 completó el paso Maven de build y verificación en el commit `e173f06d37a5f6486e1067818b3843ad3cb6fe98`; el smoke test Paper continuaba en ejecución al registrar esta nota.
-- [ ] La prueba explícita de agotamiento del presupuesto regex se añadió después, en `a542a1e564966163c00d8e0ae457588d2f1dd963`; requiere confirmar el siguiente build antes de aceptarla.
+- [x] CI #49257417302, commit `a542a1e564966163c00d8e0ae457588d2f1dd963`: `mvn verify` completó con **164 pruebas, 0 fallos, 0 errores y 0 omitidas**; Paper 1.21.11 build 133 habilitó SourceChat 4.1.1 y completó `/sourcechat info` y `/sourcechat reload`.
+- [x] La prueba explícita de agotamiento del presupuesto regex también pasó dentro de las 53 pruebas de `FiltersRegexTest`.
+- [ ] La E2E con un mensaje real de Discord desde un autor no-bot sigue pendiente.
 - [ ] La E2E con un mensaje real de Discord desde un autor no-bot sigue pendiente.
