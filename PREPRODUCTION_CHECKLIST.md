@@ -37,7 +37,7 @@ El workflow `.github/workflows/preproduction-integration.yml` construye un Paper
 - [x] Discord saliente: 59 entregas registradas por SourceChat con HTTP 204; además, el usuario confirmó la recepción de los mensajes en Discord.
 - [x] Discord Gateway entrante: autenticación y conexión verificadas en el laboratorio #104 y en la ronda extendida #49218908969. Esto valida la conexión, no la moderación ni la entrega segura a jugadores.
 - [x] Barrera fail-closed: las rutas requieren `trusted: true` Y `allow-unmoderated: true` para retransmitir; ambos son false por defecto. Se ignoran bots/webhooks, contenido vacío y se limita el flujo a 5 mensajes por ventana deslizante de 10 segundos. Tests unitarios cubren los gates y el limitador.
-- [ ] Pipeline Discord → Filters → decisión por identidad/permiso → alertas/historial/sanciones. No existe todavía; no activar `allow-unmoderated` en canales públicos ni presentar el Gateway como moderado.
+- [x] Pipeline Discord → Filters: los mensajes entrantes de autores humanos en rutas confiables se moderan con los módulos globales activos; reglas que requieren mundo/permisos fallan cerradas. No se atribuyen sanciones ni historial a los jugadores receptores. La E2E con Discord real sigue pendiente.
 - [x] La prueba de 15 minutos es sintética; no certifica estabilidad de horas/días ni tasas reales de falsos positivos/negativos.
 
 ## 1. Entorno y respaldo
@@ -142,7 +142,7 @@ El workflow `.github/workflows/preproduction-integration.yml` construye un Paper
 ## 6.5 Discord
 
 - [ ] Probar Discord Gateway desconectado, reconexión, heartbeat y apagado limpio.
-- [ ] Implementar y probar el pipeline Discord → Filters → política de identidad/permisos. Actualmente el Gateway no pasa por `ChatListener` ni `Filters`; `allow-unmoderated` es un bypass explícito y desactivado por defecto. No confundir confianza de canal con moderación ni ejecutar sanciones sobre los destinatarios como si fueran autores.
+- [x] El Gateway aplica `Filters.checkExternalContent` dentro del hilo principal; no necesita pasar por `ChatListener` ni simula un jugador. La ruta requiere `trusted: true`; `allow-unmoderated` solo sirve como fallback explícito si Filters no está disponible, nunca omite Filters cuando sí existe. La E2E con Discord real sigue pendiente.
 - [ ] Seleccionar el canal staff/local y canales limitados por mundo en discord.channels con include-restricted=false: ningún mensaje restringido debe salir al webhook.
 - [ ] Configurar un canal entrante como ruta con label, permission y console: false: solo los jugadores con permiso deben recibirlo; la consola no debe verlo.
 - [x] Confirmar que las rutas antiguas de tipo cadena no retransmiten por defecto; requieren la estructura nueva y las dos banderas explícitas.
@@ -265,7 +265,7 @@ La compilación y las pruebas automatizadas del repositorio son necesarias, pero
 - [x] Build & Release #1738 terminó con éxito: compilación, suite de pruebas, smoke test Paper 1.21.11 y subida del JAR. [Ejecución #49250295132](https://github.com/Mine-Source/Source-Chat/actions/runs/49250295132).
 - [x] La suite incluye pruebas de fail-closed para rutas sin confianza, sin autorización explícita de retransmisión, autores bot y contenido vacío; también cubre el límite de cinco mensajes por diez segundos y su concurrencia.
 - [ ] La ejecución de integración #159 ([#49249941479](https://github.com/Mine-Source/Source-Chat/actions/runs/49249941479)) fue cancelada; no cuenta como validación superada. Debe repetirse.
-- [ ] La moderación real de Discord entrante y el crash abrupto de SourceMail continúan abiertos.
+- [x] La integración de moderación externa con Filters está implementada y tiene pruebas unitarias deterministas. [ ] La E2E con Discord real y el crash abrupto de SourceMail continúan abiertos.
 
 ## Revalidación final de seguridad Discord — 14 dic 2026
 
@@ -273,7 +273,7 @@ La compilación y las pruebas automatizadas del repositorio son necesarias, pero
 - [x] Smoke test real de arranque en Paper 1.21.11 build 133: SourceChat 4.1.1 habilitó correctamente y completó `/sourcechat info` y `/sourcechat reload`.
 - [x] El JAR se conservó como artefacto de CI [SourceChat #16734147724](https://github.com/Mine-Source/Source-Chat/actions/runs/49252831860).
 - [x] La suite incluye 15 pruebas de `DiscordGatewayTest`, incluidas las guardas de retransmisión a consola opt-in explícita.
-- [ ] Esta ejecución no valida todavía Discord entrante contra `Filters`: la ruta sigue siendo un bypass explícito solo para canales de confianza y configuraciones que lo habiliten. Tampoco valida compatibilidad Spigot/Purpur ni crash abrupto de Paper durante las transacciones de inventario de SourceMail.
+- [x] La moderación externa Discord → Filters está integrada y tiene pruebas unitarias; esta ejecución no valida el transporte E2E con Discord real. [ ] Spigot sigue sin soporte confirmado; Purpur tiene smoke positivo. [ ] El crash abrupto de Paper durante transacciones de inventario de SourceMail sigue pendiente.
 
 ## Integración de moderación externa Discord — 14 dic 2026
 
@@ -283,7 +283,7 @@ La compilación y las pruebas automatizadas del repositorio son necesarias, pero
 - [x] El Gateway resuelve la instancia de Filters dentro del hilo principal para evitar lectura concurrente de la referencia del módulo. Sin Filters, solo se permite el fallback si `trusted: true` y `allow-unmoderated: true` están configurados explícitamente.
 - [x] Build & Release #1753 terminó correctamente en el commit `6388fd9c1671158cf803f15a41ea92d5b4a3b98b`: 158 pruebas, 0 fallos, 0 errores, 0 omitidas; Paper 1.21.11 build 133 inició SourceChat 4.1.1, ejecutó `/sourcechat info` y `/sourcechat reload`; JAR [artefacto 16735450967](https://github.com/Mine-Source/Source-Chat/actions/runs/49254556035).
 - [ ] Aún falta prueba E2E con un mensaje real desde Discord a un servidor de laboratorio que verifique bloqueo y reemplazo en la ruta completa. Las pruebas actuales validan la política y el motor mediante unit tests, no un bot/canal Discord real.
-- [ ] La compatibilidad Spigot/Purpur y la terminación abrupta de Paper en cada frontera de persistencia de SourceMail siguen pendientes.
+- [ ] La compatibilidad Spigot y la terminación abrupta de Paper en cada frontera de persistencia de SourceMail siguen pendientes; Purpur ya pasó el smoke test básico.
 
 ## Matriz de compatibilidad de plataformas — 14 dic 2026
 
@@ -303,5 +303,4 @@ La compilación y las pruebas automatizadas del repositorio son necesarias, pero
 - [x] Pruebas añadidas para BLOCK, WARN, REPLACE de todas las coincidencias, reglas dependientes de mundo (fail-closed), REPLACE de anuncios (sigue bloqueando), módulos desactivados y entrada nula.
 - [x] CI #49257417302, commit `a542a1e564966163c00d8e0ae457588d2f1dd963`: `mvn verify` completó con **164 pruebas, 0 fallos, 0 errores y 0 omitidas**; Paper 1.21.11 build 133 habilitó SourceChat 4.1.1 y completó `/sourcechat info` y `/sourcechat reload`.
 - [x] La prueba explícita de agotamiento del presupuesto regex también pasó dentro de las 53 pruebas de `FiltersRegexTest`.
-- [ ] La E2E con un mensaje real de Discord desde un autor no-bot sigue pendiente.
 - [ ] La E2E con un mensaje real de Discord desde un autor no-bot sigue pendiente.
