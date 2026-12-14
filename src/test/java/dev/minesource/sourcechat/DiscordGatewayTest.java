@@ -2,6 +2,8 @@ package dev.minesource.sourcechat;
 
 import org.junit.jupiter.api.Test;
 
+import org.bukkit.configuration.file.YamlConfiguration;
+
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -15,6 +17,17 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class DiscordGatewayTest {
 
     private static final long TEN_SECONDS = TimeUnit.SECONDS.toNanos(10);
+
+    @Test
+    void consoleDeliveryIsOptInEvenForPublicRoutesWithoutPermission() {
+        YamlConfiguration route = new YamlConfiguration();
+        assertFalse(DiscordGateway.consoleEnabled(route));
+        route.set("console", true);
+        assertTrue(DiscordGateway.consoleEnabled(route));
+        route.set("console", false);
+        assertFalse(DiscordGateway.consoleEnabled(route));
+        assertFalse(DiscordGateway.consoleEnabled(null));
+    }
 
     @Test
     void inboundDeliveryRequiresExplicitTrustValidContentAndHumanAuthor() {
