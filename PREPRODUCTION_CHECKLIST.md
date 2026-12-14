@@ -245,3 +245,14 @@ La compilación y las pruebas automatizadas del repositorio son necesarias, pero
 - [ ] Cambiar el permiso `sourcechat.bypass.filter.toxicity` con un nombre de yunque sin modificar y confirmar que el resultado cacheado se invalida correctamente.
 - [ ] Recargar filtros con un nombre de yunque previamente evaluado y confirmar que la decisión usa las reglas nuevas.
 - [ ] Confirmar que la lista de excepciones respeta el límite de 500 entradas y no sobrescribe YAML dañado.
+
+
+## Laboratorio extendido de dos horas — ejecución 49218908969
+
+- [x] El job `paper-integrations-and-load` terminó con `success` en Paper 1.21.11 y Java 21.
+- [x] Maven: 152 pruebas, 0 fallos, 0 errores y 0 omitidas; `BUILD SUCCESS`.
+- [x] Ocho clientes Mineflayer completaron 7.200 segundos de carga sintética y enviaron 10.290 mensajes benignos ES/EN.
+- [x] El mismo recorrido verificó SourceMail GUI, escrow, retirada del objeto del remitente, reclamación exacta, bloqueo de reclamación duplicada y recuperación tras `/sourcechat reload`.
+- [x] LuckPerms, Vault/Economy, PlaceholderAPI y Discord Gateway entrante autenticaron/conectaron; Discord saliente confirmó respuesta HTTP 2xx.
+- [x] Se subió el artefacto `sourcechat-preproduction-lab` con logs, resumen de clientes, heap, memoria nativa y señales de estabilidad: [artefacto 16726363213](https://github.com/Mine-Source/Source-Chat/actions/runs/49218908969/artifacts/16726363213).
+- [ ] Esta ejecución sigue siendo carga sintética en laboratorio. No demuestra uso real de jugadores, prueba multidiaria ni terminación abrupta de Paper durante cada frontera de persistencia de inventario; el bloqueo descrito en `docs/SOURCEMAIL_CRASH_RECOVERY.md` permanece abierto.
