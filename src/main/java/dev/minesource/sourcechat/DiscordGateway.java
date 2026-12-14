@@ -311,8 +311,7 @@ final class DiscordGateway implements WebSocket.Listener {
         String name = clean(!str(author, "global_name").isEmpty() ? str(author, "global_name") : str(author, "username"), 32);
         String text = clean(str(d, "content"), 2000);
         boolean allowedAuthor = author != null && (!author.has("bot") || !author.get("bot").getAsBoolean());
-        if (!shouldAcceptInbound(route.trusted(), route.allowUnmoderated(), !text.isEmpty() && !name.isEmpty(),
-                allowedAuthor, true)) return;
+        if (!shouldQueueInbound(route.trusted(), !text.isEmpty() && !name.isEmpty(), allowedAuthor)) return;
         String reply = "";
         if (d.has("referenced_message") && d.get("referenced_message").isJsonObject()) {
             JsonObject ref = d.getAsJsonObject("referenced_message");
@@ -356,6 +355,10 @@ final class DiscordGateway implements WebSocket.Listener {
 
     static boolean shouldDeliverInbound(boolean trusted, boolean allowUnmoderated, boolean hasContent, boolean allowedAuthor) {
         return trusted && allowUnmoderated && hasContent && allowedAuthor;
+    }
+
+    static boolean shouldQueueInbound(boolean trusted, boolean hasContent, boolean allowedAuthor) {
+        return trusted && hasContent && allowedAuthor;
     }
 
     static boolean shouldAcceptInbound(boolean trusted, boolean allowUnmoderated, boolean hasContent,
