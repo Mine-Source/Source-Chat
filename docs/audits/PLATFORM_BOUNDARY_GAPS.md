@@ -54,3 +54,8 @@ La prueba runtime del commit indicado confirma el bloqueo: Spigot 1.21.11 compil
 - No modificar SourceGames ni introducir Velocity, BungeeCord o MySQL en este trabajo.
 
 **Conclusión:** el contrato neutral ya está escrito y probado, pero todavía no está conectado al plugin. El próximo cambio de código debe empezar por separar el arranque y migrar los call sites en grupos pequeños; no se debe ocultar el fallo de Spigot mediante una captura de `LinkageError` ni por sombreado indiscriminado de Adventure.
+
+## Nueva evidencia del guard de runtime (HEAD f5a4619)
+
+El arranque ahora comprueba `net.kyori.adventure.text.ComponentLike` antes de inicializar módulos, registrar servicios o listeners. En Spigot 1.21.11 el plugin se desactiva explícitamente y no produce el error de enlace original. El smoke sigue correctamente en **fallo** porque `sourcechat info` no puede ejecutarse con el plugin desactivado. Paper y Purpur pasan; Build & Release pasa. Esto solo evita un estado parcialmente inicializado: no aporta backend de mensajería, listener ni compatibilidad funcional Spigot. No retirar la plataforma de CI ni cambiar el resultado a éxito hasta completar los adaptadores y pruebas funcionales.
+
