@@ -12,6 +12,18 @@ Ejecución #49255499061, commit `0d9de78931bd4cf85b07aada4262517f29bf48ba`:
 
 El artefacto de evidencia es `sourcechat-spigot-smoke` (run #49255499061, artifact 16735213309). El fallo no se debe a que Spigot no arranque: Spigot inicia correctamente, pero no proporciona la API Adventure que el plugin presupone.
 
+## Revalidación posterior — run #49258655440
+
+Commit probado: `b1e10290fce982748b941180c6a9c7c5f05c1804`.
+
+- Paper 1.21.11: smoke test correcto.
+- Purpur 1.21.11: smoke test correcto.
+- Spigot 1.21.11: BuildTools terminó y el servidor arrancó, pero SourceChat volvió a fallar al habilitarse.
+- El registro confirma de nuevo `NoClassDefFoundError: net/kyori/adventure/text/event/HoverEventSource`, antes de que los comandos del plugin puedan responder.
+- Artifact de diagnóstico actualizado: [sourcechat-spigot-smoke — 16737092467](https://github.com/Mine-Source/Source-Chat/actions/runs/49258655440/artifacts/16737092467).
+
+La mejora reciente de CI ya imprime el registro del servidor cuando falla una aserción, por lo que el diagnóstico dejó de depender de inferirlo a partir del código de salida. El problema de runtime sigue sin corregirse; no se ha cambiado el estado de aceptación de Spigot.
+
 ## Hallazgos de código
 
 1. `pom.xml` compila contra `paper-api` con scope `provided`; por tanto, las clases de Paper/Adventure no se incluyen en el JAR.
