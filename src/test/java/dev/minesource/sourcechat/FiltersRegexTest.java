@@ -30,6 +30,71 @@ class FiltersRegexTest {
     }
 
     @Test
+    void externalPipelineBlocksGlobalBlockAndWarnRulesWithoutPlayerSideEffects() {
+        Filters.Rule block = externalRule(Filters.Act.BLOCK, Filters.View.RAW, "bad", "", Set.of(), "");
+        Filters.Rule warn = externalRule(Filters.Act.WARN, Filters.View.RAW, "toxic", "", Set.of(), "");
+
+        Filters.Verdict blocked = Filters.evaluateExternalContent("this is bad", 
+                java.util.Map.of("offense", java.util.List.of(block)), Set.of("offense"), 10_000, 100);
+        Filters.Verdict warned = Filters.evaluateExternalContent("toxic content",
+                java.util.Map.of("toxicity", java.util.List.of(warn)), Set.of("toxicity"), 10_000, 100);
+
+        assertNotNull(blocked);
+        assertTrue(blocked.blocked());
+        assertEquals("this is bad", blocked.text());
+        assertTrue(warned.blocked());
+        assertEquals("toxic content", warned.text());
+    }
+
+    @Test
+    void externalPipelineReplacesEveryMatchAndPreservesUnmatchedText() {
+        Filters.Rule replace = externalRule(Filters.Act.REPLACE, Filters.View.RAW, "bad", "[censurado]", Set.of(), "");
+
+        Filters.Verdict verdict = Filters.evaluateExternalContent("bad word, very bad", 
+                java.util.Map.of("offense", java.util.List.of(replace)), Set.of("offense"), 10_000, 100);
+
+        assertNotNull(verdict);
+        assertFalse(verdict.blocked());
+        assertEquals("[censurado] word, very [censurado]", verdict.text());
+    }
+
+    @Test
+    void externalPipelineFailsClosedForContextScopedRulesAndAdsReplacement() {
+        Filters.Rule worldScoped = externalRule(Filters.Act.BLOCK, Filters.View.RAW, "never-matches",
+                "", Set.of("world_nether"), "");
+        Filters.Rule adsReplacement = externalRule(Filters.Act.REPLACE, Filters.View.ADS, "discord\\.gg",
+                "[safe]", Set.of(), "");
+
+        Filters.Verdict scoped = Filters.evaluateExternalContent("ordinary text",
+                java.util.Map.of("offense", java.util.List.of(worldScoped)), Set.of("offense"), 10_000, 100);
+        Filters.Verdict ads = Filters.evaluateExternalContent("discord.gg/invite",
+                java.util.Map.of("advertisement", java.util.List.of(adsReplacement)), Set.of("advertisement"), 10_000, 100);
+
+        assertTrue(scoped.blocked(), "World-dependent rules must fail closed without a world context");
+        assertTrue(ads.blocked(), "Advertisement REPLACE rules must remain blocking for external content");
+    }
+
+    @Test
+    void externalPipelineSkipsDisabledModulesAndReturnsNullOnlyForNullInput() {
+        Filters.Rule block = externalRule(Filters.Act.BLOCK, Filters.View.RAW, "bad", "", Set.of(), "");
+
+        Filters.Verdict clean = Filters.evaluateExternalContent("bad",
+                java.util.Map.of("offense", java.util.List.of(block)), Set.of(), 10_000, 100);
+
+        assertNotNull(clean);
+        assertFalse(clean.blocked());
+        assertEquals("bad", clean.text());
+        assertNull(Filters.evaluateExternalContent(null, java.util.Map.of(), Set.of(), 10_000, 100));
+    }
+
+    private static Filters.Rule externalRule(Filters.Act act, Filters.View view, String regex,
+                                             String replacement, Set<String> worlds, String exceptPermission) {
+        return new Filters.Rule("offense", "filters/offense.yml", "external-test",
+                Pattern.compile(regex), view, act, replacement, 1.0, "", true,
+                java.util.List.of(), worlds, exceptPermission, java.util.List.of(), 0, false);
+    }
+
+    @Test
     void lexiconStatsRequireDedicatedPermissionOrAdmin() {
         assertFalse(Filters.canViewLexiconStats(false, false));
         assertTrue(Filters.canViewLexiconStats(true, false));
