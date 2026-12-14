@@ -141,13 +141,16 @@ flows:
 - El flujo de ejemplo incluido está desactivado. Actívalo solo después de personalizar textos, permisos y sugerencias.
 
 
-## Seguridad del Discord entrante: retransmisión sin moderar
+## Seguridad del Discord entrante: moderación contextual
 
-A partir de esta versión, cada ruta entrante exige dos decisiones explícitas:
+Las rutas entrantes requieren `trusted: true` para aceptar mensajes del canal declarado. Si el módulo Filters está activo, SourceChat analiza cada mensaje de Discord en el hilo principal antes de entregarlo:
 
-- `trusted: true`: el administrador declara que controla y confía en el canal de Discord.
-- `allow-unmoderated: true`: acepta expresamente retransmitir mensajes **sin** el motor de filtros de Minecraft.
+- Se aplican los módulos globales `security`, `client`, `advertisement`, `offense` y `toxicity` con sus regex, normalización, listas permitidas y presupuesto de análisis.
+- Las coincidencias `BLOCK` y `WARN` bloquean el mensaje externo. Las reglas `REPLACE` aplican la sustitución antes de retransmitirlo.
+- No se inventa un jugador para evaluar el mensaje. No se atribuyen infracciones, puntos, comandos, sonidos ni sanciones a los jugadores que reciben el mensaje.
+- Las reglas que dependan de mundos o de `except-permission` no pueden evaluarse con identidad externa. Si existe una regla de ese tipo en un módulo activo, el mensaje se bloquea de forma preventiva.
+- El módulo `user` (spam/rate limit individual) no se aplica al autor externo: Discord ya tiene su propio límite de entrada y no existe una identidad Minecraft a la que atribuir esa historia.
 
-Ambos valores son `false` por defecto. La confianza del canal no equivale a moderación. Mientras el pipeline de Discord no integre correctamente `Filters` con una identidad/permisos de moderación definidos, deja `allow-unmoderated: false`. Las rutas antiguas y las rutas abreviadas quedan bloqueadas por defecto. No actives la retransmisión sin moderar en canales públicos.
+`allow-unmoderated: true` queda como excepción de emergencia: solo permite retransmitir si Filters no está disponible. Con Filters activo, el mensaje siempre pasa por moderación; esta opción no desactiva los filtros. Si Filters no está disponible y la opción permanece en `false`, el mensaje se descarta. Mantén `trusted: false` en canales que no controles.
 
-Esta barrera es una mitigación temporal y no sustituye la integración real con filtros, sanciones, historial y alertas.
+La moderación externa no ejecuta las acciones de sanción de jugadores ni genera historial de infracciones; su responsabilidad es permitir, transformar o bloquear el texto antes de la entrega. La moderación contextual por mundos/permisos y la atribución auditable de infracciones externas siguen siendo trabajo separado.
