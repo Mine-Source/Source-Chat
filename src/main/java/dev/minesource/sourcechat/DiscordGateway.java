@@ -337,11 +337,11 @@ final class DiscordGateway implements WebSocket.Listener {
             String key = fReply.isEmpty() ? "discord-in" : "discord-in-reply";
             for (Player p : Bukkit.getOnlinePlayers()) {
                 if (!route.permission().isBlank() && !p.hasPermission(route.permission())) continue;
-                p.sendMessage(st.fmt(p, key, Placeholder.unparsed("author", name), Placeholder.unparsed("message", deliveryText),
+                p.sendMessage(plugin.messages().fmt(p, key, Placeholder.unparsed("author", name), Placeholder.unparsed("message", deliveryText),
                         Placeholder.unparsed("channel", route.label()), Placeholder.unparsed("reply", fReply)));
             }
             if (route.console()) {
-                Bukkit.getConsoleSender().sendMessage(st.fmt(key, Placeholder.unparsed("author", name),
+                Bukkit.getConsoleSender().sendMessage(plugin.messages().fmt(key, Placeholder.unparsed("author", name),
                         Placeholder.unparsed("message", deliveryText), Placeholder.unparsed("channel", route.label()),
                         Placeholder.unparsed("reply", fReply)));
             }
