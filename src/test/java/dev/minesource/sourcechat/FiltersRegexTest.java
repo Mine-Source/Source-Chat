@@ -94,6 +94,18 @@ class FiltersRegexTest {
         assertNull(Filters.evaluateExternalContent(null, java.util.Map.of(), Set.of(), 10_000, 100));
     }
 
+    @Test
+    void externalPipelineFailsClosedWhenSharedRegexBudgetIsExhausted() {
+        Filters.Rule block = externalRule(Filters.Act.BLOCK, Filters.View.RAW, "bad", "", Set.of(), "");
+
+        Filters.Verdict verdict = Filters.evaluateExternalContent("bad",
+                java.util.Map.of("offense", java.util.List.of(block)), Set.of("offense"), 0, 0);
+
+        assertNotNull(verdict);
+        assertTrue(verdict.blocked(), "Regex work over budget must never pass external content");
+        assertEquals("bad", verdict.text());
+    }
+
     private static Filters.Rule externalRule(Filters.Act act, Filters.View view, String regex,
                                              String replacement, Set<String> worlds, String exceptPermission) {
         return new Filters.Rule("offense", "filters/offense.yml", "external-test",
