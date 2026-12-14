@@ -1,0 +1,45 @@
+package dev.minesource.sourcechat;
+
+import org.junit.jupiter.api.Test;
+
+import java.lang.reflect.Method;
+import java.util.Arrays;
+
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class MessageServiceBoundaryTest {
+
+    @Test
+    void sharedMessageContractDoesNotExposeAdventureOrPaperTypes() {
+        for (Method method : MessageService.class.getDeclaredMethods()) {
+            assertPlatformNeutral(method.getReturnType().getName(), method.getName());
+            for (Class<?> parameter : method.getParameterTypes()) {
+                assertPlatformNeutral(parameter.getName(), method.getName());
+            }
+        }
+        assertPlatformNeutral(MessageRequest.class.getName(), "MessageRequest");
+        assertTrue(Arrays.stream(MessageRequest.class.getRecordComponents())
+                .allMatch(component -> component.getType() == String.class
+                        || component.getType() == boolean.class
+                        || component.getType() == java.util.List.class),
+                "MessageRequest record components must stay in the Java standard library");
+    }
+
+    @Test
+    void sharedContractUsesOnlyCommonBukkitSenderType() {
+        var send = Arrays.stream(MessageService.class.getDeclaredMethods())
+                .filter(method -> method.getName().equals("send"))
+                .findFirst().orElseThrow();
+        assertTrue(send.getParameterTypes()[0] == org.bukkit.command.CommandSender.class);
+    }
+
+    private static void assertPlatformNeutral(String typeName, String member) {
+        assertFalse(typeName.startsWith("net.kyori.adventure."),
+                member + " must not expose Adventure types: " + typeName);
+        assertFalse(typeName.startsWith("io.papermc.paper."),
+                member + " must not expose Paper types: " + typeName);
+        assertFalse(typeName.startsWith("com.destroystokyo.paper."),
+                member + " must not expose legacy Paper types: " + typeName);
+    }
+}
