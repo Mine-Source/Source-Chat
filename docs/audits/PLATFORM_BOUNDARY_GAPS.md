@@ -1,19 +1,23 @@
 # SourceChat — inventario de acoplamiento de plataforma
 
 **Rama:** `audit/sourcechat-spigot-platform-boundary`  
-**Base de código inspeccionada:** commit `1a390c9b746ed5e41ca9258e69e4868afe69170c`  
-**Estado:** inventario estático; no es una corrección ni una certificación de compatibilidad.
+**Base de código inspeccionada:** commit `32b9db90de79f3578ef6a96713bffb4d41c44fd6`  
+**Estado:** inventario estático complementado con prueba runtime; no es una corrección ni una certificación de compatibilidad.
 
 ## Resultado clave
 
-El límite de plataforma actual es incompleto. `SourceChat.java` carga `PaperChatListener` reflectivamente, pero clases compartidas todavía enlazan directamente Adventure y APIs Paper. Además, el test `PlatformBoundaryTest` solo vigila imports Paper y permite explícitamente `Items.java`; no detecta firmas Bukkit que usan tipos Adventure ni llamadas a métodos Paper-only.
+El límite de plataforma actual es incompleto. `SourceChat.java` carga `PaperChatListener` reflectivamente, pero clases compartidas todavía enlazan directamente Adventure y APIs Paper. La migración reciente quitó Adventure de las firmas de `Settings` y trasladó el renderizado a `PaperMessages`, pero ese renderer continúa en la ruta de inicialización común.
+
+La prueba runtime del commit indicado confirma el bloqueo: Spigot 1.21.11 compila y arranca el servidor, pero SourceChat falla al habilitarse con `NoClassDefFoundError: net/kyori/adventure/text/ComponentLike` en `SourceChat.onEnable` línea 77, al ejecutar `new PaperMessages(this)`. Paper y Purpur pasan su smoke test en ese mismo workflow.
 
 ## Referencias verificadas en el código
 
 | Clase | Acoplamiento observado | Riesgo |
 |---|---|---|
-| `Settings.java` | `Component`, `ClickEvent`, `HoverEvent`, `TextColor`, MiniMessage y resolvers; `Custom` contiene un `Component`. | La configuración y los tipos internos enlazan Adventure antes de iniciar los módulos. |
-| `Text.java` | API pública de utilidades con `Component`, MiniMessage y TagResolver. | Es una dependencia transversal; cambiar solo el listener no evita la resolución de clases. |
+| `Settings.java` | Se eliminaron los tipos Adventure del runtime contract de la clase; conserva texto crudo mediante `raw(...)`. | Progreso real, pero no neutraliza a sus consumidores ni al renderer. |
+| `PaperMessages.java` | Métodos retornan `Component` y aceptan `TagResolver`; usa `Text.MM`. | La clase no puede ser parte del arranque común en Spigot sin una frontera real; su creación directa ya reproduce el error. |
+| `SourceChat.java` | Campo y getter concretos `PaperMessages`; inicialización directa en `onEnable`. | El tipo y la construcción del renderer Paper siguen expuestos a la clase principal. |
+| `Text.java` | API pública de utilidades con `Component`, MiniMessage y TagResolver. | Dependencia transversal; cambiar solo el listener no evita la resolución de clases. |
 | `Gui.java` | Constructor recibe `Component title` y llama `Bukkit.createInventory(holder, type, title)`. | La firma y sobrecarga no forman una frontera común segura para Spigot. |
 | `PaperChatListener.java` | `AsyncChatEvent`, `ChatRenderer`, `SignedMessage`, `Audience` y componentes Adventure. | Debe seguir siendo un adaptador Paper aislado; hace falta un listener Spigot distinto. |
 | `Items.java` | Imports `com.destroystokyo.paper.profile.PlayerProfile`, `ProfileProperty`, `Component`; usa `ItemMeta.displayName(Component)` y `ItemMeta.lore(List<Component>)`. | No está aislada: el test actual la incluye en una allowlist de excepciones, pero la clase común aún enlaza las APIs. |
@@ -47,4 +51,4 @@ El límite de plataforma actual es incompleto. `SourceChat.java` carga `PaperCha
 - No afirmar soporte Spigot basándose solo en que el JAR compila o habilita.
 - No modificar SourceGames ni introducir Velocity, BungeeCord o MySQL en este trabajo.
 
-**Conclusión:** el primer aislamiento del listener Paper es útil, pero el camino común sigue contaminado por Adventure/Paper en configuración, utilidades, inventarios, efectos, listeners y API pública. El port debe hacerse por capas y con compatibilidad de API explícita.
+**Conclusión:** el primer aislamiento del listener Paper y la extracción de mensajes de `Settings` son pasos útiles, pero el renderer, la utilidad de texto, inventarios, efectos, listeners y API pública siguen contaminando la ruta común. El port debe hacerse por capas y con compatibilidad de API explícita.
