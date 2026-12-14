@@ -311,9 +311,8 @@ final class DiscordGateway implements WebSocket.Listener {
         String name = clean(!str(author, "global_name").isEmpty() ? str(author, "global_name") : str(author, "username"), 32);
         String text = clean(str(d, "content"), 2000);
         boolean allowedAuthor = author != null && (!author.has("bot") || !author.get("bot").getAsBoolean());
-        Filters inboundFilters = plugin.filters();
         if (!shouldAcceptInbound(route.trusted(), route.allowUnmoderated(), !text.isEmpty() && !name.isEmpty(),
-                allowedAuthor, inboundFilters != null)) return;
+                allowedAuthor, true)) return;
         String reply = "";
         if (d.has("referenced_message") && d.get("referenced_message").isJsonObject()) {
             JsonObject ref = d.getAsJsonObject("referenced_message");
@@ -327,6 +326,7 @@ final class DiscordGateway implements WebSocket.Listener {
         Bukkit.getScheduler().runTask(plugin, () -> {
             if (stopped || !plugin.isEnabled()) return;
             String deliveryText = text;
+            Filters inboundFilters = plugin.filters();
             if (inboundFilters != null) {
                 Filters.Verdict verdict = inboundFilters.checkExternalContent(text);
                 if (verdict == null || verdict.blocked()) return;
