@@ -238,7 +238,7 @@ final class GameManager {
         } else if (g.kind().equals("guess") && t.matches("\\d{1,3}")) {
             int n = Integer.parseInt(t);
             int target = Integer.parseInt(g.answer());
-            p.sendMessage(plugin.settings().msg(p, n < target ? "game-higher" : "game-lower"));
+            p.sendMessage(plugin.messages().msg(p, n < target ? "game-higher" : "game-lower"));
         }
     }
 
@@ -424,7 +424,7 @@ final class GameManager {
     private void click(Player p, String token) {
         Game g = current;
         if (g == null || !g.kind().equals("click") || !g.token.equals(token)) {
-            p.sendMessage(plugin.settings().msg(p, "game-none"));
+            p.sendMessage(plugin.messages().msg(p, "game-none"));
             return;
         }
         win(p, g);
@@ -491,7 +491,7 @@ final class GameManager {
 
         double secs = (now - g.startedAt()) / 1000.0;
         boolean quick = g.kind().equals("click") || g.kind().equals("action");
-        Bukkit.broadcast(plugin.settings().msg(quick ? "game-win-quick" : "game-win",
+        Bukkit.broadcast(plugin.messages().msg(quick ? "game-win-quick" : "game-win",
                 Placeholder.unparsed("player", p.getName()),
                 Placeholder.unparsed("answer", g.answer()),
                 Placeholder.unparsed("time", String.format(Locale.ROOT, "%.2f", secs))));
@@ -502,8 +502,8 @@ final class GameManager {
         mult *= Math.max(0, gc.getDouble("kinds." + g.kind() + ".reward-multiplier", 1.0));
         long coins = Math.round(base * mult);
         if (coins > 0 && dispatchPayout(p, coins, "chatgame:" + g.kind())) {
-            p.sendMessage(plugin.settings().msg(p, "game-reward", Placeholder.unparsed("coins", plugin.eco().fmt(coins))));
-            p.sendMessage(plugin.settings().fmt(p, "game-reward-detail",
+            p.sendMessage(plugin.messages().msg(p, "game-reward", Placeholder.unparsed("coins", plugin.eco().fmt(coins))));
+            p.sendMessage(plugin.messages().fmt(p, "game-reward-detail",
                     Placeholder.unparsed("mult", String.format(Locale.ROOT, "%.2f", mult)),
                     Placeholder.unparsed("streak", String.valueOf(pr.streak)),
                     Placeholder.unparsed("points", String.valueOf(pr.points))));
@@ -627,14 +627,14 @@ final class GameManager {
         Chal c = chal(pr, weekly);
         if (c.claimed() || c.progress() < c.target()) return false;
         if (c.coins() > 0 && !dispatchPayout(p, c.coins(), weekly ? "challenge:weekly" : "challenge:daily")) {
-            p.sendMessage(plugin.settings().msg(p, "challenge-payout-failed"));
+            p.sendMessage(plugin.messages().msg(p, "challenge-payout-failed"));
             return false;
         }
         if (weekly) pr.weeklyClaimed = true;
         else pr.dailyClaimed = true;
         long pts = Math.max(0, gc.getLong("challenges." + (weekly ? "weekly" : "daily") + ".points", 0));
         pr.points += pts;
-        p.sendMessage(plugin.settings().fmt(p, "challenge-done",
+        p.sendMessage(plugin.messages().fmt(p, "challenge-done",
                 Placeholder.parsed("challenge", plugin.settings().raw(p, weekly ? "challenge-weekly" : "challenge-daily")),
                 Placeholder.unparsed("coins", plugin.eco().fmt(c.coins()))));
         plugin.sounds().play(p, "reward");
