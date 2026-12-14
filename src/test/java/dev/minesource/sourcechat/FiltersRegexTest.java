@@ -75,6 +75,13 @@ class FiltersRegexTest {
     }
 
     @Test
+    void externalPipelineUsesOnlyModulesExplicitlyEnabledByConfiguration() {
+        assertEquals(Set.of("offense", "toxicity"), Filters.externalEnabledModules(
+                java.util.Map.of("offense", true, "toxicity", true, "security", false, "client", false)));
+        assertTrue(Filters.externalEnabledModules(java.util.Map.of()).isEmpty());
+    }
+
+    @Test
     void externalPipelineSkipsDisabledModulesAndReturnsNullOnlyForNullInput() {
         Filters.Rule block = externalRule(Filters.Act.BLOCK, Filters.View.RAW, "bad", "", Set.of(), "");
 
