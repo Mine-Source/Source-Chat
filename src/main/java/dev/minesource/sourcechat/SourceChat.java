@@ -63,7 +63,7 @@ public final class SourceChat extends JavaPlugin {
         // lacks Adventure. The current implementation still has Paper-bound
         // consumers; this guard makes the unsupported Spigot state explicit and
         // prevents a half-enabled plugin with a linkage error during bootstrap.
-        if (!hasAdventureRuntime()) {
+        if (!PlatformRuntime.hasAdventure(getClass().getClassLoader())) {
             getLogger().severe("Este build de SourceChat requiere Paper o Purpur: falta Adventure en el runtime. "
                     + "El plugin se desactivará sin inicializar módulos ni registrar servicios.");
             getServer().getPluginManager().disablePlugin(this);
@@ -157,14 +157,6 @@ public final class SourceChat extends JavaPlugin {
                 + (profiles.nameMode() ? "nombre (servidor no premium)" : "UUID") + " · idiomas: " + lang.codes());
     }
 
-    private boolean hasAdventureRuntime() {
-        try {
-            Class.forName("net.kyori.adventure.text.ComponentLike", false, getClass().getClassLoader());
-            return true;
-        } catch (ClassNotFoundException | LinkageError ex) {
-            return false;
-        }
-    }
 
     /**
      * Loads the Paper chat adapter only when the runtime provides its API.
