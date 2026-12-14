@@ -329,7 +329,7 @@ final class CustomCommands implements Listener {
         public boolean execute(CommandSender s, String label, String[] args) {
             Settings st = plugin.settings();
             if (!d.permission().isBlank() && !s.hasPermission(d.permission())) {
-                s.sendMessage(st.msg(s, "no-permission"));
+                s.sendMessage(plugin.messages().msg(s, "no-permission"));
                 return true;
             }
             Player p = s instanceof Player pl ? pl : null;
@@ -337,7 +337,7 @@ final class CustomCommands implements Listener {
                 long now = System.currentTimeMillis();
                 Long until = cooldowns.get(p.getUniqueId());
                 if (until != null && until > now) {
-                    p.sendMessage(st.msg(p, "command-cooldown", Placeholder.unparsed("seconds", String.valueOf((until - now + 999) / 1000))));
+                    p.sendMessage(plugin.messages().msg(p, "command-cooldown", Placeholder.unparsed("seconds", String.valueOf((until - now + 999) / 1000))));
                     return true;
                 }
                 if (cooldowns.size() > 500) cooldowns.values().removeIf(v -> v < now);
