@@ -1355,18 +1355,25 @@ final class Filters {
      */
     Verdict checkExternalContent(String text) {
         requireMainThread("External content filter evaluation");
+        return evaluateExternalContent(text, rules, enabledExternalModules(), regexBudgetBase, regexBudgetPerChar);
+    }
+
+    /** Pure external-content pipeline: identical rule semantics, without Bukkit/player side effects. */
+    static Verdict evaluateExternalContent(String text, Map<String, List<Rule>> rules,
+                                           Set<String> enabledModules, int regexBudgetBase,
+                                           int regexBudgetPerChar) {
         if (text == null) return null;
         String cur = text;
         EnumMap<View, String> normalizedViews = new EnumMap<>(View.class);
         EnumMap<View, NormalizedView> mappedViews = new EnumMap<>(View.class);
-        int[] regexBudget = {regexBudgetBase + Math.min(text.length(), 512) * regexBudgetPerChar};
+        int[] regexBudget = {Math.max(0, regexBudgetBase) + Math.min(text.length(), 512) * Math.max(0, regexBudgetPerChar)};
         for (String mod : List.of("security", "client", "advertisement", "offense", "toxicity")) {
-            if (!enabled(mod)) continue;
+            if (!enabledModules.contains(mod)) continue;
             for (Rule r : rules.getOrDefault(mod, List.of())) {
                 if (!externalRuleScopeSupported(r)) return new Verdict(true, cur, null);
                 String currentText = cur;
                 String normalized = normalizedViews.computeIfAbsent(r.view(), key -> view(currentText, key));
-                List<int[]> spans = find(r, normalized, regexBudget);
+                List<int[]> spans = findExternal(r, normalized, regexBudget);
                 if (spans == null) return new Verdict(true, cur, null);
                 if (spans.isEmpty()) continue;
                 Act act = r.act() == Act.REPLACE && r.view() == View.ADS ? Act.BLOCK : r.act();
@@ -1387,6 +1394,32 @@ final class Filters {
             }
         }
         return new Verdict(false, cur, null);
+    }
+
+    private static Set<String> enabledExternalModules() {
+        return Set.of("security", "client", "advertisement", "offense", "toxicity");
+    }
+
+    /** Same bounded matcher used by player filters, but isolated from Bukkit logging/state for deterministic tests. */
+    private static List<int[]> findExternal(Rule rule, String text, int[] budget) {
+        List<int[]> out = new ArrayList<>();
+        boolean replaceAll = rule.act() == Act.REPLACE && rule.view() != View.ADS;
+        try {
+            Matcher matcher = rule.pattern().matcher(new Guard(text, budget));
+            while (matcher.find()) {
+                if (matcher.end() <= matcher.start()) continue;
+                String matched = text.substring(matcher.start(), matcher.end());
+                boolean invalidAddress = (rule.module().equals("advertisement") && rule.id().equals("ip") && !validIpv4Endpoint(matched))
+                        || (rule.module().equals("advertisement") && rule.id().equals("ipv6") && !validIpv6Endpoint(matched));
+                if (allowed(rule, matched) || invalidAddress) continue;
+                if (out.size() >= MAX_RULE_MATCHES) return null;
+                out.add(new int[]{matcher.start(), matcher.end()});
+                if (!replaceAll) break;
+            }
+        } catch (IllegalStateException | StackOverflowError ex) {
+            return null;
+        }
+        return out;
     }
 
     static boolean externalRuleScopeSupported(Rule rule) {
