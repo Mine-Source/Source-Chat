@@ -142,6 +142,31 @@ jobs:
             sleep 2
           done
           if [ "${ready}" != true ]; then cat server.log; echo "Server startup timed out"; exit 1; fi
+          if [ "${{ matrix.platform }}" = "spigot" ]; then
+            guard_seen=false
+            disabled_seen=false
+            for _ in $(seq 1 30); do
+              if grep -q 'Este build de SourceChat requiere Paper o Purpur: falta Adventure en el runtime' server.log; then guard_seen=true; fi
+              if grep -q 'Disabling SourceChat v4[.]1[.]1' server.log; then disabled_seen=true; fi
+              if [ "${guard_seen}" = true ] && [ "${disabled_seen}" = true ]; then break; fi
+              sleep 1
+            done
+            if [ "${guard_seen}" != true ] || [ "${disabled_seen}" != true ]; then
+              echo "Spigot did not produce the expected safe Adventure guard shutdown." >&2
+              cat server.log
+              exit 1
+            fi
+            if grep -E 'NoClassDefFoundError|NoSuchMethodError|Exception in thread' server.log; then
+              echo "Spigot guard shutdown was accompanied by a class-loading/runtime failure." >&2
+              cat server.log
+              exit 1
+            fi
+            printf 'stop\\n' >&3
+            wait "${server_pid}"
+            trap - EXIT
+            echo "Spigot safe-rejection check passed: missing Adventure was detected before plugin bootstrap."
+            exit 0
+          fi
           require_log() {
             local pattern="$1"
             local description="$2"
