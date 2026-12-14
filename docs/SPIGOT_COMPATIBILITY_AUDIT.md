@@ -88,3 +88,14 @@ La revisión estática del código confirma que el fallo no se resuelve únicame
 - Añadir un guard de arquitectura que impida nuevas referencias Paper fuera del adaptador Paper una vez extraído.
 
 **Estado:** este inventario es análisis estático, no implementación ni prueba de compatibilidad. Paper/Purpur siguen siendo los únicos targets confirmados. Spigot continúa experimental/no soportado hasta completar todas las fases y la matriz funcional.
+
+## Primer aislamiento de API Paper — perfiles de skin
+
+En la rama de laboratorio se ha extraído el acceso a ProfileProperty desde Pics hacia PaperSkinProfile:
+
+- Pics ya no importa ni enlaza estáticamente com.destroystokyo.paper.profile.ProfileProperty.
+- El puente PaperSkinProfile se carga por nombre y expone una entrada pública reflectiva. Si la clase/API no existe en el servidor, el renderizador de imágenes continúa con el proveedor de skin por nombre configurado.
+- El guard arquitectónico mueve la excepción de Pics.java a PaperSkinProfile.java y comprueba que no queden excepciones obsoletas en la lista.
+- Esto desacopla solamente la consulta opcional de skins. No corrige el evento Paper de ChatListener, las dependencias Adventure compartidas ni las llamadas de presentación/inventario descritas arriba.
+
+**Validación pendiente:** el cambio está en CI; hasta que el mismo JAR pase arranque en Spigot y se pruebe el fallback de skins, esto es una mejora de aislamiento, no evidencia de soporte Spigot.
