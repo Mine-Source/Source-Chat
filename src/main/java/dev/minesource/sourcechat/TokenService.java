@@ -155,7 +155,7 @@ final class TokenService {
 
     private Component item(ItemStack stack) {
         if (stack.getType().isAir()) {
-            return plugin.settings().fmt("token-empty-hand");
+            return plugin.messages().fmt("token-empty-hand");
         }
         Component c = stack.displayName();
         if (stack.getAmount() > 1) {
@@ -186,7 +186,7 @@ final class TokenService {
         String id = newSnapshotId();
         snapshots.put(id, new Snapshot(title, items, playerInv, now + plugin.settings().snapshotMs()));
         return label
-                .hoverEvent(HoverEvent.showText(plugin.settings().fmt("token-hover")))
+                .hoverEvent(HoverEvent.showText(plugin.messages().fmt("token-hover")))
                 .clickEvent(ClickEvent.runCommand("/sourcechat view " + id));
     }
 
@@ -204,12 +204,12 @@ final class TokenService {
     /** Abre la vista de solo lectura de un snapshot. Hilo principal. */
     void open(Player viewer, String id) {
         if (!plugin.settings().module("tokens")) {
-            viewer.sendMessage(plugin.settings().msg(viewer, "module-disabled"));
+            viewer.sendMessage(plugin.messages().msg(viewer, "module-disabled"));
             return;
         }
         Snapshot s = snapshots.get(id);
         if (s == null || s.expires() < System.currentTimeMillis()) {
-            viewer.sendMessage(plugin.settings().msg("view-expired"));
+            viewer.sendMessage(plugin.messages().msg("view-expired"));
             return;
         }
         SourceHolder holder = new SourceHolder(SourceHolder.Kind.VIEW);
