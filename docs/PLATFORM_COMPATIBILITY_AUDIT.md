@@ -4,15 +4,16 @@ Status: **Spigot runtime compatibility is not fixed.** This branch is an active 
 
 ## Latest reproduced result
 
-At commit `32b9db90de79f3578ef6a96713bffb4d41c44fd6`, workflow run [49270215541](https://github.com/Mine-Source/Source-Chat/actions/runs/49270215541) completed with:
+At commit `50480d7c90580454cc98bb379de2fe9bb5cbb018`, workflow run [49282325965](https://github.com/Mine-Source/Source-Chat/actions/runs/49282325965) completed its Spigot smoke step with failure:
 
-- Maven build and tests: success.
+- Maven build and tests: success (183 tests).
 - Paper 1.21.11 smoke: success.
 - Purpur 1.21.11 smoke: success.
 - Spigot 1.21.11 BuildTools: success.
-- Spigot plugin enable/smoke: **failure**.
+- Spigot server preparation: success.
+- Spigot plugin enable/command smoke: **failure**.
 
-The Spigot server log reports:
+The uploaded `sourcechat-spigot-smoke` artifact contains this server log:
 
 ```text
 [SourceChat] Enabling SourceChat v4.1.1
@@ -22,7 +23,7 @@ Caused by: java.lang.ClassNotFoundException: net.kyori.adventure.text.ComponentL
     at org.bukkit.plugin.java.PluginClassLoader.loadClass0(...)
 ```
 
-Line 77 is the direct initialization of `new PaperMessages(this)`. The `PaperMessages` class exposes Adventure types in method signatures (`Component`, `TagResolver`) and depends on `Text.MM`. The class is therefore still part of the shared enable path even though rendering was extracted from `Settings`.
+Line 77 is the direct initialization of `new PaperMessages(this)`. The failure is therefore a runtime class-loading problem in the shared enable path, not a BuildTools/download issue.
 
 ## Root cause and risk
 
