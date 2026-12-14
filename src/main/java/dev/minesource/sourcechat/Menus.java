@@ -48,7 +48,7 @@ final class Menus {
     private Component t(Player p, String key, TagResolver... r) {
         String o = override(key);
         if (o != null) return Text.MM.deserialize(Text.legacyToMini(o), TagResolver.resolver(r));
-        return st().fmt(p, key, r);
+        return plugin.messages().fmt(p, key, r);
     }
 
     private String override(String key) {
@@ -65,7 +65,7 @@ final class Menus {
             lore = new ArrayList<>();
             for (String line : lo.split("\\n")) lore.add(Text.MM.deserialize(Text.legacyToMini(line), TagResolver.resolver(r)));
         } else {
-            lore = st().lines(p, key + "-lore", r);
+            lore = plugin.messages().lines(p, key + "-lore", r);
         }
         return MenuFile.Look.of(mm != null ? mm : m, t(p, key + "-name", r), lore);
     }
@@ -82,7 +82,7 @@ final class Menus {
     }
 
     private void disabled(Player p) {
-        p.sendMessage(st().msg(p, "module-disabled"));
+        p.sendMessage(plugin.messages().msg(p, "module-disabled"));
     }
 
     private MenuFile mf() {
@@ -175,7 +175,7 @@ final class Menus {
             put(g, p, "hub", "nick", 28, btn(p, Material.NAME_TAG, "menu-hub-nick"), c -> {
                 click(p);
                 if (!p.hasPermission("sourcechat.nick")) {
-                    p.sendMessage(st().msg(p, "no-permission"));
+                    p.sendMessage(plugin.messages().msg(p, "no-permission"));
                 } else if (c.isRightClick()) {
                     plugin.names().resetNick(p, p);
                     g.render();
@@ -185,7 +185,7 @@ final class Menus {
             });
             put(g, p, "hub", "help", 30, btn(p, Material.BOOK, "menu-hub-help"), c -> {
                 p.closeInventory();
-                p.sendMessage(st().fmt(p, "help"));
+                p.sendMessage(plugin.messages().fmt(p, "help"));
             });
             if (p.hasPermission("sourcechat.mod")) {
                 put(g, p, "hub", "admin", 32, btn(p, Material.COMMAND_BLOCK, "menu-hub-admin"), c -> {
@@ -235,7 +235,7 @@ final class Menus {
                     Placeholder.unparsed("best", String.valueOf(pr.bestStreak))};
             put(g, p, "games", "stats", 14, btn(p, Material.PAPER, "menu-games-stats", statVars), null, statVars);
 
-            List<Component> rew = new ArrayList<>(st().lines(p, "menu-games-rewards-lore"));
+            List<Component> rew = new ArrayList<>(plugin.messages().lines(p, "menu-games-rewards-lore"));
             for (String d : gm.difficulties()) {
                 rew.add(t(p, "menu-games-reward-line", Placeholder.parsed("difficulty", st().raw(p, "difficulty-" + d)),
                         Placeholder.unparsed("coins", plugin.eco().fmt(gm.rewardFor(d))),
@@ -243,7 +243,7 @@ final class Menus {
             }
             put(g, p, "games", "rewards", 15, look(Material.CHEST, t(p, "menu-games-rewards-name"), rew), null);
 
-            List<Component> ch = new ArrayList<>(st().lines(p, "menu-games-challenges-lore"));
+            List<Component> ch = new ArrayList<>(plugin.messages().lines(p, "menu-games-challenges-lore"));
             boolean allDone = true;
             for (boolean weekly : new boolean[]{false, true}) {
                 GameManager.Chal c = gm.chal(pr, weekly);
@@ -262,14 +262,14 @@ final class Menus {
             double bm = gm.boosterMult(pr);
             List<Component> bl = new ArrayList<>();
             if (bm > 1.0) {
-                bl.addAll(st().lines(p, "menu-games-booster-active", Placeholder.unparsed("mult", String.format(java.util.Locale.ROOT, "%.2f", bm)),
+                bl.addAll(plugin.messages().lines(p, "menu-games-booster-active", Placeholder.unparsed("mult", String.format(java.util.Locale.ROOT, "%.2f", bm)),
                         Placeholder.unparsed("time", GameManager.dur(gm.boosterLeft(pr)))));
             } else {
-                bl.addAll(st().lines(p, "menu-games-booster-none"));
+                bl.addAll(plugin.messages().lines(p, "menu-games-booster-none"));
             }
             put(g, p, "games", "booster", 20, look(Material.BLAZE_POWDER, t(p, "menu-games-booster-name"), bl).glow(bm > 1.0), null);
 
-            List<Component> top = new ArrayList<>(st().lines(p, "menu-games-top-lore"));
+            List<Component> top = new ArrayList<>(plugin.messages().lines(p, "menu-games-top-lore"));
             List<String[]> rows = gm.topList(5);
             if (rows.isEmpty()) top.add(t(p, "game-top-empty"));
             for (int i = 0; i < rows.size(); i++) {
@@ -301,7 +301,7 @@ final class Menus {
                 String bar = "<green>" + "▰".repeat(Math.max(0, Math.min(10, filled)))
                         + "<dark_gray>" + "▱".repeat(10 - Math.max(0, Math.min(10, filled)));
                 String period = weekly ? "weekly" : "daily";
-                List<Component> lore = new ArrayList<>(st().lines(p, "menu-challenges-" + period + "-lore"));
+                List<Component> lore = new ArrayList<>(plugin.messages().lines(p, "menu-challenges-" + period + "-lore"));
                 lore.add(t(p, "menu-challenges-progress",
                         Placeholder.parsed("bar", bar),
                         Placeholder.unparsed("progress", String.valueOf(progress)),
@@ -315,7 +315,7 @@ final class Menus {
                 lore.add(t(p, "menu-challenges-state",
                         Placeholder.parsed("state", st().raw(p, c.claimed() ? "challenge-claimed"
                                 : progress >= c.target() ? "challenge-ready" : "challenge-open"))));
-                lore.addAll(st().lines(p, "menu-challenges-click-hint"));
+                lore.addAll(plugin.messages().lines(p, "menu-challenges-click-hint"));
                 Material icon = weekly ? Material.KNOWLEDGE_BOOK : Material.CLOCK;
                 put(g, p, "challenges", period, weekly ? 15 : 11,
                         look(icon, t(p, "menu-challenges-" + period + "-name"), lore)
@@ -326,11 +326,11 @@ final class Menus {
                                 g.render();
                             } else {
                                 click(p);
-                                p.sendMessage(st().msg(p, c.claimed() ? "challenge-already-claimed" : "challenge-not-ready"));
+                                p.sendMessage(plugin.messages().msg(p, c.claimed() ? "challenge-already-claimed" : "challenge-not-ready"));
                             }
                         });
             }
-            List<Component> info = st().lines(p, "menu-challenges-info-lore");
+            List<Component> info = plugin.messages().lines(p, "menu-challenges-info-lore");
             put(g, p, "challenges", "info", 13,
                     look(Material.BOOK, t(p, "menu-challenges-info-name"), info), null);
             back(g, p, "challenges", 22, () -> openGames(p));
@@ -351,7 +351,7 @@ final class Menus {
     }
 
     private void toggle(Gui g, Player p, String id, int slot, Material m, String key, boolean on, Runnable flip) {
-        List<Component> lore = new ArrayList<>(st().lines(p, key + "-lore"));
+        List<Component> lore = new ArrayList<>(plugin.messages().lines(p, key + "-lore"));
         lore.add(Component.empty());
         lore.add(t(p, on ? "menu-on" : "menu-off"));
         put(g, p, "prefs", id, slot, look(m, t(p, key + "-name"), lore).glow(on), c -> {
@@ -369,7 +369,7 @@ final class Menus {
         Component name = Text.MM.deserialize(m.name());
         List<Component> lore = new ArrayList<>();
         if (keyPrefix.equals("menu-hub-lang")) {
-            lore.addAll(st().lines(p, "menu-hub-lang-lore", Placeholder.unparsed("language", Styler.plain(m.name(), 30))));
+            lore.addAll(plugin.messages().lines(p, "menu-hub-lang-lore", Placeholder.unparsed("language", Styler.plain(m.name(), 30))));
         } else {
             lore.add(t(p, current ? "menu-lang-current" : "menu-lang-click"));
             if (p.hasPermission("sourcechat.admin")) lore.add(t(p, "menu-lang-admin"));
@@ -398,11 +398,11 @@ final class Menus {
                         plugin.getConfig().set("language.default", code);
                         plugin.saveConfig();
                         plugin.lang().load();
-                        p.sendMessage(st().msg(p, "language-default-set", Placeholder.unparsed("language", shown)));
+                        p.sendMessage(plugin.messages().msg(p, "language-default-set", Placeholder.unparsed("language", shown)));
                     } else {
                         plugin.profiles().of(p).lang = code;
                         plugin.profiles().touch();
-                        p.sendMessage(st().msg(p, "language-set", Placeholder.unparsed("language", shown)));
+                        p.sendMessage(plugin.messages().msg(p, "language-set", Placeholder.unparsed("language", shown)));
                     }
                     openLang(p);
                 });
@@ -421,7 +421,7 @@ final class Menus {
     /** Abre la tienda de SourceCosmetics (el jugador ejecuta /cosmetics). Si no está instalado, avisa. */
     void openShop(Player p) {
         if (!shopInstalled()) {
-            p.sendMessage(st().msg(p, "shop-missing"));
+            p.sendMessage(plugin.messages().msg(p, "shop-missing"));
             return;
         }
         p.closeInventory();
@@ -432,7 +432,7 @@ final class Menus {
 
     void openAdmin(Player p) {
         if (!p.hasPermission("sourcechat.mod")) {
-            p.sendMessage(st().msg(p, "no-permission"));
+            p.sendMessage(plugin.messages().msg(p, "no-permission"));
             return;
         }
         gui(p, "admin", t(p, "menu-admin-title"), 6, ADMIN_IDS, g -> {
@@ -442,13 +442,13 @@ final class Menus {
             for (int i = 0; i < MODULES.length; i++) {
                 String m = MODULES[i];
                 boolean on = st().module(m);
-                List<Component> lore = new ArrayList<>(st().lines(p, "module-" + m + "-desc"));
+                List<Component> lore = new ArrayList<>(plugin.messages().lines(p, "module-" + m + "-desc"));
                 lore.add(Component.empty());
                 lore.add(t(p, on ? "menu-on" : "menu-off"));
                 put(g, p, "admin", "module-" + m, MODULE_SLOTS[i], look(on ? Material.LIME_DYE : Material.GRAY_DYE,
                         t(p, "module-" + m), lore).glow(on), c -> {
                     if (!admin) {
-                        p.sendMessage(st().msg(p, "no-permission"));
+                        p.sendMessage(plugin.messages().msg(p, "no-permission"));
                         return;
                     }
                     click(p);
@@ -463,7 +463,7 @@ final class Menus {
             });
             put(g, p, "admin", "lock", 28, btn(p, Material.IRON_DOOR, "menu-admin-lock").glow(state.locked), c -> {
                 state.locked = !state.locked;
-                Bukkit.broadcast(st().msg(state.locked ? "lock-on" : "lock-off", Placeholder.unparsed("player", p.getName())));
+                Bukkit.broadcast(plugin.messages().msg(state.locked ? "lock-on" : "lock-off", Placeholder.unparsed("player", p.getName())));
                 click(p);
                 g.render();
             });
@@ -476,15 +476,15 @@ final class Menus {
                     }
                 }
                 state.slowSeconds = next;
-                Bukkit.broadcast(next == 0 ? st().msg("slow-off")
-                        : st().msg("slow-on", Placeholder.unparsed("seconds", String.valueOf(next))));
+                Bukkit.broadcast(next == 0 ? plugin.messages().msg("slow-off")
+                        : plugin.messages().msg("slow-on", Placeholder.unparsed("seconds", String.valueOf(next))));
                 click(p);
                 g.render();
             }, Placeholder.unparsed("seconds", String.valueOf(state.slowSeconds)));
             put(g, p, "admin", "clear", 30, btn(p, Material.BUCKET, "menu-admin-clear"), c -> {
                 Component blank = Component.text("\n".repeat(100));
                 for (Player o : Bukkit.getOnlinePlayers()) if (!o.hasPermission("sourcechat.bypass.clear")) o.sendMessage(blank);
-                Bukkit.broadcast(st().msg("clearchat-done", Placeholder.unparsed("player", p.getName())));
+                Bukkit.broadcast(plugin.messages().msg("clearchat-done", Placeholder.unparsed("player", p.getName())));
             });
             boolean spying = state.spies.contains(p.getUniqueId());
             put(g, p, "admin", "spy", 31, btn(p, Material.ENDER_EYE, "menu-admin-spy").glow(spying), c -> {
@@ -494,20 +494,20 @@ final class Menus {
             });
             put(g, p, "admin", "gamestart", 32, btn(p, Material.FIREWORK_ROCKET, "menu-admin-gamestart"), c -> {
                 if (plugin.games() == null) disabled(p);
-                else p.sendMessage(st().msg(p, plugin.games().startGame(true) ? "game-started-admin" : "game-already"));
+                else p.sendMessage(plugin.messages().msg(p, plugin.games().startGame(true) ? "game-started-admin" : "game-already"));
             });
             put(g, p, "admin", "gamestop", 33, btn(p, Material.TNT, "menu-admin-gamestop"), c -> {
                 if (plugin.games() == null) disabled(p);
-                else p.sendMessage(st().msg(p, plugin.games().stopGame() ? "game-stopped" : "game-none"));
+                else p.sendMessage(plugin.messages().msg(p, plugin.games().stopGame() ? "game-stopped" : "game-none"));
             });
             put(g, p, "admin", "broadcast", 34, btn(p, Material.BELL, "menu-admin-broadcast"), c ->
                     plugin.prompts().ask(p, "prompt-broadcast", text ->
-                            Bukkit.broadcast(st().fmt("broadcast-format", Placeholder.parsed("message", text)))));
+                            Bukkit.broadcast(plugin.messages().fmt("broadcast-format", Placeholder.parsed("message", text)))));
 
             if (admin) {
                 put(g, p, "admin", "reload", 49, btn(p, Material.REPEATER, "menu-admin-reload"), c -> {
                     plugin.reloadAll();
-                    p.sendMessage(st().msg(p, "reloaded"));
+                    p.sendMessage(plugin.messages().msg(p, "reloaded"));
                     openAdmin(p);
                 });
             }
