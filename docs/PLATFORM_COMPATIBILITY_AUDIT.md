@@ -76,3 +76,12 @@ For HEAD `0b10e73f450bba43cb60c187b36d7b6536e1814f`, Build & Release run `492841
 - Added `PlatformRuntime` so capability detection is independently testable, plus tests for Adventure present, absent, and broken linkage. Build & Release success validates these tests.
 - Preproduction integration lab [49298443943](https://github.com/Mine-Source/Source-Chat/actions/runs/49298443943) is still running its live Paper integrations and two-hour stability load; its result is not yet available.
 - This remains a safety guard only. No Spigot support claim is made.
+
+
+## Validation — HEAD d249f1afc42cc25bf673f4a2cdcb8e83bd2f0c39
+
+- Build & Release [49306743024](https://github.com/Mine-Source/Source-Chat/actions/runs/49306743024): **success**; Maven build, tests and verification passed.
+- Platform compatibility [49306743036](https://github.com/Mine-Source/Source-Chat/actions/runs/49306743036): Paper **success**, Purpur **success**, Spigot **failure** at the deliberate fail-fast guard. The Spigot log confirms SourceChat logs the missing Adventure runtime and disables before initialization; the sourcechat info command then cannot execute because the plugin is disabled. This is expected evidence of safe rejection, not Spigot compatibility.
+- The new architecture regression test for guard ordering is included in the successful build.
+- Preproduction lab [49298443943](https://github.com/Mine-Source/Source-Chat/actions/runs/49298443943) remains **in progress** on its Paper integrations and two-hour stability test; no result is claimed.
+- No Spigot support claim. Keep this PR Draft and unmerged until the real neutral backend, Bukkit renderer/listener and complete runtime matrix are implemented.
