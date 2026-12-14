@@ -59,6 +59,8 @@ class MessageServiceBoundaryTest {
                 MessageService.Action.OPEN_URL, "/relative/path", ""));
         assertThrows(IllegalArgumentException.class, () -> new MessageService.MessageInteraction(
                 MessageService.Action.OPEN_URL, "https://", ""));
+        assertThrows(IllegalArgumentException.class, () -> new MessageService.MessageInteraction(
+                MessageService.Action.OPEN_URL, "https://user:password@example.com/", ""));
     }
 
     private static void assertPlatformNeutral(String typeName, String member) {
