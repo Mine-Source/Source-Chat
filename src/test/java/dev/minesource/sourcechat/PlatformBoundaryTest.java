@@ -14,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * Architectural guard for known Paper-only imports while platform adapters
  * are being extracted. The allowlist is temporary and deliberately explicit:
- * ChatListener uses Paper's chat event API; Items and Pics use Paper's profile APIs.
+ * ChatListener uses Paper's chat event API; Items and PaperSkinProfile use Paper's profile APIs.
  * This test is not proof that the plugin can run on Spigot.
  */
 class PlatformBoundaryTest {
@@ -22,7 +22,7 @@ class PlatformBoundaryTest {
     private static final Set<String> KNOWN_PAPER_BOUNDARIES = Set.of(
             "ChatListener.java",
             "Items.java",
-            "Pics.java"
+            "PaperSkinProfile.java"
     );
 
     @Test
