@@ -24,7 +24,7 @@ final class AdminCommand implements TabExecutor {
 
     private boolean admin(CommandSender s) {
         if (s.hasPermission("sourcechat.admin")) return true;
-        s.sendMessage(plugin.settings().msg(s, "no-permission"));
+        s.sendMessage(plugin.messages().msg(s, "no-permission"));
         return false;
     }
 
@@ -69,8 +69,8 @@ final class AdminCommand implements TabExecutor {
             }
             case "reload" -> {
                 if (!admin(s)) return true;
-                if (plugin.reloadAll()) s.sendMessage(plugin.settings().msg(s, "reloaded"));
-                else s.sendMessage(plugin.settings().msg(s, "reload-invalid-config"));
+                if (plugin.reloadAll()) s.sendMessage(plugin.messages().msg(s, "reloaded"));
+                else s.sendMessage(plugin.messages().msg(s, "reload-invalid-config"));
             }
             case "module" -> {
                 if (admin(s)) module(s, a);
@@ -173,7 +173,7 @@ final class AdminCommand implements TabExecutor {
                 sb.append(')');
             }
         }
-        s.sendMessage(plugin.settings().msg(s, "menus-list", Placeholder.unparsed("list", sb.length() == 0 ? "-" : sb.toString())));
+        s.sendMessage(plugin.messages().msg(s, "menus-list", Placeholder.unparsed("list", sb.length() == 0 ? "-" : sb.toString())));
     }
 
     // ---------------------------------------------------------------- herramientas de moderación
@@ -282,14 +282,14 @@ final class AdminCommand implements TabExecutor {
             default -> !st.module(m);
         };
         plugin.setModule(m, on);
-        s.sendMessage(plugin.settings().msg(s, "module-set", Placeholder.unparsed("module", m),
+        s.sendMessage(plugin.messages().msg(s, "module-set", Placeholder.unparsed("module", m),
                 Placeholder.parsed("state", plugin.settings().raw(s, on ? "state-on" : "state-off"))));
     }
 
     // ---------------------------------------------------------------- tienda movida a SourceCosmetics
 
     private void moved(CommandSender s) {
-        s.sendMessage(plugin.settings().msg(s, "moved-cosmetics"));
+        s.sendMessage(plugin.messages().msg(s, "moved-cosmetics"));
     }
 
     /** /sourcechat refresh [jugador|all]: vuelve a leer apodo y cosméticos (lo usa SourceCosmetics al equipar algo). */
@@ -300,13 +300,13 @@ final class AdminCommand implements TabExecutor {
         } else {
             Player t = Bukkit.getPlayerExact(a[1]);
             if (t == null) {
-                s.sendMessage(plugin.settings().msg(s, "player-not-found"));
+                s.sendMessage(plugin.messages().msg(s, "player-not-found"));
                 return;
             }
             Cosmo.refresh(t);
             plugin.names().apply(t);
         }
-        if (s instanceof Player) s.sendMessage(plugin.settings().msg(s, "refresh-done"));
+        if (s instanceof Player) s.sendMessage(plugin.messages().msg(s, "refresh-done"));
     }
 
     // ---------------------------------------------------------------- monedas
