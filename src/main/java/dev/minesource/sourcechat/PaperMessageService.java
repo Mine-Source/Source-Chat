@@ -70,7 +70,15 @@ final class PaperMessageService implements MessageService {
         ClickEvent click = switch (interaction.action()) {
             case RUN_COMMAND -> ClickEvent.runCommand(interaction.value());
             case SUGGEST_COMMAND -> ClickEvent.suggestCommand(interaction.value());
-            case OPEN_URL -> ClickEvent.openUrl(URI.create(interaction.value()));
+            case OPEN_URL -> {
+                URI uri = URI.create(interaction.value());
+                String scheme = uri.getScheme();
+                if (!uri.isAbsolute() || scheme == null
+                        || !(scheme.equalsIgnoreCase("https") || scheme.equalsIgnoreCase("http"))) {
+                    throw new IllegalArgumentException("OPEN_URL requires an absolute HTTP(S) URL");
+                }
+                yield ClickEvent.openUrl(uri.toASCIIString());
+            }
             case COPY_TO_CLIPBOARD -> ClickEvent.copyToClipboard(interaction.value());
         };
         Component decorated = component.clickEvent(click);
