@@ -35,3 +35,10 @@ El servidor de laboratorio se ejecutó con `online-mode=false` y Paper mostró e
 Esta prueba aprueba el escenario automatizado de dos horas en Paper 1.21.11, con ocho clientes sintéticos y los plugins de integración indicados. **No** equivale a una prueba de varios días, no cubre todos los patrones de tráfico de jugadores reales y no reemplaza staging con `online-mode=true`, configuración final ni matriz de versiones Paper/Spigot/Purpur.
 
 Tampoco es una prueba de crash abrupto durante una transacción de inventario. El reinicio limpio de Paper y la recuperación tras `/sourcechat reload` ya tienen sus propias evidencias; siguen pendientes los cierres forzados de JVM entre las escrituras del inventario Bukkit y la recuperación tras `SIGKILL`/fallo del proceso. No se ha añadido un kill switch ni un failpoint permanente al plugin de producción.
+
+
+## Siguiente bloqueo de preproducción: crash abrupto de SourceMail
+
+Se añadió [`docs/SOURCEMAIL_CRASH_RECOVERY.md`](SOURCEMAIL_CRASH_RECOVERY.md), con la matriz completa de estados/markers para envío y reclamación, las invariantes de no pérdida/no duplicación y el plan de laboratorio con terminación forzada del proceso Paper. El documento separa explícitamente las pruebas existentes de snapshot/JVM hija, reload y reinicio limpio de la prueba pendiente con inventario Bukkit real. No se añadió ningún failpoint ni kill switch al código de producción.
+
+La prueba abrupta sigue **pendiente y bloqueante** hasta ejecutar cada corte en un proceso Paper desechable, reiniciar el mismo directorio y verificar ambos inventarios, el buzón y el replay idempotente.
