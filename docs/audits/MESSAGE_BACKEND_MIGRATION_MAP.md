@@ -2,7 +2,7 @@
 
 **Rama:** audit/sourcechat-spigot-platform-boundary  
 **Última revisión:** HEAD `0b10e73f450bba43cb60c187b36d7b6536e1814f` y validación runtime repetida el 14-12-2026 (run `49284155944`).  
-**Estado:** contrato neutral implementado y probado; backend Paper neutral y backend Spigot aún no están conectados al arranque ni a los consumidores existentes.
+**Estado:** contrato neutral implementado y probado; `PaperMessageService` ya se instancia y queda accesible desde `SourceChat` después del guard de plataforma. Los consumidores existentes todavía no han sido migrados; backend Spigot y listener Spigot aún no existen.
 
 ## Estado real del código
 
@@ -13,7 +13,7 @@ Ya existen:
 - Tests unitarios y de arquitectura para los contratos y sus validaciones.
 
 Todavía falta:
-- SourceChat no tiene un campo MessageService, no selecciona backend por plataforma y no instancia PaperMessageService.
+- SourceChat instancia `PaperMessageService` tras crear el renderer Paper existente y expone el contrato mediante `messageService()`. La selección entre backends aún no existe porque no hay backend Spigot.
 - Los consumidores principales siguen usando plugin.messages(), cuyo getter devuelve PaperMessages y cuyos métodos exponen Component y TagResolver.
 - PaperMessageService solo maneja argumentos string y una interacción aplicada al mensaje completo; no cubre todos los componentes dinámicos, botones por segmento, menús y formatos ricos actuales.
 - No existe SpigotMessageService ni listener de chat Spigot funcional.
@@ -97,3 +97,11 @@ El guard previo al bootstrap evita cargar `PaperMessages` en Spigot sin Adventur
 - Preproduction lab [49298443943](https://github.com/Mine-Source/Source-Chat/actions/runs/49298443943) sigue en progreso con integraciones Paper y prueba de estabilidad de dos horas.
 
 Siguiente fase técnica: ampliar el modelo neutral a segmentos con placeholders, contenido de jugador y acciones por segmento; completar equivalencia del backend Paper; migrar consumidores por grupos antes de añadir SpigotMessageService y el listener Bukkit. El contrato neutral inicial todavía no está conectado a los consumidores.
+
+
+## Integración inicial del contrato neutral — HEAD posterior a 3c85ac2
+
+- `SourceChat` ahora conserva un campo `MessageService` y crea `PaperMessageService` únicamente después del guard de Adventure y de la inicialización del renderer Paper existente.
+- Se añadió el getter interno `messageService()` para permitir migraciones incrementales sin cambiar todavía los consumidores heredados.
+- `PlatformBoundaryTest` protege el orden: guard primero, renderer heredado después y servicio neutral únicamente tras ese límite.
+- Esta integración no migra todavía call sites ni demuestra Spigot. El guard sigue siendo necesario y Spigot debe ser rechazado limpiamente hasta que exista su backend.
