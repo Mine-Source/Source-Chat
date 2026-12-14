@@ -37,7 +37,7 @@ final class ModCommands implements TabExecutor {
             default -> false;
         };
         if (needsMod && !s.hasPermission(MOD)) {
-            s.sendMessage(st.msg(s, "no-permission"));
+            s.sendMessage(plugin.messages().msg(s, "no-permission"));
             return true;
         }
         switch (name) {
@@ -53,11 +53,11 @@ final class ModCommands implements TabExecutor {
             case "broadcast" -> broadcast(s, a);
             case "staffchat" -> staff(s, a);
             case "announce" -> {
-                if (plugin.announcer() == null) s.sendMessage(st.msg(s, "module-disabled"));
+                if (plugin.announcer() == null) s.sendMessage(plugin.messages().msg(s, "module-disabled"));
                 else plugin.announcer().command(s, a);
             }
             case "chatgame" -> {
-                if (plugin.games() == null) s.sendMessage(st.msg(s, "module-disabled"));
+                if (plugin.games() == null) s.sendMessage(plugin.messages().msg(s, "module-disabled"));
                 else plugin.games().command(s, a);
             }
             default -> {
@@ -72,12 +72,12 @@ final class ModCommands implements TabExecutor {
     private void mute(CommandSender s, String[] a) {
         Settings st = plugin.settings();
         if (a.length < 1) {
-            s.sendMessage(st.msg(s, "usage-mute"));
+            s.sendMessage(plugin.messages().msg(s, "usage-mute"));
             return;
         }
         ProfileStore.Target t = plugin.profiles().target(a[0]);
         if (t == null) {
-            s.sendMessage(st.msg(s, "player-not-found"));
+            s.sendMessage(plugin.messages().msg(s, "player-not-found"));
             return;
         }
         long ms = 0;
@@ -88,7 +88,7 @@ final class ModCommands implements TabExecutor {
                 ms = d;
                 idx = 2;
             } else if (Character.isDigit(a[1].charAt(0))) {
-                s.sendMessage(st.msg(s, "usage-mute"));
+                s.sendMessage(plugin.messages().msg(s, "usage-mute"));
                 return;
             }
         }
@@ -100,33 +100,33 @@ final class ModCommands implements TabExecutor {
 
         plugin.modlog().record(s.getName(), "mute", t.name(), (ms == 0 ? "perm" : Durations.format(ms)) + " · " + reason);
         if (plugin.discord() != null) plugin.discord().alert("Mute", "**" + t.name() + "** · " + s.getName());
-        s.sendMessage(st.msg(s, "mute-done", Placeholder.unparsed("player", t.name()),
+        s.sendMessage(plugin.messages().msg(s, "mute-done", Placeholder.unparsed("player", t.name()),
                 Placeholder.parsed("time", ms == 0 ? st.raw(s, "time-permanent") : Durations.format(ms))));
-        if (t.online() != null) t.online().sendMessage(st.muted(t.online(), pr));
+        if (t.online() != null) t.online().sendMessage(plugin.messages().muted(t.online(), pr));
     }
 
     private void unmute(CommandSender s, String[] a) {
         Settings st = plugin.settings();
         if (a.length < 1) {
-            s.sendMessage(st.msg(s, "usage-unmute"));
+            s.sendMessage(plugin.messages().msg(s, "usage-unmute"));
             return;
         }
         ProfileStore.Target t = plugin.profiles().target(a[0]);
         if (t == null) {
-            s.sendMessage(st.msg(s, "player-not-found"));
+            s.sendMessage(plugin.messages().msg(s, "player-not-found"));
             return;
         }
         Profile pr = plugin.profiles().get(t.id());
         if (!pr.muted()) {
-            s.sendMessage(st.msg(s, "not-muted", Placeholder.unparsed("player", t.name())));
+            s.sendMessage(plugin.messages().msg(s, "not-muted", Placeholder.unparsed("player", t.name())));
             return;
         }
         pr.muteUntil = 0;
         pr.muteReason = "";
         plugin.profiles().touch();
         plugin.modlog().record(s.getName(), "unmute", t.name(), "");
-        s.sendMessage(st.msg(s, "unmute-done", Placeholder.unparsed("player", t.name())));
-        if (t.online() != null) t.online().sendMessage(st.msg(t.online(), "unmute-notify"));
+        s.sendMessage(plugin.messages().msg(s, "unmute-done", Placeholder.unparsed("player", t.name())));
+        if (t.online() != null) t.online().sendMessage(plugin.messages().msg(t.online(), "unmute-notify"));
     }
 
     // ---------------------------------------------------------------- silencio por canal
@@ -134,22 +134,22 @@ final class ModCommands implements TabExecutor {
     private void channelMute(CommandSender s, String[] a) {
         Settings st = plugin.settings();
         if (a.length < 2) {
-            s.sendMessage(st.msg(s, "usage-channelmute"));
+            s.sendMessage(plugin.messages().msg(s, "usage-channelmute"));
             return;
         }
         Channel ch = st.channels().get(a[1].toLowerCase(Locale.ROOT));
         if (ch == null) {
-            s.sendMessage(st.msg(s, "channel-unknown", Placeholder.unparsed("list", String.join(", ", st.channels().keySet()))));
+            s.sendMessage(plugin.messages().msg(s, "channel-unknown", Placeholder.unparsed("list", String.join(", ", st.channels().keySet()))));
             return;
         }
         ProfileStore.Target t = plugin.profiles().target(a[0]);
         if (t == null) {
-            s.sendMessage(st.msg(s, "player-not-found"));
+            s.sendMessage(plugin.messages().msg(s, "player-not-found"));
             return;
         }
         long ms = a.length > 2 ? Durations.parse(a[2]) : 0;
         if (a.length > 2 && ms < 0 && !a[2].equalsIgnoreCase("perm")) {
-            s.sendMessage(st.msg(s, "usage-channelmute"));
+            s.sendMessage(plugin.messages().msg(s, "usage-channelmute"));
             return;
         }
         if (ms < 0) ms = 0;
@@ -158,10 +158,10 @@ final class ModCommands implements TabExecutor {
         plugin.profiles().touch();
         String time = ms == 0 ? st.raw(s, "time-permanent") : Durations.format(ms);
         plugin.modlog().record(s.getName(), "channel-mute", t.name(), ch.id() + " · " + time);
-        s.sendMessage(st.msg(s, "channelmute-done", Placeholder.unparsed("player", t.name()),
+        s.sendMessage(plugin.messages().msg(s, "channelmute-done", Placeholder.unparsed("player", t.name()),
                 Placeholder.unparsed("channel", ch.id()), Placeholder.parsed("time", time)));
         if (t.online() != null) {
-            t.online().sendMessage(st.msg(t.online(), "channelmute-notify", Placeholder.unparsed("channel", ch.id()),
+            t.online().sendMessage(plugin.messages().msg(t.online(), "channelmute-notify", Placeholder.unparsed("channel", ch.id()),
                     Placeholder.parsed("time", time)));
         }
     }
@@ -169,24 +169,24 @@ final class ModCommands implements TabExecutor {
     private void channelUnmute(CommandSender s, String[] a) {
         Settings st = plugin.settings();
         if (a.length < 2) {
-            s.sendMessage(st.msg(s, "usage-channelunmute"));
+            s.sendMessage(plugin.messages().msg(s, "usage-channelunmute"));
             return;
         }
         ProfileStore.Target t = plugin.profiles().target(a[0]);
         if (t == null) {
-            s.sendMessage(st.msg(s, "player-not-found"));
+            s.sendMessage(plugin.messages().msg(s, "player-not-found"));
             return;
         }
         String id = a[1].toLowerCase(Locale.ROOT);
         Profile pr = plugin.profiles().get(t.id());
         if (pr.channelMutedUntil(id) == 0) {
-            s.sendMessage(st.msg(s, "channelmute-none", Placeholder.unparsed("player", t.name()), Placeholder.unparsed("channel", id)));
+            s.sendMessage(plugin.messages().msg(s, "channelmute-none", Placeholder.unparsed("player", t.name()), Placeholder.unparsed("channel", id)));
             return;
         }
         pr.channelMutes.remove(id);
         plugin.profiles().touch();
         plugin.modlog().record(s.getName(), "channel-unmute", t.name(), id);
-        s.sendMessage(st.msg(s, "channelunmute-done", Placeholder.unparsed("player", t.name()), Placeholder.unparsed("channel", id)));
+        s.sendMessage(plugin.messages().msg(s, "channelunmute-done", Placeholder.unparsed("player", t.name()), Placeholder.unparsed("channel", id)));
     }
 
     // ---------------------------------------------------------------- estado del chat
@@ -211,7 +211,7 @@ final class ModCommands implements TabExecutor {
     private void slow(CommandSender s, String[] a) {
         Settings st = plugin.settings();
         if (a.length < 1) {
-            s.sendMessage(st.msg(s, "usage-slowmode"));
+            s.sendMessage(plugin.messages().msg(s, "usage-slowmode"));
             return;
         }
         int secs;
@@ -221,16 +221,16 @@ final class ModCommands implements TabExecutor {
             try {
                 secs = Integer.parseInt(a[0]);
             } catch (NumberFormatException ex) {
-                s.sendMessage(st.msg(s, "usage-slowmode"));
+                s.sendMessage(plugin.messages().msg(s, "usage-slowmode"));
                 return;
             }
         }
         secs = Math.max(0, Math.min(secs, 3600));
         plugin.state().slowSeconds = secs;
         if (secs == 0) {
-            Bukkit.broadcast(st.msg("slow-off"));
+            Bukkit.broadcast(plugin.messages().msg("slow-off"));
         } else {
-            Bukkit.broadcast(st.msg("slow-on", Placeholder.unparsed("seconds", String.valueOf(secs))));
+            Bukkit.broadcast(plugin.messages().msg("slow-on", Placeholder.unparsed("seconds", String.valueOf(secs))));
         }
     }
 
@@ -238,39 +238,39 @@ final class ModCommands implements TabExecutor {
         Settings st = plugin.settings();
         if (a.length > 0 && a[0].equalsIgnoreCase("commands")) {
             if (!(s instanceof Player cp) || !cp.hasPermission("sourcechat.spy.commands")) {
-                s.sendMessage(st.msg(s, s instanceof Player ? "no-permission" : "only-players"));
+                s.sendMessage(plugin.messages().msg(s, s instanceof Player ? "no-permission" : "only-players"));
                 return;
             }
             boolean off = plugin.state().cmdSpies.remove(cp.getUniqueId());
             if (!off) plugin.state().cmdSpies.add(cp.getUniqueId());
-            cp.sendMessage(st.msg(cp, off ? "spyc-off" : "spyc-on"));
+            cp.sendMessage(plugin.messages().msg(cp, off ? "spyc-off" : "spyc-on"));
             return;
         }
         if (a.length > 0 && a[0].equalsIgnoreCase("content")) {
             if (!(s instanceof Player cp) || !cp.hasPermission("sourcechat.spy.content")) {
-                s.sendMessage(st.msg(s, s instanceof Player ? "no-permission" : "only-players"));
+                s.sendMessage(plugin.messages().msg(s, s instanceof Player ? "no-permission" : "only-players"));
                 return;
             }
             Filters filters = plugin.filters();
             if (filters == null || !filters.contentSpyEnabled()) {
-                cp.sendMessage(st.msg(cp, "spy-content-disabled"));
+                cp.sendMessage(plugin.messages().msg(cp, "spy-content-disabled"));
                 return;
             }
             boolean off = plugin.state().contentSpies.remove(cp.getUniqueId());
             if (!off) plugin.state().contentSpies.add(cp.getUniqueId());
-            cp.sendMessage(st.msg(cp, off ? "spyc-content-off" : "spyc-content-on"));
+            cp.sendMessage(plugin.messages().msg(cp, off ? "spyc-content-off" : "spyc-content-on"));
             return;
         }
         if (!(s instanceof Player p) || !p.hasPermission("sourcechat.spy")) {
-            s.sendMessage(st.msg(s, s instanceof Player ? "no-permission" : "only-players"));
+            s.sendMessage(plugin.messages().msg(s, s instanceof Player ? "no-permission" : "only-players"));
             return;
         }
         UUID id = p.getUniqueId();
         if (plugin.state().spies.remove(id)) {
-            p.sendMessage(st.msg(p, "spy-off"));
+            p.sendMessage(plugin.messages().msg(p, "spy-off"));
         } else {
             plugin.state().spies.add(id);
-            p.sendMessage(st.msg(p, "spy-on"));
+            p.sendMessage(plugin.messages().msg(p, "spy-on"));
         }
     }
 
@@ -279,7 +279,7 @@ final class ModCommands implements TabExecutor {
     private void channel(CommandSender s, String[] a) {
         Settings st = plugin.settings();
         if (!(s instanceof Player p)) {
-            s.sendMessage(st.msg(s, "only-players"));
+            s.sendMessage(plugin.messages().msg(s, "only-players"));
             return;
         }
         Profile pr = plugin.profiles().of(p);
@@ -287,46 +287,46 @@ final class ModCommands implements TabExecutor {
             List<String> usable = new ArrayList<>();
             for (Channel c : st.channels().values()) if (c.canUse(p)) usable.add(c.id());
             Channel cur = st.channel(pr.channel);
-            p.sendMessage(st.msg(p, "channel-list",
+            p.sendMessage(plugin.messages().msg(p, "channel-list",
                     Placeholder.unparsed("current", cur.id()),
                     Placeholder.unparsed("list", String.join(", ", usable))));
             return;
         }
         Channel target = st.channels().get(a[0].toLowerCase(Locale.ROOT));
         if (target == null || !target.canUse(p)) {
-            p.sendMessage(st.msg(p, "channel-unknown"));
+            p.sendMessage(plugin.messages().msg(p, "channel-unknown"));
             return;
         }
         pr.channel = target.id().equals(st.defaultChannel()) ? null : target.id();
         plugin.profiles().touch();
-        p.sendMessage(st.msg(p, "channel-set", Placeholder.unparsed("channel", target.id())));
+        p.sendMessage(plugin.messages().msg(p, "channel-set", Placeholder.unparsed("channel", target.id())));
     }
 
     /** /staffchat: sin argumentos alterna el canal de staff; con texto envía un mensaje directo al staff. */
     private void staff(CommandSender s, String[] a) {
         Settings st = plugin.settings();
         if (!s.hasPermission("sourcechat.staffchat")) {
-            s.sendMessage(st.msg(s, "no-permission"));
+            s.sendMessage(plugin.messages().msg(s, "no-permission"));
             return;
         }
         if (a.length == 0) {
             if (!(s instanceof Player p)) {
-                s.sendMessage(st.msg(s, "only-players"));
+                s.sendMessage(plugin.messages().msg(s, "only-players"));
                 return;
             }
             String id = plugin.getConfig().getString("staffchat.channel", "staff").toLowerCase(Locale.ROOT);
             Channel ch = st.channels().get(id);
             if (ch == null) {
-                p.sendMessage(st.msg(p, "staffchat-nochannel"));
+                p.sendMessage(plugin.messages().msg(p, "staffchat-nochannel"));
                 return;
             }
             Profile pr = plugin.profiles().of(p);
             if (id.equals(pr.channel)) {
                 pr.channel = null;
-                p.sendMessage(st.msg(p, "staffchat-off"));
+                p.sendMessage(plugin.messages().msg(p, "staffchat-off"));
             } else {
                 pr.channel = id;
-                p.sendMessage(st.msg(p, "staffchat-on"));
+                p.sendMessage(plugin.messages().msg(p, "staffchat-on"));
             }
             plugin.profiles().touch();
             return;
@@ -335,21 +335,21 @@ final class ModCommands implements TabExecutor {
         Component from = s instanceof Player sp ? plugin.names().name(sp, plugin.profiles().of(sp)) : Component.text(s.getName());
         for (Player o : Bukkit.getOnlinePlayers()) {
             if (o.hasPermission("sourcechat.staffchat")) {
-                o.sendMessage(st.fmt(o, "staffchat-format", Placeholder.component("player", from),
+                o.sendMessage(plugin.messages().fmt(o, "staffchat-format", Placeholder.component("player", from),
                         Placeholder.component("message", body)));
             }
         }
-        Bukkit.getConsoleSender().sendMessage(st.fmt("staffchat-format", Placeholder.component("player", from),
+        Bukkit.getConsoleSender().sendMessage(plugin.messages().fmt("staffchat-format", Placeholder.component("player", from),
                 Placeholder.component("message", body)));
     }
 
     private void broadcast(CommandSender s, String[] a) {
         Settings st = plugin.settings();
         if (a.length == 0) {
-            s.sendMessage(st.msg(s, "usage-broadcast"));
+            s.sendMessage(plugin.messages().msg(s, "usage-broadcast"));
             return;
         }
-        Bukkit.broadcast(st.fmt("broadcast-format", Placeholder.parsed("message", String.join(" ", a))));
+        Bukkit.broadcast(plugin.messages().fmt("broadcast-format", Placeholder.parsed("message", String.join(" ", a))));
     }
 
     // ---------------------------------------------------------------- tab
