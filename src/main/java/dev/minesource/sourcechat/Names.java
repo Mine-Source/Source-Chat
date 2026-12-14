@@ -176,11 +176,11 @@ final class Names {
         int min = Math.max(1, c.getInt("nick.min-length", 3));
         int max = Math.max(min, c.getInt("nick.max-length", 16));
         if (visible.length() < min) {
-            setter.sendMessage(st.msg(setter, "nick-too-short", Placeholder.unparsed("min", String.valueOf(min))));
+            setter.sendMessage(plugin.messages().msg(setter, "nick-too-short", Placeholder.unparsed("min", String.valueOf(min))));
             return;
         }
         if (visible.length() > max || stored.length() > c.getInt("nick.max-raw-length", 140)) {
-            setter.sendMessage(st.msg(setter, "nick-too-long", Placeholder.unparsed("max", String.valueOf(max))));
+            setter.sendMessage(plugin.messages().msg(setter, "nick-too-long", Placeholder.unparsed("max", String.valueOf(max))));
             return;
         }
         String allowed = c.getString("nick.allowed-regex", SAFE_NICK_PATTERN.pattern());
@@ -190,18 +190,18 @@ final class Names {
         int[] regexBudget = {50_000 + Math.min(visible.length(), 512) * 200};
         try {
             if (!allowedPattern.matcher(new Filters.Guard(visible, regexBudget)).matches()) {
-                setter.sendMessage(st.msg(setter, "nick-invalid-chars"));
+                setter.sendMessage(plugin.messages().msg(setter, "nick-invalid-chars"));
                 return;
             }
         } catch (IllegalStateException | StackOverflowError ex) {
-            setter.sendMessage(st.msg(setter, "nick-invalid-chars"));
+            setter.sendMessage(plugin.messages().msg(setter, "nick-invalid-chars"));
             return;
         }
         String lower = visible.toLowerCase(Locale.ROOT);
         if (!setter.hasPermission("sourcechat.nick.bypass")) {
             Filters nf = plugin.filters();
             if (nf != null && !nf.clean(target, visible)) {
-                setter.sendMessage(st.msg(setter, "nick-blocked"));
+                setter.sendMessage(plugin.messages().msg(setter, "nick-blocked"));
                 return;
             }
             List<String> blocked = c.getStringList("nick.blocked");
@@ -212,17 +212,17 @@ final class Names {
                 if (pattern == null) continue;
                 try {
                     if (pattern.matcher(new Filters.Guard(visible, regexBudget)).find()) {
-                        setter.sendMessage(st.msg(setter, "nick-blocked"));
+                        setter.sendMessage(plugin.messages().msg(setter, "nick-blocked"));
                         return;
                     }
                 } catch (IllegalStateException | StackOverflowError ex) {
-                    setter.sendMessage(st.msg(setter, "nick-blocked"));
+                    setter.sendMessage(plugin.messages().msg(setter, "nick-blocked"));
                     return;
                 }
             }
         }
         if (c.getBoolean("nick.unique", true) && taken(lower, target)) {
-            setter.sendMessage(st.msg(setter, "nick-taken"));
+            setter.sendMessage(plugin.messages().msg(setter, "nick-taken"));
             return;
         }
         Profile pr = plugin.profiles().of(target);
@@ -230,11 +230,11 @@ final class Names {
         plugin.profiles().touch();
         apply(target);
         if (setter.equals(target)) {
-            setter.sendMessage(st.msg(setter, "nick-set", Placeholder.component("nick", name(target, pr))));
+            setter.sendMessage(plugin.messages().msg(setter, "nick-set", Placeholder.component("nick", name(target, pr))));
         } else {
-            setter.sendMessage(st.msg(setter, "nick-set-other", Placeholder.unparsed("player", target.getName()),
+            setter.sendMessage(plugin.messages().msg(setter, "nick-set-other", Placeholder.unparsed("player", target.getName()),
                     Placeholder.component("nick", name(target, pr))));
-            target.sendMessage(st.msg(target, "nick-set", Placeholder.component("nick", name(target, pr))));
+            target.sendMessage(plugin.messages().msg(target, "nick-set", Placeholder.component("nick", name(target, pr))));
         }
     }
 
@@ -245,9 +245,9 @@ final class Names {
         if (enabled()) apply(target);
         else reset(target);
         Settings st = plugin.settings();
-        setter.sendMessage(st.msg(setter, setter.equals(target) ? "nick-reset" : "nick-reset-other",
+        setter.sendMessage(plugin.messages().msg(setter, setter.equals(target) ? "nick-reset" : "nick-reset-other",
                 Placeholder.unparsed("player", target.getName())));
-        if (!setter.equals(target)) target.sendMessage(st.msg(target, "nick-reset", Placeholder.unparsed("player", target.getName())));
+        if (!setter.equals(target)) target.sendMessage(plugin.messages().msg(target, "nick-reset", Placeholder.unparsed("player", target.getName())));
     }
 
     private boolean taken(String lowerVisible, Player self) {
