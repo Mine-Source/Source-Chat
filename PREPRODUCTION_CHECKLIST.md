@@ -293,5 +293,6 @@ La compilación y las pruebas automatizadas del repositorio son necesarias, pero
 - [x] Spigot 1.21.11 construido mediante BuildTools y arrancado, pero SourceChat **falló al habilitarse** con `NoClassDefFoundError: net/kyori/adventure/text/event/HoverEventSource`. Evidencia: [artifact sourcechat-spigot-smoke](https://github.com/Mine-Source/Source-Chat/actions/runs/49255499061).
 - [x] Se documentó la causa y el plan de portabilidad en `docs/SPIGOT_COMPATIBILITY_AUDIT.md`. El soporte Spigot no se declara hasta separar el listener Paper `AsyncChatEvent`, crear backend de mensajería multiplataforma y auditar las demás APIs Paper-only.
 - [x] Se configuró `cancel-in-progress: false` para que los nuevos commits no cancelen una matriz que ya está ejecutando pruebas.
+- [x] Build & Release #49256508967, commit `3c7119dd4cba54cab101048e22f4cc4bd74de953`: build, suite Maven y smoke test Paper 1.21.11 completados correctamente; publicación de release omitida por tratarse de rama de trabajo.
 - [ ] Esta matriz valida arranque y comandos básicos, no todas las funciones en cada fork.
 
