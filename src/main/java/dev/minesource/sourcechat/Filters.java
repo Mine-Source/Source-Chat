@@ -1347,6 +1347,52 @@ final class Filters {
         return evaluate(p, text, MODULES, false, null, true);
     }
 
+    /**
+     * Analiza mensajes de un origen externo (p. ej. Discord) sin inventar un jugador.
+     * Solo permite reglas globales: si una regla activa depende de mundo o permiso,
+     * el mensaje se bloquea porque el origen externo no tiene ese contexto.
+     * No aplica rate-limit de jugador ni registra sanciones/alertas/comandos.
+     */
+    Verdict checkExternalContent(String text) {
+        requireMainThread("External content filter evaluation");
+        if (text == null) return null;
+        String cur = text;
+        EnumMap<View, String> normalizedViews = new EnumMap<>(View.class);
+        EnumMap<View, NormalizedView> mappedViews = new EnumMap<>(View.class);
+        int[] regexBudget = {regexBudgetBase + Math.min(text.length(), 512) * regexBudgetPerChar};
+        for (String mod : List.of("security", "client", "advertisement", "offense", "toxicity")) {
+            if (!enabled(mod)) continue;
+            for (Rule r : rules.getOrDefault(mod, List.of())) {
+                if (!externalRuleScopeSupported(r)) return new Verdict(true, cur, null);
+                String currentText = cur;
+                String normalized = normalizedViews.computeIfAbsent(r.view(), key -> view(currentText, key));
+                List<int[]> spans = find(r, normalized, regexBudget);
+                if (spans == null) return new Verdict(true, cur, null);
+                if (spans.isEmpty()) continue;
+                Act act = r.act() == Act.REPLACE && r.view() == View.ADS ? Act.BLOCK : r.act();
+                if (act == Act.BLOCK || act == Act.WARN) return new Verdict(true, cur, null);
+                NormalizedView mapped = mappedViews.computeIfAbsent(r.view(), key -> viewWithOffsets(currentText, key));
+                List<int[]> originalSpans = sourceSpans(mapped, spans);
+                if (originalSpans.isEmpty()) continue;
+                StringBuilder sb = new StringBuilder(cur);
+                for (int i = originalSpans.size() - 1; i >= 0; i--) {
+                    int[] span = originalSpans.get(i);
+                    String replacement = r.replace().isEmpty() && !r.module().equals("security")
+                            ? "*".repeat(cur.codePointCount(span[0], span[1])) : r.replace();
+                    sb.replace(span[0], span[1], replacement);
+                }
+                cur = sb.toString();
+                normalizedViews.clear();
+                mappedViews.clear();
+            }
+        }
+        return new Verdict(false, cur, null);
+    }
+
+    static boolean externalRuleScopeSupported(Rule rule) {
+        return rule != null && rule.worlds().isEmpty() && rule.exceptPerm().isBlank();
+    }
+
     /** Textos no chat (carteles, libros, yunque, apodos): sin el módulo "user". */
     Verdict checkContent(Player p, String text) {
         return evaluate(p, text, List.of("security", "client", "advertisement", "offense", "toxicity"), false, null);
