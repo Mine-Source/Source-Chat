@@ -43,7 +43,7 @@ public interface MessageService {
                 String scheme = uri.getScheme();
                 if (!uri.isAbsolute() || scheme == null
                         || !(scheme.equalsIgnoreCase("https") || scheme.equalsIgnoreCase("http"))
-                        || uri.getHost() == null || uri.getHost().isBlank()) {
+                        || uri.getHost() == null || uri.getHost().isBlank() || uri.getRawUserInfo() != null) {
                     throw new IllegalArgumentException("OPEN_URL requires a valid absolute HTTP(S) URL");
                 }
             }
