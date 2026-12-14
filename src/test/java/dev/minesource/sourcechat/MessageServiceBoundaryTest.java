@@ -49,6 +49,18 @@ class MessageServiceBoundaryTest {
                 MessageService.Action.RUN_COMMAND, "/help", null).hoverText());
     }
 
+    @Test
+    void openUrlInteractionAcceptsOnlyAbsoluteHttpUrls() {
+        assertEquals("https://example.com/path", new MessageService.MessageInteraction(
+                MessageService.Action.OPEN_URL, "https://example.com/path", "").value());
+        assertThrows(IllegalArgumentException.class, () -> new MessageService.MessageInteraction(
+                MessageService.Action.OPEN_URL, "javascript:alert(1)", ""));
+        assertThrows(IllegalArgumentException.class, () -> new MessageService.MessageInteraction(
+                MessageService.Action.OPEN_URL, "/relative/path", ""));
+        assertThrows(IllegalArgumentException.class, () -> new MessageService.MessageInteraction(
+                MessageService.Action.OPEN_URL, "https://", ""));
+    }
+
     private static void assertPlatformNeutral(String typeName, String member) {
         assertFalse(typeName.startsWith("net.kyori.adventure."),
                 member + " must not expose Adventure types: " + typeName);
