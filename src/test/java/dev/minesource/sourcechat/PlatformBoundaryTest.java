@@ -31,13 +31,19 @@ class PlatformBoundaryTest {
         assertTrue(Files.isDirectory(sourceRoot), "main Java source directory must exist");
 
         List<String> violations = new ArrayList<>();
+        Set<String> observedPaperBoundaries = new java.util.HashSet<>();
         try (var files = Files.walk(sourceRoot)) {
             for (Path file : files.filter(path -> path.toString().endsWith(".java")).toList()) {
                 String source = Files.readString(file);
                 boolean paperImport = source.contains("io.papermc.paper.")
                         || source.contains("com.destroystokyo.paper.");
-                if (paperImport && !KNOWN_PAPER_BOUNDARIES.contains(file.getFileName().toString())) {
-                    violations.add(sourceRoot.relativize(file) + " references a Paper-only namespace");
+                if (paperImport) {
+                    String fileName = file.getFileName().toString();
+                    if (KNOWN_PAPER_BOUNDARIES.contains(fileName)) {
+                        observedPaperBoundaries.add(fileName);
+                    } else {
+                        violations.add(sourceRoot.relativize(file) + " references a Paper-only namespace");
+                    }
                 }
             }
         }
@@ -45,5 +51,8 @@ class PlatformBoundaryTest {
         assertTrue(violations.isEmpty(),
                 "Paper-only imports must remain in the explicit platform boundary allowlist: "
                         + String.join(", ", violations));
+        assertTrue(observedPaperBoundaries.equals(KNOWN_PAPER_BOUNDARIES),
+                "Remove stale entries and keep every temporary Paper boundary explicit; expected "
+                        + KNOWN_PAPER_BOUNDARIES + " but observed " + observedPaperBoundaries);
     }
 }
