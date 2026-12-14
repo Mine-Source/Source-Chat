@@ -1,8 +1,6 @@
 package dev.minesource.sourcechat;
 
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.event.ClickEvent;
-import net.kyori.adventure.text.event.HoverEvent;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextColor;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
@@ -31,7 +29,7 @@ final class Settings {
     }
 
     /** Placeholder personalizado: texto del chat que se convierte en un componente interactivo. */
-    record Custom(String trigger, Component component, String permission) {
+    record Custom(String trigger, String text, String hover, String clickAction, String clickValue, String permission) {
     }
 
     private static final Pattern SAFE_LINK_FALLBACK = Pattern.compile(
@@ -342,31 +340,15 @@ final class Settings {
                 if (x == null) continue;
                 String trigger = x.getString("trigger", "");
                 if (trigger.isEmpty()) continue;
-                Component comp = Text.MM.deserialize(x.getString("text", trigger));
+                String text = x.getString("text", trigger);
                 String hover = x.getString("hover", "");
-                if (!hover.isEmpty()) comp = comp.hoverEvent(HoverEvent.showText(Text.MM.deserialize(hover)));
-                ClickEvent click = click(x.getString("click.action"), x.getString("click.value"));
-                if (click != null) comp = comp.clickEvent(click);
-                list.add(new Custom(trigger, comp, x.getString("permission", "")));
+                String clickAction = x.getString("click.action", "");
+                String clickValue = x.getString("click.value", "");
+                list.add(new Custom(trigger, text, hover, clickAction, clickValue,
+                        x.getString("permission", "")));
             }
         }
         customs = List.copyOf(list);
-    }
-
-    private ClickEvent click(String action, String value) {
-        if (action == null || value == null || value.isEmpty()) return null;
-        try {
-            return switch (action.toLowerCase(Locale.ROOT)) {
-                case "open_url" -> ClickEvent.openUrl(value);
-                case "run_command" -> ClickEvent.runCommand(value);
-                case "suggest_command" -> ClickEvent.suggestCommand(value);
-                case "copy_to_clipboard", "copy" -> ClickEvent.copyToClipboard(value);
-                default -> null;
-            };
-        } catch (IllegalArgumentException ex) {
-            plugin.getLogger().warning("Acción click inválida en custom-placeholders: " + action + " " + value);
-            return null;
-        }
     }
 
     Format formatFor(Player p) {
