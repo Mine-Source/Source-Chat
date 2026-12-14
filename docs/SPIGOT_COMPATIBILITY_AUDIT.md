@@ -55,3 +55,16 @@ Por tanto, el port debe desacoplar también las firmas de métodos y los objetos
 ## Estado de aceptación
 
 Paper y Purpur tienen evidencia positiva en la ejecución indicada. Spigot **no está soportado todavía** y permanece como bloqueo explícito. No se debe sombrear Adventure sin una capa de compatibilidad ni declarar soporte basándose únicamente en compilación.
+
+## Revalidación — run #49260682692 (commit c77fb097c4d5b39f7c4d1b8b3f8eae410aaef6e2)
+
+La ejecución más reciente confirma que el reintento de BuildTools evita que un 429 transitorio de Maven Central sea el motivo inmediato del fallo: BuildTools llegó a producir Spigot y el servidor Spigot arrancó. El resultado de la matriz fue:
+
+- Build y tests: correcto.
+- Paper 1.21.11: smoke correcto.
+- Purpur 1.21.11: smoke correcto.
+- Spigot 1.21.11: fallo al habilitar SourceChat por `NoClassDefFoundError: net/kyori/adventure/text/event/HoverEventSource`.
+
+Ejecución: [#49260682692](https://github.com/Mine-Source/Source-Chat/actions/runs/49260682692).
+
+El reintento de BuildTools queda validado como resiliencia de CI, no como solución de compatibilidad. La siguiente implementación debe separar la capa común Bukkit de los adaptadores de chat/presentación por plataforma. No se debe añadir Adventure sombreado como parche aislado: el JAR también enlaza eventos Paper-only y métodos de presentación/inventario con tipos Adventure. Hasta que exista un backend Spigot completo y pase smoke de chat funcional, Spigot continúa no soportado.
