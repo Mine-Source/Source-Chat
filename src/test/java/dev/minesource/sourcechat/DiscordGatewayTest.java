@@ -39,6 +39,14 @@ class DiscordGatewayTest {
     }
 
     @Test
+    void inboundQueueGateRejectsUntrustedEmptyOrBotMessages() {
+        assertTrue(DiscordGateway.shouldQueueInbound(true, true, true));
+        assertFalse(DiscordGateway.shouldQueueInbound(false, true, true));
+        assertFalse(DiscordGateway.shouldQueueInbound(true, false, true));
+        assertFalse(DiscordGateway.shouldQueueInbound(true, true, false));
+    }
+
+    @Test
     void inboundModerationIsRequiredWhenFiltersAreAvailable() {
         assertTrue(DiscordGateway.shouldAcceptInbound(true, false, true, true, true));
         assertFalse(DiscordGateway.shouldAcceptInbound(false, true, true, true, true));
