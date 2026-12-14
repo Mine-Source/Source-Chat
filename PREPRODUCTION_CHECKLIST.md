@@ -285,3 +285,9 @@ La compilación y las pruebas automatizadas del repositorio son necesarias, pero
 - [ ] Aún falta prueba E2E con un mensaje real desde Discord a un servidor de laboratorio que verifique bloqueo y reemplazo en la ruta completa. Las pruebas actuales validan la política y el motor mediante unit tests, no un bot/canal Discord real.
 - [ ] La compatibilidad Spigot/Purpur y la terminación abrupta de Paper en cada frontera de persistencia de SourceMail siguen pendientes.
 
+## Matriz de compatibilidad de plataformas — 14 dic 2026
+
+- [x] Se añadió `.github/workflows/platform-compatibility.yml` para compilar una vez y probar el mismo JAR en tres servidores separados: Paper 1.21.11, Purpur 1.21.11 y Spigot 1.21.11 construido con BuildTools.
+- [x] Cada servidor debe iniciar SourceChat 4.1.1, responder `/sourcechat info`, completar `/sourcechat reload` y no registrar errores de enlace como `NoClassDefFoundError` o `NoSuchMethodError`.
+- [ ] Resultado pendiente de CI: no declarar compatibilidad hasta que los tres jobs de smoke test terminen en verde. Esta matriz valida arranque y comandos básicos, no todas las funciones en cada fork.
+
