@@ -275,3 +275,13 @@ La compilación y las pruebas automatizadas del repositorio son necesarias, pero
 - [x] La suite incluye 15 pruebas de `DiscordGatewayTest`, incluidas las guardas de retransmisión a consola opt-in explícita.
 - [ ] Esta ejecución no valida todavía Discord entrante contra `Filters`: la ruta sigue siendo un bypass explícito solo para canales de confianza y configuraciones que lo habiliten. Tampoco valida compatibilidad Spigot/Purpur ni crash abrupto de Paper durante las transacciones de inventario de SourceMail.
 
+## Integración de moderación externa Discord — 14 dic 2026
+
+- [x] Se añadió `Filters.checkExternalContent`: análisis en hilo principal, sin crear jugador ficticio ni atribuir puntos, historial, comandos, alertas o sanciones a los receptores.
+- [x] Los módulos globales activos `security`, `client`, `advertisement`, `offense` y `toxicity` aplican sus regex, normalización, whitelist y presupuesto. `BLOCK` y `WARN` bloquean; `REPLACE` transforma el texto.
+- [x] Si una regla activa requiere mundo o `except-permission`, la entrada externa se bloquea preventivamente porque Discord no aporta ese contexto. El módulo `user` y su historial de spam por jugador no se ejecutan.
+- [x] El Gateway resuelve la instancia de Filters dentro del hilo principal para evitar lectura concurrente de la referencia del módulo. Sin Filters, solo se permite el fallback si `trusted: true` y `allow-unmoderated: true` están configurados explícitamente.
+- [x] Build & Release #1753 terminó correctamente en el commit `6388fd9c1671158cf803f15a41ea92d5b4a3b98b`: 158 pruebas, 0 fallos, 0 errores, 0 omitidas; Paper 1.21.11 build 133 inició SourceChat 4.1.1, ejecutó `/sourcechat info` y `/sourcechat reload`; JAR [artefacto 16735450967](https://github.com/Mine-Source/Source-Chat/actions/runs/49254556035).
+- [ ] Aún falta prueba E2E con un mensaje real desde Discord a un servidor de laboratorio que verifique bloqueo y reemplazo en la ruta completa. Las pruebas actuales validan la política y el motor mediante unit tests, no un bot/canal Discord real.
+- [ ] La compatibilidad Spigot/Purpur y la terminación abrupta de Paper en cada frontera de persistencia de SourceMail siguen pendientes.
+
