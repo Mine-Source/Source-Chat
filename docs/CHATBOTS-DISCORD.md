@@ -138,3 +138,15 @@ flows:
 - Si el archivo de datos está dañado o supera el límite, SourceChat lo conserva sin sobrescribirlo y desactiva su escritura.
 - Regex utiliza el validador de seguridad de SourceChat y un presupuesto de análisis; evita patrones innecesariamente complejos.
 - El flujo de ejemplo incluido está desactivado. Actívalo solo después de personalizar textos, permisos y sugerencias.
+
+
+## Seguridad del Discord entrante: retransmisión sin moderar
+
+A partir de esta versión, cada ruta entrante exige dos decisiones explícitas:
+
+- `trusted: true`: el administrador declara que controla y confía en el canal de Discord.
+- `allow-unmoderated: true`: acepta expresamente retransmitir mensajes **sin** el motor de filtros de Minecraft.
+
+Ambos valores son `false` por defecto. La confianza del canal no equivale a moderación. Mientras el pipeline de Discord no integre correctamente `Filters` con una identidad/permisos de moderación definidos, deja `allow-unmoderated: false`. Las rutas antiguas y las rutas abreviadas quedan bloqueadas por defecto. No actives la retransmisión sin moderar en canales públicos.
+
+Esta barrera es una mitigación temporal y no sustituye la integración real con filtros, sanciones, historial y alertas.
