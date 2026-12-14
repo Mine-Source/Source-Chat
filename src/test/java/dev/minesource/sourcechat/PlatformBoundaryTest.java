@@ -7,18 +7,25 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Keeps Paper-specific APIs at the platform boundary while the Bukkit/Spigot
- * adapter is being extracted. This is an architectural guard, not proof that
- * the current plugin can run on Spigot.
+ * Architectural guard for known Paper-only imports while platform adapters
+ * are being extracted. The allowlist is temporary and deliberately explicit:
+ * ChatListener uses Paper's chat event API; Items uses Paper's profile API.
+ * This test is not proof that the plugin can run on Spigot.
  */
 class PlatformBoundaryTest {
 
+    private static final Set<String> KNOWN_PAPER_BOUNDARIES = Set.of(
+            "ChatListener.java",
+            "Items.java"
+    );
+
     @Test
-    void paperApiReferencesStayInsideChatListenerUntilAdapterExtraction() throws IOException {
+    void paperApiImportsStayInsideKnownPlatformBoundaries() throws IOException {
         Path sourceRoot = Path.of("src/main/java/dev/minesource/sourcechat");
         assertTrue(Files.isDirectory(sourceRoot), "main Java source directory must exist");
 
@@ -26,15 +33,16 @@ class PlatformBoundaryTest {
         try (var files = Files.walk(sourceRoot)) {
             for (Path file : files.filter(path -> path.toString().endsWith(".java")).toList()) {
                 String source = Files.readString(file);
-                if (file.getFileName().toString().equals("ChatListener.java")) continue;
-                if (source.contains("io.papermc.paper.")) {
-                    violations.add(sourceRoot.relativize(file) + " references io.papermc.paper");
+                boolean paperImport = source.contains("io.papermc.paper.")
+                        || source.contains("com.destroystokyo.paper.");
+                if (paperImport && !KNOWN_PAPER_BOUNDARIES.contains(file.getFileName().toString())) {
+                    violations.add(sourceRoot.relativize(file) + " references a Paper-only namespace");
                 }
             }
         }
 
         assertTrue(violations.isEmpty(),
-                "Paper API references must remain isolated in ChatListener until the platform adapter is extracted: "
+                "Paper-only imports must remain in the explicit platform boundary allowlist: "
                         + String.join(", ", violations));
     }
 }
