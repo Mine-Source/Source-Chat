@@ -30,8 +30,9 @@ El fallo ocurre cuando `SourceChat.onEnable()` construye `Settings` (`new Settin
 3. Adventure está extendido por múltiples módulos; no es un import aislado. Entre los archivos revisados están `Text`, `Commands`, `AdminCommand`, `ChatListener`, `Menus`, `FilterListener`, `JoinListener`, `Names`, `Fx`, `Toast`, `Announcer`, `Motd` y `GameManager`.
 4. `ChatListener` depende directamente de `io.papermc.paper.event.player.AsyncChatEvent`, `ChatRenderer`, `SignedMessage` y `Audience`. Ese listener no puede ser el listener común de Spigot.
 5. `Fx` utiliza métodos Adventure de `Player` para títulos, action bars y boss bars. Empaquetar únicamente clases Adventure no garantiza que los métodos Paper invocados por bytecode existan en Spigot.
-6. `Items` importa `com.destroystokyo.paper.profile.PlayerProfile` y `ProfileProperty`, crea perfiles mediante `Bukkit.createProfile(...)` y llama `SkullMeta.setPlayerProfile(...)`. Es otra dependencia Paper que debe aislarse detrás de una implementación por plataforma.
-7. `Items` invoca `ItemMeta.displayName(Component)` y `ItemMeta.lore(List<Component>)`. Estas sobrecargas Adventure no forman parte del contrato Bukkit/Spigot clásico; el adaptador de ítems debe ofrecer una ruta compatible sin cargar ni enlazar esas firmas en Spigot.
+6. `Pics` importa `com.destroystokyo.paper.profile.ProfileProperty` y obtiene la skin mediante `Player.getPlayerProfile().getProperties()`. La extracción de texturas del perfil también debe ir detrás de un adaptador por plataforma; el fallback actual por nombre no elimina el enlace Paper de la clase común.
+7. `Items` importa `com.destroystokyo.paper.profile.PlayerProfile` y `ProfileProperty`, crea perfiles mediante `Bukkit.createProfile(...)` y llama `SkullMeta.setPlayerProfile(...)`. Es otra dependencia Paper que debe aislarse detrás de una implementación por plataforma.
+8. `Items` invoca `ItemMeta.displayName(Component)` y `ItemMeta.lore(List<Component>)`. Estas sobrecargas Adventure no forman parte del contrato Bukkit/Spigot clásico; el adaptador de ítems debe ofrecer una ruta compatible sin cargar ni enlazar esas firmas en Spigot.
 
 ## Plan técnico obligatorio antes de habilitar Spigot
 
