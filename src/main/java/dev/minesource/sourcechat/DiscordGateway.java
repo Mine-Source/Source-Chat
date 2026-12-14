@@ -311,7 +311,9 @@ final class DiscordGateway implements WebSocket.Listener {
         String name = clean(!str(author, "global_name").isEmpty() ? str(author, "global_name") : str(author, "username"), 32);
         String text = clean(str(d, "content"), 2000);
         boolean allowedAuthor = author != null && (!author.has("bot") || !author.get("bot").getAsBoolean());
-        if (!shouldDeliverInbound(route.trusted(), route.allowUnmoderated(), !text.isEmpty() && !name.isEmpty(), allowedAuthor)) return;
+        Filters inboundFilters = plugin.filters();
+        if (!shouldAcceptInbound(route.trusted(), route.allowUnmoderated(), !text.isEmpty() && !name.isEmpty(),
+                allowedAuthor, inboundFilters != null)) return;
         String reply = "";
         if (d.has("referenced_message") && d.get("referenced_message").isJsonObject()) {
             JsonObject ref = d.getAsJsonObject("referenced_message");
@@ -324,16 +326,24 @@ final class DiscordGateway implements WebSocket.Listener {
         final String fReply = reply;
         Bukkit.getScheduler().runTask(plugin, () -> {
             if (stopped || !plugin.isEnabled()) return;
+            String deliveryText = text;
+            if (inboundFilters != null) {
+                Filters.Verdict verdict = inboundFilters.checkExternalContent(text);
+                if (verdict == null || verdict.blocked()) return;
+                deliveryText = verdict.text();
+            } else if (!route.allowUnmoderated()) {
+                return;
+            }
             Settings st = plugin.settings();
             String key = fReply.isEmpty() ? "discord-in" : "discord-in-reply";
             for (Player p : Bukkit.getOnlinePlayers()) {
                 if (!route.permission().isBlank() && !p.hasPermission(route.permission())) continue;
-                p.sendMessage(st.fmt(p, key, Placeholder.unparsed("author", name), Placeholder.unparsed("message", text),
+                p.sendMessage(st.fmt(p, key, Placeholder.unparsed("author", name), Placeholder.unparsed("message", deliveryText),
                         Placeholder.unparsed("channel", route.label()), Placeholder.unparsed("reply", fReply)));
             }
             if (route.console()) {
                 Bukkit.getConsoleSender().sendMessage(st.fmt(key, Placeholder.unparsed("author", name),
-                        Placeholder.unparsed("message", text), Placeholder.unparsed("channel", route.label()),
+                        Placeholder.unparsed("message", deliveryText), Placeholder.unparsed("channel", route.label()),
                         Placeholder.unparsed("reply", fReply)));
             }
         });
@@ -346,6 +356,11 @@ final class DiscordGateway implements WebSocket.Listener {
 
     static boolean shouldDeliverInbound(boolean trusted, boolean allowUnmoderated, boolean hasContent, boolean allowedAuthor) {
         return trusted && allowUnmoderated && hasContent && allowedAuthor;
+    }
+
+    static boolean shouldAcceptInbound(boolean trusted, boolean allowUnmoderated, boolean hasContent,
+                                       boolean allowedAuthor, boolean filtersAvailable) {
+        return trusted && hasContent && allowedAuthor && (filtersAvailable || allowUnmoderated);
     }
 
     private static String str(JsonObject o, String k) {
