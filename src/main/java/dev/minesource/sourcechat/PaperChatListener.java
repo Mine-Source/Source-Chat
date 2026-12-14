@@ -6,6 +6,8 @@ import net.kyori.adventure.chat.SignedMessage;
 import net.kyori.adventure.audience.Audience;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.TextReplacementConfig;
+import net.kyori.adventure.text.event.ClickEvent;
+import net.kyori.adventure.text.event.HoverEvent;
 import net.kyori.adventure.text.format.TextDecoration;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
@@ -337,7 +339,7 @@ final class PaperChatListener implements Listener {
         for (Settings.Custom cu : s.customs()) {
             if (!cu.permission().isEmpty() && !p.hasPermission(cu.permission())) continue;
             msg = msg.replaceText(TextReplacementConfig.builder().matchLiteral(cu.trigger())
-                    .replacement(cu.component()).build());
+                    .replacement(customComponent(cu)).build());
         }
         Set<Player> mentioned = ConcurrentHashMap.newKeySet();
         boolean everyone = false;
@@ -483,6 +485,29 @@ final class PaperChatListener implements Listener {
      * Resuelve @nombre SOLO entre los destinatarios del mensaje (sin llamar a la API de Bukkit desde el hilo asíncrono).
      * Funciona con nombres no premium, Bedrock (.Nombre), apodos y prefijos únicos; admite @everyone si hay permiso.
      */
+    private Component customComponent(Settings.Custom custom) {
+        Component component = Text.MM.deserialize(custom.text());
+        if (!custom.hover().isEmpty()) {
+            component = component.hoverEvent(HoverEvent.showText(Text.MM.deserialize(custom.hover())));
+        }
+        if (!custom.clickAction().isEmpty() && !custom.clickValue().isEmpty()) {
+            try {
+                ClickEvent click = switch (custom.clickAction().toLowerCase(Locale.ROOT)) {
+                    case "open_url" -> ClickEvent.openUrl(custom.clickValue());
+                    case "run_command" -> ClickEvent.runCommand(custom.clickValue());
+                    case "suggest_command" -> ClickEvent.suggestCommand(custom.clickValue());
+                    case "copy_to_clipboard", "copy" -> ClickEvent.copyToClipboard(custom.clickValue());
+                    default -> null;
+                };
+                if (click != null) component = component.clickEvent(click);
+            } catch (IllegalArgumentException ex) {
+                plugin.getLogger().warning("Acción click inválida en custom-placeholders: "
+                        + custom.clickAction() + " " + custom.clickValue());
+            }
+        }
+        return component;
+    }
+
     private Component highlightMentions(Component msg, Set<Player> out, Map<String, Player> candidates,
                                         boolean allowAll, boolean[] hitAll, Settings s) {
         return msg.replaceText(TextReplacementConfig.builder().match(MENTION).replacement((mr, b) -> {
