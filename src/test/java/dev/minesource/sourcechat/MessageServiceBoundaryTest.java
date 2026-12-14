@@ -5,7 +5,9 @@ import org.junit.jupiter.api.Test;
 import java.lang.reflect.Method;
 import java.util.Arrays;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class MessageServiceBoundaryTest {
@@ -24,6 +26,9 @@ class MessageServiceBoundaryTest {
                         || component.getType() == boolean.class
                         || component.getType() == java.util.List.class),
                 "MessageRequest record components must stay in the Java standard library");
+        for (var component : MessageService.MessageInteraction.class.getRecordComponents()) {
+            assertPlatformNeutral(component.getType().getName(), "MessageInteraction." + component.getName());
+        }
     }
 
     @Test
@@ -32,6 +37,16 @@ class MessageServiceBoundaryTest {
                 .filter(method -> method.getName().equals("send"))
                 .findFirst().orElseThrow();
         assertTrue(send.getParameterTypes()[0] == org.bukkit.command.CommandSender.class);
+    }
+
+    @Test
+    void interactionRequiresAnActionAndNonBlankValue() {
+        assertThrows(NullPointerException.class,
+                () -> new MessageService.MessageInteraction(null, "/help", ""));
+        assertThrows(IllegalArgumentException.class,
+                () -> new MessageService.MessageInteraction(MessageService.Action.RUN_COMMAND, " ", ""));
+        assertEquals("", new MessageService.MessageInteraction(
+                MessageService.Action.RUN_COMMAND, "/help", null).hoverText());
     }
 
     private static void assertPlatformNeutral(String typeName, String member) {
