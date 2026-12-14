@@ -13,13 +13,13 @@ import java.util.regex.Pattern;
  * Paper-only bridge. Keep this class out of static references from shared code:
  * Spigot can then load the image renderer and fall back to the configured provider.
  */
-final class PaperSkinProfile {
+public final class PaperSkinProfile {
     private static final Pattern SKIN_URL = Pattern.compile("\\\"url\\\"\\s*:\\s*\\\"([^\\\"]{1,300})\\\"");
 
     private PaperSkinProfile() {
     }
 
-    static String skinUrl(Player player) {
+    public static String skinUrl(Player player) {
         try {
             for (ProfileProperty property : player.getPlayerProfile().getProperties()) {
                 if (!property.getName().equals("textures")) continue;
