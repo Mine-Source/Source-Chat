@@ -1,8 +1,5 @@
 package dev.minesource.sourcechat;
 
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
-import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
@@ -378,47 +375,6 @@ final class Settings {
     /** Texto crudo en el idioma de quien lo recibe. */
     String raw(CommandSender who, String key) {
         return plugin.lang().get(plugin.lang().of(who), key);
-    }
-
-    /** Mensaje sin prefijo. */
-    Component fmt(String key, TagResolver... resolvers) {
-        return Text.MM.deserialize(raw(key), TagResolver.resolver(resolvers));
-    }
-
-    Component fmt(CommandSender who, String key, TagResolver... resolvers) {
-        return Text.MM.deserialize(raw(who, key), TagResolver.resolver(resolvers));
-    }
-
-    /** Texto de varias líneas (separadas por \n) como lista de componentes. */
-    List<Component> lines(CommandSender who, String key, TagResolver... resolvers) {
-        List<Component> out = new ArrayList<>();
-        TagResolver r = TagResolver.resolver(resolvers);
-        for (String line : raw(who, key).split("\n")) out.add(Text.MM.deserialize(line, r));
-        return out;
-    }
-
-    /** Mensaje con prefijo (&lt;prefix&gt;). */
-    Component msg(String key, TagResolver... resolvers) {
-        return prefixed(raw(key), resolvers);
-    }
-
-    Component msg(CommandSender who, String key, TagResolver... resolvers) {
-        return prefixed(raw(who, key), resolvers);
-    }
-
-    private Component prefixed(String raw, TagResolver... resolvers) {
-        TagResolver[] all = new TagResolver[resolvers.length + 1];
-        all[0] = Placeholder.parsed("prefix", plugin.getConfig().getString("prefix", ""));
-        System.arraycopy(resolvers, 0, all, 1, resolvers.length);
-        return Text.MM.deserialize("<prefix>" + raw, TagResolver.resolver(all));
-    }
-
-    /** Mensaje de "estás silenciado" con tiempo restante y razón. */
-    Component muted(CommandSender who, Profile pr) {
-        String time = pr.muteUntil == Long.MAX_VALUE
-                ? raw(who, "time-permanent")
-                : Durations.format(pr.muteUntil - System.currentTimeMillis());
-        return msg(who, "muted", Placeholder.parsed("time", time), Placeholder.unparsed("reason", pr.muteReason));
     }
 
     boolean module(String name) {
