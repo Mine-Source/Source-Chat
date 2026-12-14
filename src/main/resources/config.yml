@@ -457,13 +457,13 @@ discord:
     channels:                           # ID de Discord: ruta explícita; no confiable por defecto
       "000000000000000000":
         label: "discord"
-        trusted: false                # confianza explícita del canal; NO significa que SourceChat lo haya moderado
-        allow-unmoderated: false   # debe permanecer false: el pipeline Filters de Minecraft aún no procesa Discord entrante
+        trusted: false                # confianza explícita del canal; se exige para aceptar entrada
+        allow-unmoderated: false   # solo fallback si Filters no está disponible; con Filters activo siempre se modera
         console: false
       # Ruta privada opcional:
       # "111111111111111111":
       #   label: "discord-staff"
       #   trusted: true                # confianza explícita del canal
-      #   allow-unmoderated: true   # SOLO si aceptas retransmitir sin filtros de SourceChat
+      #   allow-unmoderated: true   # fallback de emergencia SOLO si Filters no está disponible
       #   permission: "sourcechat.discord.inbound.staff"
       #   console: false
