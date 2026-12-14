@@ -24,62 +24,9 @@ public final class Text {
                     StandardTags.reset()))
             .build();
 
-    private static final Pattern HEX = Pattern.compile("&#([A-Fa-f0-9]{6})");
-
-    private Text() {
-    }
-
-    /** Convierte el texto de un jugador a Component respetando su permiso sourcechat.minimessage. */
-    public static Component user(CommandSender sender, String raw) {
-        return sender.hasPermission("sourcechat.minimessage") ? SAFE.deserialize(raw) : Component.text(raw);
-    }
-
-    /** Convierte códigos legacy (&a, &#rrggbb, §a) devueltos por PlaceholderAPI a MiniMessage. */
+    /** Convierte códigos legacy (&a, &#rrggbb, §a) a MiniMessage sin depender de Adventure. */
     public static String legacyToMini(String s) {
-        if (s.indexOf('&') < 0 && s.indexOf('§') < 0) return s;
-        s = s.replace('§', '&');
-        s = HEX.matcher(s).replaceAll("<#$1>");
-        StringBuilder sb = new StringBuilder(s.length() + 16);
-        for (int i = 0; i < s.length(); i++) {
-            char c = s.charAt(i);
-            if (c == '&' && i + 1 < s.length()) {
-                String tag = tag(Character.toLowerCase(s.charAt(i + 1)));
-                if (tag != null) {
-                    sb.append(tag);
-                    i++;
-                    continue;
-                }
-            }
-            sb.append(c);
-        }
-        return sb.toString();
+        return LegacyText.toMini(s);
     }
 
-    private static String tag(char c) {
-        return switch (c) {
-            case '0' -> "<black>";
-            case '1' -> "<dark_blue>";
-            case '2' -> "<dark_green>";
-            case '3' -> "<dark_aqua>";
-            case '4' -> "<dark_red>";
-            case '5' -> "<dark_purple>";
-            case '6' -> "<gold>";
-            case '7' -> "<gray>";
-            case '8' -> "<dark_gray>";
-            case '9' -> "<blue>";
-            case 'a' -> "<green>";
-            case 'b' -> "<aqua>";
-            case 'c' -> "<red>";
-            case 'd' -> "<light_purple>";
-            case 'e' -> "<yellow>";
-            case 'f' -> "<white>";
-            case 'k' -> "<obfuscated>";
-            case 'l' -> "<bold>";
-            case 'm' -> "<strikethrough>";
-            case 'n' -> "<underlined>";
-            case 'o' -> "<italic>";
-            case 'r' -> "<reset>";
-            default -> null;
-        };
-    }
 }
