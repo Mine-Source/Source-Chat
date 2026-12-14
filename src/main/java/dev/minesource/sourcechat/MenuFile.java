@@ -143,7 +143,7 @@ final class MenuFile {
 
     private void denyClick(Player p) {
         plugin.sounds().play(p, "error");
-        p.sendMessage(plugin.settings().msg(p, "no-permission"));
+        p.sendMessage(plugin.messages().msg(p, "no-permission"));
     }
 
     /** Menú que se abre con un comando definido en open-command (null si no hay). */
@@ -407,7 +407,7 @@ final class MenuFile {
             case "challenges" -> m.openChallenges(p);
             case "admin" -> m.openAdmin(p);
             default -> {
-                if (!openCustom(p, n)) p.sendMessage(plugin.settings().msg(p, "menu-unknown"));
+                if (!openCustom(p, n)) p.sendMessage(plugin.messages().msg(p, "menu-unknown"));
             }
         }
     }
@@ -435,7 +435,7 @@ final class MenuFile {
     }
 
     private Component text(Player p, String s, TagResolver[] r) {
-        if (s.startsWith("lang:")) return plugin.settings().fmt(p, s.substring(5), r);
+        if (s.startsWith("lang:")) return plugin.messages().fmt(p, s.substring(5), r);
         String t = plugin.papi() ? PapiHook.safe(p, s) : s;
         return Text.MM.deserialize(Text.legacyToMini(t), r);
     }
@@ -443,7 +443,7 @@ final class MenuFile {
     private List<Component> lore(Player p, List<String> lines, TagResolver[] r) {
         List<Component> lore = new ArrayList<>();
         for (String l : lines) {
-            if (l.startsWith("lang:")) lore.addAll(plugin.settings().lines(p, l.substring(5), r));
+            if (l.startsWith("lang:")) lore.addAll(plugin.messages().lines(p, l.substring(5), r));
             else lore.add(text(p, l, r));
         }
         return lore;
@@ -650,7 +650,7 @@ final class MenuFile {
             }
             case "book" -> {
                 if (plugin.customCommands() == null || !plugin.customCommands().openBook(p, arg)) {
-                    p.sendMessage(plugin.settings().msg(p, "book-not-found", net.kyori.adventure.text.minimessage.tag.resolver.Placeholder.unparsed("name", arg)));
+                    p.sendMessage(plugin.messages().msg(p, "book-not-found", net.kyori.adventure.text.minimessage.tag.resolver.Placeholder.unparsed("name", arg)));
                 }
             }
             case "message" -> p.sendMessage(text(p, arg, vars(p)));
@@ -669,12 +669,12 @@ final class MenuFile {
                 }
             }
             case "nick" -> {
-                if (!p.hasPermission("sourcechat.nick")) p.sendMessage(plugin.settings().msg(p, "no-permission"));
+                if (!p.hasPermission("sourcechat.nick")) p.sendMessage(plugin.messages().msg(p, "no-permission"));
                 else plugin.prompts().ask(p, "prompt-nick", text -> plugin.names().setNick(p, p, text));
             }
             case "nickreset" -> {
                 if (!p.hasPermission("sourcechat.nick")) {
-                    p.sendMessage(plugin.settings().msg(p, "no-permission"));
+                    p.sendMessage(plugin.messages().msg(p, "no-permission"));
                 } else {
                     plugin.names().resetNick(p, p);
                     g.render();
@@ -682,7 +682,7 @@ final class MenuFile {
             }
             case "help" -> {
                 p.closeInventory();
-                p.sendMessage(plugin.settings().fmt(p, "help"));
+                p.sendMessage(plugin.messages().fmt(p, "help"));
             }
             case "refresh" -> g.render();
             case "toggle" -> {
@@ -704,7 +704,7 @@ final class MenuFile {
                 if (!plugin.lang().has(code)) return;
                 plugin.profiles().of(p).lang = code;
                 plugin.profiles().touch();
-                p.sendMessage(plugin.settings().msg(p, "language-set",
+                p.sendMessage(plugin.messages().msg(p, "language-set",
                         Placeholder.unparsed("language", Styler.plain(plugin.lang().meta(code).name(), 30))));
                 g.render();
             }
