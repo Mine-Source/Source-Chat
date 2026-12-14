@@ -16,7 +16,7 @@ permissions:
   contents: read
 
 concurrency:
-  # Mantener vivo el laboratorio de estabilidad de dos horas; no cancelar ejecuciones activas por commits posteriores.
+  # Keep the two-hour stability lab alive; do not cancel active runs for newer commits.
   group: sourcechat-preproduction-${{ github.event.pull_request.head.ref || github.ref_name }}
   cancel-in-progress: false
 
@@ -228,4 +228,152 @@ jobs:
             const diamond=admin.inventory.items().find(item=>item.name==='diamond');
             if(!diamond) throw new Error('SourceMail setup did not provision the sender diamond');
             await admin.equip(diamond,'hand');
-            admin.ch
+            admin.chat('/mail attach LabGuest CI-attachment | SourceMail GUI escrow test');
+            await wait(1800);
+            if(admin.inventory.items().some(item=>item.name==='diamond'))
+              throw new Error('SourceMail did not remove the attached item from sender inventory');
+            // Reload while the committed attachment is waiting in the recipient mailbox.
+            // The mail snapshot must survive reload and remain claimable exactly once.
+            const reloadMarker='Configuración e idiomas recargados.';
+            const reloadsBefore=(fs.readFileSync('server.log','utf8').match(/Configuración e idiomas recargados\./g)||[]).length;
+            await consoleCommand('sourcechat reload');
+            await wait(1500);
+            const reloadsAfter=(fs.readFileSync('server.log','utf8').match(/Configuración e idiomas recargados\./g)||[]).length;
+            if(reloadsAfter<=reloadsBefore || !fs.readFileSync('server.log','utf8').includes(reloadMarker))
+              throw new Error('SourceChat reload did not complete while SourceMail attachment was committed');
+            guest.chat('/mail');
+            const waitForWindow=async (bot,previous=null)=>{
+              const started=Date.now();
+              while(Date.now()-started<10000){if(bot.currentWindow && bot.currentWindow!==previous)return bot.currentWindow;await wait(100);}
+              throw new Error(bot.username+' did not receive the next SourceMail GUI window');
+            };
+            const inboxWindow=await waitForWindow(guest);
+            if(!inboxWindow.slots?.[10]) throw new Error('SourceMail inbox did not render the new message in slot 10');
+            await guest.clickWindow(10,0,0);
+            await wait(700);
+            const detailWindow=await waitForWindow(guest,inboxWindow);
+            if(detailWindow.slots?.[15]?.name!=='diamond' || detailWindow.slots?.[15]?.count!==1
+                || detailWindow.slots?.[16]?.name!=='hopper')
+              throw new Error('SourceMail detail GUI did not show exactly one attachment and the claim action');
+            await guest.clickWindow(16,0,0);
+            await wait(1800);
+            const countGuestDiamonds=()=>guest.inventory.items().filter(item=>item.name==='diamond')
+              .reduce((total,item)=>total+item.count,0);
+            const claimedDiamonds=countGuestDiamonds();
+            if(claimedDiamonds!==1)
+              throw new Error('SourceMail GUI claim should deliver exactly one diamond; received '+claimedDiamonds);
+            // Replay the same claim action after delivery; it must not mint another item.
+            await guest.clickWindow(16,0,0);
+            await wait(1000);
+            const diamondsAfterDuplicateClaim=countGuestDiamonds();
+            if(diamondsAfterDuplicateClaim!==1)
+              throw new Error('SourceMail accepted a duplicate GUI claim; diamond count is '+diamondsAfterDuplicateClaim);
+            const sourceMailReloadRecoveryPassed=true;
+            const sourceMailGuiPassed=true;
+            consoleInput.end();
+
+            // Small benign corpus: each phrase should reach the observer unchanged (false-positive guard).
+            for(let i=0;i<workers.length;i++) workers[i].chat(corpus[i]+' [FP-CORPUS-'+i+']');
+            await wait(2500);
+            const benignOutput=received.get('LabGuest').join('\n');
+            for(let i=0;i<workers.length;i++) if(!benignOutput.includes('[FP-CORPUS-'+i+']'))
+              throw new Error('Falso positivo: se bloqueó el mensaje benigno '+i);
+
+            // The explicit-threat rule is warn-only: it must be logged/alerted, not block public delivery.
+            workers[0].chat('te voy a matar [TOXICITY-REGRESSION]');
+            await wait(2500);
+            if(!received.get('LabGuest').join('\n').includes('[TOXICITY-REGRESSION]'))
+              throw new Error('La regla toxicity bloqueó un mensaje configurado como alerta-only');
+            const filterLog=fs.readFileSync('plugins/SourceChat/logs/filters.log','utf8');
+            if(!filterLog.includes('toxicity/explicit-threat-es') || !filterLog.includes('warn'))
+              throw new Error('Falso negativo: no se registró la regla de amenaza sintética');
+
+            admin.chat('/coins'); await wait(1200);
+            if(!/100/.test(received.get('LabAdmin').join('\n')))
+              throw new Error('SourceChat no leyó el saldo inicial del proveedor Vault/Economy');
+            admin.chat('/pay LabGuest 10'); await wait(1800);
+            const paymentOutput=received.get('LabAdmin').join('\n');
+            if(!/10/.test(paymentOutput))
+              throw new Error('SourceChat no completó /pay usando el proveedor Vault/Economy');
+            guest.chat('/coins'); await wait(1200);
+            if(!/10/.test(received.get('LabGuest').join('\n')))
+              throw new Error('El destinatario no recibió el saldo mediante Vault/Economy');
+
+            guest.chat('/sourcechat filter stats'); await wait(1800);
+            const guestOutput=received.get('LabGuest').join('\n');
+            if(/Términos únicos|Diccionario|Unique terms|Offense/i.test(guestOutput))
+              throw new Error('LabGuest obtuvo estadísticas protegidas sin permiso');
+            admin.chat('/sourcechat filter stats'); await wait(1800);
+            const adminOutput=received.get('LabAdmin').join('\n');
+            if(!/Términos únicos|Diccionario|Unique terms|Offense|filtros/i.test(adminOutput))
+              throw new Error('LabAdmin no recibió respuesta de estadísticas; revisar comando/permisos');
+            let sent=0; const end=Date.now()+7200000;
+            while(Date.now()<end){
+              for(let i=0;i<workers.length;i++){workers[i].chat(corpus[(sent+i)%corpus.length]+' ['+sent+']');sent++;}
+              await wait(4200);
+            }
+            await wait(2500);
+            fs.writeFileSync('client-test-summary.json',JSON.stringify({
+              connected:bots.map(b=>b.username),messagesSent:sent,durationSeconds:7200,
+              permissionGuestDenied:true,permissionAdminAllowed:true,
+              sourceMailGuiAttachmentEscrow:sourceMailGuiPassed,
+              sourceMailSenderItemRemoved:true,sourceMailRecipientClaimed:true,
+              sourceMailDuplicateClaimBlocked:true,
+              sourceMailReloadRecoveryPreservedCommittedAttachment:sourceMailReloadRecoveryPassed,
+              conversationCorpus:'benign synthetic ES/EN'
+            },null,2));
+            console.log('Client/load test passed; messages sent='+sent);
+          }finally{for(const b of bots)b.quit();await wait(1000);}
+          EOF
+          (
+            for sample in $(seq 1 241); do
+              sleep 30
+              {
+                echo "=== heap sample ${sample} $(date -u +%FT%TZ) ==="
+                timeout 15s jcmd "${SERVER_PID}" GC.heap_info || true
+              } >> heap-samples.txt 2>&1
+              printf 'spark tps\ntps\n' >&3 2>/dev/null || true
+            done
+          ) &
+          MONITOR_PID=$!
+          node load-test.mjs
+          if [ -n "${SOURCECHAT_DISCORD_WEBHOOK:-}" ]; then
+            for _ in $(seq 1 30); do
+              grep -q 'Discord webhook: evento entregado (HTTP 2[0-9][0-9])' server.log && break
+              sleep 2
+            done
+            if ! grep -q 'Discord webhook: evento entregado (HTTP 2[0-9][0-9])' server.log; then
+              echo "Discord webhook configured but SourceChat did not record a successful 2xx delivery." >&2
+              exit 1
+            fi
+            echo "Discord outbound delivery verified by SourceChat HTTP 2xx response."
+          else
+            echo "Discord outbound delivery skipped: SOURCECHAT_DISCORD_WEBHOOK is not configured."
+          fi
+          wait "${MONITOR_PID}" || true
+          MONITOR_PID=""
+
+          timeout 15s jcmd "${SERVER_PID}" GC.heap_info > heap-after-load.txt 2>&1 || true
+          timeout 15s jcmd "${SERVER_PID}" VM.native_memory summary > native-memory.txt 2>&1 || true
+          printf 'spark tps\ntps\n' >&3
+          sleep 2
+          printf 'stop\n' >&3
+          wait "${SERVER_PID}"
+          trap - EXIT
+          grep -E "Done \(|Can't keep up|OutOfMemoryError|Exception|ERROR|WARN|Enabling (LuckPerms|Vault|Essentials|PlaceholderAPI|SourceChat)" server.log > stability-signals.txt || true
+          if grep -E 'OutOfMemoryError|Error occurred while enabling SourceChat|NoClassDefFoundError' server.log; then exit 1; fi
+
+      - name: Upload integration evidence
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: sourcechat-preproduction-lab
+          path: |
+            lab/server.log
+            lab/client-test-summary.json
+            lab/heap-after-load.txt
+            lab/heap-samples.txt
+            lab/native-memory.txt
+            lab/stability-signals.txt
+          if-no-files-found: warn
+          retention-days: 14
