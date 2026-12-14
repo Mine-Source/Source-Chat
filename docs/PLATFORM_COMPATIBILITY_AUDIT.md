@@ -4,7 +4,7 @@ Status: **Spigot runtime compatibility is not fixed.** This branch is an active 
 
 ## Latest reproduced result
 
-At commit `50480d7c90580454cc98bb379de2fe9bb5cbb018`, workflow run [49282325965](https://github.com/Mine-Source/Source-Chat/actions/runs/49282325965) completed its Spigot smoke step with failure:
+At branch HEAD `0b10e73f450bba43cb60c187b36d7b6536e1814f`, workflow run [49284155944](https://github.com/Mine-Source/Source-Chat/actions/runs/49284155944) reproduced the same Spigot smoke failure. The earlier run [49282325965](https://github.com/Mine-Source/Source-Chat/actions/runs/49282325965) first exposed it. The latest result is:
 
 - Maven build and tests: success (183 tests).
 - Paper 1.21.11 smoke: success.
@@ -13,7 +13,7 @@ At commit `50480d7c90580454cc98bb379de2fe9bb5cbb018`, workflow run [49282325965]
 - Spigot server preparation: success.
 - Spigot plugin enable/command smoke: **failure**.
 
-The uploaded `sourcechat-spigot-smoke` artifact contains this server log:
+The latest uploaded `sourcechat-spigot-smoke` artifact (run 49284155944) contains this server log:
 
 ```text
 [SourceChat] Enabling SourceChat v4.1.1
@@ -31,7 +31,7 @@ The Maven project compiles against `io.papermc.paper:paper-api` with `provided` 
 
 The latest migration removed Adventure types from the `Settings` runtime contract and routed many message consumers through `PaperMessages`. This is useful boundary progress, but it is not a platform-neutral messaging implementation: `SourceChat` still stores and returns the concrete `PaperMessages` type, constructs it directly during enable, and its methods expose Adventure types.
 
-Bundling Adventure alone is not accepted as the compatibility fix. Shared code may also invoke Paper-only Bukkit API overloads (component messaging, item metadata, titles, boss bars, and related signatures). Resolving the first missing class could simply expose a subsequent `NoSuchMethodError` or another linkage failure.
+Bundling Adventure alone is not accepted as the compatibility fix. The source inspection also confirms direct Paper-only dependencies outside the message renderer: `Gui` accepts Adventure `Component` and calls the component inventory-title overload; `Items` uses Paper profile classes and component item metadata; `Fx` uses Adventure boss bars/titles/action bars; `PaperChatListener` uses Paper chat events; and `SourceChatAPI` publicly exposes Adventure `Component`. Resolving the first missing class could simply expose a subsequent `NoSuchMethodError` or another linkage failure.
 
 ## Required implementation sequence
 
@@ -55,3 +55,8 @@ Bundling Adventure alone is not accepted as the compatibility fix. Shared code m
 ## Scope
 
 This audit branch is based on the Spigot platform-boundary investigation. It does not modify or merge SourceMail/moderation branches and does not claim that Spigot support is fixed.
+
+
+## Latest workflow state
+
+For HEAD `0b10e73f450bba43cb60c187b36d7b6536e1814f`, Build & Release run `49284155873` completed successfully, Platform compatibility run `49284155944` completed with failure specifically in the Spigot runtime smoke, and Preproduction integration lab run `49284155908` was pending at the time of this audit. The latest Spigot log again fails at `SourceChat.java:77` while constructing `PaperMessages`; this is not a new failure mode and no Java compatibility fix has landed in this branch.
