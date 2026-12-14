@@ -39,6 +39,21 @@ class DiscordGatewayTest {
     }
 
     @Test
+    void inboundModerationIsRequiredWhenFiltersAreAvailable() {
+        assertTrue(DiscordGateway.shouldAcceptInbound(true, false, true, true, true));
+        assertFalse(DiscordGateway.shouldAcceptInbound(false, true, true, true, true));
+        assertFalse(DiscordGateway.shouldAcceptInbound(true, false, false, true, true));
+        assertFalse(DiscordGateway.shouldAcceptInbound(true, false, true, false, true));
+    }
+
+    @Test
+    void inboundRelayNeedsExplicitUnmoderatedOptInOnlyWhenFiltersAreUnavailable() {
+        assertFalse(DiscordGateway.shouldAcceptInbound(true, false, true, true, false));
+        assertTrue(DiscordGateway.shouldAcceptInbound(true, true, true, true, false));
+        assertFalse(DiscordGateway.shouldAcceptInbound(false, true, true, true, false));
+    }
+
+    @Test
     void inboundDeliveryFailsClosedForLegacyRoutesWithoutTrustFlag() {
         assertFalse(DiscordGateway.shouldDeliverInbound(false, false, true, true));
     }
