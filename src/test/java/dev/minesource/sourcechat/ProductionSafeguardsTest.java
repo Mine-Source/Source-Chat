@@ -668,6 +668,8 @@ class ProductionSafeguardsTest {
         assertTrue(MailService.terminalAttachmentState("aborted"));
         assertFalse(MailService.terminalAttachmentState("committed"));
         assertEquals("invalid", MailService.recoveryOutcome("unknown", false));
+        assertEquals("invalid", MailService.recoveryOutcome(null, false));
+        assertEquals("clean", MailService.recoveryOutcome("claimed", false));
         assertTrue(MailService.removeDeathDropForRecovery("marked"));
         assertTrue(MailService.removeDeathDropForRecovery("committed"));
         assertTrue(MailService.removeDeathDropForRecovery("claim-prepared"));
