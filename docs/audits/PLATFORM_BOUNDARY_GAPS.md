@@ -59,3 +59,7 @@ La prueba runtime del commit indicado confirma el bloqueo: Spigot 1.21.11 compil
 
 El arranque ahora comprueba `net.kyori.adventure.text.ComponentLike` antes de inicializar módulos, registrar servicios o listeners. En Spigot 1.21.11 el plugin se desactiva explícitamente y no produce el error de enlace original. El smoke sigue correctamente en **fallo** porque `sourcechat info` no puede ejecutarse con el plugin desactivado. Paper y Purpur pasan; Build & Release pasa. Esto solo evita un estado parcialmente inicializado: no aporta backend de mensajería, listener ni compatibilidad funcional Spigot. No retirar la plataforma de CI ni cambiar el resultado a éxito hasta completar los adaptadores y pruebas funcionales.
 
+
+## Actualización de validación — HEAD bc96035
+
+Se extrajo la detección del runtime a `PlatformRuntime`, con pruebas para presencia, ausencia y enlace roto de Adventure. Build & Release [49298444030](https://github.com/Mine-Source/Source-Chat/actions/runs/49298444030) pasa, incluyendo Maven verify. La matriz [49298444037](https://github.com/Mine-Source/Source-Chat/actions/runs/49298444037) confirma Paper y Purpur correctos y Spigot fallido por desactivación preventiva. La integración/preproducción [49298443943](https://github.com/Mine-Source/Source-Chat/actions/runs/49298443943) continúa ejecutando la prueba larga de estabilidad Paper. El límite de plataforma sigue incompleto; no hay soporte Spigot funcional.
