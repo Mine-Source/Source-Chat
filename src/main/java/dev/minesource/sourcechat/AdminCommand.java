@@ -24,7 +24,7 @@ final class AdminCommand implements TabExecutor {
 
     private boolean admin(CommandSender s) {
         if (s.hasPermission("sourcechat.admin")) return true;
-        s.sendMessage(plugin.messages().msg(s, "no-permission"));
+        plugin.messageService().send(s, MessageRequest.prefixed("no-permission"));
         return false;
     }
 
@@ -33,7 +33,7 @@ final class AdminCommand implements TabExecutor {
         Settings st = plugin.settings();
         if (a.length == 0) {
             if (s instanceof Player p) plugin.menus().openHub(p);
-            else s.sendMessage(plugin.messages().fmt(s, "help"));
+            else plugin.messageService().send(s, MessageRequest.of("help"));
             return true;
         }
         switch (a[0].toLowerCase(Locale.ROOT)) {
@@ -42,26 +42,26 @@ final class AdminCommand implements TabExecutor {
                     if (a.length > 1) plugin.menuFile().open(p, a[1]);
                     else plugin.menus().openHub(p);
                 }
-                else s.sendMessage(plugin.messages().msg(s, "only-players"));
+                else plugin.messageService().send(s, MessageRequest.prefixed("only-players"));
             }
             case "lang" -> {
                 if (s instanceof Player p) plugin.menus().openLang(p);
-                else s.sendMessage(plugin.messages().msg(s, "only-players"));
+                else plugin.messageService().send(s, MessageRequest.prefixed("only-players"));
             }
             case "admin" -> {
                 if (s instanceof Player p) plugin.menus().openAdmin(p);
-                else s.sendMessage(plugin.messages().msg(s, "only-players"));
+                else plugin.messageService().send(s, MessageRequest.prefixed("only-players"));
             }
             case "filter", "filters" -> {
-                if (plugin.filters() == null) s.sendMessage(plugin.messages().msg(s, "module-disabled"));
+                if (plugin.filters() == null) plugin.messageService().send(s, MessageRequest.prefixed("module-disabled"));
                 else if (a.length > 1 && a[1].equalsIgnoreCase("gui")) {
                     if (s instanceof Player p) plugin.filters().openAdminGui(p);
-                    else s.sendMessage(plugin.messages().msg(s, "only-players"));
+                    else plugin.messageService().send(s, MessageRequest.prefixed("only-players"));
                 } else plugin.filters().command(s, Arrays.copyOfRange(a, 1, a.length));
             }
             case "notify" -> {
-                if (!(s instanceof Player p)) s.sendMessage(plugin.messages().msg(s, "only-players"));
-                else if (plugin.announcer() == null) s.sendMessage(plugin.messages().msg(s, "module-disabled"));
+                if (!(s instanceof Player p)) plugin.messageService().send(s, MessageRequest.prefixed("only-players"));
+                else if (plugin.announcer() == null) plugin.messageService().send(s, MessageRequest.prefixed("module-disabled"));
                 else plugin.announcer().notifyCommand(p, Arrays.copyOfRange(a, 1, a.length));
             }
             case "view" -> {
@@ -69,8 +69,8 @@ final class AdminCommand implements TabExecutor {
             }
             case "reload" -> {
                 if (!admin(s)) return true;
-                if (plugin.reloadAll()) s.sendMessage(plugin.messages().msg(s, "reloaded"));
-                else s.sendMessage(plugin.messages().msg(s, "reload-invalid-config"));
+                if (plugin.reloadAll()) plugin.messageService().send(s, MessageRequest.prefixed("reloaded"));
+                else plugin.messageService().send(s, MessageRequest.prefixed("reload-invalid-config"));
             }
             case "module" -> {
                 if (admin(s)) module(s, a);
@@ -89,7 +89,7 @@ final class AdminCommand implements TabExecutor {
             }
             case "game" -> {
                 if (!admin(s)) return true;
-                if (plugin.games() == null) s.sendMessage(plugin.messages().msg(s, "module-disabled"));
+                if (plugin.games() == null) plugin.messageService().send(s, MessageRequest.prefixed("module-disabled"));
                 else plugin.games().command(s, Arrays.copyOfRange(a, 1, a.length));
             }
             case "motd", "welcome" -> {
@@ -102,7 +102,7 @@ final class AdminCommand implements TabExecutor {
                 if (!admin(s)) return true;
                 List<String> l = plugin.doctor().run();
                 if (l.isEmpty()) {
-                    s.sendMessage(plugin.messages().msg(s, "check-ok"));
+                    plugin.messageService().send(s, MessageRequest.prefixed("check-ok"));
                 } else {
                     s.sendMessage(plugin.messages().msg(s, "check-header", Placeholder.unparsed("count", String.valueOf(l.size()))));
                     for (int i = 0; i < Math.min(30, l.size()); i++) {
@@ -114,7 +114,7 @@ final class AdminCommand implements TabExecutor {
             case "book" -> {
                 if (!admin(s)) return true;
                 if (a.length < 2) {
-                    s.sendMessage(plugin.messages().msg(s, "book-usage"));
+                    plugin.messageService().send(s, MessageRequest.prefixed("book-usage"));
                     return true;
                 }
                 Player target = a.length > 2 ? Bukkit.getPlayerExact(a[2]) : (s instanceof Player pl ? pl : null);
@@ -127,7 +127,7 @@ final class AdminCommand implements TabExecutor {
             case "delmsg" -> delmsg(s, a);
             case "chatlog" -> chatlog(s, a);
             case "actions" -> actions(s, a);
-            default -> s.sendMessage(plugin.messages().fmt(s, "help"));
+            default -> plugin.messageService().send(s, MessageRequest.of("help"));
         }
         return true;
     }
@@ -139,7 +139,7 @@ final class AdminCommand implements TabExecutor {
         Settings st = plugin.settings();
         Motd w = plugin.motd();
         if (w == null) {
-            s.sendMessage(plugin.messages().msg(s, "module-disabled"));
+            plugin.messageService().send(s, MessageRequest.prefixed("module-disabled"));
             return;
         }
         String sub = a.length > 1 ? a[1].toLowerCase(Locale.ROOT) : "";
@@ -147,7 +147,7 @@ final class AdminCommand implements TabExecutor {
             s.sendMessage(plugin.messages().msg(s, "motd-list", Placeholder.unparsed("list", String.join(", ", w.ids()))));
         } else if (sub.equals("preview")) {
             if (!(s instanceof Player p)) {
-                s.sendMessage(plugin.messages().msg(s, "only-players"));
+                plugin.messageService().send(s, MessageRequest.prefixed("only-players"));
                 return;
             }
             String id = a.length > 2 ? a[2] : null;
@@ -155,7 +155,7 @@ final class AdminCommand implements TabExecutor {
                 s.sendMessage(plugin.messages().msg(s, "motd-unknown", Placeholder.unparsed("id", id == null ? "-" : Styler.plain(id, 30))));
             }
         } else {
-            s.sendMessage(plugin.messages().msg(s, "usage-motd"));
+            plugin.messageService().send(s, MessageRequest.prefixed("usage-motd"));
         }
     }
 
@@ -182,11 +182,11 @@ final class AdminCommand implements TabExecutor {
     private void delmsg(CommandSender s, String[] a) {
         Settings st = plugin.settings();
         if (!s.hasPermission("sourcechat.delete")) {
-            s.sendMessage(plugin.messages().msg(s, "no-permission"));
+            plugin.messageService().send(s, MessageRequest.prefixed("no-permission"));
             return;
         }
         if (a.length < 2) {
-            s.sendMessage(plugin.messages().msg(s, "usage-delmsg"));
+            plugin.messageService().send(s, MessageRequest.prefixed("usage-delmsg"));
             return;
         }
         ChatLog log = plugin.chatLog();
@@ -198,7 +198,7 @@ final class AdminCommand implements TabExecutor {
             if (last != null) id = last.id();
         }
         if (id < 0 || !log.delete(id, s.getName(), s.hasPermission("sourcechat.delete.restricted"))) {
-            s.sendMessage(plugin.messages().msg(s, "delete-missing"));
+            plugin.messageService().send(s, MessageRequest.prefixed("delete-missing"));
         }
     }
 
@@ -206,7 +206,7 @@ final class AdminCommand implements TabExecutor {
     private void chatlog(CommandSender s, String[] a) {
         Settings st = plugin.settings();
         if (!s.hasPermission("sourcechat.logs")) {
-            s.sendMessage(plugin.messages().msg(s, "no-permission"));
+            plugin.messageService().send(s, MessageRequest.prefixed("no-permission"));
             return;
         }
         String who = null;
@@ -220,7 +220,7 @@ final class AdminCommand implements TabExecutor {
         }
         List<ChatLog.Entry> l = plugin.chatLog().last(n, who, s.hasPermission("sourcechat.logs.restricted"));
         if (l.isEmpty()) {
-            s.sendMessage(plugin.messages().msg(s, "log-empty"));
+            plugin.messageService().send(s, MessageRequest.prefixed("log-empty"));
             return;
         }
         for (ChatLog.Entry e : l) {
@@ -235,7 +235,7 @@ final class AdminCommand implements TabExecutor {
     private void actions(CommandSender s, String[] a) {
         Settings st = plugin.settings();
         if (!s.hasPermission("sourcechat.logs")) {
-            s.sendMessage(plugin.messages().msg(s, "no-permission"));
+            plugin.messageService().send(s, MessageRequest.prefixed("no-permission"));
             return;
         }
         String who = null;
@@ -249,7 +249,7 @@ final class AdminCommand implements TabExecutor {
         }
         List<ModLog.Entry> l = plugin.modlog().last(n, who);
         if (l.isEmpty()) {
-            s.sendMessage(plugin.messages().msg(s, "log-empty"));
+            plugin.messageService().send(s, MessageRequest.prefixed("log-empty"));
             return;
         }
         for (ModLog.Entry e : l) {
@@ -268,7 +268,7 @@ final class AdminCommand implements TabExecutor {
                 s.sendMessage(plugin.messages().msg(s, "module-line", Placeholder.unparsed("module", m),
                         Placeholder.parsed("state", st.raw(s, st.module(m) ? "state-on" : "state-off"))));
             }
-            s.sendMessage(plugin.messages().msg(s, "module-usage"));
+            plugin.messageService().send(s, MessageRequest.prefixed("module-usage"));
             return;
         }
         String m = a[1].toLowerCase(Locale.ROOT);
@@ -289,7 +289,7 @@ final class AdminCommand implements TabExecutor {
     // ---------------------------------------------------------------- tienda movida a SourceCosmetics
 
     private void moved(CommandSender s) {
-        s.sendMessage(plugin.messages().msg(s, "moved-cosmetics"));
+        plugin.messageService().send(s, MessageRequest.prefixed("moved-cosmetics"));
     }
 
     /** /sourcechat refresh [jugador|all]: vuelve a leer apodo y cosméticos (lo usa SourceCosmetics al equipar algo). */
@@ -300,13 +300,13 @@ final class AdminCommand implements TabExecutor {
         } else {
             Player t = Bukkit.getPlayerExact(a[1]);
             if (t == null) {
-                s.sendMessage(plugin.messages().msg(s, "player-not-found"));
+                plugin.messageService().send(s, MessageRequest.prefixed("player-not-found"));
                 return;
             }
             Cosmo.refresh(t);
             plugin.names().apply(t);
         }
-        if (s instanceof Player) s.sendMessage(plugin.messages().msg(s, "refresh-done"));
+        if (s instanceof Player) plugin.messageService().send(s, MessageRequest.prefixed("refresh-done"));
     }
 
     // ---------------------------------------------------------------- monedas
@@ -314,17 +314,17 @@ final class AdminCommand implements TabExecutor {
     private void coins(CommandSender s, String[] a) {
         Settings st = plugin.settings();
         if (!plugin.eco().available()) {
-            s.sendMessage(plugin.messages().msg(s, "economy-error"));
+            plugin.messageService().send(s, MessageRequest.prefixed("economy-error"));
             return;
         }
         if (a.length < 3) {
-            s.sendMessage(plugin.messages().fmt(s, "coins-usage"));
+            plugin.messageService().send(s, MessageRequest.of("coins-usage"));
             return;
         }
         String sub = a[1].toLowerCase(Locale.ROOT);
         ProfileStore.Target t = plugin.profiles().target(a[2]);
         if (t == null) {
-            s.sendMessage(plugin.messages().msg(s, "player-not-found"));
+            plugin.messageService().send(s, MessageRequest.prefixed("player-not-found"));
             return;
         }
         org.bukkit.OfflinePlayer target = t.online() != null ? t.online()
@@ -335,32 +335,32 @@ final class AdminCommand implements TabExecutor {
             return;
         }
         if (a.length < 4 || !a[3].matches("\\d{1,12}")) {
-            s.sendMessage(plugin.messages().fmt(s, "coins-usage"));
+            plugin.messageService().send(s, MessageRequest.of("coins-usage"));
             return;
         }
         long amount = Long.parseLong(a[3]);
         switch (sub) {
             case "give" -> {
                 if (!plugin.eco().deposit(target, amount)) {
-                    s.sendMessage(plugin.messages().msg(s, "economy-error"));
+                    plugin.messageService().send(s, MessageRequest.prefixed("economy-error"));
                     return;
                 }
             }
             case "take" -> {
                 long remove = Math.min(amount, plugin.eco().balance(target));
                 if (remove > 0 && !plugin.eco().withdraw(target, remove)) {
-                    s.sendMessage(plugin.messages().msg(s, "economy-error"));
+                    plugin.messageService().send(s, MessageRequest.prefixed("economy-error"));
                     return;
                 }
             }
             case "set" -> {
                 if (!plugin.eco().set(target, amount)) {
-                    s.sendMessage(plugin.messages().msg(s, "economy-error"));
+                    plugin.messageService().send(s, MessageRequest.prefixed("economy-error"));
                     return;
                 }
             }
             default -> {
-                s.sendMessage(plugin.messages().fmt(s, "coins-usage"));
+                plugin.messageService().send(s, MessageRequest.of("coins-usage"));
                 return;
             }
         }
