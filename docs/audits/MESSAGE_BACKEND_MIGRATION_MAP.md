@@ -25,10 +25,14 @@
 
 ## Validación del código
 
-- HEAD `a477639`, `ac9914d` y `edffb98`: Build & Release y matriz multiplataforma completados correctamente.
-- HEAD `c0f3b55`: Build & Release pasó; smoke Paper y Purpur pasaron. La compilación BuildTools y el smoke Spigot seguían en ejecución al actualizar esta auditoría.
-- El laboratorio de preproducción de dos horas para HEAD `c0f3b55` está pendiente/en cola detrás de una ejecución antigua.
-- El rechazo seguro de Spigot no prueba soporte funcional.
+- HEAD `2e627f2`: Build & Release, matriz Paper/Purpur/Spigot y laboratorio de preproducción completados correctamente.
+- Paper 1.21.11: Paper, LuckPerms, Vault, EssentialsX, PlaceholderAPI y SourceChat habilitaron correctamente. Se verificaron placeholders, permisos, economía, mensajes benignos y regla de toxicidad configurada como alerta.
+- Ocho clientes Mineflayer conectados (dos roles de prueba y seis generadores), 10.290 mensajes durante dos horas. Se validaron SourceMail: adjunto real en GUI, retiro del inventario del emisor, persistencia tras reload, reclamación única y rechazo de reclamación duplicada.
+- LuckPerms: grupo y permisos creados; denegación a usuario sin permiso y respuesta al administrador autorizada. Vault/Economy: saldo, pago y recepción verificados.
+- Discord Gateway entrante conectado y webhook saliente entregó eventos con HTTP 204.
+- En la muestra final: 20 TPS; tick mediano 2,7 ms y p95 3,8 ms en la ventana de un minuto. No se observaron `OutOfMemoryError`, excepciones ni `Can't keep up`. Se archivaron 241 muestras de heap y Native Memory Tracking. La telemetría es evidencia de esta carga sintética, no una garantía universal de ausencia de fugas.
+- La matriz Spigot compila con BuildTools y valida el rechazo preventivo limpio por falta de Adventure. No demuestra soporte funcional Spigot.
+- Los fallos de compilación de commits intermedios fueron corregidos; HEAD actual es el que obtuvo los resultados anteriores.
 
 ## Call sites por migrar
 
@@ -46,7 +50,7 @@
 
 1. Extender el modelo neutral con segmentos y acciones por segmento — primera versión completada.
 2. Implementar renderer Paper y pruebas puras — primera versión completada; equivalencia global pendiente.
-3. Migrar respuestas sencillas de comandos — 140 call sites migrados en 10 clases.
+3. Migrar respuestas sencillas de comandos — 195 respuestas migradas en 14 clases.
 4. Migrar argumentos tipados — 39 call sites migrados; faltan nombres dinámicos enriquecidos, mensajes privados y placeholders de componentes.
 5. Migrar moderación, Join/Quit, Discord, anuncios y logs preservando permisos, privacidad y destinatarios.
 6. Aislar GUI, ítems, perfiles y efectos.

@@ -27,9 +27,11 @@ El modelo `MessageDocument` / `MessageSegment` representa texto literal, placeho
 
 ## Validación
 
-- HEAD `a477639`, `ac9914d` y `edffb98`: build/tests y matrices multiplataforma completados correctamente.
-- HEAD `c0f3b55`: build/tests y smoke Paper/Purpur correctos; compilación BuildTools y smoke Spigot seguían en ejecución al actualizar esta auditoría.
-- El laboratorio de preproducción de dos horas para HEAD `c0f3b55` está pendiente/en cola detrás de una ejecución antigua.
+- HEAD `2e627f2`: Build & Release, matriz Paper/Purpur/Spigot y laboratorio de preproducción completados correctamente.
+- El laboratorio Paper 1.21.11 duró dos horas, con ocho clientes automatizados y 10.290 mensajes. Verificó SourceMail GUI/escrow, reload con adjunto pendiente, reclamación exactamente una vez, LuckPerms, Vault/Economy, PlaceholderAPI, filtros benignos y alerta-only, Discord Gateway entrante y webhook saliente HTTP 204.
+- En la muestra final: 20 TPS; tick mediano 2,7 ms y p95 3,8 ms en la ventana de un minuto. No se observaron `OutOfMemoryError`, excepciones ni `Can't keep up`. Se archivaron heap samples y Native Memory Tracking; no se interpreta una sola corrida como prueba universal de ausencia de fugas.
+- Spigot compila con BuildTools y pasa el rechazo seguro por falta de Adventure; esto no es soporte funcional.
+- Artefacto de evidencia: `sourcechat-preproduction-lab`, run `49481595639`, disponible hasta el 29 de diciembre de 2026.
 
 ## Riesgos pendientes
 
@@ -43,7 +45,7 @@ El modelo `MessageDocument` / `MessageSegment` representa texto literal, placeho
 
 1. Modelo neutral inmutable de segmentos, identidad dinámica y acciones por segmento — primera versión implementada.
 2. Renderer Paper y pruebas de confianza/orden/acciones — primera versión implementada; equivalencia global pendiente.
-3. Migrar respuestas sencillas — 194 call sites migrados en 14 clases; migrar argumentos tipados — 25 call sites en nueve clases.
+3. Migrar respuestas sencillas — 195 respuestas migradas en 14 clases; migrar argumentos tipados — 39 call sites en nueve clases.
 4. Migrar placeholders, privados, moderación, Join/Quit, Discord y logs.
 5. Aislar GUI, ítems, perfiles y efectos.
 6. Implementar listener Spigot y probar chat, filtros, canales, ignorados y privados.
