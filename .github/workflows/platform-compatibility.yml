@@ -2,7 +2,7 @@ name: Platform compatibility
 
 on:
   push:
-    branches: [main, master, "feature/**", "audit/**"]
+    branches: [main, master, "feature/**"]
     paths:
       - "src/**"
       - "pom.xml"
