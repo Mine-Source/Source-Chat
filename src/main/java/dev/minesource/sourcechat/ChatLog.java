@@ -158,7 +158,7 @@ final class ChatLog {
                     MessageSegment button = new MessageSegment.Interactive(
                             new MessageSegment.Placeholder(MessageRequest.Argument.trustedMarkup("button", "<red> ✖</red>")),
                             new MessageService.MessageInteraction(
-                                    MessageService.MessageInteraction.Action.RUN_COMMAND,
+                                    MessageService.Action.RUN_COMMAND,
                                     "/" + plugin.getConfig().getString("chat.delete.command", "sourcechat")
                                             + " delmsg " + entry.id(),
                                     plugin.messageService().plainText(viewer, MessageRequest.of("delete-hover"))));

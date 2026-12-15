@@ -395,7 +395,7 @@ final class PaperChatListener implements Listener {
         // Quien tiene sourcechat.delete ve un botón [✖] al final para eliminar el mensaje.
         e.renderer((source, name, message, viewer) ->
                 viewer instanceof Player v && v.hasPermission("sourcechat.delete")
-                        ? line.append(chatLog.button(messageId, v)) : line);
+                        ? line.append(deleteButton(messageId, v)) : line);
 
         // 9) Destinatarios: permiso del canal, radio/mundo, chat oculto e ignorados.
         final boolean bypassIgnore = p.hasPermission("sourcechat.bypass.ignore");
@@ -582,6 +582,13 @@ final class PaperChatListener implements Listener {
             if (Character.isLetterOrDigit(last)) text += ".";
         }
         return text;
+    }
+
+    private Component deleteButton(long id, Player viewer) {
+        return Component.text(" ✖", NamedTextColor.RED)
+                .hoverEvent(HoverEvent.showText(plugin.messages().fmt(viewer, "delete-hover")))
+                .clickEvent(ClickEvent.runCommand("/" + plugin.getConfig().getString("chat.delete.command", "sourcechat")
+                        + " delmsg " + id));
     }
 
     private void notifyMention(Player from, Player to) {
