@@ -1878,10 +1878,11 @@ final class Filters {
         }
         Settings settings = plugin.settings();
         for (Player staff : recipients) {
-            staff.sendMessage(plugin.messages().fmt(staff, "spy-content",
-                    Placeholder.unparsed("type", type),
-                    Placeholder.unparsed("player", source.getName()),
-                    Placeholder.unparsed("content", safe)));
+            MessageRequest notice = MessageRequest.of("spy-content")
+                    .with(MessageRequest.Argument.untrustedText("type", type))
+                    .with(MessageRequest.Argument.untrustedText("player", source.getName()))
+                    .with(MessageRequest.Argument.untrustedText("content", safe));
+            plugin.messageService().send(staff, notice);
         }
     }
 
@@ -2961,8 +2962,9 @@ final class Filters {
             return;
         }
         load();
-        player.sendMessage(plugin.messages().msg(player, add ? "filter-gui-lexicon-added" : "filter-gui-lexicon-removed",
-                Placeholder.unparsed("term", term), Placeholder.unparsed("language", language)));
+        plugin.messageService().send(player, MessageRequest.prefixed(add ? "filter-gui-lexicon-added" : "filter-gui-lexicon-removed")
+                .with(MessageRequest.Argument.untrustedText("term", term))
+                .with(MessageRequest.Argument.untrustedText("language", language)));
         openLexiconGui(player);
     }
 
@@ -3026,9 +3028,9 @@ final class Filters {
             openLexiconGui(player);
             return;
         }
-        player.sendMessage(plugin.messages().msg(player,
-                action.equals("add") ? "filter-gui-lexicon-whitelist-added" : "filter-gui-lexicon-whitelist-removed",
-                Placeholder.unparsed("term", term)));
+        plugin.messageService().send(player, MessageRequest.prefixed(
+                        action.equals("add") ? "filter-gui-lexicon-whitelist-added" : "filter-gui-lexicon-whitelist-removed")
+                .with(MessageRequest.Argument.untrustedText("term", term)));
         openLexiconGui(player);
     }
 
@@ -3085,9 +3087,10 @@ final class Filters {
                         plugin.messageService().send(player, MessageRequest.prefixed("filter-gui-save-failed"));
                         return;
                     }
-                    player.sendMessage(plugin.messages().msg(player, "filter-gui-rule-toggled",
-                            Placeholder.unparsed("rule", id),
-                            Placeholder.parsed("state", plugin.settings().raw(player, !active ? "state-on" : "state-off"))));
+                    plugin.messageService().send(player, MessageRequest.prefixed("filter-gui-rule-toggled")
+                            .with(MessageRequest.Argument.untrustedText("rule", id))
+                            .with(MessageRequest.Argument.trustedMarkup("state",
+                                    plugin.settings().raw(player, !active ? "state-on" : "state-off"))));
                     openRulesGui(player, module, current);
                 });
             }
@@ -3136,8 +3139,9 @@ final class Filters {
                     plugin.messageService().send(s, MessageRequest.prefixed("filter-gui-save-failed"));
                     return;
                 }
-                s.sendMessage(plugin.messages().msg(s, "filter-toggled", Placeholder.unparsed("module", m),
-                        Placeholder.parsed("state", st.raw(s, now ? "state-on" : "state-off"))));
+                plugin.messageService().send(s, MessageRequest.prefixed("filter-toggled")
+                        .with(MessageRequest.Argument.untrustedText("module", m))
+                        .with(MessageRequest.Argument.trustedMarkup("state", st.raw(s, now ? "state-on" : "state-off"))));
             }
             case "reload" -> {
                 load();
@@ -3159,14 +3163,18 @@ final class Filters {
                     plugin.messageService().send(s, MessageRequest.prefixed("filter-history-empty"));
                     return;
                 }
-                s.sendMessage(plugin.messages().fmt(s, "filter-log-header", Placeholder.unparsed("count", String.valueOf(list.size()))));
+                plugin.messageService().send(s, MessageRequest.of("filter-log-header")
+                        .with(MessageRequest.Argument.untrustedText("count", String.valueOf(list.size()))));
                 for (int i = Math.max(0, list.size() - 10); i < list.size(); i++) {
                     Inf n = list.get(i);
-                    s.sendMessage(plugin.messages().fmt(s, "filter-log-line",
-                            Placeholder.unparsed("time", String.format(Locale.ROOT, "%tF %<tR", n.time())),
-                            Placeholder.unparsed("player", n.player()), Placeholder.unparsed("module", n.module()),
-                            Placeholder.unparsed("rule", n.rule()), Placeholder.unparsed("action", n.action()),
-                            Placeholder.unparsed("content", n.content())));
+                    MessageRequest line = MessageRequest.of("filter-log-line")
+                            .with(MessageRequest.Argument.untrustedText("time", String.format(Locale.ROOT, "%tF %<tR", n.time())))
+                            .with(MessageRequest.Argument.untrustedText("player", n.player()))
+                            .with(MessageRequest.Argument.untrustedText("module", n.module()))
+                            .with(MessageRequest.Argument.untrustedText("rule", n.rule()))
+                            .with(MessageRequest.Argument.untrustedText("action", n.action()))
+                            .with(MessageRequest.Argument.untrustedText("content", n.content()));
+                    plugin.messageService().send(s, line);
                 }
             }
             case "points" -> {
@@ -3177,8 +3185,9 @@ final class Filters {
                 }
                 PState ps = points.get(t.id());
                 double v = ps == null ? 0 : current(ps, System.currentTimeMillis());
-                s.sendMessage(plugin.messages().msg(s, "filter-points", Placeholder.unparsed("player", t.name()),
-                        Placeholder.unparsed("points", String.format(Locale.ROOT, "%.1f", v))));
+                plugin.messageService().send(s, MessageRequest.prefixed("filter-points")
+                        .with(MessageRequest.Argument.untrustedText("player", t.name()))
+                        .with(MessageRequest.Argument.untrustedText("points", String.format(Locale.ROOT, "%.1f", v))));
             }
             case "clear" -> {
                 var t = a.length > 1 ? plugin.profiles().target(a[1]) : null;
@@ -3188,7 +3197,8 @@ final class Filters {
                 }
                 clearPlayerRecords(t.id(), points, history, recent);
                 queueHistorySave();
-                s.sendMessage(plugin.messages().msg(s, "filter-cleared", Placeholder.unparsed("player", t.name())));
+                plugin.messageService().send(s, MessageRequest.prefixed("filter-cleared")
+                        .with(MessageRequest.Argument.untrustedText("player", t.name())));
             }
             case "test" -> {
                 if (!(s instanceof Player p) || a.length < 2) {
@@ -3201,8 +3211,10 @@ final class Filters {
             default -> {
                 plugin.messageService().send(s, MessageRequest.of("filter-usage"));
                 for (String m : MODULES) {
-                    s.sendMessage(plugin.messages().msg(s, "module-line", Placeholder.unparsed("module", m),
-                            Placeholder.parsed("state", st.raw(s, enabled(m) ? "state-on" : "state-off"))));
+                    plugin.messageService().send(s, MessageRequest.prefixed("module-line")
+                            .with(MessageRequest.Argument.untrustedText("module", m))
+                            .with(MessageRequest.Argument.trustedMarkup("state",
+                                    st.raw(s, enabled(m) ? "state-on" : "state-off"))));
                 }
             }
         }

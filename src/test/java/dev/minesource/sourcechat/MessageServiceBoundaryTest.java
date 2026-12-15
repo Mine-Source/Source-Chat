@@ -26,6 +26,10 @@ class MessageServiceBoundaryTest {
                         || component.getType() == boolean.class
                         || component.getType() == java.util.List.class),
                 "MessageRequest record components must stay in the Java standard library");
+        for (var component : MessageRequest.Argument.class.getRecordComponents()) {
+            assertPlatformNeutral(component.getType().getName(), "MessageRequest.Argument." + component.getName());
+        }
+        assertPlatformNeutral(MessageRequest.ValueKind.class.getName(), "MessageRequest.ValueKind");
         for (var component : MessageService.MessageInteraction.class.getRecordComponents()) {
             assertPlatformNeutral(component.getType().getName(), "MessageInteraction." + component.getName());
         }
