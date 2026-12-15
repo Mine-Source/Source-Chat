@@ -28,6 +28,7 @@
 
 - HEAD `2e627f2`: Build & Release, matriz Paper/Purpur/Spigot y laboratorio de preproducción completados correctamente.
 - HEAD `e27d75c`: Build & Release con 202 pruebas (0 fallos, 0 errores, 0 omitidas) y matriz Paper/Purpur/Spigot completados correctamente. Paper/Purpur arrancan y verifican comandos; Spigot compila con BuildTools y valida el rechazo preventivo limpio por falta de Adventure. No es soporte funcional.
+- HEAD `71066cc`: 202 pruebas y smoke Paper/Purpur correctos; matriz completa también pasó. Spigot compila y valida rechazo seguro, no compatibilidad funcional. El laboratorio de dos horas de este HEAD está pendiente.
 - HEAD `9bcb767`: ajuste del workflow para ejecutar el laboratorio de dos horas solo en pushes de código de ramas audit/feature o al abrir/reabrir/marcar Ready el PR; documentación sola no vuelve a lanzar dos horas de carga. El laboratorio del HEAD actual está en cola.
 - Laboratorio exitoso: run `49481595639`, HEAD `2e627f2`, dos horas en Paper 1.21.11, ocho clientes automatizados y 10.290 mensajes. Evidencia: [artefacto sourcechat-preproduction-lab](https://github.com/Mine-Source/Source-Chat/actions/runs/49481595639/artifacts/16860067648), disponible hasta el 29 de diciembre de 2026.
 - La prueba Spigot valida rechazo seguro, no enable ni comandos funcionales.
