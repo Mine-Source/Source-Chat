@@ -76,6 +76,19 @@ class MessageServiceBoundaryTest {
     }
 
     @Test
+    void chatLogStorageDoesNotExposeAdventureOrPaperTypes() {
+        for (var component : ChatLog.Entry.class.getRecordComponents()) {
+            assertPlatformNeutral(component.getType().getName(), "ChatLog.Entry." + component.getName());
+        }
+        for (Method method : ChatLog.class.getDeclaredMethods()) {
+            assertPlatformNeutral(method.getReturnType().getName(), "ChatLog." + method.getName());
+            for (Class<?> parameter : method.getParameterTypes()) {
+                assertPlatformNeutral(parameter.getName(), "ChatLog." + method.getName());
+            }
+        }
+    }
+
+    @Test
     void documentAndSegmentModelStayPlatformNeutral() {
         assertTrue(MessageSegment.class.isSealed(), "MessageSegment must keep a closed set of neutral variants");
         for (Class<?> segmentType : MessageSegment.class.getPermittedSubclasses()) {

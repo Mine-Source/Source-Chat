@@ -421,8 +421,10 @@ final class PaperChatListener implements Listener {
         final Set<UUID> viewerIds = new java.util.HashSet<>();
         for (Audience a : e.viewers()) if (a instanceof Player vp) viewerIds.add(vp.getUniqueId());
         // La visibilidad se conserva en el historial para exigir permiso específico al consultarlo/borrarlo.
+        MessageDocument logLine = MessageDocument.of(new MessageSegment.Placeholder(
+                MessageRequest.Argument.trustedMarkup("line", Text.MM.serialize(line))));
         plugin.chatLog().add(new ChatLog.Entry(messageId, System.currentTimeMillis(), p.getUniqueId(), p.getName(), ch.id(),
-                text, line, viewerIds, signature, restricted));
+                text, logLine, viewerIds, signature == null ? null : viewer -> viewer.deleteMessage(signature), restricted));
 
         // Los canales restringidos no se escriben en logs locales salvo opt-in explícito.
         Logs lg = plugin.logs();
