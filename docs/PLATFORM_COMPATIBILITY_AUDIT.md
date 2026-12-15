@@ -89,7 +89,7 @@ For HEAD `0b10e73f450bba43cb60c187b36d7b6536e1814f`, Build & Release run `492841
 
 ## Current status — 15 December 2026
 
-- Current branch HEAD: `94ae4d9a`. The latest code-bearing commit is `71066cc`; `94ae4d9a` changes CI triggers only.
+- Current branch HEAD: `76acc51`. The latest code-bearing commit is `71066cc`; subsequent commits update docs and CI triggers only.
 - Build & Release for `71066cc`: success, 202 tests with zero failures/errors/skips; Paper smoke passed.
 - Platform run for `71066cc`: complete success. Paper and Purpur smoke passed; Spigot compiled with BuildTools and passed the intentional safe-rejection check because Adventure is absent. This is not functional Spigot support. The latest completed full matrix at `e27d75c` passed Paper/Purpur and the deliberate Spigot safe-rejection check.
 - The Spigot result is **not functional compatibility**. SourceChat still disables on Spigot when Adventure is absent. No SpigotMessageService or AsyncPlayerChatEvent listener is implemented.

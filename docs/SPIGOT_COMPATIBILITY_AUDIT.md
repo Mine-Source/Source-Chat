@@ -114,6 +114,8 @@ En la rama de laboratorio, el listener que consume `AsyncChatEvent` y `ChatRende
 
 ## Estado actualizado — 15 de diciembre de 2026
 
+- HEAD de rama: `76acc51`; último commit con cambios de código: `71066cc`.
+
 - HEAD actual: `94ae4d9`; último commit con cambios de código: `71066cc`.
 - Build & Release de `71066cc`: correcto, 202 pruebas sin fallos, errores ni omitidas; smoke Paper correcto.
 - La matriz de `71066cc` terminó correctamente: Paper/Purpur funcionales en smoke y Spigot compila y pasa el rechazo seguro preventivo. La última matriz completa en `e27d75c` confirmó Paper/Purpur correctos y rechazo preventivo seguro en Spigot.
