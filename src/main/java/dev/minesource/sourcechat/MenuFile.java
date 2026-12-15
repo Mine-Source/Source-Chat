@@ -143,7 +143,7 @@ final class MenuFile {
 
     private void denyClick(Player p) {
         plugin.sounds().play(p, "error");
-        p.sendMessage(plugin.messages().msg(p, "no-permission"));
+        plugin.messageService().send(p, MessageRequest.prefixed("no-permission"));
     }
 
     /** Menú que se abre con un comando definido en open-command (null si no hay). */
@@ -407,7 +407,7 @@ final class MenuFile {
             case "challenges" -> m.openChallenges(p);
             case "admin" -> m.openAdmin(p);
             default -> {
-                if (!openCustom(p, n)) p.sendMessage(plugin.messages().msg(p, "menu-unknown"));
+                if (!openCustom(p, n)) plugin.messageService().send(p, MessageRequest.prefixed("menu-unknown"));
             }
         }
     }
@@ -669,12 +669,12 @@ final class MenuFile {
                 }
             }
             case "nick" -> {
-                if (!p.hasPermission("sourcechat.nick")) p.sendMessage(plugin.messages().msg(p, "no-permission"));
+                if (!p.hasPermission("sourcechat.nick")) plugin.messageService().send(p, MessageRequest.prefixed("no-permission"));
                 else plugin.prompts().ask(p, "prompt-nick", text -> plugin.names().setNick(p, p, text));
             }
             case "nickreset" -> {
                 if (!p.hasPermission("sourcechat.nick")) {
-                    p.sendMessage(plugin.messages().msg(p, "no-permission"));
+                    plugin.messageService().send(p, MessageRequest.prefixed("no-permission"));
                 } else {
                     plugin.names().resetNick(p, p);
                     g.render();
@@ -682,7 +682,7 @@ final class MenuFile {
             }
             case "help" -> {
                 p.closeInventory();
-                p.sendMessage(plugin.messages().fmt(p, "help"));
+                plugin.messageService().send(p, MessageRequest.of("help"));
             }
             case "refresh" -> g.render();
             case "toggle" -> {

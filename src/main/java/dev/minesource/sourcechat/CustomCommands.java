@@ -329,7 +329,7 @@ final class CustomCommands implements Listener {
         public boolean execute(CommandSender s, String label, String[] args) {
             Settings st = plugin.settings();
             if (!d.permission().isBlank() && !s.hasPermission(d.permission())) {
-                s.sendMessage(plugin.messages().msg(s, "no-permission"));
+                plugin.messageService().send(s, MessageRequest.prefixed("no-permission"));
                 return true;
             }
             Player p = s instanceof Player pl ? pl : null;
