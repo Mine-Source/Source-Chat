@@ -3,14 +3,16 @@ name: Preproduction integration lab
 on:
   workflow_dispatch:
   push:
-    branches: ["feature/**"]
+    branches: ["feature/**", "audit/**"]
     paths:
       - "src/**"
       - "pom.xml"
       - ".github/workflows/preproduction-integration.yml"
-  # Las ramas feature/** ya se validan con push; limitar pull_request a las ramas de integración evita duplicar y cancelar el mismo laboratorio.
+  # PR abierto/reabierto dispara el laboratorio inicial. Los commits posteriores se detectan
+  # por push para que los cambios solo de documentación no vuelvan a ejecutar dos horas de carga.
   pull_request:
     branches: [main, master]
+    types: [opened, reopened, ready_for_review]
     paths:
       - "src/**"
       - "pom.xml"
