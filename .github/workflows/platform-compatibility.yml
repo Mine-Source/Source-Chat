@@ -2,13 +2,14 @@ name: Platform compatibility
 
 on:
   push:
-    branches: [main, master, "feature/**"]
+    branches: [main, master, "feature/**", "audit/**"]
     paths:
       - "src/**"
       - "pom.xml"
       - ".github/workflows/platform-compatibility.yml"
   pull_request:
     branches: [main, master]
+    types: [opened, reopened, ready_for_review]
     paths:
       - "src/**"
       - "pom.xml"

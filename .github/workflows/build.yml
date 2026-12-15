@@ -2,10 +2,11 @@ name: Build & Release
 
 on:
   push:
-    branches: [main, master, "feature/**"]
+    branches: [main, master, "feature/**", "audit/**"]
     tags: ['v*']
   pull_request:
     branches: [main, master]
+    types: [opened, reopened, ready_for_review]
   workflow_dispatch:
 
 # El trabajo de compilación y pruebas nunca necesita permisos de escritura.
