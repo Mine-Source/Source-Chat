@@ -509,7 +509,7 @@ final class Menus {
             put(g, p, "admin", "broadcast", 34, btn(p, Material.BELL, "menu-admin-broadcast"), c ->
                     plugin.prompts().ask(p, "prompt-broadcast", text ->
                             plugin.messageService().broadcastDefault(MessageRequest.of("broadcast-format")
-                                    .with(MessageRequest.Argument.trustedMarkup("message", text))));
+                                    .with(MessageRequest.Argument.trustedMarkup("message", text)))));
 
             if (admin) {
                 put(g, p, "admin", "reload", 49, btn(p, Material.REPEATER, "menu-admin-reload"), c -> {
