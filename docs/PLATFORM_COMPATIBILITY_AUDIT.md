@@ -85,3 +85,16 @@ For HEAD `0b10e73f450bba43cb60c187b36d7b6536e1814f`, Build & Release run `492841
 - The new architecture regression test for guard ordering is included in the successful build.
 - Preproduction lab [49298443943](https://github.com/Mine-Source/Source-Chat/actions/runs/49298443943) remains **in progress** on its Paper integrations and two-hour stability test; no result is claimed.
 - No Spigot support claim. Keep this PR Draft and unmerged until the real neutral backend, Bukkit renderer/listener and complete runtime matrix are implemented.
+
+
+## Current status — 15 December 2026
+
+- Current branch HEAD: `94ae4d9a`. The latest code-bearing commit is `71066cc`; `94ae4d9a` changes CI triggers only.
+- Build & Release for `71066cc`: success, 202 tests with zero failures/errors/skips; Paper smoke passed.
+- Platform run for `71066cc`: Paper and Purpur smoke passed; Spigot BuildTools/smoke is still running. The latest completed full matrix at `e27d75c` passed Paper/Purpur and the deliberate Spigot safe-rejection check.
+- The Spigot result is **not functional compatibility**. SourceChat still disables on Spigot when Adventure is absent. No SpigotMessageService or AsyncPlayerChatEvent listener is implemented.
+- Platform-neutral progress: `MessageService`, typed `MessageRequest`, `MessageDocument`, `SourceChatPlatformAPI v1`, shared `ChannelDelivery`, action-bar contract, and 258 neutral message deliveries across 18 classes. A static scan still finds direct Adventure imports in 37 classes; Paper-specific method use remains in PaperMessageService, chat, GUI, items, effects and MOTD layers.
+- The two-hour Paper integration lab passed at HEAD `2e627f2` (run [49481595639](https://github.com/Mine-Source/Source-Chat/actions/runs/49481595639)): eight automated offline clients, 10,290 messages, SourceMail escrow/reload/claim-once, LuckPerms, Vault/Economy, PlaceholderAPI and Discord Gateway/webhook. Final sample: 20 TPS, median tick 2.7 ms, p95 3.8 ms. The artifact is [sourcechat-preproduction-lab](https://github.com/Mine-Source/Source-Chat/actions/runs/49481595639/artifacts/16860067648).
+- The latest lab for the current code branch is queued. Offline Mineflayer clients do not replace authenticated-client acceptance; abrupt-process crash recovery during an attachment claim remains untested.
+- PR #51 remains Draft and unmerged: 729 commits ahead, 2 behind main, 100 changed files. Do not merge until the branch is scoped/rebased and all functional platform criteria pass.
+

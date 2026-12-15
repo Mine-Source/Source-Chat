@@ -110,3 +110,16 @@ En la rama de laboratorio, el listener que consume `AsyncChatEvent` y `ChatRende
 - **No existe todavía un adaptador Spigot de chat.** Este cambio evita que la clase principal resuelva anticipadamente el tipo Paper, pero no convierte el pipeline en compatible con Spigot ni sustituye Adventure, Items o las demás APIs Paper-only.
 
 **Validación pendiente:** ejecutar Build & Release y la matriz Paper/Purpur/Spigot sobre este commit. Aunque el arranque Spigot superase esta frontera, seguiría siendo necesario implementar el backend Spigot y probar chat funcional antes de declarar soporte.
+
+
+## Estado actualizado — 15 de diciembre de 2026
+
+- HEAD actual: `94ae4d9`; último commit con cambios de código: `71066cc`.
+- Build & Release de `71066cc`: correcto, 202 pruebas sin fallos, errores ni omitidas; smoke Paper correcto.
+- La matriz de `71066cc` ya validó Paper y Purpur; Spigot continúa compilando/ejecutando su smoke. La última matriz completa en `e27d75c` confirmó Paper/Purpur correctos y rechazo preventivo seguro en Spigot.
+- **Spigot no está soportado funcionalmente.** El plugin todavía se desactiva cuando falta Adventure; no existe aún SpigotMessageService ni listener AsyncPlayerChatEvent funcional.
+- Avances de frontera: MessageService, MessageRequest tipado, MessageDocument, SourceChatPlatformAPI v1 sin Adventure/Paper, ChannelDelivery compartido, contrato neutral de actionbar y 258 entregas neutrales en 18 clases. El inventario estático aún encuentra imports Adventure en 37 clases y usos de métodos Paper en renderer, chat, GUI, ítems, efectos y MOTD.
+- Laboratorio prolongado completado en HEAD `2e627f2`, run [49481595639](https://github.com/Mine-Source/Source-Chat/actions/runs/49481595639): dos horas, ocho clientes offline, 10.290 mensajes, SourceMail escrow/reload/claim-once, LuckPerms, Vault/Economy, PlaceholderAPI y Discord Gateway/webhook. Muestra final: 20 TPS, mediana 2,7 ms, p95 3,8 ms. [Artefacto de evidencia](https://github.com/Mine-Source/Source-Chat/actions/runs/49481595639/artifacts/16860067648).
+- El laboratorio del código más reciente está en cola. Los clientes offline no sustituyen aceptación con clientes autenticados; falta probar recuperación ante caída abrupta del proceso durante una reclamación de adjunto.
+- PR #51 sigue Draft y sin fusionar: 729 commits por delante, 2 por detrás de main y 100 archivos modificados. No fusionar hasta acotar/rebasar el PR y completar compatibilidad funcional.
+
