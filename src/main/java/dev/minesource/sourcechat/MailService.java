@@ -30,9 +30,12 @@ import org.bukkit.configuration.file.YamlConfiguration;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.ByteBuffer;
+import java.nio.channels.FileChannel;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.HashMap;
@@ -93,24 +96,27 @@ final class MailService implements TabExecutor, Listener {
         if (!Files.exists(file)) return;
         try {
             long fileSize = Files.size(file);
-            if (fileSize == 0L) return;
-            if (fileSize > 16L * 1024L * 1024L) {
+            if (!validSnapshotSize(fileSize)) {
                 storageHealthy = false;
-                plugin.getLogger().severe("mail.yml supera 16 MiB; SourceMail se desactiva para evitar consumo excesivo de memoria.");
+                plugin.getLogger().severe(fileSize == 0L
+                        ? "mail.yml está vacío; SourceMail se desactiva para no interpretar una posible truncación como un buzón nuevo."
+                        : "mail.yml supera 16 MiB; SourceMail se desactiva para evitar consumo excesivo de memoria.");
                 return;
             }
             YamlConfiguration yaml = YamlConfiguration.loadConfiguration(file.toFile());
             Object rawMessages = yaml.get("messages");
-            if (!(rawMessages instanceof List<?>)) {
+            if (!validMessageRows(rawMessages)) {
                 storageHealthy = false;
-                plugin.getLogger().severe("mail.yml no contiene una lista messages válida; SourceMail se desactiva para no sobrescribir datos posiblemente dañados.");
+                plugin.getLogger().severe("mail.yml contiene filas inválidas, UUID ausentes/inválidos o IDs duplicados; SourceMail se desactiva para no sobrescribir datos posiblemente dañados.");
                 return;
             }
             var root = yaml.getMapList("messages");
+            java.util.Set<UUID> seenMessageIds = new HashSet<>();
             long totalAttachmentBytes = 0L;
             for (var row : root) {
                 try {
                     UUID id = UUID.fromString(String.valueOf(row.get("id")));
+                    if (!seenMessageIds.add(id)) throw new IllegalArgumentException("ID de mensaje duplicado");
                     UUID from = UUID.fromString(String.valueOf(row.get("sender-id")));
                     UUID to = UUID.fromString(String.valueOf(row.get("recipient-id")));
                     String sender = bounded(String.valueOf(row.get("sender")), 16);
@@ -132,7 +138,9 @@ final class MailService implements TabExecutor, Listener {
                         totalAttachmentBytes += bytes.length;
                         if (totalAttachmentBytes > maxTotalAttachmentBytes())
                             throw new IllegalArgumentException("el buzón supera mail.max-total-attachment-bytes");
-                        ItemStack.deserializeBytes(bytes);
+                        ItemStack decodedAttachment = ItemStack.deserializeBytes(bytes);
+                        if (!validAttachmentItem(decodedAttachment))
+                            throw new IllegalArgumentException("adjunto vacío o inválido");
                         if (!List.of("prepared", "marked", "committed", "claim-prepared", "claim-added").contains(status))
                             throw new IllegalArgumentException("estado de adjunto inválido");
                         attachments.put(id, encoded);
@@ -157,15 +165,50 @@ final class MailService implements TabExecutor, Listener {
         }
     }
 
+    static boolean validAttachmentItem(ItemStack item) {
+        return item != null && validAttachmentPayload(item.getType().name(), item.getAmount());
+    }
+
+    static boolean validAttachmentPayload(String materialName, int amount) {
+        return materialName != null && !materialName.isBlank()
+                && !materialName.equalsIgnoreCase("AIR")
+                && !materialName.toUpperCase(java.util.Locale.ROOT).endsWith("_AIR")
+                && amount > 0;
+    }
+
+    static boolean validSnapshotSize(long size) {
+        return size > 0L && size <= 16L * 1024L * 1024L;
+    }
+
+    /** Reject malformed YAML list entries before getMapList can silently omit them. */
+    static boolean validMessageRows(Object rawMessages) {
+        if (!(rawMessages instanceof List<?> rows)) return false;
+        java.util.Set<UUID> ids = new HashSet<>();
+        for (Object row : rows) {
+            if (!(row instanceof Map<?, ?> map)) return false;
+            Object rawId = map.get("id");
+            if (!(rawId instanceof String value)) return false;
+            try {
+                if (!ids.add(UUID.fromString(value))) return false;
+            } catch (IllegalArgumentException ex) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     static boolean removeDeathDropForRecovery(String state) {
-        return "marked".equals(state) || "claim-prepared".equals(state) || "claim-added".equals(state);
+        return "marked".equals(state) || "committed".equals(state)
+                || "claim-prepared".equals(state) || "claim-added".equals(state);
     }
 
     static String recoveryOutcome(String state, boolean markerFound) {
+        if (state == null) return "invalid";
         return switch (state) {
             case "prepared" -> "abort";
             case "marked" -> markerFound ? "abort" : "committed";
             case "claim-prepared", "claim-added" -> markerFound ? "claimed" : "committed";
+            case "committed" -> markerFound ? "claimed" : "pending";
             case "claimed", "aborted" -> "clean";
             default -> "invalid";
         };
@@ -386,6 +429,9 @@ final class MailService implements TabExecutor, Listener {
                     changed = true;
                     if (state.equals("marked")) committedNotifications.add(mail);
                 }
+                case "pending" -> {
+                    // A committed attachment is waiting in the recipient mailbox; keep it claimable.
+                }
                 case "claimed" -> {
                     attachments.remove(transactionId);
                     attachmentStates.put(transactionId, "claimed");
@@ -444,7 +490,8 @@ final class MailService implements TabExecutor, Listener {
         try {
             byte[] bytes = Base64.getDecoder().decode(encoded);
             if (bytes.length > 65_536) return null;
-            return ItemStack.deserializeBytes(bytes);
+            ItemStack item = ItemStack.deserializeBytes(bytes);
+            return validAttachmentItem(item) ? item : null;
         } catch (RuntimeException ex) {
             plugin.getLogger().warning("Adjunto dañado en SourceMail " + id + ": " + ex.getMessage());
             return null;
@@ -456,7 +503,7 @@ final class MailService implements TabExecutor, Listener {
     }
 
     private void tell(CommandSender who, String key, TagResolver... tags) {
-        who.sendMessage(plugin.settings().msg(who, key, tags));
+        who.sendMessage(plugin.messages().msg(who, key, tags));
     }
 
     static String bounded(String value, int max) {
@@ -556,17 +603,62 @@ final class MailService implements TabExecutor, Listener {
             if (serialized.getBytes(StandardCharsets.UTF_8).length > 16L * 1024L * 1024L)
                 throw new IOException("mail.yml superaría el límite seguro de 16 MiB");
             Files.createDirectories(file.getParent());
-            Files.writeString(tmp, serialized, StandardCharsets.UTF_8);
-            try {
-                Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-            } catch (java.nio.file.AtomicMoveNotSupportedException ex) {
-                Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING);
-            }
+            writeAtomically(tmp, file, serialized.getBytes(StandardCharsets.UTF_8));
         } catch (IOException ex) {
             storageHealthy = false;
             try { Files.deleteIfExists(tmp); } catch (IOException ignored) { }
             plugin.getLogger().severe("SourceMail no pudo guardar mail.yml; se bloquean nuevas operaciones: " + ex.getMessage());
             throw new IllegalStateException("No se pudo guardar el correo. Se desactivaron las operaciones para proteger los datos.");
+        }
+    }
+
+    /**
+     * Write the complete snapshot to a sibling temp file, force its contents to stable storage,
+     * then replace the live file. Directory forcing is best-effort because some platforms do not
+     * expose directory handles through FileChannel.
+     */
+    @FunctionalInterface
+    interface SnapshotObserver {
+        void reached(String phase) throws IOException;
+    }
+
+    static void writeAtomically(Path temporary, Path destination, byte[] content) throws IOException {
+        writeAtomically(temporary, destination, content, phase -> { });
+    }
+
+    /**
+     * Observer overload is package-private so tests can terminate a child JVM at durable
+     * transaction boundaries. Production callers use the no-op observer above.
+     */
+    static void writeAtomically(Path temporary, Path destination, byte[] content,
+                                SnapshotObserver observer) throws IOException {
+        Path parent = destination.toAbsolutePath().getParent();
+        if (parent == null || !temporary.toAbsolutePath().getParent().equals(parent)) {
+            throw new IOException("El archivo temporal debe estar junto al destino");
+        }
+        Files.createDirectories(parent);
+        try (FileChannel channel = FileChannel.open(temporary,
+                StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE)) {
+            int split = content.length / 2;
+            ByteBuffer firstHalf = ByteBuffer.wrap(content, 0, split);
+            while (firstHalf.hasRemaining()) channel.write(firstHalf);
+            observer.reached("TEMP_FILE_PARTIAL_WRITE");
+            ByteBuffer secondHalf = ByteBuffer.wrap(content, split, content.length - split);
+            while (secondHalf.hasRemaining()) channel.write(secondHalf);
+            observer.reached("TEMP_FILE_WRITTEN");
+            channel.force(true);
+        }
+        observer.reached("TEMP_FILE_FORCED");
+        try {
+            Files.move(temporary, destination, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        } catch (java.nio.file.AtomicMoveNotSupportedException ex) {
+            Files.move(temporary, destination, StandardCopyOption.REPLACE_EXISTING);
+        }
+        observer.reached("DESTINATION_REPLACED");
+        try (FileChannel directory = FileChannel.open(parent, StandardOpenOption.READ)) {
+            directory.force(true);
+        } catch (IOException | UnsupportedOperationException ignored) {
+            // File contents were forced before replacement; directory fsync is not portable.
         }
     }
 
@@ -674,8 +766,12 @@ final class MailService implements TabExecutor, Listener {
             tell(sender, "mail-unknown-recipient");
             return true;
         }
-        if (plugin.profiles().of(sender).muted() && plugin.getConfig().getBoolean("mail.block-muted-senders", true)) {
-            sender.sendMessage(plugin.settings().muted(sender, plugin.profiles().of(sender)));
+        Profile senderProfile = plugin.profiles().of(sender);
+        if (senderProfile.muted() && plugin.getConfig().getBoolean("mail.block-muted-senders", true)) {
+            String muteTime = senderProfile.muteUntil == Long.MAX_VALUE
+                    ? plugin.settings().raw(sender, "time-permanent")
+                    : Durations.format(senderProfile.muteUntil - System.currentTimeMillis());
+            plugin.messageService().send(sender, MessageRequests.muted(muteTime, senderProfile.muteReason));
             return true;
         }
         Profile recipientProfile = plugin.profiles().get(target.id());
@@ -689,6 +785,27 @@ final class MailService implements TabExecutor, Listener {
         if (!validContent(safeSubject, safeBody, maxBody()) || subject.length() > 64 || body.length() > maxBody()) {
             tell(sender, "mail-invalid-content", Placeholder.unparsed("max", String.valueOf(maxBody())));
             return true;
+        }
+        Filters filters = plugin.filters();
+        if (filters != null && !sender.hasPermission("sourcechat.bypass.filter")) {
+            Filters.Verdict subjectVerdict = filters.checkPrivateContent(sender, safeSubject);
+            if (subjectVerdict.blocked()) {
+                if (subjectVerdict.message() != null) plugin.messageService().send(sender, subjectVerdict.message());
+                else plugin.messageService().send(sender, MessageRequest.prefixed("blocked"));
+                return true;
+            }
+            Filters.Verdict bodyVerdict = filters.checkPrivateContent(sender, safeBody);
+            if (bodyVerdict.blocked()) {
+                if (bodyVerdict.message() != null) plugin.messageService().send(sender, bodyVerdict.message());
+                else plugin.messageService().send(sender, MessageRequest.prefixed("blocked"));
+                return true;
+            }
+            safeSubject = subjectVerdict.text();
+            safeBody = bodyVerdict.text();
+            if (safeSubject.isBlank() || safeBody.isBlank()) {
+                tell(sender, "mail-invalid-content", Placeholder.unparsed("max", String.valueOf(maxBody())));
+                return true;
+            }
         }
         long now = System.nanoTime();
         long cooldown = cooldownNanos();
@@ -801,11 +918,11 @@ final class MailService implements TabExecutor, Listener {
             return true;
         }
         if (!(sender instanceof Player player)) {
-            sender.sendMessage(plugin.settings().msg(sender, "mail-only-players"));
+            plugin.messageService().send(sender, MessageRequest.prefixed("mail-only-players"));
             return true;
         }
         if (!player.hasPermission("sourcechat.mail.use")) {
-            player.sendMessage(plugin.settings().msg(player, "no-permission"));
+            plugin.messageService().send(player, MessageRequest.prefixed("no-permission"));
             return true;
         }
         if (args.length == 0 || args[0].equalsIgnoreCase("inbox")) {
@@ -829,7 +946,7 @@ final class MailService implements TabExecutor, Listener {
             }
             case "attach" -> {
                 if (!player.hasPermission("sourcechat.mail.attach")) {
-                    player.sendMessage(plugin.settings().msg(player, "no-permission"));
+                    plugin.messageService().send(player, MessageRequest.prefixed("no-permission"));
                     return true;
                 }
                 if (args.length < 4) {

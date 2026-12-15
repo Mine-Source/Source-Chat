@@ -4,6 +4,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.command.TabCompleter;
+import org.bukkit.plugin.ServicePriority;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.File;
@@ -22,6 +23,8 @@ public final class SourceChat extends JavaPlugin {
 
     private Lang lang;
     private Settings settings;
+    private PaperMessages messages;
+    private MessageService messageService;
     private ProfileStore profiles;
     private Eco eco;
     private Prompts prompts;
@@ -38,7 +41,7 @@ public final class SourceChat extends JavaPlugin {
     // Módulos opcionales (null = desactivado)
     private GameManager games;
     private Announcer announcer;
-    private Discord discord;
+    private volatile Discord discord;
     private Filters filters;
     private Motd motd;
     private JoinQuit joinQuit;
@@ -47,6 +50,8 @@ public final class SourceChat extends JavaPlugin {
     private Commands commands;
     private MailService mail;
     private SourceMailAPI mailApi;
+    private SourceChatAPI chatApi;
+    private SourceChatPlatformAPI platformApi;
     private Logs logs;
     private Deaths deaths;
     private Extras extras;
@@ -56,6 +61,17 @@ public final class SourceChat extends JavaPlugin {
 
     @Override
     public void onEnable() {
+        // Fail before creating files, services, tasks, or listeners when the runtime
+        // lacks Adventure. The current implementation still has Paper-bound
+        // consumers; this guard makes the unsupported Spigot state explicit and
+        // prevents a half-enabled plugin with a linkage error during bootstrap.
+        if (!PlatformRuntime.hasAdventure(getClass().getClassLoader())) {
+            getLogger().severe("Este build de SourceChat requiere Paper o Purpur: falta Adventure en el runtime. "
+                    + "El plugin se desactivará sin inicializar módulos ni registrar servicios.");
+            getServer().getPluginManager().disablePlugin(this);
+            return;
+        }
+
         saveDefaultConfig();
         Cfg.migrate(this);
         defaultImages();
@@ -65,6 +81,8 @@ public final class SourceChat extends JavaPlugin {
         lang = new Lang(this);
         lang.load();
         settings = new Settings(this);
+        messages = new PaperMessages(this);
+        messageService = new PaperMessageService(this);
         profiles = new ProfileStore(this);
         profiles.load();
         profiles.start();
@@ -80,6 +98,11 @@ public final class SourceChat extends JavaPlugin {
         modLog = new ModLog(this);
         mail = new MailService(this);
         mailApi = new SourceMailAPI(mail);
+        chatApi = new SourceChatAPI(this);
+        platformApi = new SourceChatPlatformAPI(this);
+        getServer().getServicesManager().register(SourceChatAPI.class, chatApi, this, ServicePriority.Normal);
+        getServer().getServicesManager().register(SourceChatPlatformAPI.class, platformApi, this, ServicePriority.Normal);
+        getServer().getServicesManager().register(SourceMailAPI.class, mailApi, this, ServicePriority.Normal);
 
         papi = getServer().getPluginManager().isPluginEnabled("PlaceholderAPI");
         if (papi) {
@@ -121,7 +144,7 @@ public final class SourceChat extends JavaPlugin {
         getServer().getPluginManager().registerEvents(logs, this);
         getServer().getPluginManager().registerEvents(deaths, this);
         getServer().getPluginManager().registerEvents(extras, this);
-        getServer().getPluginManager().registerEvents(new ChatListener(this), this);
+        registerPaperChatListener();
         getServer().getPluginManager().registerEvents(new JoinListener(this), this);
         getServer().getPluginManager().registerEvents(new MenuListener(this), this);
         getServer().getPluginManager().registerEvents(mail, this);
@@ -137,6 +160,27 @@ public final class SourceChat extends JavaPlugin {
 
         getLogger().info("SourceChat " + getPluginMeta().getVersion() + " listo · identidad: "
                 + (profiles.nameMode() ? "nombre (servidor no premium)" : "UUID") + " · idiomas: " + lang.codes());
+    }
+
+
+    /**
+     * Loads the Paper chat adapter only when the runtime provides its API.
+     * Keeping the Paper event class behind reflection prevents SourceChat's main
+     * plugin class from eagerly resolving AsyncChatEvent on non-Paper servers.
+     * A missing adapter is reported explicitly; this is not a Spigot chat fallback.
+     */
+    private void registerPaperChatListener() {
+        try {
+            Class<?> adapter = Class.forName("dev.minesource.sourcechat.PaperChatListener");
+            Object instance = adapter.getDeclaredConstructor(SourceChat.class).newInstance(this);
+            if (!(instance instanceof org.bukkit.event.Listener listener)) {
+                throw new IllegalStateException("PaperChatListener no implementa Listener");
+            }
+            getServer().getPluginManager().registerEvents(listener, this);
+        } catch (ReflectiveOperationException | LinkageError ex) {
+            getLogger().log(Level.SEVERE,
+                    "No se pudo cargar el adaptador de chat Paper. El chat de jugadores no estará disponible en este servidor.", ex);
+        }
     }
 
     /** Añade imágenes de ejemplo que falten sin sobrescribir archivos personalizados. */
@@ -173,6 +217,12 @@ public final class SourceChat extends JavaPlugin {
     /** Public API for other plugins that integrate with SourceMail. */
     public SourceMailAPI mailApi() { return mailApi; }
 
+    /** Public, versioned API for trusted integrations with SourceChat channels. */
+    public SourceChatAPI api() { return chatApi; }
+
+    /** Platform-neutral, versioned API for integrations that must not depend on Adventure. */
+    public SourceChatPlatformAPI platformApi() { return platformApi; }
+
     Commands commands() { return commands; }
 
     @Override
@@ -188,8 +238,12 @@ public final class SourceChat extends JavaPlugin {
         }
         sourceExpansion = null;
         papi = false;
+        getServer().getServicesManager().unregisterAll(this);
+        chatApi = null;
+        platformApi = null;
         stopModules();
         if (logs != null) logs.stop();
+        if (modLog != null) modLog.stop();
         if (customCommands != null) customCommands.stop();
         if (chatBots != null) chatBots.stop();
         if (pics != null) pics.shutdown();
@@ -334,6 +388,7 @@ public final class SourceChat extends JavaPlugin {
             return false;
         }
         reloadConfig();
+        if (modLog != null) modLog.reload();
         settings.reload();
         lang.load();
         if (mail != null) mail.reloadStorage();
@@ -357,6 +412,8 @@ public final class SourceChat extends JavaPlugin {
     Extras extras() { return extras; }
     Lang lang() { return lang; }
     Settings settings() { return settings; }
+    PaperMessages messages() { return messages; }
+    MessageService messageService() { return messageService; }
     ProfileStore profiles() { return profiles; }
     Eco eco() { return eco; }
     Prompts prompts() { return prompts; }

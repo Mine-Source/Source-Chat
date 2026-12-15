@@ -238,7 +238,7 @@ final class GameManager {
         } else if (g.kind().equals("guess") && t.matches("\\d{1,3}")) {
             int n = Integer.parseInt(t);
             int target = Integer.parseInt(g.answer());
-            p.sendMessage(plugin.settings().msg(p, n < target ? "game-higher" : "game-lower"));
+            p.sendMessage(plugin.messages().msg(p, n < target ? "game-higher" : "game-lower"));
         }
     }
 
@@ -267,7 +267,7 @@ final class GameManager {
         timeout = Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (current == g) {
                 current = null;
-                Bukkit.broadcast(s.msg("game-expired", Placeholder.unparsed("answer", g.answer())));
+                Bukkit.broadcast(plugin.messages().msg("game-expired", Placeholder.unparsed("answer", g.answer())));
             }
         }, delay);
         return true;
@@ -280,20 +280,20 @@ final class GameManager {
             var title = Placeholder.parsed("title", s.raw(p, "game-title-" + g.kind()) + " <dark_gray>· " + s.raw(p, "difficulty-" + g.diff()));
             var secs = Placeholder.unparsed("seconds", String.valueOf(seconds));
             switch (g.kind()) {
-                case "click" -> p.sendMessage(s.fmt(p, "game-announce-click", title, secs,
+                case "click" -> p.sendMessage(plugin.messages().fmt(p, "game-announce-click", title, secs,
                         Placeholder.component("button", Component.text(s.raw(p, "game-click-button"))
                                 .clickEvent(ClickEvent.runCommand("/chatgame click " + g.token))
                                 .hoverEvent(HoverEvent.showText(Component.text(s.raw(p, "game-click-hover")))))));
-                case "hover" -> p.sendMessage(s.fmt(p, "game-announce-hover", title, secs,
+                case "hover" -> p.sendMessage(plugin.messages().fmt(p, "game-announce-hover", title, secs,
                         Placeholder.component("hint", Component.text("[?]")
                                 .hoverEvent(HoverEvent.showText(Component.text(g.answer()))))));
-                case "shopping" -> p.sendMessage(s.fmt(p, "game-announce-memorize", title,
+                case "shopping" -> p.sendMessage(plugin.messages().fmt(p, "game-announce-memorize", title,
                         Placeholder.unparsed("items", g.question()),
                         Placeholder.unparsed("seconds", String.valueOf(Math.max(1, (g.openAt - g.startedAt) / 1000)))));
-                case "action" -> p.sendMessage(s.fmt(p, "game-announce-action", title, secs,
+                case "action" -> p.sendMessage(plugin.messages().fmt(p, "game-announce-action", title, secs,
                         Placeholder.parsed("action", s.raw(p, "game-action-" + g.action)),
                         Placeholder.unparsed("amount", String.valueOf(g.target))));
-                default -> p.sendMessage(s.fmt(p, "game-announce", title, Placeholder.unparsed("question", g.question()), secs));
+                default -> p.sendMessage(plugin.messages().fmt(p, "game-announce", title, Placeholder.unparsed("question", g.question()), secs));
             }
             plugin.sounds().play(p, "game-start");
         }
@@ -303,7 +303,7 @@ final class GameManager {
                 Component blank = Component.text("\n".repeat(30));
                 for (Player p : Bukkit.getOnlinePlayers()) {
                     p.sendMessage(blank);
-                    p.sendMessage(s.fmt(p, "game-announce-recall", Placeholder.unparsed("n", String.valueOf(g.target))));
+                    p.sendMessage(plugin.messages().fmt(p, "game-announce-recall", Placeholder.unparsed("n", String.valueOf(g.target))));
                 }
             }, Math.max(1, (g.openAt - g.startedAt) / 50));
         }
@@ -366,9 +366,9 @@ final class GameManager {
         int secs = Math.max(5, gc.getInt("vote.seconds", 15));
         Settings s = plugin.settings();
         for (Player p : Bukkit.getOnlinePlayers()) {
-            p.sendMessage(s.fmt(p, "vote-header", Placeholder.unparsed("seconds", String.valueOf(secs))));
+            p.sendMessage(plugin.messages().fmt(p, "vote-header", Placeholder.unparsed("seconds", String.valueOf(secs))));
             for (int i = 0; i < voteOptions.size(); i++) {
-                p.sendMessage(s.fmt(p, "vote-option", Placeholder.parsed("n", String.valueOf(i + 1)),
+                p.sendMessage(plugin.messages().fmt(p, "vote-option", Placeholder.parsed("n", String.valueOf(i + 1)),
                         Placeholder.parsed("game", s.raw(p, "game-title-" + voteOptions.get(i)))));
             }
         }
@@ -403,7 +403,7 @@ final class GameManager {
         Settings st = plugin.settings();
         List<String> opts = voteOptions;
         if (opts.isEmpty()) {
-            p.sendMessage(st.msg(p, "vote-none"));
+            p.sendMessage(plugin.messages().msg(p, "vote-none"));
             return;
         }
         int n;
@@ -413,18 +413,18 @@ final class GameManager {
             n = 0;
         }
         if (n < 1 || n > opts.size()) {
-            p.sendMessage(st.msg(p, "vote-none"));
+            p.sendMessage(plugin.messages().msg(p, "vote-none"));
             return;
         }
         voted.put(p.getUniqueId(), opts.get(n - 1));
-        p.sendMessage(st.msg(p, "vote-cast", Placeholder.parsed("game", st.raw(p, "game-title-" + opts.get(n - 1)))));
+        p.sendMessage(plugin.messages().msg(p, "vote-cast", Placeholder.parsed("game", st.raw(p, "game-title-" + opts.get(n - 1)))));
     }
 
     /** /chatgame click <token>: el primero que pulsa el botón gana. */
     private void click(Player p, String token) {
         Game g = current;
         if (g == null || !g.kind().equals("click") || !g.token.equals(token)) {
-            p.sendMessage(plugin.settings().msg(p, "game-none"));
+            p.sendMessage(plugin.messages().msg(p, "game-none"));
             return;
         }
         win(p, g);
@@ -491,7 +491,7 @@ final class GameManager {
 
         double secs = (now - g.startedAt()) / 1000.0;
         boolean quick = g.kind().equals("click") || g.kind().equals("action");
-        Bukkit.broadcast(plugin.settings().msg(quick ? "game-win-quick" : "game-win",
+        Bukkit.broadcast(plugin.messages().msg(quick ? "game-win-quick" : "game-win",
                 Placeholder.unparsed("player", p.getName()),
                 Placeholder.unparsed("answer", g.answer()),
                 Placeholder.unparsed("time", String.format(Locale.ROOT, "%.2f", secs))));
@@ -502,8 +502,8 @@ final class GameManager {
         mult *= Math.max(0, gc.getDouble("kinds." + g.kind() + ".reward-multiplier", 1.0));
         long coins = Math.round(base * mult);
         if (coins > 0 && dispatchPayout(p, coins, "chatgame:" + g.kind())) {
-            p.sendMessage(plugin.settings().msg(p, "game-reward", Placeholder.unparsed("coins", plugin.eco().fmt(coins))));
-            p.sendMessage(plugin.settings().fmt(p, "game-reward-detail",
+            p.sendMessage(plugin.messages().msg(p, "game-reward", Placeholder.unparsed("coins", plugin.eco().fmt(coins))));
+            p.sendMessage(plugin.messages().fmt(p, "game-reward-detail",
                     Placeholder.unparsed("mult", String.format(Locale.ROOT, "%.2f", mult)),
                     Placeholder.unparsed("streak", String.valueOf(pr.streak)),
                     Placeholder.unparsed("points", String.valueOf(pr.points))));
@@ -627,14 +627,14 @@ final class GameManager {
         Chal c = chal(pr, weekly);
         if (c.claimed() || c.progress() < c.target()) return false;
         if (c.coins() > 0 && !dispatchPayout(p, c.coins(), weekly ? "challenge:weekly" : "challenge:daily")) {
-            p.sendMessage(plugin.settings().msg(p, "challenge-payout-failed"));
+            p.sendMessage(plugin.messages().msg(p, "challenge-payout-failed"));
             return false;
         }
         if (weekly) pr.weeklyClaimed = true;
         else pr.dailyClaimed = true;
         long pts = Math.max(0, gc.getLong("challenges." + (weekly ? "weekly" : "daily") + ".points", 0));
         pr.points += pts;
-        p.sendMessage(plugin.settings().fmt(p, "challenge-done",
+        p.sendMessage(plugin.messages().fmt(p, "challenge-done",
                 Placeholder.parsed("challenge", plugin.settings().raw(p, weekly ? "challenge-weekly" : "challenge-daily")),
                 Placeholder.unparsed("coins", plugin.eco().fmt(c.coins()))));
         plugin.sounds().play(p, "reward");
@@ -732,18 +732,18 @@ final class GameManager {
     /** Inicia una partida desde el hub. Valida permiso y enfriamiento aquí (no solo ocultando el botón). Devuelve el error o null. */
     net.kyori.adventure.text.Component hubStart(Player p) {
         Settings st = plugin.settings();
-        if (!p.hasPermission("sourcechat.games.start") && !p.hasPermission("sourcechat.admin")) return st.msg(p, "no-permission");
+        if (!p.hasPermission("sourcechat.games.start") && !p.hasPermission("sourcechat.admin")) return plugin.messages().msg(p, "no-permission");
         long now = System.currentTimeMillis();
         if (!p.hasPermission("sourcechat.admin")) {
             long wait = Math.max(0, gc.getLong("hub-cooldown-seconds", 120)) * 1000L;
             Long last = hubCooldown.get(p.getUniqueId());
             if (last != null && now - last < wait) {
-                return st.msg(p, "game-hub-cooldown", Placeholder.unparsed("seconds", String.valueOf((wait - (now - last)) / 1000 + 1)));
+                return plugin.messages().msg(p, "game-hub-cooldown", Placeholder.unparsed("seconds", String.valueOf((wait - (now - last)) / 1000 + 1)));
             }
         }
         String kind = hubKind(p).equals("random") ? null : hubKind(p);
-        if (kind != null && !kindOn(kind)) return st.msg(p, "game-kind-disabled");
-        if (!startGame(true, kind, hubDiff(p))) return st.msg(p, "game-already");
+        if (kind != null && !kindOn(kind)) return plugin.messages().msg(p, "game-kind-disabled");
+        if (!startGame(true, kind, hubDiff(p))) return plugin.messages().msg(p, "game-already");
         hubCooldown.put(p.getUniqueId(), now);
         return null;
     }
@@ -1001,12 +1001,12 @@ final class GameManager {
         for (Profile p : plugin.profiles().all()) if (p.wins > 0 && p.name != null) list.add(p);
         list.sort(Comparator.comparingInt((Profile p) -> p.wins).reversed());
         if (list.isEmpty()) {
-            s.sendMessage(st.msg(s, "game-top-empty"));
+            s.sendMessage(plugin.messages().msg(s, "game-top-empty"));
             return;
         }
-        s.sendMessage(st.fmt(s, "game-top-header"));
+        s.sendMessage(plugin.messages().fmt(s, "game-top-header"));
         for (int i = 0; i < Math.min(10, list.size()); i++) {
-            s.sendMessage(st.fmt(s, "game-top-line", Placeholder.unparsed("pos", String.valueOf(i + 1)),
+            s.sendMessage(plugin.messages().fmt(s, "game-top-line", Placeholder.unparsed("pos", String.valueOf(i + 1)),
                     Placeholder.unparsed("player", list.get(i).name), Placeholder.unparsed("wins", String.valueOf(list.get(i).wins))));
         }
     }
@@ -1020,64 +1020,64 @@ final class GameManager {
             case "stats" -> {
                 if (s instanceof Player p) {
                     Profile pr = plugin.profiles().of(p);
-                    p.sendMessage(st.msg(p, "game-stats", Placeholder.unparsed("wins", String.valueOf(pr.wins)),
+                    p.sendMessage(plugin.messages().msg(p, "game-stats", Placeholder.unparsed("wins", String.valueOf(pr.wins)),
                             Placeholder.unparsed("points", String.valueOf(pr.points)),
                             Placeholder.unparsed("streak", String.valueOf(pr.streak)),
                             Placeholder.unparsed("best", String.valueOf(pr.bestStreak))));
                 } else {
-                    s.sendMessage(st.msg(s, "only-players"));
+                    s.sendMessage(plugin.messages().msg(s, "only-players"));
                 }
             }
-            case "types" -> s.sendMessage(st.msg(s, "game-types", Placeholder.unparsed("list", String.join(", ", enabledKinds()))));
+            case "types" -> s.sendMessage(plugin.messages().msg(s, "game-types", Placeholder.unparsed("list", String.join(", ", enabledKinds()))));
             case "start" -> {
                 if (!s.hasPermission("sourcechat.admin")) {
-                    s.sendMessage(st.msg(s, "no-permission"));
+                    s.sendMessage(plugin.messages().msg(s, "no-permission"));
                     return;
                 }
                 String kind = a.length > 1 ? a[1].toLowerCase(Locale.ROOT) : null;
                 String diff = a.length > 2 ? a[2].toLowerCase(Locale.ROOT) : null;
                 if (kind != null && kind.equals("random")) kind = null;
                 if (diff != null && !DIFFS.contains(diff)) {
-                    s.sendMessage(st.msg(s, "game-diffs", Placeholder.unparsed("list", String.join(", ", DIFFS))));
+                    s.sendMessage(plugin.messages().msg(s, "game-diffs", Placeholder.unparsed("list", String.join(", ", DIFFS))));
                     return;
                 }
                 if (kind != null && !KINDS.contains(kind)) {
-                    s.sendMessage(st.msg(s, "game-types", Placeholder.unparsed("list", String.join(", ", KINDS))));
+                    s.sendMessage(plugin.messages().msg(s, "game-types", Placeholder.unparsed("list", String.join(", ", KINDS))));
                     return;
                 }
                 if (kind != null && !kindOn(kind)) {
-                    s.sendMessage(st.msg(s, "game-kind-disabled"));
+                    s.sendMessage(plugin.messages().msg(s, "game-kind-disabled"));
                     return;
                 }
-                s.sendMessage(st.msg(s, startGame(true, kind, diff) ? "game-started-admin" : "game-already"));
+                s.sendMessage(plugin.messages().msg(s, startGame(true, kind, diff) ? "game-started-admin" : "game-already"));
             }
             case "stop" -> {
                 if (!s.hasPermission("sourcechat.admin")) {
-                    s.sendMessage(st.msg(s, "no-permission"));
+                    s.sendMessage(plugin.messages().msg(s, "no-permission"));
                     return;
                 }
-                s.sendMessage(st.msg(s, stopGame() ? "game-stopped" : "game-none"));
+                s.sendMessage(plugin.messages().msg(s, stopGame() ? "game-stopped" : "game-none"));
             }
             case "booster" -> booster(s, a);
             case "click" -> {
                 if (s instanceof Player p && a.length > 1) click(p, a[1]);
             }
             case "vote" -> {
-                if (!(s instanceof Player p)) s.sendMessage(st.msg(s, "only-players"));
-                else if (!p.hasPermission("sourcechat.games.vote")) p.sendMessage(st.msg(p, "no-permission"));
+                if (!(s instanceof Player p)) s.sendMessage(plugin.messages().msg(s, "only-players"));
+                else if (!p.hasPermission("sourcechat.games.vote")) p.sendMessage(plugin.messages().msg(p, "no-permission"));
                 else vote(p, a.length > 1 ? a[1] : "");
             }
             case "startvote" -> {
-                if (!s.hasPermission("sourcechat.admin")) s.sendMessage(st.msg(s, "no-permission"));
-                else s.sendMessage(st.msg(s, startVote() ? "game-started-admin" : "game-already"));
+                if (!s.hasPermission("sourcechat.admin")) s.sendMessage(plugin.messages().msg(s, "no-permission"));
+                else s.sendMessage(plugin.messages().msg(s, startVote() ? "game-started-admin" : "game-already"));
             }
             case "party" -> {
                 if (!s.hasPermission("sourcechat.admin")) {
-                    s.sendMessage(st.msg(s, "no-permission"));
+                    s.sendMessage(plugin.messages().msg(s, "no-permission"));
                 } else {
                     String k = a.length > 1 ? a[1].toLowerCase(Locale.ROOT) : "";
-                    if (!PartyGames.KINDS.contains(k)) s.sendMessage(st.msg(s, "party-types", Placeholder.unparsed("list", String.join(", ", PartyGames.KINDS))));
-                    else s.sendMessage(st.msg(s, party != null && party.start(k) ? "game-started-admin" : "game-already"));
+                    if (!PartyGames.KINDS.contains(k)) s.sendMessage(plugin.messages().msg(s, "party-types", Placeholder.unparsed("list", String.join(", ", PartyGames.KINDS))));
+                    else s.sendMessage(plugin.messages().msg(s, party != null && party.start(k) ? "game-started-admin" : "game-already"));
                 }
             }
             case "join" -> {
@@ -1091,11 +1091,11 @@ final class GameManager {
             }
             case "hub", "menu" -> {
                 if (s instanceof Player p) plugin.menus().openGames(p);
-                else s.sendMessage(st.msg(s, "only-players"));
+                else s.sendMessage(plugin.messages().msg(s, "only-players"));
             }
             default -> {
                 if (a.length == 0 && s instanceof Player p) plugin.menus().openGames(p);
-                else s.sendMessage(st.fmt(s, "game-usage"));
+                else s.sendMessage(plugin.messages().fmt(s, "game-usage"));
             }
         }
     }
@@ -1104,7 +1104,7 @@ final class GameManager {
     private void booster(CommandSender s, String[] a) {
         Settings st = plugin.settings();
         if (!s.hasPermission("sourcechat.admin")) {
-            s.sendMessage(st.msg(s, "no-permission"));
+            s.sendMessage(plugin.messages().msg(s, "no-permission"));
             return;
         }
         double mult;
@@ -1116,34 +1116,34 @@ final class GameManager {
         }
         ms = a.length > 3 ? Durations.parse(a[3]) : -1;
         if (a.length < 4 || !(mult >= 1.0 && mult <= 10.0) || ms <= 0) {
-            s.sendMessage(st.fmt(s, "booster-usage"));
+            s.sendMessage(plugin.messages().fmt(s, "booster-usage"));
             return;
         }
         long until = System.currentTimeMillis() + ms;
         if (a[1].equalsIgnoreCase("all")) {
             globalBoost = mult;
             globalBoostUntil = until;
-            Bukkit.broadcast(st.fmt("booster-global", Placeholder.unparsed("mult", String.format(Locale.ROOT, "%.2f", mult)),
+            Bukkit.broadcast(plugin.messages().fmt("booster-global", Placeholder.unparsed("mult", String.format(Locale.ROOT, "%.2f", mult)),
                     Placeholder.unparsed("time", dur(ms))));
             return;
         }
         var t = plugin.profiles().target(a[1]);
         if (t == null) {
-            s.sendMessage(st.msg(s, "player-not-found"));
+            s.sendMessage(plugin.messages().msg(s, "player-not-found"));
             return;
         }
         Profile pr = plugin.profiles().get(t.id());
         if (pr == null) {
-            s.sendMessage(st.msg(s, "player-not-found"));
+            s.sendMessage(plugin.messages().msg(s, "player-not-found"));
             return;
         }
         pr.boosterMult = mult;
         pr.boosterUntil = until;
         plugin.profiles().touch();
-        s.sendMessage(st.msg(s, "booster-set", Placeholder.unparsed("player", t.name()),
+        s.sendMessage(plugin.messages().msg(s, "booster-set", Placeholder.unparsed("player", t.name()),
                 Placeholder.unparsed("mult", String.format(Locale.ROOT, "%.2f", mult)), Placeholder.unparsed("time", dur(ms))));
         if (t.online() != null) {
-            t.online().sendMessage(st.msg(t.online(), "booster-received", Placeholder.unparsed("mult", String.format(Locale.ROOT, "%.2f", mult)),
+            t.online().sendMessage(plugin.messages().msg(t.online(), "booster-received", Placeholder.unparsed("mult", String.format(Locale.ROOT, "%.2f", mult)),
                     Placeholder.unparsed("time", dur(ms))));
             plugin.sounds().play(t.online(), "reward");
         }

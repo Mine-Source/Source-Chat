@@ -1,0 +1,69 @@
+# SourceChat — mapa de migración del backend de mensajes
+
+**Rama:** `audit/sourcechat-spigot-platform-boundary`  
+**Revisión:** 15 de diciembre de 2026  
+**Estado:** modelo neutral inicial y renderer Paper implementados. Se migraron 260 entregas mediante MessageService en 18 clases; los argumentos dinámicos se clasifican explícitamente por confianza. Los mensajes complejos y los consumidores Paper restantes todavía requieren migración. No existe soporte funcional Spigot.
+
+## Implementado
+
+- `MessageRequest`: request inmutable con argumentos `LITERAL`, `TRUSTED_MARKUP` y `UNTRUSTED_TEXT`.
+- `MessageService`: contrato común Bukkit sin tipos Adventure/Paper en firmas; admite entrega localizada, entrega en idioma predeterminado, broadcasts, actionbar y documentos neutrales.
+- `SourceChatPlatformAPI` v1: API pública neutral registrada en Bukkit ServicesManager; publica texto literal o `MessageDocument` sin exponer Adventure/Paper. `SourceChatAPI` se conserva como puente de compatibilidad Adventure.
+- `MessageDocument` y `MessageSegment`: segmentos inmutables y ordenados para texto literal, placeholders tipados, identidad de jugador y acciones asociadas al segmento concreto.
+- `PaperMessageService`: renderiza documentos neutrales, interpreta solo markup explícitamente confiable y aplica click/hover al segmento correspondiente.
+- Pruebas unitarias para inmutabilidad, confianza, identidad, acciones, renderizado Paper y argumentos tipados inmutables sin servidor activo.
+- 258 entregas a través del servicio neutral: AdminCommand (37), Announcer (14), ChatLog (3), Commands (23), CustomCommands (2), DiscordGateway (2), Extras (6), FilterListener (1), Filters (62), LegacyArcadeRecovery (2), MailService (4), MenuFile (7), Menus (16, incluidas cuatro broadcasts), ModCommands (27), PaperChatListener (19, incluidas actionbar y chatspy), PartyGames (10), ProfileCommands (23) y Prompts (2).
+- Los argumentos se clasifican explícitamente como LITERAL, TRUSTED_MARKUP o UNTRUSTED_TEXT. Los datos de jugador/canal/comando/razón se insertan como texto no confiable; el markup se reserva para valores de configuración controlados. El factory común de mute conserva esta frontera en comandos, filtros, chat y correo.
+- Guard previo al bootstrap que rechaza Spigot sin Adventure de forma limpia.
+
+## Pendiente
+
+- Las rutas con placeholders complejos, componentes dinámicos, paginación y acciones todavía usan `PaperMessages`, `Component` y `TagResolver`. Los avisos del pipeline Paper, chatspy y actionbar de menciones ya usan el contrato neutral; el listener sigue siendo Paper-only por su evento y renderizado.
+- No se ha demostrado equivalencia del renderer neutral con todos los mensajes heredados.
+- No hay `SpigotMessageService` ni listener Spigot funcional.
+- GUI, títulos, bossbar, perfiles, metadatos de ítems y fallback de actionbar Spigot requieren adaptadores/versionado; la API neutral v1 no habilita por sí sola soporte Spigot.
+- No hay aceptación manual con clientes reales.
+
+## Validación del código
+
+- HEAD `2e627f2`: Build & Release, matriz Paper/Purpur/Spigot y laboratorio de preproducción completados correctamente.
+- HEAD `e27d75c`: Build & Release con 202 pruebas (0 fallos, 0 errores, 0 omitidas) y matriz Paper/Purpur/Spigot completados correctamente. Paper/Purpur arrancan y verifican comandos; Spigot compila con BuildTools y valida el rechazo preventivo limpio por falta de Adventure. No es soporte funcional.
+- HEAD `71066cc`: 202 pruebas y smoke Paper/Purpur correctos; matriz completa también pasó. Spigot compila y valida rechazo seguro, no compatibilidad funcional. El laboratorio de dos horas de este HEAD está pendiente.
+- HEAD `9bcb767`: ajuste del workflow para ejecutar el laboratorio de dos horas solo en pushes de código de ramas audit/feature o al abrir/reabrir/marcar Ready el PR; documentación sola no vuelve a lanzar dos horas de carga. El laboratorio del HEAD actual está en cola.
+- Laboratorio exitoso: run `49481595639`, HEAD `2e627f2`, dos horas en Paper 1.21.11, ocho clientes automatizados y 10.290 mensajes. Evidencia: [artefacto sourcechat-preproduction-lab](https://github.com/Mine-Source/Source-Chat/actions/runs/49481595639/artifacts/16860067648), disponible hasta el 29 de diciembre de 2026.
+- La prueba Spigot valida rechazo seguro, no enable ni comandos funcionales.
+
+## Call sites por migrar
+
+| Área | Clases / superficies | Requisitos |
+|---|---|---|
+| Comandos | Rutas complejas en `AdminCommand`, `Commands`, `ModCommands`, `Announcer`, `Extras` | Placeholders tipados, identidad visual, mensajes privados y componentes dinámicos. |
+| Moderación | `FilterListener`, filtros | Bloqueos, inspección/sanitización; separar análisis de presentación. |
+| Entrada/salida | `JoinListener` | Identidad, placeholders, cosméticos y evento público. |
+| GUI | `Menus`, `Gui` | Títulos, nombres, lore, navegación y acciones. |
+| Discord/logs | `DiscordGateway`, `ChatLog` | Discord usa el servicio neutral; historial/replay de ChatLog usa MessageDocument y acciones por segmento. La eliminación por firma permanece en callback Paper. |
+| API externa | `SourceChatAPI`, `SourceChatPlatformAPI` | API neutral v1 implementada y registrada; conservar puente Adventure sin romper integraciones existentes. |
+| Otros | `Items`, `Fx` | Adaptadores de perfiles, ítems, títulos, actionbar y bossbar. |
+
+## Secuencia segura
+
+1. Extender el modelo neutral con segmentos y acciones por segmento — primera versión completada.
+2. Implementar renderer Paper y pruebas puras — primera versión completada; equivalencia global pendiente.
+3. Migrar respuestas, broadcasts y actionbar — 260 entregas neutrales en 18 clases.
+4. Mantener clasificación explícita de confianza; migrar nombres dinámicos enriquecidos, mensajes privados y placeholders de componentes.
+5. Migrar moderación, Join/Quit, Discord, anuncios y logs preservando permisos, privacidad y destinatarios.
+6. Aislar GUI, ítems, perfiles y efectos.
+7. Implementar listener Spigot con `AsyncPlayerChatEvent`, compartiendo reglas y destinatarios.
+8. Validar enable, comandos, reload, chat, filtros, privados, GUI y shutdown en Paper, Purpur y Spigot.
+
+## No regresiones
+
+- No usar `Object` como sustituto del contrato neutral.
+- No sombrear Adventure indiscriminadamente ni capturar `LinkageError` general.
+- No degradar todo a texto plano en Paper/Purpur.
+- No interpretar texto de jugador como markup.
+- No perder permisos, privacidad, destinatarios ni rutas a consola.
+- No quitar Spigot de CI ni confundir rechazo seguro con soporte.
+- No tocar SourceGames ni introducir Velocity, BungeeCord o MySQL.
+
+**Decisión:** mantener PR #51 en Draft. El siguiente hito es migrar los mensajes complejos y demostrar equivalencia Paper/Purpur antes de implementar el backend y listener Spigot.

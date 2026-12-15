@@ -121,10 +121,10 @@ final class TokenService {
             if (!allowed) return b;
             return rendered.computeIfAbsent(token, key -> switch (key) {
                 case "item" -> item(d.hand());
-                case "inv" -> view(s.fmt("token-inv", Placeholder.unparsed("player", playerName)),
-                        s.fmt("view-title-inv", Placeholder.unparsed("player", playerName)), d.inv(), true);
-                case "ender" -> view(s.fmt("token-ender", Placeholder.unparsed("player", playerName)),
-                        s.fmt("view-title-ender", Placeholder.unparsed("player", playerName)), d.ender(), false);
+                case "inv" -> view(plugin.messages().fmt("token-inv", Placeholder.unparsed("player", playerName)),
+                        plugin.messages().fmt("view-title-inv", Placeholder.unparsed("player", playerName)), d.inv(), true);
+                case "ender" -> view(plugin.messages().fmt("token-ender", Placeholder.unparsed("player", playerName)),
+                        plugin.messages().fmt("view-title-ender", Placeholder.unparsed("player", playerName)), d.ender(), false);
                 default -> pos(s, d.loc());
             });
         }).build());
@@ -155,7 +155,7 @@ final class TokenService {
 
     private Component item(ItemStack stack) {
         if (stack.getType().isAir()) {
-            return plugin.settings().fmt("token-empty-hand");
+            return plugin.messages().fmt("token-empty-hand");
         }
         Component c = stack.displayName();
         if (stack.getAmount() > 1) {
@@ -186,30 +186,30 @@ final class TokenService {
         String id = newSnapshotId();
         snapshots.put(id, new Snapshot(title, items, playerInv, now + plugin.settings().snapshotMs()));
         return label
-                .hoverEvent(HoverEvent.showText(plugin.settings().fmt("token-hover")))
+                .hoverEvent(HoverEvent.showText(plugin.messages().fmt("token-hover")))
                 .clickEvent(ClickEvent.runCommand("/sourcechat view " + id));
     }
 
     private Component pos(Settings s, Location l) {
         String coords = l.getBlockX() + " " + l.getBlockY() + " " + l.getBlockZ();
-        return s.fmt("token-pos",
+        return plugin.messages().fmt("token-pos",
                         Placeholder.unparsed("x", String.valueOf(l.getBlockX())),
                         Placeholder.unparsed("y", String.valueOf(l.getBlockY())),
                         Placeholder.unparsed("z", String.valueOf(l.getBlockZ())),
                         Placeholder.unparsed("world", l.getWorld() == null ? "?" : l.getWorld().getName()))
-                .hoverEvent(HoverEvent.showText(s.fmt("token-pos-hover")))
+                .hoverEvent(HoverEvent.showText(plugin.messages().fmt("token-pos-hover")))
                 .clickEvent(ClickEvent.copyToClipboard(coords));
     }
 
     /** Abre la vista de solo lectura de un snapshot. Hilo principal. */
     void open(Player viewer, String id) {
         if (!plugin.settings().module("tokens")) {
-            viewer.sendMessage(plugin.settings().msg(viewer, "module-disabled"));
+            plugin.messageService().send(viewer, MessageRequest.prefixed("module-disabled"));
             return;
         }
         Snapshot s = snapshots.get(id);
         if (s == null || s.expires() < System.currentTimeMillis()) {
-            viewer.sendMessage(plugin.settings().msg("view-expired"));
+            plugin.messageService().sendDefault(viewer, MessageRequest.prefixed("view-expired"));
             return;
         }
         SourceHolder holder = new SourceHolder(SourceHolder.Kind.VIEW);

@@ -1,12 +1,5 @@
 package dev.minesource.sourcechat;
 
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.event.ClickEvent;
-import net.kyori.adventure.text.event.HoverEvent;
-import net.kyori.adventure.text.format.NamedTextColor;
-import net.kyori.adventure.text.format.TextColor;
-import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
-import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
@@ -30,8 +23,8 @@ final class Settings {
     record Format(String permission, String format, List<String> worlds, int priority) {
     }
 
-    /** Placeholder personalizado: texto del chat que se convierte en un componente interactivo. */
-    record Custom(String trigger, Component component, String permission) {
+    /** Placeholder personalizado: configuración neutral de texto y acciones. */
+    record Custom(String trigger, String text, String hover, String clickAction, String clickValue, String permission) {
     }
 
     private static final Pattern SAFE_LINK_FALLBACK = Pattern.compile(
@@ -71,7 +64,7 @@ final class Settings {
     private volatile List<String> linkWhitelist = List.of();
     private volatile Pattern floodPattern;
     private volatile String floodReplacement = "";
-    private volatile TextColor mentionColor = NamedTextColor.AQUA;
+    private volatile String mentionColor = "#55FFFF";
     private volatile String mentionSound = "block.note_block.bell";
     private volatile long snapshotMs;
     private volatile Set<String> discordChannels = Set.of();
@@ -156,12 +149,13 @@ final class Settings {
         }
         emojis = Map.copyOf(em);
 
-        TextColor col = TextColor.fromHexString(c.getString("mentions.color", "#22D3EE"));
-        mentionColor = col != null ? col : NamedTextColor.AQUA;
+        String configuredMentionColor = c.getString("mentions.color", "#22D3EE");
+        mentionColor = configuredMentionColor == null || configuredMentionColor.isBlank()
+                ? "#22D3EE" : configuredMentionColor;
         mentionSound = c.getString("mentions.sound", "block.note_block.bell");
 
         snapshotMs = Math.max(1, c.getLong("tokens.snapshot-minutes", 10)) * 60_000L;
-        discordChannels = Set.copyOf(c.getStringList("discord.channels"));
+        discordChannels = Set.copyOf(c.getStringList("discord.channels").stream().limit(100).filter(s -> s != null && !s.isBlank()).map(s -> s.toLowerCase(Locale.ROOT)).toList());
 
         // Chat por mundo: grupos de mundos que se escuchan entre sí.
         worldChat = c.getBoolean("world-chat.enabled", false);
@@ -342,31 +336,15 @@ final class Settings {
                 if (x == null) continue;
                 String trigger = x.getString("trigger", "");
                 if (trigger.isEmpty()) continue;
-                Component comp = Text.MM.deserialize(x.getString("text", trigger));
+                String text = x.getString("text", trigger);
                 String hover = x.getString("hover", "");
-                if (!hover.isEmpty()) comp = comp.hoverEvent(HoverEvent.showText(Text.MM.deserialize(hover)));
-                ClickEvent click = click(x.getString("click.action"), x.getString("click.value"));
-                if (click != null) comp = comp.clickEvent(click);
-                list.add(new Custom(trigger, comp, x.getString("permission", "")));
+                String clickAction = x.getString("click.action", "");
+                String clickValue = x.getString("click.value", "");
+                list.add(new Custom(trigger, text, hover, clickAction, clickValue,
+                        x.getString("permission", "")));
             }
         }
         customs = List.copyOf(list);
-    }
-
-    private ClickEvent click(String action, String value) {
-        if (action == null || value == null || value.isEmpty()) return null;
-        try {
-            return switch (action.toLowerCase(Locale.ROOT)) {
-                case "open_url" -> ClickEvent.openUrl(value);
-                case "run_command" -> ClickEvent.runCommand(value);
-                case "suggest_command" -> ClickEvent.suggestCommand(value);
-                case "copy_to_clipboard", "copy" -> ClickEvent.copyToClipboard(value);
-                default -> null;
-            };
-        } catch (IllegalArgumentException ex) {
-            plugin.getLogger().warning("Acción click inválida en custom-placeholders: " + action + " " + value);
-            return null;
-        }
     }
 
     Format formatFor(Player p) {
@@ -399,47 +377,6 @@ final class Settings {
         return plugin.lang().get(plugin.lang().of(who), key);
     }
 
-    /** Mensaje sin prefijo. */
-    Component fmt(String key, TagResolver... resolvers) {
-        return Text.MM.deserialize(raw(key), TagResolver.resolver(resolvers));
-    }
-
-    Component fmt(CommandSender who, String key, TagResolver... resolvers) {
-        return Text.MM.deserialize(raw(who, key), TagResolver.resolver(resolvers));
-    }
-
-    /** Texto de varias líneas (separadas por \n) como lista de componentes. */
-    List<Component> lines(CommandSender who, String key, TagResolver... resolvers) {
-        List<Component> out = new ArrayList<>();
-        TagResolver r = TagResolver.resolver(resolvers);
-        for (String line : raw(who, key).split("\n")) out.add(Text.MM.deserialize(line, r));
-        return out;
-    }
-
-    /** Mensaje con prefijo (&lt;prefix&gt;). */
-    Component msg(String key, TagResolver... resolvers) {
-        return prefixed(raw(key), resolvers);
-    }
-
-    Component msg(CommandSender who, String key, TagResolver... resolvers) {
-        return prefixed(raw(who, key), resolvers);
-    }
-
-    private Component prefixed(String raw, TagResolver... resolvers) {
-        TagResolver[] all = new TagResolver[resolvers.length + 1];
-        all[0] = Placeholder.parsed("prefix", plugin.getConfig().getString("prefix", ""));
-        System.arraycopy(resolvers, 0, all, 1, resolvers.length);
-        return Text.MM.deserialize("<prefix>" + raw, TagResolver.resolver(all));
-    }
-
-    /** Mensaje de "estás silenciado" con tiempo restante y razón. */
-    Component muted(CommandSender who, Profile pr) {
-        String time = pr.muteUntil == Long.MAX_VALUE
-                ? raw(who, "time-permanent")
-                : Durations.format(pr.muteUntil - System.currentTimeMillis());
-        return msg(who, "muted", Placeholder.parsed("time", time), Placeholder.unparsed("reason", pr.muteReason));
-    }
-
     boolean module(String name) {
         return modules.contains(name);
     }
@@ -459,7 +396,7 @@ final class Settings {
     String defaultChannel() { return defaultChannel; }
     List<Custom> customs() { return customs; }
     Map<String, String> emojis() { return emojis; }
-    TextColor mentionColor() { return mentionColor; }
+    String mentionColor() { return mentionColor; }
     String mentionSound() { return mentionSound; }
     long snapshotMs() { return snapshotMs; }
     Set<String> discordChannels() { return discordChannels; }

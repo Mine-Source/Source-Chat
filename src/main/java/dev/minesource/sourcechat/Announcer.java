@@ -283,11 +283,11 @@ final class Announcer {
     void command(CommandSender s, String[] a) {
         Settings st = plugin.settings();
         if (!s.hasPermission("sourcechat.announce")) {
-            s.sendMessage(st.msg(s, "no-permission"));
+            plugin.messageService().send(s, MessageRequest.prefixed("no-permission"));
             return;
         }
         if (a.length == 0) {
-            s.sendMessage(st.fmt(s, "ann-usage"));
+            plugin.messageService().send(s, MessageRequest.of("ann-usage"));
             return;
         }
         String sub = a[0].toLowerCase(Locale.ROOT);
@@ -295,17 +295,17 @@ final class Announcer {
             case "list" -> {
                 int total = 0;
                 for (Group g : groups.values()) total += g.msgs.size();
-                s.sendMessage(st.msg(s, "ann-list-header", Placeholder.unparsed("count", String.valueOf(total)),
+                s.sendMessage(plugin.messages().msg(s, "ann-list-header", Placeholder.unparsed("count", String.valueOf(total)),
                         Placeholder.unparsed("groups", String.valueOf(groups.size()))));
                 for (Group g : groups.values()) {
-                    s.sendMessage(st.fmt(s, "ann-group-line", Placeholder.unparsed("group", g.name),
+                    s.sendMessage(plugin.messages().fmt(s, "ann-group-line", Placeholder.unparsed("group", g.name),
                             Placeholder.unparsed("interval", String.valueOf(g.interval)),
                             Placeholder.unparsed("category", g.category),
                             Placeholder.parsed("state", st.raw(s, g.enabled ? "state-on" : "state-off"))));
                     for (Msg m : g.msgs) {
                         String preview = !m.chat().isEmpty() ? m.chat().get(0) : !m.title().isEmpty() ? m.title()
                                 : !m.actionbar().isEmpty() ? m.actionbar() : m.bossText();
-                        s.sendMessage(st.fmt(s, "ann-list-line", Placeholder.unparsed("id", m.id()),
+                        s.sendMessage(plugin.messages().fmt(s, "ann-list-line", Placeholder.unparsed("id", m.id()),
                                 Placeholder.parsed("state", st.raw(s, m.enabled() ? "state-on" : "state-off")),
                                 Placeholder.unparsed("preview", Styler.plain(preview, 40))));
                     }
@@ -314,26 +314,26 @@ final class Announcer {
             case "now" -> {
                 Msg m = a.length > 1 ? find(a[1].toLowerCase(Locale.ROOT)) : null;
                 if (m == null) {
-                    s.sendMessage(st.msg(s, "ann-unknown"));
+                    plugin.messageService().send(s, MessageRequest.prefixed("ann-unknown"));
                     return;
                 }
                 Group g = groupOf(m.id());
                 for (Player p : Bukkit.getOnlinePlayers()) send(p, m);
                 if (g != null) for (String c : m.commands()) if (!c.isBlank()) Bukkit.dispatchCommand(Bukkit.getConsoleSender(), c.startsWith("/") ? c.substring(1) : c);
-                s.sendMessage(st.msg(s, "ann-sent"));
+                plugin.messageService().send(s, MessageRequest.prefixed("ann-sent"));
             }
             case "send" -> {
                 if (a.length < 3 || !TYPES.contains(a[1].toLowerCase(Locale.ROOT))) {
-                    s.sendMessage(st.fmt(s, "ann-usage"));
+                    plugin.messageService().send(s, MessageRequest.of("ann-usage"));
                     return;
                 }
                 Msg m = temp(a[1].toLowerCase(Locale.ROOT), String.join(" ", Arrays.copyOfRange(a, 2, a.length)));
                 for (Player p : Bukkit.getOnlinePlayers()) send(p, m);
-                s.sendMessage(st.msg(s, "ann-sent"));
+                plugin.messageService().send(s, MessageRequest.prefixed("ann-sent"));
             }
             case "add" -> {
                 if (a.length < 4 || !TYPES.contains(a[2].toLowerCase(Locale.ROOT))) {
-                    s.sendMessage(st.fmt(s, "ann-usage"));
+                    plugin.messageService().send(s, MessageRequest.of("ann-usage"));
                     return;
                 }
                 String id = Styler.slug(a[1]);
@@ -367,61 +367,61 @@ final class Announcer {
                     return;
                 }
                 load();
-                s.sendMessage(st.msg(s, "ann-added", Placeholder.unparsed("id", id)));
+                s.sendMessage(plugin.messages().msg(s, "ann-added", Placeholder.unparsed("id", id)));
             }
             case "remove" -> {
                 Group g = a.length > 1 ? groupOf(a[1].toLowerCase(Locale.ROOT)) : null;
                 if (g == null) {
-                    s.sendMessage(st.msg(s, "ann-unknown"));
+                    plugin.messageService().send(s, MessageRequest.prefixed("ann-unknown"));
                     return;
                 }
                 String id = a[1].toLowerCase(Locale.ROOT);
                 edit(g, y -> y.set("messages." + id, null));
                 load();
-                s.sendMessage(st.msg(s, "ann-removed"));
+                plugin.messageService().send(s, MessageRequest.prefixed("ann-removed"));
             }
             case "toggle" -> {
                 Msg m = a.length > 1 ? find(a[1].toLowerCase(Locale.ROOT)) : null;
                 Group g = m == null ? null : groupOf(m.id());
                 if (g == null) {
-                    s.sendMessage(st.msg(s, "ann-unknown"));
+                    plugin.messageService().send(s, MessageRequest.prefixed("ann-unknown"));
                     return;
                 }
                 boolean now = !m.enabled();
                 edit(g, y -> y.set("messages." + m.id() + ".enabled", now));
                 load();
-                s.sendMessage(st.msg(s, "ann-toggled", Placeholder.unparsed("id", m.id()),
+                s.sendMessage(plugin.messages().msg(s, "ann-toggled", Placeholder.unparsed("id", m.id()),
                         Placeholder.parsed("state", st.raw(s, now ? "state-on" : "state-off"))));
             }
             case "group" -> {
                 Group g = a.length > 1 ? groups.get(a[1].toLowerCase(Locale.ROOT)) : null;
                 if (g == null) {
-                    s.sendMessage(st.msg(s, "ann-unknown"));
+                    plugin.messageService().send(s, MessageRequest.prefixed("ann-unknown"));
                     return;
                 }
                 boolean now = a.length > 2 ? a[2].equalsIgnoreCase("on") : !g.enabled;
                 edit(g, y -> y.set("group.enabled", now));
                 load();
-                s.sendMessage(st.msg(s, "ann-global", Placeholder.unparsed("group", g.name),
+                s.sendMessage(plugin.messages().msg(s, "ann-global", Placeholder.unparsed("group", g.name),
                         Placeholder.parsed("state", st.raw(s, now ? "state-on" : "state-off"))));
             }
             case "interval" -> {
                 Group g = a.length > 1 ? groups.get(a[1].toLowerCase(Locale.ROOT)) : null;
                 if (g == null || a.length < 3 || !a[2].matches("\\d{1,6}")) {
-                    s.sendMessage(st.fmt(s, "ann-usage"));
+                    plugin.messageService().send(s, MessageRequest.of("ann-usage"));
                     return;
                 }
                 int sec = Math.max(10, Integer.parseInt(a[2]));
                 edit(g, y -> y.set("group.interval", sec));
                 load();
-                s.sendMessage(st.msg(s, "ann-interval", Placeholder.unparsed("seconds", String.valueOf(sec)),
+                s.sendMessage(plugin.messages().msg(s, "ann-interval", Placeholder.unparsed("seconds", String.valueOf(sec)),
                         Placeholder.unparsed("group", g.name)));
             }
             case "reload" -> {
                 load();
-                s.sendMessage(st.msg(s, "ann-reloaded"));
+                plugin.messageService().send(s, MessageRequest.prefixed("ann-reloaded"));
             }
-            default -> s.sendMessage(st.fmt(s, "ann-usage"));
+            default -> plugin.messageService().send(s, MessageRequest.of("ann-usage"));
         }
     }
 
@@ -432,9 +432,9 @@ final class Announcer {
         for (Group g : groups.values()) cats.add(g.category);
         Profile pr = plugin.profiles().of(p);
         if (a.length == 0 || !cats.contains(a[0].toLowerCase(Locale.ROOT))) {
-            p.sendMessage(st.msg(p, "notify-usage", Placeholder.unparsed("list", String.join(", ", cats))));
+            p.sendMessage(plugin.messages().msg(p, "notify-usage", Placeholder.unparsed("list", String.join(", ", cats))));
             for (String c : cats) {
-                p.sendMessage(st.msg(p, "module-line", Placeholder.unparsed("module", c),
+                p.sendMessage(plugin.messages().msg(p, "module-line", Placeholder.unparsed("module", c),
                         Placeholder.parsed("state", st.raw(p, pr.annOff.contains(c) ? "state-off" : "state-on"))));
             }
             return;
@@ -443,7 +443,7 @@ final class Announcer {
         boolean nowOff = pr.annOff.add(c);
         if (!nowOff) pr.annOff.remove(c);
         plugin.profiles().touch();
-        p.sendMessage(st.msg(p, "notify-set", Placeholder.unparsed("category", c),
+        p.sendMessage(plugin.messages().msg(p, "notify-set", Placeholder.unparsed("category", c),
                 Placeholder.parsed("state", st.raw(p, nowOff ? "state-off" : "state-on"))));
     }
 

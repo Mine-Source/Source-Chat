@@ -6,6 +6,10 @@ import net.kyori.adventure.chat.SignedMessage;
 import net.kyori.adventure.audience.Audience;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.TextReplacementConfig;
+import net.kyori.adventure.text.event.ClickEvent;
+import net.kyori.adventure.text.event.HoverEvent;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextColor;
 import net.kyori.adventure.text.format.TextDecoration;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
@@ -27,7 +31,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 
 /** Corazón del plugin: canales, filtros, cosméticos, formato, tokens, menciones, ignorados, espía y Discord. */
-final class ChatListener implements Listener {
+final class PaperChatListener implements Listener {
 
     /** Acepta cualquier nombre (premium, no premium, Bedrock con "." delante, apodos). Se resuelve contra los destinatarios. */
     private static final Pattern MENTION = Pattern.compile("@([\\p{L}\\p{N}_.*\\-]{2,32})");
@@ -38,7 +42,7 @@ final class ChatListener implements Listener {
     private final Map<String, Long> channelLast = new ConcurrentHashMap<>();
     private final Set<String> warnedRegexBudget = ConcurrentHashMap.newKeySet();
 
-    ChatListener(SourceChat plugin) {
+    PaperChatListener(SourceChat plugin) {
         this.plugin = plugin;
     }
 
@@ -98,18 +102,21 @@ final class ChatListener implements Listener {
         // 1) Silencio, chat oculto y chat bloqueado.
         if (me.muted()) {
             e.setCancelled(true);
-            p.sendMessage(s.muted(p, me));
+            String muteTime = me.muteUntil == Long.MAX_VALUE
+                    ? plugin.settings().raw(p, "time-permanent")
+                    : Durations.format(me.muteUntil - System.currentTimeMillis());
+            plugin.messageService().send(p, MessageRequests.muted(muteTime, me.muteReason));
             return;
         }
         if (!me.chat) {
             e.setCancelled(true);
-            p.sendMessage(s.msg(p, "chat-hidden-self"));
+            plugin.messageService().send(p, MessageRequest.prefixed("chat-hidden-self"));
             return;
         }
         boolean bypassFilter = p.hasPermission("sourcechat.bypass.filter");
         if (plugin.state().locked && !p.hasPermission("sourcechat.bypass.lock")) {
             e.setCancelled(true);
-            p.sendMessage(s.msg(p, "chat-locked"));
+            plugin.messageService().send(p, MessageRequest.prefixed("chat-locked"));
             return;
         }
 
@@ -117,13 +124,14 @@ final class ChatListener implements Listener {
         if (xt != null && !bypassFilter) {
             if (xt.antibotBlocked(p)) {
                 e.setCancelled(true);
-                p.sendMessage(s.msg(p, "antibot-chat"));
+                plugin.messageService().send(p, MessageRequest.prefixed("antibot-chat"));
                 return;
             }
             long left = xt.newbieChatLeft(p);
             if (left > 0) {
                 e.setCancelled(true);
-                p.sendMessage(s.msg(p, "newbie-chat", Placeholder.unparsed("time", Durations.format(left * 1000L))));
+                plugin.messageService().send(p, MessageRequest.prefixed("newbie-chat")
+                        .with(MessageRequest.Argument.untrustedText("time", Durations.format(left * 1000L))));
                 return;
             }
         }
@@ -149,7 +157,7 @@ final class ChatListener implements Listener {
                 Player partner = Bukkit.getPlayer(partnerId);
                 if (partner == null || !partner.isOnline()) {
                     me.conv = null;
-                    p.sendMessage(s.msg(p, "conv-off"));
+                    plugin.messageService().send(p, MessageRequest.prefixed("conv-off"));
                 } else {
                     plugin.commands().whisper(p, partner, pm);
                 }
@@ -161,14 +169,18 @@ final class ChatListener implements Listener {
             if (!picked.canUse(p)) picked = s.channel(null);
         }
         final Channel ch = picked;
-        final boolean restricted = ch.radius() >= 0 || ch.worldOnly() || !ch.permission().isEmpty() || s.worldChatFor(ch.id());
+        final boolean restricted = ch.radius() >= 0 || ch.worldOnly() || !ch.permission().isEmpty()
+                || !ch.worlds().isEmpty() || s.worldChatFor(ch.id());
 
         // 2c) Silencio por canal y enfriamiento propio del canal.
         long chMute = me.channelMutedUntil(ch.id());
         if (chMute > 0) {
             e.setCancelled(true);
             String left = chMute == Long.MAX_VALUE ? s.raw(p, "time-permanent") : Durations.format(chMute - System.currentTimeMillis());
-            p.sendMessage(s.msg(p, "channel-muted", Placeholder.unparsed("channel", ch.id()), Placeholder.parsed("time", left)));
+            MessageRequest mutedChannelNotice = MessageRequest.prefixed("channel-muted")
+                    .with(MessageRequest.Argument.untrustedText("channel", ch.id()))
+                    .with(MessageRequest.Argument.trustedMarkup("time", left));
+            plugin.messageService().send(p, mutedChannelNotice);
             return;
         }
         if (ch.cooldown() > 0 && !p.hasPermission("sourcechat.bypass.filter")) {
@@ -176,8 +188,9 @@ final class ChatListener implements Listener {
             Long lc = channelLast.get(id + "|" + ch.id());
             if (lc != null && nowC - lc < ch.cooldown() * 1000L) {
                 e.setCancelled(true);
-                p.sendMessage(s.msg(p, "cooldown", Placeholder.unparsed("seconds",
-                        String.valueOf((ch.cooldown() * 1000L - (nowC - lc)) / 1000 + 1))));
+                plugin.messageService().send(p, MessageRequest.prefixed("cooldown")
+                        .with(MessageRequest.Argument.untrustedText("seconds",
+                                String.valueOf((ch.cooldown() * 1000L - (nowC - lc)) / 1000 + 1))));
                 return;
             }
             channelLast.put(id + "|" + ch.id(), nowC);
@@ -189,14 +202,22 @@ final class ChatListener implements Listener {
             if (fl != null && fl.hasChatWork(p)) {
                 Filters.Verdict fv = null;
                 try {
-                    fv = fl.checkChat(p, plain);
+                    fv = restricted ? fl.checkPrivateChat(p, plain) : fl.checkChat(p, plain);
                 } catch (RuntimeException ex) {
                     plugin.failModule("filters", ex);
+                    e.setCancelled(true);
+                    try {
+                        plugin.messageService().send(p, MessageRequest.prefixed("blocked"));
+                    } catch (RuntimeException ignored) {
+                        p.sendMessage(Component.text("Este mensaje no se pudo verificar y fue bloqueado por seguridad."));
+                    }
+                    return;
                 }
                 if (fv != null) {
                     if (fv.blocked()) {
                         e.setCancelled(true);
-                        p.sendMessage(fv.message());
+                        if (fv.message() != null) plugin.messageService().send(p, fv.message());
+                        else plugin.messageService().send(p, MessageRequest.prefixed("blocked"));
                         return;
                     }
                     plain = fv.text();
@@ -212,13 +233,14 @@ final class ChatListener implements Listener {
             if (last != null && now - last < wait) {
                 e.setCancelled(true);
                 double left = (wait - (now - last)) / 1000.0;
-                p.sendMessage(s.msg(p, "cooldown", Placeholder.unparsed("seconds", String.format(Locale.ROOT, "%.1f", left))));
+                plugin.messageService().send(p, MessageRequest.prefixed("cooldown")
+                        .with(MessageRequest.Argument.untrustedText("seconds", String.format(Locale.ROOT, "%.1f", left))));
                 return;
             }
             String prev = lastText.get(id);
             if (s.blockDupes() && prev != null && prev.equalsIgnoreCase(plain)) {
                 e.setCancelled(true);
-                p.sendMessage(s.msg(p, "duplicate"));
+                plugin.messageService().send(p, MessageRequest.prefixed("duplicate"));
                 return;
             }
             int[] legacyRegexBudget = {50_000 + Math.min(plain.length(), 4096) * 200};
@@ -227,12 +249,12 @@ final class ChatListener implements Listener {
                 if (matches == null) {
                     warnRegexBudget(pt);
                     e.setCancelled(true);
-                    p.sendMessage(s.msg(p, "blocked"));
+                    plugin.messageService().send(p, MessageRequest.prefixed("blocked"));
                     return;
                 }
                 if (!matches.isEmpty()) {
                     e.setCancelled(true);
-                    p.sendMessage(s.msg(p, "blocked"));
+                    plugin.messageService().send(p, MessageRequest.prefixed("blocked"));
                     return;
                 }
             }
@@ -241,12 +263,12 @@ final class ChatListener implements Listener {
                 if (badLink == null) {
                     warnRegexBudget(s.linkPattern());
                     e.setCancelled(true);
-                    p.sendMessage(s.msg(p, "blocked"));
+                    plugin.messageService().send(p, MessageRequest.prefixed("blocked"));
                     return;
                 }
                 if (badLink) {
                     e.setCancelled(true);
-                    p.sendMessage(s.msg(p, "link-blocked"));
+                    plugin.messageService().send(p, MessageRequest.prefixed("link-blocked"));
                     return;
                 }
             }
@@ -265,7 +287,7 @@ final class ChatListener implements Listener {
                     if (allowed == null) {
                         warnRegexBudget(uni);
                         e.setCancelled(true);
-                        p.sendMessage(s.msg(p, "blocked"));
+                        plugin.messageService().send(p, MessageRequest.prefixed("blocked"));
                         return;
                     }
                     if (allowed) sb.appendCodePoint(cp);
@@ -273,7 +295,7 @@ final class ChatListener implements Listener {
                 }
                 if (removed && s.unicodeBlock()) {
                     e.setCancelled(true);
-                    p.sendMessage(s.msg(p, "unicode-blocked"));
+                    plugin.messageService().send(p, MessageRequest.prefixed("unicode-blocked"));
                     return;
                 }
                 plain = sb.toString();
@@ -294,18 +316,20 @@ final class ChatListener implements Listener {
         }
         final String text = plain;
 
-        // 5) Los intentos de minijuego tienen prioridad sobre las respuestas automáticas.
+        // 5) Una conversación activa conserva el control de la respuesta antes de los minijuegos.
+        ChatBots bots = plugin.chatBots();
+        if (bots != null && bots.hasActiveSession(p) && bots.respond(p, text)) {
+            e.setCancelled(true);
+            return;
+        }
+        // Los intentos de minijuego tienen prioridad sobre las nuevas respuestas FAQ.
         final GameManager games = plugin.games();
         boolean gameAttempt = games != null && games.interested(text);
         if (gameAttempt) {
             Bukkit.getScheduler().runTask(plugin, () -> games.attempt(p, text));
-        } else {
-            // Las respuestas FAQ consumen el mensaje y se envían en privado.
-            ChatBots bots = plugin.chatBots();
-            if (bots != null && bots.respond(p, text)) {
-                e.setCancelled(true);
-                return;
-            }
+        } else if (bots != null && bots.respond(p, text)) {
+            e.setCancelled(true);
+            return;
         }
 
         // 6) Cosméticos publicados por SourceCosmetics (u otro plugin compatible); sin ellos, el chat es el mismo.
@@ -327,7 +351,7 @@ final class ChatListener implements Listener {
         for (Settings.Custom cu : s.customs()) {
             if (!cu.permission().isEmpty() && !p.hasPermission(cu.permission())) continue;
             msg = msg.replaceText(TextReplacementConfig.builder().matchLiteral(cu.trigger())
-                    .replacement(cu.component()).build());
+                    .replacement(customComponent(cu)).build());
         }
         Set<Player> mentioned = ConcurrentHashMap.newKeySet();
         boolean everyone = false;
@@ -372,7 +396,7 @@ final class ChatListener implements Listener {
         // Quien tiene sourcechat.delete ve un botón [✖] al final para eliminar el mensaje.
         e.renderer((source, name, message, viewer) ->
                 viewer instanceof Player v && v.hasPermission("sourcechat.delete")
-                        ? line.append(chatLog.button(messageId, v)) : line);
+                        ? line.append(deleteButton(messageId, v)) : line);
 
         // 9) Destinatarios: permiso del canal, radio/mundo, chat oculto e ignorados.
         final boolean bypassIgnore = p.hasPermission("sourcechat.bypass.ignore");
@@ -398,8 +422,9 @@ final class ChatListener implements Listener {
         final Set<UUID> viewerIds = new java.util.HashSet<>();
         for (Audience a : e.viewers()) if (a instanceof Player vp) viewerIds.add(vp.getUniqueId());
         // La visibilidad se conserva en el historial para exigir permiso específico al consultarlo/borrarlo.
+        MessageDocument logLine = toLogDocument(line);
         plugin.chatLog().add(new ChatLog.Entry(messageId, System.currentTimeMillis(), p.getUniqueId(), p.getName(), ch.id(),
-                text, line, viewerIds, signature, restricted));
+                text, logLine, viewerIds, signature == null ? null : viewer -> viewer.deleteMessage(signature), restricted));
 
         // Los canales restringidos no se escriben en logs locales salvo opt-in explícito.
         Logs lg = plugin.logs();
@@ -420,17 +445,24 @@ final class ChatListener implements Listener {
             Bukkit.getScheduler().runTask(plugin, () -> {
                 mentioned.forEach(t -> notifyMention(p, t));
                 for (Player sp : spies) {
-                    sp.sendMessage(s.fmt(sp, "spy-chat",
-                            Placeholder.unparsed("channel", ch.id()),
-                            Placeholder.unparsed("player", p.getName()),
-                            Placeholder.unparsed("message", text)));
+                    MessageRequest spyNotice = MessageRequest.of("spy-chat")
+                            .with(MessageRequest.Argument.untrustedText("channel", ch.id()))
+                            .with(MessageRequest.Argument.untrustedText("player", p.getName()))
+                            .with(MessageRequest.Argument.untrustedText("message", text));
+                    plugin.messageService().send(sp, spyNotice);
                 }
             });
         }
         Discord discord = plugin.discord();
-        if (discord != null && s.discordChannels().contains(ch.id())) {
+        boolean discordChannelSelected = s.discordChannels().contains(ch.id());
+        boolean includeRestrictedInDiscord = plugin.getConfig().getBoolean("discord.include-restricted", false);
+        if (discord != null && shouldForwardToDiscord(discordChannelSelected, restricted, includeRestrictedInDiscord)) {
             discord.send(p.getName(), text);
         }
+    }
+
+    static boolean shouldForwardToDiscord(boolean selectedChannel, boolean restricted, boolean includeRestricted) {
+        return selectedChannel && (!restricted || includeRestricted);
     }
 
     private Boolean hasBadLink(String text, Settings s, int[] budget) {
@@ -467,6 +499,34 @@ final class ChatListener implements Listener {
      * Resuelve @nombre SOLO entre los destinatarios del mensaje (sin llamar a la API de Bukkit desde el hilo asíncrono).
      * Funciona con nombres no premium, Bedrock (.Nombre), apodos y prefijos únicos; admite @everyone si hay permiso.
      */
+    private static TextColor mentionColor(String configured) {
+        TextColor color = TextColor.fromHexString(configured);
+        return color != null ? color : NamedTextColor.AQUA;
+    }
+
+    private Component customComponent(Settings.Custom custom) {
+        Component component = Text.MM.deserialize(custom.text());
+        if (!custom.hover().isEmpty()) {
+            component = component.hoverEvent(HoverEvent.showText(Text.MM.deserialize(custom.hover())));
+        }
+        if (!custom.clickAction().isEmpty() && !custom.clickValue().isEmpty()) {
+            try {
+                ClickEvent click = switch (custom.clickAction().toLowerCase(Locale.ROOT)) {
+                    case "open_url" -> ClickEvent.openUrl(custom.clickValue());
+                    case "run_command" -> ClickEvent.runCommand(custom.clickValue());
+                    case "suggest_command" -> ClickEvent.suggestCommand(custom.clickValue());
+                    case "copy_to_clipboard", "copy" -> ClickEvent.copyToClipboard(custom.clickValue());
+                    default -> null;
+                };
+                if (click != null) component = component.clickEvent(click);
+            } catch (IllegalArgumentException ex) {
+                plugin.getLogger().warning("Acción click inválida en custom-placeholders: "
+                        + custom.clickAction() + " " + custom.clickValue());
+            }
+        }
+        return component;
+    }
+
     private Component highlightMentions(Component msg, Set<Player> out, Map<String, Player> candidates,
                                         boolean allowAll, boolean[] hitAll, Settings s) {
         return msg.replaceText(TextReplacementConfig.builder().match(MENTION).replacement((mr, b) -> {
@@ -501,7 +561,7 @@ final class ChatListener implements Listener {
             }
             if (!all && t == null) return b;
             Component shown = Component.text("@" + (all ? word : t.getName()))
-                    .color(s.mentionColor()).decorate(TextDecoration.BOLD);
+                    .color(mentionColor(s.mentionColor())).decorate(TextDecoration.BOLD);
             if (all) hitAll[0] = true;
             else out.add(t);
             return rest.isEmpty() ? shown : shown.append(Component.text(rest).color(null).decoration(TextDecoration.BOLD, false));
@@ -524,29 +584,58 @@ final class ChatListener implements Listener {
         return text;
     }
 
+    private MessageDocument toLogDocument(Component line) {
+        try {
+            return MessageDocument.of(new MessageSegment.Placeholder(
+                    MessageRequest.Argument.trustedMarkup("line", Text.MM.serialize(line))));
+        } catch (RuntimeException serializationFailure) {
+            return MessageDocument.of(new MessageSegment.Literal(
+                    PlainTextComponentSerializer.plainText().serialize(line)));
+        }
+    }
+
+    private Component deleteButton(long id, Player viewer) {
+        return Component.text(" ✖", NamedTextColor.RED)
+                .hoverEvent(HoverEvent.showText(plugin.messages().fmt(viewer, "delete-hover")))
+                .clickEvent(ClickEvent.runCommand("/" + plugin.getConfig().getString("chat.delete.command", "sourcechat")
+                        + " delmsg " + id));
+    }
+
     private void notifyMention(Player from, Player to) {
         if (from.equals(to)) return;
         Profile tp = plugin.profiles().of(to);
         if (!tp.mentions) return;
         if (tp.ignored.contains(plugin.profiles().id(from)) && !from.hasPermission("sourcechat.bypass.ignore")) return;
         Settings s = plugin.settings();
-        to.sendActionBar(s.fmt(to, "mention-actionbar", Placeholder.unparsed("player", from.getName())));
+        plugin.messageService().sendActionBar(to, MessageRequest.of("mention-actionbar")
+                .with(MessageRequest.Argument.untrustedText("player", from.getName())));
         plugin.sounds().play(to, "mention");
     }
 
     private static String fixCaps(String text, Settings s) {
         int letters = 0, upper = 0;
-        for (int i = 0; i < text.length(); i++) {
-            char c = text.charAt(i);
-            if (Character.isLetter(c)) {
+        for (int i = 0; i < text.length();) {
+            int cp = text.codePointAt(i);
+            i += Character.charCount(cp);
+            if (Character.isLetter(cp)) {
                 letters++;
-                if (Character.isUpperCase(c)) upper++;
+                if (Character.isUpperCase(cp)) upper++;
             }
         }
-        if (letters >= s.capsMin() && upper * 100 / letters >= s.capsPercent()) {
-            return text.toLowerCase(Locale.ROOT);
+        if (letters < s.capsMin() || upper * 100L / letters < s.capsPercent()) return text;
+
+        // Sentence case is easier to read than forcing the entire message to lowercase.
+        String lowered = text.toLowerCase(Locale.ROOT);
+        for (int i = 0; i < lowered.length();) {
+            int cp = lowered.codePointAt(i);
+            if (Character.isLetter(cp)) {
+                int end = i + Character.charCount(cp);
+                return lowered.substring(0, i) + new String(Character.toChars(cp)).toUpperCase(Locale.ROOT)
+                        + lowered.substring(end);
+            }
+            i += Character.charCount(cp);
         }
-        return text;
+        return lowered;
     }
 
     @EventHandler
