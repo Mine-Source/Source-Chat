@@ -6,9 +6,9 @@ import java.util.UUID;
 /**
  * One platform-neutral piece of a rendered message.
  *
- * <p>Literal and player display values are always data, never markup. Trusted markup is
- * represented only by an explicitly typed MessageRequest.Argument. Interactive behavior
- * wraps the exact segment it belongs to instead of decorating an entire message.</p>
+ * <p>Literal and player display values are always data, never markup. Trusted markup
+ * is represented only by an explicitly typed MessageRequest.Argument. Interactive
+ * behavior wraps the exact segment it belongs to instead of decorating an entire message.</p>
  */
 public sealed interface MessageSegment
         permits MessageSegment.Literal, MessageSegment.Placeholder,
@@ -39,6 +39,9 @@ public sealed interface MessageSegment
                 throw new IllegalArgumentException("username must not be blank");
             }
             if (displayName == null) displayName = username;
+            if (displayName.isBlank()) {
+                throw new IllegalArgumentException("displayName must not be blank");
+            }
         }
     }
 

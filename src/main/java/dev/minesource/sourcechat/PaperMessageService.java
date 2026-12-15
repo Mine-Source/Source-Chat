@@ -27,12 +27,23 @@ final class PaperMessageService implements MessageService {
 
     @Override
     public void send(CommandSender recipient, MessageRequest request) {
-        recipient.sendMessage(render(recipient, request));
+        Objects.requireNonNull(recipient, "recipient").sendMessage(render(recipient, request));
+    }
+
+    @Override
+    public void send(CommandSender recipient, MessageDocument document) {
+        Objects.requireNonNull(recipient, "recipient").sendMessage(renderDocument(document));
     }
 
     @Override
     public String plainText(CommandSender recipient, MessageRequest request) {
         return PlainTextComponentSerializer.plainText().serialize(render(recipient, request));
+    }
+
+    @Override
+    public String plainText(CommandSender recipient, MessageDocument document) {
+        Objects.requireNonNull(recipient, "recipient");
+        return PlainTextComponentSerializer.plainText().serialize(renderDocument(document));
     }
 
     @Override
@@ -66,6 +77,36 @@ final class PaperMessageService implements MessageService {
         return Text.MM.deserialize(raw, TagResolver.resolver(resolvers));
     }
 
+    /** Package-visible for deterministic renderer tests; does not require a live server. */
+    static Component renderDocument(MessageDocument document) {
+        Objects.requireNonNull(document, "document");
+        Component rendered = Component.empty();
+        for (MessageSegment segment : document.segments()) {
+            rendered = rendered.append(renderSegment(segment));
+        }
+        return rendered;
+    }
+
+    private static Component renderSegment(MessageSegment segment) {
+        if (segment instanceof MessageSegment.Literal literal) {
+            return Component.text(literal.value());
+        }
+        if (segment instanceof MessageSegment.Placeholder placeholder) {
+            MessageRequest.Argument argument = placeholder.argument();
+            return switch (argument.kind()) {
+                case TRUSTED_MARKUP -> Text.MM.deserialize(argument.value());
+                case LITERAL, UNTRUSTED_TEXT -> Component.text(argument.value());
+            };
+        }
+        if (segment instanceof MessageSegment.Player player) {
+            return Component.text(player.displayName());
+        }
+        if (segment instanceof MessageSegment.Interactive interactive) {
+            return apply(renderSegment(interactive.content()), interactive.interaction());
+        }
+        throw new IllegalArgumentException("Unsupported message segment: " + segment.getClass().getName());
+    }
+
     private static Component apply(Component component, MessageInteraction interaction) {
         ClickEvent click = switch (interaction.action()) {
             case RUN_COMMAND -> ClickEvent.runCommand(interaction.value());
@@ -74,8 +115,9 @@ final class PaperMessageService implements MessageService {
                 URI uri = URI.create(interaction.value());
                 String scheme = uri.getScheme();
                 if (!uri.isAbsolute() || scheme == null
-                        || !(scheme.equalsIgnoreCase("https") || scheme.equalsIgnoreCase("http"))) {
-                    throw new IllegalArgumentException("OPEN_URL requires an absolute HTTP(S) URL");
+                        || !(scheme.equalsIgnoreCase("https") || scheme.equalsIgnoreCase("http"))
+                        || uri.getHost() == null || uri.getHost().isBlank() || uri.getRawUserInfo() != null) {
+                    throw new IllegalArgumentException("OPEN_URL requires a valid absolute HTTP(S) URL");
                 }
                 yield ClickEvent.openUrl(uri.toASCIIString());
             }

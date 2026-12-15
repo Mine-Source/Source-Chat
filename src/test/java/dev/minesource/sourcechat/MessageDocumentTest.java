@@ -3,6 +3,7 @@ package dev.minesource.sourcechat;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 
@@ -70,6 +71,8 @@ class MessageDocumentTest {
                 () -> new MessageSegment.Interactive(inner, action));
         assertThrows(IllegalArgumentException.class,
                 () -> new MessageSegment.Player(UUID.randomUUID(), " ", "name"));
+        assertThrows(IllegalArgumentException.class,
+                () -> new MessageSegment.Player(UUID.randomUUID(), "Player", " "));
         assertThrows(NullPointerException.class,
                 () -> new MessageSegment.Player(null, "Player", "Player"));
     }
@@ -82,6 +85,7 @@ class MessageDocumentTest {
         assertEquals(1, original.segments().size());
         assertEquals(2, updated.segments().size());
         assertThrows(NullPointerException.class, () -> original.append(null));
-        assertThrows(NullPointerException.class, () -> new MessageDocument(List.of((MessageSegment) null)));
+        assertThrows(NullPointerException.class,
+                () -> new MessageDocument(Arrays.asList((MessageSegment) null)));
     }
 }

@@ -12,9 +12,6 @@ import java.util.Objects;
 public record MessageDocument(List<MessageSegment> segments) {
     public MessageDocument {
         segments = List.copyOf(Objects.requireNonNull(segments, "segments"));
-        if (segments.stream().anyMatch(Objects::isNull)) {
-            throw new IllegalArgumentException("Message segments must not contain null");
-        }
     }
 
     public static MessageDocument empty() {

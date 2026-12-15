@@ -13,8 +13,14 @@ public interface MessageService {
     /** Sends a localized message using the recipient's language and typed arguments. */
     void send(CommandSender recipient, MessageRequest request);
 
+    /** Sends ordered, typed content without exposing a platform component type. */
+    void send(CommandSender recipient, MessageDocument document);
+
     /** Produces plain text suitable for logs, Discord, and console fallbacks. */
     String plainText(CommandSender recipient, MessageRequest request);
+
+    /** Produces plain text from a platform-neutral message document. */
+    String plainText(CommandSender recipient, MessageDocument document);
 
     /**
      * Sends one explicitly interactive message. Implementations must report degradation
