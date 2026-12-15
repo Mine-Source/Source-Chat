@@ -1,6 +1,5 @@
 package dev.minesource.sourcechat;
 
-import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import org.bukkit.entity.Player;
 
 /**
@@ -18,14 +17,14 @@ final class LegacyArcadeRecovery {
         if (!plugin.eco().deposit(player, pending)) {
             plugin.getLogger().severe("No se pudo devolver el saldo pendiente del Arcade a " + player.getName()
                     + " (" + pending + "). Se conserva en data.yml para reintentar.");
-            player.sendMessage(plugin.messages().msg(player, "arcade-refund-failed",
-                    Placeholder.unparsed("coins", plugin.eco().fmt(pending))));
+            plugin.messageService().send(player, MessageRequest.prefixed("arcade-refund-failed")
+                    .with(MessageRequest.Argument.untrustedText("coins", plugin.eco().fmt(pending))));
             return;
         }
         profile.arcadeStake = 0;
         plugin.profiles().touch();
         plugin.profiles().flush();
-        player.sendMessage(plugin.messages().msg(player, "arcade-refund",
-                Placeholder.unparsed("coins", plugin.eco().fmt(pending))));
+        plugin.messageService().send(player, MessageRequest.prefixed("arcade-refund")
+                .with(MessageRequest.Argument.untrustedText("coins", plugin.eco().fmt(pending))));
     }
 }

@@ -29,7 +29,7 @@ El modelo `MessageDocument` / `MessageSegment` representa texto literal, placeho
 
 - HEAD `2e627f2`: Build & Release, matriz Paper/Purpur/Spigot y laboratorio de preproducción completados correctamente.
 - HEAD `e27d75c`: Build & Release (202 pruebas) y matriz Paper/Purpur/Spigot completados correctamente. Spigot compila con BuildTools y valida el rechazo seguro por falta de Adventure; no demuestra compatibilidad funcional.
-- Inventario estático actual: 38 clases Java aún importan Adventure directamente; las referencias a APIs Paper específicas permanecen en `PaperChatListener`, `Items` y `PaperSkinProfile`. `Logs` ya usa `SignChangeEvent.getLines()` de Bukkit y no necesita Adventure.
+- Inventario estático actual: 37 clases Java aún importan Adventure directamente; las referencias a APIs Paper específicas permanecen en `PaperChatListener`, `Items` y `PaperSkinProfile`. `Logs` ya usa `SignChangeEvent.getLines()` de Bukkit y `LegacyArcadeRecovery` migró sus avisos al servicio neutral.
 - HEAD `9bcb767`: el laboratorio de dos horas se ejecuta en pushes de código y eventos iniciales del PR, no en commits solo de documentación. El laboratorio del HEAD actual está en cola.
 - Laboratorio exitoso: run `49481595639`, HEAD `2e627f2`, dos horas en Paper 1.21.11, ocho clientes automatizados, 10.290 mensajes, SourceMail GUI/escrow y persistencia tras reload, LuckPerms, Vault/Economy, PlaceholderAPI, filtros benignos/alert-only, Discord Gateway entrante y webhook saliente HTTP 204.
 - Muestra final: 20 TPS, tick mediano 2,7 ms y p95 3,8 ms en ventana de un minuto. Sin OutOfMemoryError, excepciones ni `Can't keep up`; 241 muestras de heap y Native Memory Tracking archivadas. Esto no prueba ausencia universal de fugas.
@@ -47,7 +47,7 @@ El modelo `MessageDocument` / `MessageSegment` representa texto literal, placeho
 
 1. Modelo neutral inmutable de segmentos, identidad dinámica y acciones por segmento — primera versión implementada.
 2. Renderer Paper y pruebas de confianza/orden/acciones — primera versión implementada; equivalencia global pendiente.
-3. Migrar respuestas, broadcasts y actionbar — 256 entregas neutrales en 17 clases; mantener clasificación explícita de confianza.
+3. Migrar respuestas, broadcasts y actionbar — 258 entregas neutrales en 18 clases; mantener clasificación explícita de confianza.
 4. API neutral `SourceChatPlatformAPI` v1 y `ChannelDelivery` compartido implementados; validar API y preservar el puente Adventure.
 5. Migrar placeholders, privados, moderación, Join/Quit, Discord y logs.
 6. Aislar GUI, ítems, perfiles y efectos.
