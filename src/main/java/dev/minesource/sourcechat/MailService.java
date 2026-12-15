@@ -790,12 +790,14 @@ final class MailService implements TabExecutor, Listener {
         if (filters != null && !sender.hasPermission("sourcechat.bypass.filter")) {
             Filters.Verdict subjectVerdict = filters.checkPrivateContent(sender, safeSubject);
             if (subjectVerdict.blocked()) {
-                plugin.messageService().send(sender, subjectVerdict.message());
+                if (subjectVerdict.message() != null) plugin.messageService().send(sender, subjectVerdict.message());
+                else plugin.messageService().send(sender, MessageRequest.prefixed("blocked"));
                 return true;
             }
             Filters.Verdict bodyVerdict = filters.checkPrivateContent(sender, safeBody);
             if (bodyVerdict.blocked()) {
-                plugin.messageService().send(sender, bodyVerdict.message());
+                if (bodyVerdict.message() != null) plugin.messageService().send(sender, bodyVerdict.message());
+                else plugin.messageService().send(sender, MessageRequest.prefixed("blocked"));
                 return true;
             }
             safeSubject = subjectVerdict.text();

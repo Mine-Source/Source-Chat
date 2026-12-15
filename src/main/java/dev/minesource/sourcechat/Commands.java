@@ -124,7 +124,8 @@ final class Commands implements TabExecutor {
             if (fl != null && !p.hasPermission("sourcechat.bypass.filter")) {
                 Filters.Verdict fv = fl.checkPrivateChat(p, raw);
                 if (fv.blocked()) {
-                    plugin.messageService().send(s, fv.message());
+                    if (fv.message() != null) plugin.messageService().send(s, fv.message());
+                    else plugin.messageService().send(s, MessageRequest.prefixed("blocked"));
                     return;
                 }
                 raw = fv.text();
@@ -235,7 +236,8 @@ final class Commands implements TabExecutor {
             if (filters != null && !sender.hasPermission("sourcechat.bypass.filter")) {
                 Filters.Verdict verdict = filters.checkPrivateChat(sender, message);
                 if (verdict.blocked()) {
-                    plugin.messageService().send(sender, verdict.message());
+                    if (verdict.message() != null) plugin.messageService().send(sender, verdict.message());
+                    else plugin.messageService().send(sender, MessageRequest.prefixed("blocked"));
                     return true;
                 }
                 message = verdict.text();
