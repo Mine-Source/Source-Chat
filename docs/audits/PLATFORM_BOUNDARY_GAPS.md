@@ -51,10 +51,10 @@ El modelo `MessageDocument` / `MessageSegment` representa texto literal, placeho
 2. Renderer Paper y pruebas de confianza/orden/acciones — primera versión implementada; equivalencia global pendiente.
 3. Migrar respuestas, broadcasts y actionbar — 256 entregas neutrales en 17 clases; mantener clasificación explícita de confianza.
 4. API neutral `SourceChatPlatformAPI` v1 y `ChannelDelivery` compartido implementados; validar API y preservar el puente Adventure.
-4. Migrar placeholders, privados, moderación, Join/Quit, Discord y logs.
-5. Aislar GUI, ítems, perfiles y efectos.
-6. Implementar listener Spigot y probar chat, filtros, canales, ignorados y privados.
-7. Exigir enable, comandos, reload, chat, GUI y shutdown funcionales en las tres plataformas antes de anunciar soporte.
+5. Migrar placeholders, privados, moderación, Join/Quit, Discord y logs.
+6. Aislar GUI, ítems, perfiles y efectos.
+7. Implementar listener Spigot y probar chat, filtros, canales, ignorados y privados.
+8. Exigir enable, comandos, reload, chat, GUI y shutdown funcionales en las tres plataformas antes de anunciar soporte.
 
 ## Reglas de alcance
 

@@ -53,7 +53,7 @@
 | Entrada/salida | `JoinListener` | Identidad, placeholders, cosméticos y evento público. |
 | GUI | `Menus`, `Gui` | Títulos, nombres, lore, navegación y acciones. |
 | Discord/logs | `DiscordGateway`, `ChatLog` | Enrutamiento jugador/consola, logs y acciones. |
-| API externa | `SourceChatAPI` | Mantener firmas Adventure actuales y añadir API neutral versionada. |
+| API externa | `SourceChatAPI`, `SourceChatPlatformAPI` | API neutral v1 implementada y registrada; conservar puente Adventure sin romper integraciones existentes. |
 | Otros | `Items`, `Fx` | Adaptadores de perfiles, ítems, títulos, actionbar y bossbar. |
 
 ## Secuencia segura
