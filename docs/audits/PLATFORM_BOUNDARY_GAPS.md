@@ -30,7 +30,7 @@ El modelo `MessageDocument` / `MessageSegment` representa texto literal, placeho
 - HEAD `a477639`: build/tests y matriz del evento pull request completados correctamente; Paper y Purpur arrancan y verifican comandos; Spigot compila con BuildTools y valida el rechazo seguro.
 - Build & Release #49477496708: éxito.
 - Platform compatibility #49477496537: éxito.
-- El laboratorio de preproducción del HEAD `a477639` está pendiente/en cola. Las ejecuciones anteriores sobre HEADs distintos no certifican el commit actual.
+- El laboratorio de preproducción del HEAD `3541f79` está pendiente/en cola detrás de una ejecución antigua. Las ejecuciones anteriores sobre HEADs distintos no certifican el commit actual.
 - El resultado verde de la matriz Spigot solo prueba rechazo temprano seguro, no compatibilidad funcional.
 
 ## Riesgos pendientes

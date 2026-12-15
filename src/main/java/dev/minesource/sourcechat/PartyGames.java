@@ -107,11 +107,11 @@ final class PartyGames {
 
     boolean join(Player p) {
         if (kind == null || !joining) {
-            p.sendMessage(plugin.messages().msg(p, "party-none"));
+            plugin.messageService().send(p, MessageRequest.prefixed("party-none"));
             return false;
         }
         if (!alive.add(p.getUniqueId())) {
-            p.sendMessage(plugin.messages().msg(p, "party-already"));
+            plugin.messageService().send(p, MessageRequest.prefixed("party-already"));
             return false;
         }
         plugin.sounds().play(p, "success");
@@ -137,7 +137,7 @@ final class PartyGames {
         seated.remove(id);
         Player p = Bukkit.getPlayer(id);
         if (p != null) {
-            p.sendMessage(plugin.messages().msg(p, "party-out"));
+            plugin.messageService().send(p, MessageRequest.prefixed("party-out"));
             plugin.sounds().play(p, "error");
         }
     }
@@ -232,12 +232,12 @@ final class PartyGames {
     /** /chatgame pass <jugador>: solo vale si eres quien tiene la patata y el objetivo sigue vivo. */
     boolean pass(Player p, String target) {
         if (kind == null || !kind.equals("hotpotato") || joining || holder == null || !p.getUniqueId().equals(holder)) {
-            p.sendMessage(plugin.messages().msg(p, "party-none"));
+            plugin.messageService().send(p, MessageRequest.prefixed("party-none"));
             return false;
         }
         Player t = Bukkit.getPlayerExact(target);
         if (t == null || t.equals(p) || !alive.contains(t.getUniqueId())) {
-            p.sendMessage(plugin.messages().msg(p, "player-not-found"));
+            plugin.messageService().send(p, MessageRequest.prefixed("player-not-found"));
             return false;
         }
         plugin.sounds().play(t, "mention");
@@ -279,7 +279,7 @@ final class PartyGames {
     /** /chatgame sit: durante la música eliminas; al parar, solo caben "sillas" jugadores. */
     boolean sit(Player p) {
         if (kind == null || !kind.equals("chairs") || joining || !alive.contains(p.getUniqueId())) {
-            p.sendMessage(plugin.messages().msg(p, "party-none"));
+            plugin.messageService().send(p, MessageRequest.prefixed("party-none"));
             return false;
         }
         if (music) {
@@ -290,7 +290,7 @@ final class PartyGames {
         }
         if (seated.contains(p.getUniqueId())) return false;
         if (seated.size() >= chairs) {
-            p.sendMessage(plugin.messages().msg(p, "party-no-chair"));
+            plugin.messageService().send(p, MessageRequest.prefixed("party-no-chair"));
             return false;
         }
         seated.add(p.getUniqueId());

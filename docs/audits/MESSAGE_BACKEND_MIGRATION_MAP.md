@@ -28,7 +28,7 @@
 - HEAD `a477639`: Build & Release y matriz de compatibilidad del evento pull request completados correctamente. Build/tests y smoke Paper, Purpur y Spigot pasaron. El smoke Spigot compila BuildTools y confirma rechazo preventivo limpio por falta de Adventure; no prueba soporte funcional.
 - Build & Release #49477496708: éxito.
 - Platform compatibility #49477496537: éxito en Paper, Purpur y rechazo seguro de Spigot.
-- El laboratorio de preproducción de dos horas para HEAD `a477639` está pendiente/en cola; una ejecución anterior sobre un HEAD antiguo continúa activa. No se atribuyen resultados antiguos al HEAD actual.
+- El laboratorio de preproducción de dos horas para HEAD `3541f79` está pendiente/en cola detrás de una ejecución antigua. Debe completarse sobre un HEAD estable; no se atribuyen resultados antiguos al código actual.
 - El siguiente commit debe repetir build, matriz y laboratorio sobre el nuevo HEAD.
 
 ## Call sites por migrar

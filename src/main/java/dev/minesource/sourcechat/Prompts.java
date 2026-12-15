@@ -24,7 +24,7 @@ final class Prompts {
         pending.put(p.getUniqueId(), handler);
         p.closeInventory();
         p.sendMessage(plugin.messages().msg(p, messageKey, resolvers));
-        p.sendMessage(plugin.messages().msg(p, "prompt-cancel-hint"));
+        plugin.messageService().send(p, MessageRequest.prefixed("prompt-cancel-hint"));
     }
 
     void clear(UUID id) {
@@ -37,7 +37,7 @@ final class Prompts {
         if (h == null) return false;
         String t = text.trim();
         if (t.equalsIgnoreCase("cancel") || t.equalsIgnoreCase("cancelar")) {
-            Bukkit.getScheduler().runTask(plugin, () -> p.sendMessage(plugin.messages().msg(p, "prompt-cancelled")));
+            Bukkit.getScheduler().runTask(plugin, () -> plugin.messageService().send(p, MessageRequest.prefixed("prompt-cancelled")));
         } else {
             Bukkit.getScheduler().runTask(plugin, () -> h.accept(t));
         }

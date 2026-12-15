@@ -204,7 +204,7 @@ final class TokenService {
     /** Abre la vista de solo lectura de un snapshot. Hilo principal. */
     void open(Player viewer, String id) {
         if (!plugin.settings().module("tokens")) {
-            viewer.sendMessage(plugin.messages().msg(viewer, "module-disabled"));
+            plugin.messageService().send(viewer, MessageRequest.prefixed("module-disabled"));
             return;
         }
         Snapshot s = snapshots.get(id);
