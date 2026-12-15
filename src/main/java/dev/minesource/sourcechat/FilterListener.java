@@ -1,6 +1,7 @@
 package dev.minesource.sourcechat;
 
 import org.bukkit.Bukkit;
+import org.bukkit.ChatColor;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -65,7 +66,8 @@ final class FilterListener implements Listener {
         if (!safeHasContentWork(p)) return;
         String[] lines = e.getLines();
         StringBuilder signText = new StringBuilder();
-        for (String content : lines) {
+        for (String rawLine : lines) {
+            String content = plain(rawLine);
             if (content.isBlank()) continue;
             if (signText.length() > 0) signText.append(" | ");
             signText.append(content);
@@ -73,7 +75,7 @@ final class FilterListener implements Listener {
         if (signText.length() > 0) safeSpyContent("sign", p, signText.toString());
         if (p.hasPermission("sourcechat.bypass.filter")) return;
         for (int i = 0; i < lines.length; i++) {
-            String t = lines[i];
+            String t = plain(lines[i]);
             if (t.isBlank()) continue;
             Filters.Verdict v = safeContentCheck(p, t);
             if (v.blocked()) {
@@ -96,7 +98,8 @@ final class FilterListener implements Listener {
             return;
         }
         StringBuilder bookText = new StringBuilder();
-        for (String content : pages) {
+        for (String rawPage : pages) {
+            String content = plain(rawPage);
             if (content.isBlank()) continue;
             if (bookText.length() > 0) bookText.append(" | ");
             int remaining = 512 - bookText.length();
@@ -108,13 +111,14 @@ final class FilterListener implements Listener {
         List<String> out = new ArrayList<>();
         boolean changed = false;
         for (String page : pages) {
-            Filters.Verdict v = page.isBlank() ? null : safeContentCheck(p, page);
+            String t = plain(page);
+            Filters.Verdict v = t.isBlank() ? null : safeContentCheck(p, t);
             if (v != null && v.blocked()) {
                 e.setCancelled(true);
                 sendVerdict(p, v);
                 return;
             }
-            if (v != null && !v.text().equals(page)) {
+            if (v != null && !v.text().equals(t)) {
                 out.add(v.text());
                 changed = true;
             } else {
@@ -233,6 +237,11 @@ final class FilterListener implements Listener {
         } catch (RuntimeException ignored) {
             return MessageDocument.of(new MessageSegment.Literal("Este contenido o comando no está permitido."));
         }
+    }
+
+    private static String plain(String input) {
+        String stripped = ChatColor.stripColor(input);
+        return stripped == null ? "" : stripped;
     }
 
     private void sendVerdict(Player player, Filters.Verdict verdict) {
