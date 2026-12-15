@@ -306,3 +306,21 @@ La compilación y las pruebas automatizadas del repositorio son necesarias, pero
 - [x] La prueba explícita de agotamiento del presupuesto regex también pasó dentro de las 53 pruebas de `FiltersRegexTest`.
 - [x] Revalidación posterior, commit `b1e10290fce982748b941180c6a9c7c5f05c1804`, Build & Release #49258655564: **165 pruebas, 0 fallos, 0 errores y 0 omitidas**; incluye sustitución externa con Unicode expandido (`ß → ss`) conservando emoji y límites UTF-16. Paper 1.21.11 build 133 inició SourceChat 4.1.1 y completó `/sourcechat info` y `/sourcechat reload`.
 - [ ] La E2E con un mensaje real de Discord desde un autor no-bot sigue pendiente.
+
+
+## Evidencia del laboratorio prolongado — 15 de diciembre de 2026
+
+**Validación automatizada completada**
+
+- Run: [49481595639](https://github.com/Mine-Source/Source-Chat/actions/runs/49481595639), HEAD `2e627f2`, duración de dos horas, Paper 1.21.11.
+- Ocho clientes Mineflayer offline (dos roles de prueba y seis generadores), 10.290 mensajes.
+- SourceMail: adjunto real desde GUI, escrow, retiro del inventario del emisor, persistencia del adjunto tras reload, reclamación única y rechazo de reclamación duplicada.
+- LuckPerms: grupos/permisos, denegación sin permiso y autorización administrativa.
+- Vault/Economy: saldo, pago y recepción. PlaceholderAPI verificado.
+- Filtros: mensajes benignos permitidos; regla de toxicidad configurada en alerta-only.
+- Discord: Gateway entrante conectado y webhook saliente respondió HTTP 204.
+- Muestra final: 20 TPS, tick mediano 2,7 ms y p95 3,8 ms en ventana de un minuto. No se detectaron OutOfMemoryError, excepciones ni `Can't keep up`.
+- Se archivaron 241 muestras de heap y Native Memory Tracking. Estos datos describen esta corrida sintética, no garantizan ausencia universal de fugas.
+- Artefacto: [sourcechat-preproduction-lab](https://github.com/Mine-Source/Source-Chat/actions/runs/49481595639/artifacts/16860067648), disponible hasta el 29 de diciembre de 2026.
+
+**Límites aún abiertos:** los clientes usaron modo offline y no sustituyen aceptación manual con cuentas autenticadas reales. No se ejecutó una caída abrupta del proceso durante una reclamación de adjunto; la persistencia se verificó mediante reload controlado. Spigot sigue validando solo el rechazo preventivo por falta de Adventure, no el funcionamiento del plugin.

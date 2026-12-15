@@ -28,14 +28,11 @@ El modelo `MessageDocument` / `MessageSegment` representa texto literal, placeho
 ## Validación
 
 - HEAD `2e627f2`: Build & Release, matriz Paper/Purpur/Spigot y laboratorio de preproducción completados correctamente.
-- HEAD `2a6109f`: Build & Release (200 pruebas) y matriz Paper/Purpur/Spigot completados correctamente; su laboratorio se canceló por commits posteriores.
-- HEAD `38f192b`: CI detectó tres usos heredados de `PaperMessages.muted`; se migraron a `MessageRequests.muted` en `c9eba97`.
-- HEAD `c9eba97`: Build & Release pasó con 201 pruebas; Paper/Purpur smoke correctos; Spigot BuildTools/smoke en curso.
-- HEAD actual: API neutral v1 y extracción del enrutador de destinatarios requieren nueva validación.
-- El laboratorio Paper 1.21.11 duró dos horas, con ocho clientes automatizados y 10.290 mensajes. Verificó SourceMail GUI/escrow, reload con adjunto pendiente, reclamación exactamente una vez, LuckPerms, Vault/Economy, PlaceholderAPI, filtros benignos y alerta-only, Discord Gateway entrante y webhook saliente HTTP 204.
-- En la muestra final: 20 TPS; tick mediano 2,7 ms y p95 3,8 ms en la ventana de un minuto. No se observaron `OutOfMemoryError`, excepciones ni `Can't keep up`. Se archivaron heap samples y Native Memory Tracking; no se interpreta una sola corrida como prueba universal de ausencia de fugas.
-- Spigot compila con BuildTools y pasa el rechazo seguro por falta de Adventure; esto no es soporte funcional.
-- Artefacto de evidencia: `sourcechat-preproduction-lab`, run `49481595639`, disponible hasta el 29 de diciembre de 2026.
+- HEAD `e27d75c`: Build & Release (202 pruebas) y matriz Paper/Purpur/Spigot completados correctamente. Spigot compila con BuildTools y valida el rechazo seguro por falta de Adventure; no demuestra compatibilidad funcional.
+- HEAD `9bcb767`: el laboratorio de dos horas se ejecuta en pushes de código y eventos iniciales del PR, no en commits solo de documentación. El laboratorio del HEAD actual está en cola.
+- Laboratorio exitoso: run `49481595639`, HEAD `2e627f2`, dos horas en Paper 1.21.11, ocho clientes automatizados, 10.290 mensajes, SourceMail GUI/escrow y persistencia tras reload, LuckPerms, Vault/Economy, PlaceholderAPI, filtros benignos/alert-only, Discord Gateway entrante y webhook saliente HTTP 204.
+- Muestra final: 20 TPS, tick mediano 2,7 ms y p95 3,8 ms en ventana de un minuto. Sin OutOfMemoryError, excepciones ni `Can't keep up`; 241 muestras de heap y Native Memory Tracking archivadas. Esto no prueba ausencia universal de fugas.
+- Clientes Mineflayer ejecutados en modo offline; no sustituye aceptación manual con clientes autenticados. Spigot sigue en rechazo preventivo, no soporte funcional.
 
 ## Riesgos pendientes
 

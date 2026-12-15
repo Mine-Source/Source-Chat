@@ -27,22 +27,10 @@
 ## Validación del código
 
 - HEAD `2e627f2`: Build & Release, matriz Paper/Purpur/Spigot y laboratorio de preproducción completados correctamente.
-- HEAD `2a6109f`: Build & Release (200 pruebas) y matriz Paper/Purpur/Spigot completados correctamente; Spigot valida rechazo seguro, no soporte funcional. El laboratorio de dos horas quedó cancelado al publicarse commits posteriores.
-- HEAD `38f192b`: CI detectó tres usos heredados de `PaperMessages.muted`; se migraron a `MessageRequests.muted` en `c9eba97`.
-- HEAD `c9eba97`: Build & Release pasó con 201 pruebas (0 fallos, 0 errores, 0 omitidas); Paper y Purpur completaron smoke. Spigot compila con BuildTools y está validando el rechazo preventivo; la matriz final sigue en curso.
-- HEAD actual: se añade `SourceChatPlatformAPI` v1 y se extrae `ChannelDelivery`; requiere nueva validación CI.
-- Paper 1.21.11: Paper, LuckPerms, Vault, EssentialsX, PlaceholderAPI y SourceChat habilitaron correctamente. Se verificaron placeholders, permisos, economía, mensajes benignos y regla de toxicidad configurada como alerta.
-- Ocho clientes Mineflayer conectados (dos roles de prueba y seis generadores), 10.290 mensajes durante dos horas. Se validaron SourceMail: adjunto real en GUI, retiro del inventario del emisor, persistencia tras reload, reclamación única y rechazo de reclamación duplicada.
-- LuckPerms: grupo y permisos creados; denegación a usuario sin permiso y respuesta al administrador autorizada. Vault/Economy: saldo, pago y recepción verificados.
-- Discord Gateway entrante conectado y webhook saliente entregó eventos con HTTP 204.
-- En la muestra final: 20 TPS; tick mediano 2,7 ms y p95 3,8 ms en la ventana de un minuto. No se observaron `OutOfMemoryError`, excepciones ni `Can't keep up`. Se archivaron 241 muestras de heap y Native Memory Tracking. La telemetría es evidencia de esta carga sintética, no una garantía universal de ausencia de fugas.
-- La matriz Spigot compila con BuildTools y valida el rechazo preventivo limpio por falta de Adventure. No demuestra soporte funcional Spigot.
-- Los fallos de compilación de commits intermedios fueron corregidos; HEAD actual es el que obtuvo los resultados anteriores.
-
-## API pública
-
-- `SourceChatPlatformAPI` mantiene `Player`, `String` y `MessageDocument` como únicos tipos de dominio en su superficie pública. El overload de texto trata todo como literal; la variante de documento preserva segmentos y confianza.
-- `SourceChatAPI` conserva el overload Adventure y delega el filtrado de destinatarios a `ChannelDelivery`, compartido con la API neutral para evitar divergencias de permisos, mundo, radio, mute e ignore.
+- HEAD `e27d75c`: Build & Release con 202 pruebas (0 fallos, 0 errores, 0 omitidas) y matriz Paper/Purpur/Spigot completados correctamente. Paper/Purpur arrancan y verifican comandos; Spigot compila con BuildTools y valida el rechazo preventivo limpio por falta de Adventure. No es soporte funcional.
+- HEAD `9bcb767`: ajuste del workflow para ejecutar el laboratorio de dos horas solo en pushes de código de ramas audit/feature o al abrir/reabrir/marcar Ready el PR; documentación sola no vuelve a lanzar dos horas de carga. El laboratorio del HEAD actual está en cola.
+- Laboratorio exitoso: run `49481595639`, HEAD `2e627f2`, dos horas en Paper 1.21.11, ocho clientes automatizados y 10.290 mensajes. Evidencia: [artefacto sourcechat-preproduction-lab](https://github.com/Mine-Source/Source-Chat/actions/runs/49481595639/artifacts/16860067648), disponible hasta el 29 de diciembre de 2026.
+- La prueba Spigot valida rechazo seguro, no enable ni comandos funcionales.
 
 ## Call sites por migrar
 
