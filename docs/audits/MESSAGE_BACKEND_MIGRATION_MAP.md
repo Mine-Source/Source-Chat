@@ -2,17 +2,17 @@
 
 **Rama:** `audit/sourcechat-spigot-platform-boundary`  
 **Revisión:** 15 de diciembre de 2026  
-**Estado:** modelo neutral inicial y renderer Paper implementados. Se migraron 194 respuestas sencillas y 35 call sites con argumentos tipados no confiables o de markup confiable. Los mensajes complejos y los consumidores Paper restantes todavía requieren migración. No existe soporte funcional Spigot.
+**Estado:** modelo neutral inicial y renderer Paper implementados. Se migraron 195 respuestas sencillas y 39 call sites con argumentos tipados no confiables o de markup confiable. Los mensajes complejos y los consumidores Paper restantes todavía requieren migración. No existe soporte funcional Spigot.
 
 ## Implementado
 
 - `MessageRequest`: request inmutable con argumentos `LITERAL`, `TRUSTED_MARKUP` y `UNTRUSTED_TEXT`.
-- `MessageService`: contrato común Bukkit sin tipos Adventure/Paper en firmas.
+- `MessageService`: contrato común Bukkit sin tipos Adventure/Paper en firmas; admite entrega localizada, entrega en idioma predeterminado y broadcast predeterminado.
 - `MessageDocument` y `MessageSegment`: segmentos inmutables y ordenados para texto literal, placeholders tipados, identidad de jugador y acciones asociadas al segmento concreto.
 - `PaperMessageService`: renderiza documentos neutrales, interpreta solo markup explícitamente confiable y aplica click/hover al segmento correspondiente.
 - Pruebas unitarias para inmutabilidad, confianza, identidad, acciones, renderizado Paper y argumentos tipados inmutables sin servidor activo.
-- Migración de 194 respuestas sencillas: `AdminCommand` (37), `Commands` (22), `ModCommands` (26), `Announcer` (14), `Extras` (6), `ProfileCommands` (16), `CustomCommands` (1), `MailService` (3), `MenuFile` (5), `Menus` (10), `PartyGames` (7), `TokenService` (1), `Prompts` (2) y `Filters` (44).
-- Migración de 35 call sites con argumentos tipados: `ProfileCommands` (7), `CustomCommands` (1), `MenuFile` (2), `Menus` (2), `DiscordGateway` (1), `ChatLog` (1), `FilterListener` (1), `Filters` (17) y `PartyGames` (3). Se conserva la distinción entre texto no confiable y markup confiable.
+- Migración de 195 respuestas sencillas: `AdminCommand` (37), `Commands` (22), `ModCommands` (26), `Announcer` (14), `Extras` (6), `ProfileCommands` (16), `CustomCommands` (1), `MailService` (3), `MenuFile` (5), `Menus` (10), `PartyGames` (7), `TokenService` (2), `Prompts` (2) y `Filters` (44).
+- Migración de 39 call sites con argumentos tipados: `ProfileCommands` (7), `CustomCommands` (1), `MenuFile` (2), `Menus` (6), `DiscordGateway` (1), `ChatLog` (1), `FilterListener` (1), `Filters` (17) y `PartyGames` (3). Se conserva la distinción entre texto no confiable y markup confiable.
 - Guard previo al bootstrap que rechaza Spigot sin Adventure de forma limpia.
 
 ## Pendiente
@@ -25,11 +25,10 @@
 
 ## Validación del código
 
-- HEAD `a477639`: Build & Release y matriz multiplataforma completados correctamente.
-- HEAD `ac9914d`: Build & Release y matriz multiplataforma completados correctamente.
-- HEAD `edffb98`: Build & Release y matriz multiplataforma completados correctamente; build/tests, Paper, Purpur y rechazo seguro de Spigot pasaron.
-- En Spigot, BuildTools compila el servidor y el smoke confirma el rechazo preventivo por falta de Adventure; no prueba soporte funcional.
-- El laboratorio de preproducción de dos horas para HEAD `edffb98` está pendiente/en cola detrás de una ejecución antigua. Debe terminar sobre un HEAD estable.
+- HEAD `a477639`, `ac9914d` y `edffb98`: Build & Release y matriz multiplataforma completados correctamente.
+- HEAD `c0f3b55`: Build & Release pasó; smoke Paper y Purpur pasaron. La compilación BuildTools y el smoke Spigot seguían en ejecución al actualizar esta auditoría.
+- El laboratorio de preproducción de dos horas para HEAD `c0f3b55` está pendiente/en cola detrás de una ejecución antigua.
+- El rechazo seguro de Spigot no prueba soporte funcional.
 
 ## Call sites por migrar
 
@@ -48,7 +47,7 @@
 1. Extender el modelo neutral con segmentos y acciones por segmento — primera versión completada.
 2. Implementar renderer Paper y pruebas puras — primera versión completada; equivalencia global pendiente.
 3. Migrar respuestas sencillas de comandos — 140 call sites migrados en 10 clases.
-4. Migrar argumentos tipados — 35 call sites migrados; faltan nombres dinámicos enriquecidos, mensajes privados y placeholders de componentes.
+4. Migrar argumentos tipados — 39 call sites migrados; faltan nombres dinámicos enriquecidos, mensajes privados y placeholders de componentes.
 5. Migrar moderación, Join/Quit, Discord, anuncios y logs preservando permisos, privacidad y destinatarios.
 6. Aislar GUI, ítems, perfiles y efectos.
 7. Implementar listener Spigot con `AsyncPlayerChatEvent`, compartiendo reglas y destinatarios.

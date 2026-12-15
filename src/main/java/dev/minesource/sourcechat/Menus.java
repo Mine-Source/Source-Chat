@@ -465,7 +465,8 @@ final class Menus {
             });
             put(g, p, "admin", "lock", 28, btn(p, Material.IRON_DOOR, "menu-admin-lock").glow(state.locked), c -> {
                 state.locked = !state.locked;
-                Bukkit.broadcast(plugin.messages().msg(state.locked ? "lock-on" : "lock-off", Placeholder.unparsed("player", p.getName())));
+                plugin.messageService().broadcastDefault(MessageRequest.prefixed(state.locked ? "lock-on" : "lock-off")
+                        .with(MessageRequest.Argument.untrustedText("player", p.getName())));
                 click(p);
                 g.render();
             });
@@ -478,15 +479,18 @@ final class Menus {
                     }
                 }
                 state.slowSeconds = next;
-                Bukkit.broadcast(next == 0 ? plugin.messages().msg("slow-off")
-                        : plugin.messages().msg("slow-on", Placeholder.unparsed("seconds", String.valueOf(next))));
+                MessageRequest slowNotice = next == 0 ? MessageRequest.prefixed("slow-off")
+                        : MessageRequest.prefixed("slow-on")
+                                .with(MessageRequest.Argument.untrustedText("seconds", String.valueOf(next)));
+                plugin.messageService().broadcastDefault(slowNotice);
                 click(p);
                 g.render();
             }, Placeholder.unparsed("seconds", String.valueOf(state.slowSeconds)));
             put(g, p, "admin", "clear", 30, btn(p, Material.BUCKET, "menu-admin-clear"), c -> {
                 Component blank = Component.text("\n".repeat(100));
                 for (Player o : Bukkit.getOnlinePlayers()) if (!o.hasPermission("sourcechat.bypass.clear")) o.sendMessage(blank);
-                Bukkit.broadcast(plugin.messages().msg("clearchat-done", Placeholder.unparsed("player", p.getName())));
+                plugin.messageService().broadcastDefault(MessageRequest.prefixed("clearchat-done")
+                        .with(MessageRequest.Argument.untrustedText("player", p.getName())));
             });
             boolean spying = state.spies.contains(p.getUniqueId());
             put(g, p, "admin", "spy", 31, btn(p, Material.ENDER_EYE, "menu-admin-spy").glow(spying), c -> {
@@ -504,7 +508,8 @@ final class Menus {
             });
             put(g, p, "admin", "broadcast", 34, btn(p, Material.BELL, "menu-admin-broadcast"), c ->
                     plugin.prompts().ask(p, "prompt-broadcast", text ->
-                            Bukkit.broadcast(plugin.messages().fmt("broadcast-format", Placeholder.parsed("message", text)))));
+                            plugin.messageService().broadcastDefault(MessageRequest.of("broadcast-format")
+                                    .with(MessageRequest.Argument.trustedMarkup("message", text))));
 
             if (admin) {
                 put(g, p, "admin", "reload", 49, btn(p, Material.REPEATER, "menu-admin-reload"), c -> {

@@ -209,7 +209,7 @@ final class TokenService {
         }
         Snapshot s = snapshots.get(id);
         if (s == null || s.expires() < System.currentTimeMillis()) {
-            viewer.sendMessage(plugin.messages().msg("view-expired"));
+            plugin.messageService().sendDefault(viewer, MessageRequest.prefixed("view-expired"));
             return;
         }
         SourceHolder holder = new SourceHolder(SourceHolder.Kind.VIEW);

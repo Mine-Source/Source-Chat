@@ -6,6 +6,7 @@ import net.kyori.adventure.text.event.HoverEvent;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
 
 import java.net.URI;
@@ -28,6 +29,16 @@ final class PaperMessageService implements MessageService {
     @Override
     public void send(CommandSender recipient, MessageRequest request) {
         Objects.requireNonNull(recipient, "recipient").sendMessage(render(recipient, request));
+    }
+
+    @Override
+    public void sendDefault(CommandSender recipient, MessageRequest request) {
+        Objects.requireNonNull(recipient, "recipient").sendMessage(renderDefault(request));
+    }
+
+    @Override
+    public void broadcastDefault(MessageRequest request) {
+        Bukkit.broadcast(renderDefault(request));
     }
 
     @Override
@@ -58,7 +69,15 @@ final class PaperMessageService implements MessageService {
     private Component render(CommandSender recipient, MessageRequest request) {
         Objects.requireNonNull(recipient, "recipient");
         Objects.requireNonNull(request, "request");
+        return render(request, plugin.settings().raw(recipient, request.key()));
+    }
 
+    private Component renderDefault(MessageRequest request) {
+        Objects.requireNonNull(request, "request");
+        return render(request, plugin.settings().raw(request.key()));
+    }
+
+    private Component render(MessageRequest request, String raw) {
         List<TagResolver> resolvers = new ArrayList<>();
         for (MessageRequest.Argument argument : request.arguments()) {
             TagResolver resolver = switch (argument.kind()) {
@@ -68,7 +87,6 @@ final class PaperMessageService implements MessageService {
             resolvers.add(resolver);
         }
 
-        String raw = plugin.settings().raw(recipient, request.key());
         if (request.prefixed()) {
             String prefix = plugin.getConfig().getString("prefix", "");
             resolvers.add(Placeholder.parsed("prefix", prefix));

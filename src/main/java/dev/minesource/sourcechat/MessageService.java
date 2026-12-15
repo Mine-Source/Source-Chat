@@ -13,6 +13,12 @@ public interface MessageService {
     /** Sends a localized message using the recipient's language and typed arguments. */
     void send(CommandSender recipient, MessageRequest request);
 
+    /** Sends a localized message using the configured default language, not the recipient's language. */
+    void sendDefault(CommandSender recipient, MessageRequest request);
+
+    /** Broadcasts a default-language message to the same Bukkit audience as a server broadcast. */
+    void broadcastDefault(MessageRequest request);
+
     /** Sends ordered, typed content without exposing a platform component type. */
     void send(CommandSender recipient, MessageDocument document);
 

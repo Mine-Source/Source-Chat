@@ -30,6 +30,16 @@ class MessageServiceBoundaryTest {
             assertPlatformNeutral(component.getType().getName(), "MessageRequest.Argument." + component.getName());
         }
         assertPlatformNeutral(MessageRequest.ValueKind.class.getName(), "MessageRequest.ValueKind");
+
+        assertTrue(Arrays.stream(MessageService.class.getDeclaredMethods())
+                .anyMatch(method -> method.getName().equals("sendDefault")
+                        && Arrays.equals(method.getParameterTypes(),
+                                new Class<?>[]{org.bukkit.command.CommandSender.class, MessageRequest.class})),
+                "MessageService must support default-language delivery without exposing platform types");
+        assertTrue(Arrays.stream(MessageService.class.getDeclaredMethods())
+                .anyMatch(method -> method.getName().equals("broadcastDefault")
+                        && Arrays.equals(method.getParameterTypes(), new Class<?>[]{MessageRequest.class})),
+                "MessageService must support neutral default-language broadcasts");
         for (var component : MessageService.MessageInteraction.class.getRecordComponents()) {
             assertPlatformNeutral(component.getType().getName(), "MessageInteraction." + component.getName());
         }

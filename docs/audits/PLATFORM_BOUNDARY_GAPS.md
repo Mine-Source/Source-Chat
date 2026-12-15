@@ -8,7 +8,7 @@
 
 `PlatformRuntime.hasAdventure(...)` se ejecuta antes de efectos secundarios del bootstrap. En Spigot sin Adventure, SourceChat informa el requisito Paper/Purpur y se desactiva limpiamente. Esto evita el fallo de enlace, pero no constituye compatibilidad funcional Spigot.
 
-El modelo `MessageDocument` / `MessageSegment` representa texto literal, placeholders tipados, identidad dinámica y acciones por segmento sin exponer tipos Bukkit/Adventure/Paper en sus datos. `PaperMessageService` renderiza el modelo. Se migraron 194 respuestas sencillas y 35 call sites con argumentos tipados; los call sites complejos siguen usando el renderer heredado.
+El modelo `MessageDocument` / `MessageSegment` representa texto literal, placeholders tipados, identidad dinámica y acciones por segmento sin exponer tipos Bukkit/Adventure/Paper en sus datos. `PaperMessageService` renderiza el modelo. Se migraron 195 respuestas sencillas y 39 call sites con argumentos tipados; los call sites complejos siguen usando el renderer heredado.
 
 ## Acoplamientos confirmados
 
@@ -17,7 +17,7 @@ El modelo `MessageDocument` / `MessageSegment` representa texto literal, placeho
 | `PaperMessages` | `Component`, `TagResolver`, MiniMessage. | Mantener como renderer heredado mientras se migran rutas complejas. |
 | `SourceChat` | Renderer heredado y servicio Paper detrás del guard. | Selección de backend neutral y bootstrap compartido sin clases Paper. |
 | `PaperMessageService` | Implementación Paper-only y renderer de documentos neutrales. | Equivalencia global y fallback Spigot. |
-| Comandos | 194 respuestas sencillas y 35 call sites con argumentos tipados migrados; componentes ricos restantes. | Migrar identidad dinámica enriquecida y rutas complejas. |
+| Comandos | 195 respuestas sencillas y 39 call sites con argumentos tipados migrados; componentes ricos restantes. | Migrar identidad dinámica enriquecida y rutas complejas. |
 | `PaperChatListener` | `AsyncChatEvent`, `ChatRenderer`, `SignedMessage`, `Audience`. | Aislar como adaptador Paper y crear listener Spigot independiente. |
 | `SourceChatAPI` | API pública expone `Component`. | Mantener puente y añadir API neutral versionada. |
 | `Gui`, `Menus` | Títulos y componentes ricos. | Adaptadores de inventario y fallback explícito. |
@@ -27,11 +27,9 @@ El modelo `MessageDocument` / `MessageSegment` representa texto literal, placeho
 
 ## Validación
 
-- HEAD `a477639`: build/tests y matriz multiplataforma correctos.
-- HEAD `ac9914d`: build/tests y matriz multiplataforma correctos.
-- HEAD `edffb98`: build/tests y matriz Paper/Purpur/Spigot completados correctamente; Spigot compila con BuildTools y valida rechazo seguro, no soporte funcional.
-- El laboratorio de preproducción de dos horas para HEAD `edffb98` está pendiente/en cola detrás de una ejecución antigua.
-- Los resultados verdes de Spigot solo prueban rechazo temprano seguro, no compatibilidad funcional.
+- HEAD `a477639`, `ac9914d` y `edffb98`: build/tests y matrices multiplataforma completados correctamente.
+- HEAD `c0f3b55`: build/tests y smoke Paper/Purpur correctos; compilación BuildTools y smoke Spigot seguían en ejecución al actualizar esta auditoría.
+- El laboratorio de preproducción de dos horas para HEAD `c0f3b55` está pendiente/en cola detrás de una ejecución antigua.
 
 ## Riesgos pendientes
 
