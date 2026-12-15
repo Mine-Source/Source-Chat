@@ -227,7 +227,7 @@ final class Extras implements Listener, CommandExecutor, TabCompleter {
         Settings st = plugin.settings();
         if (antibot && antibotCommands && unverified.containsKey(p.getUniqueId()) && !antibotAllowed.contains(bare)) {
             e.setCancelled(true);
-            p.sendMessage(plugin.messages().msg(p, "antibot-command"));
+            plugin.messageService().send(p, MessageRequest.prefixed("antibot-command"));
             return;
         }
         if (newbie && newbieCommands.contains(bare) && !p.hasPermission("sourcechat.bypass.newbie")) {
@@ -271,7 +271,7 @@ final class Extras implements Listener, CommandExecutor, TabCompleter {
                 for (Player p : Bukkit.getOnlinePlayers()) {
                     if (p.hasPermission(perm) && (!vanished(p) || s.hasPermission("sourcechat.list.vanished"))) names.add(display(p));
                 }
-                if (names.isEmpty()) s.sendMessage(plugin.messages().msg(s, "list-staff-none"));
+                if (names.isEmpty()) plugin.messageService().send(s, MessageRequest.prefixed("list-staff-none"));
                 else s.sendMessage(plugin.messages().fmt(s, "list-staff", Placeholder.unparsed("count", String.valueOf(names.size())),
                         Placeholder.component("players", join(names))));
             }
@@ -298,7 +298,7 @@ final class Extras implements Listener, CommandExecutor, TabCompleter {
         Settings st = plugin.settings();
         List<List<String>> pages = rules;
         if (pages.isEmpty()) {
-            s.sendMessage(plugin.messages().msg(s, "rules-none"));
+            plugin.messageService().send(s, MessageRequest.prefixed("rules-none"));
             return;
         }
         int n = 1;
@@ -328,18 +328,18 @@ final class Extras implements Listener, CommandExecutor, TabCompleter {
         Player target;
         if (a.length > 0) {
             if (!s.hasPermission("sourcechat.ping.others")) {
-                s.sendMessage(plugin.messages().msg(s, "no-permission"));
+                plugin.messageService().send(s, MessageRequest.prefixed("no-permission"));
                 return;
             }
             target = Bukkit.getPlayerExact(a[0]);
             if (target == null) {
-                s.sendMessage(plugin.messages().msg(s, "player-not-found"));
+                plugin.messageService().send(s, MessageRequest.prefixed("player-not-found"));
                 return;
             }
         } else if (s instanceof Player p) {
             target = p;
         } else {
-            s.sendMessage(plugin.messages().msg(s, "only-players"));
+            plugin.messageService().send(s, MessageRequest.prefixed("only-players"));
             return;
         }
         int ms = target.getPing();

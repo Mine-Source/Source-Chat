@@ -283,11 +283,11 @@ final class Announcer {
     void command(CommandSender s, String[] a) {
         Settings st = plugin.settings();
         if (!s.hasPermission("sourcechat.announce")) {
-            s.sendMessage(plugin.messages().msg(s, "no-permission"));
+            plugin.messageService().send(s, MessageRequest.prefixed("no-permission"));
             return;
         }
         if (a.length == 0) {
-            s.sendMessage(plugin.messages().fmt(s, "ann-usage"));
+            plugin.messageService().send(s, MessageRequest.of("ann-usage"));
             return;
         }
         String sub = a[0].toLowerCase(Locale.ROOT);
@@ -314,26 +314,26 @@ final class Announcer {
             case "now" -> {
                 Msg m = a.length > 1 ? find(a[1].toLowerCase(Locale.ROOT)) : null;
                 if (m == null) {
-                    s.sendMessage(plugin.messages().msg(s, "ann-unknown"));
+                    plugin.messageService().send(s, MessageRequest.prefixed("ann-unknown"));
                     return;
                 }
                 Group g = groupOf(m.id());
                 for (Player p : Bukkit.getOnlinePlayers()) send(p, m);
                 if (g != null) for (String c : m.commands()) if (!c.isBlank()) Bukkit.dispatchCommand(Bukkit.getConsoleSender(), c.startsWith("/") ? c.substring(1) : c);
-                s.sendMessage(plugin.messages().msg(s, "ann-sent"));
+                plugin.messageService().send(s, MessageRequest.prefixed("ann-sent"));
             }
             case "send" -> {
                 if (a.length < 3 || !TYPES.contains(a[1].toLowerCase(Locale.ROOT))) {
-                    s.sendMessage(plugin.messages().fmt(s, "ann-usage"));
+                    plugin.messageService().send(s, MessageRequest.of("ann-usage"));
                     return;
                 }
                 Msg m = temp(a[1].toLowerCase(Locale.ROOT), String.join(" ", Arrays.copyOfRange(a, 2, a.length)));
                 for (Player p : Bukkit.getOnlinePlayers()) send(p, m);
-                s.sendMessage(plugin.messages().msg(s, "ann-sent"));
+                plugin.messageService().send(s, MessageRequest.prefixed("ann-sent"));
             }
             case "add" -> {
                 if (a.length < 4 || !TYPES.contains(a[2].toLowerCase(Locale.ROOT))) {
-                    s.sendMessage(plugin.messages().fmt(s, "ann-usage"));
+                    plugin.messageService().send(s, MessageRequest.of("ann-usage"));
                     return;
                 }
                 String id = Styler.slug(a[1]);
@@ -372,19 +372,19 @@ final class Announcer {
             case "remove" -> {
                 Group g = a.length > 1 ? groupOf(a[1].toLowerCase(Locale.ROOT)) : null;
                 if (g == null) {
-                    s.sendMessage(plugin.messages().msg(s, "ann-unknown"));
+                    plugin.messageService().send(s, MessageRequest.prefixed("ann-unknown"));
                     return;
                 }
                 String id = a[1].toLowerCase(Locale.ROOT);
                 edit(g, y -> y.set("messages." + id, null));
                 load();
-                s.sendMessage(plugin.messages().msg(s, "ann-removed"));
+                plugin.messageService().send(s, MessageRequest.prefixed("ann-removed"));
             }
             case "toggle" -> {
                 Msg m = a.length > 1 ? find(a[1].toLowerCase(Locale.ROOT)) : null;
                 Group g = m == null ? null : groupOf(m.id());
                 if (g == null) {
-                    s.sendMessage(plugin.messages().msg(s, "ann-unknown"));
+                    plugin.messageService().send(s, MessageRequest.prefixed("ann-unknown"));
                     return;
                 }
                 boolean now = !m.enabled();
@@ -396,7 +396,7 @@ final class Announcer {
             case "group" -> {
                 Group g = a.length > 1 ? groups.get(a[1].toLowerCase(Locale.ROOT)) : null;
                 if (g == null) {
-                    s.sendMessage(plugin.messages().msg(s, "ann-unknown"));
+                    plugin.messageService().send(s, MessageRequest.prefixed("ann-unknown"));
                     return;
                 }
                 boolean now = a.length > 2 ? a[2].equalsIgnoreCase("on") : !g.enabled;
@@ -408,7 +408,7 @@ final class Announcer {
             case "interval" -> {
                 Group g = a.length > 1 ? groups.get(a[1].toLowerCase(Locale.ROOT)) : null;
                 if (g == null || a.length < 3 || !a[2].matches("\\d{1,6}")) {
-                    s.sendMessage(plugin.messages().fmt(s, "ann-usage"));
+                    plugin.messageService().send(s, MessageRequest.of("ann-usage"));
                     return;
                 }
                 int sec = Math.max(10, Integer.parseInt(a[2]));
@@ -419,9 +419,9 @@ final class Announcer {
             }
             case "reload" -> {
                 load();
-                s.sendMessage(plugin.messages().msg(s, "ann-reloaded"));
+                plugin.messageService().send(s, MessageRequest.prefixed("ann-reloaded"));
             }
-            default -> s.sendMessage(plugin.messages().fmt(s, "ann-usage"));
+            default -> plugin.messageService().send(s, MessageRequest.of("ann-usage"));
         }
     }
 
