@@ -1744,24 +1744,24 @@ final class Filters {
         Settings st = plugin.settings();
         if (!canViewLexiconStats(sender.hasPermission("sourcechat.filter.stats"),
                 sender.hasPermission("sourcechat.admin"))) {
-            sender.sendMessage(plugin.messages().msg(sender, "no-permission"));
+            plugin.messageService().send(sender, MessageRequest.prefixed("no-permission"));
             return;
         }
         String bySource = offenseSourceCounts.entrySet().stream()
                 .sorted(Map.Entry.comparingByKey())
                 .map(entry -> entry.getKey() + "=" + entry.getValue())
                 .collect(java.util.stream.Collectors.joining(", "));
-        sender.sendMessage(plugin.messages().msg(sender, "filter-stats-header"));
-        sender.sendMessage(plugin.messages().msg(sender, "filter-stats-terms",
-                Placeholder.unparsed("terms", String.valueOf(offenseTermCount)),
-                Placeholder.unparsed("patterns", String.valueOf(offensePatternCount))));
-        sender.sendMessage(plugin.messages().msg(sender, "filter-stats-sources",
-                Placeholder.unparsed("sources", bySource.isBlank() ? "-" : bySource)));
-        sender.sendMessage(plugin.messages().msg(sender, "filter-stats-quality",
-                Placeholder.unparsed("duplicates", String.valueOf(offenseDuplicates)),
-                Placeholder.unparsed("rejected", String.valueOf(offenseRejected)),
-                Placeholder.unparsed("truncated", String.valueOf(offenseTruncated))));
-        sender.sendMessage(plugin.messages().msg(sender, "filter-stats-note"));
+        plugin.messageService().send(sender, MessageRequest.prefixed("filter-stats-header"));
+        plugin.messageService().send(sender, MessageRequest.prefixed("filter-stats-terms")
+                .with(MessageRequest.Argument.untrustedText("terms", String.valueOf(offenseTermCount)))
+                .with(MessageRequest.Argument.untrustedText("patterns", String.valueOf(offensePatternCount))));
+        plugin.messageService().send(sender, MessageRequest.prefixed("filter-stats-sources")
+                .with(MessageRequest.Argument.untrustedText("sources", bySource.isBlank() ? "-" : bySource)));
+        plugin.messageService().send(sender, MessageRequest.prefixed("filter-stats-quality")
+                .with(MessageRequest.Argument.untrustedText("duplicates", String.valueOf(offenseDuplicates)))
+                .with(MessageRequest.Argument.untrustedText("rejected", String.valueOf(offenseRejected)))
+                .with(MessageRequest.Argument.untrustedText("truncated", String.valueOf(offenseTruncated))));
+        plugin.messageService().send(sender, MessageRequest.prefixed("filter-stats-note"));
     }
 
     /** @return null si el comando puede ejecutarse; si no, el mensaje a mostrar. */
@@ -2359,7 +2359,8 @@ final class Filters {
         for (String a : acts) {
             String low = a.toLowerCase(Locale.ROOT);
             if (low.equals("warn")) {
-                p.sendMessage(plugin.messages().msg(p, "filter-points-warn", Placeholder.unparsed("points", pts)));
+                plugin.messageService().send(p, MessageRequest.prefixed("filter-points-warn")
+                        .with(MessageRequest.Argument.untrustedText("points", pts)));
                 plugin.sounds().play(p, "warn");
             } else if (low.startsWith("mute:")) {
                 long ms = Durations.parse(a.substring(5).trim());
@@ -2387,10 +2388,14 @@ final class Filters {
         Settings st = plugin.settings();
         for (Player s : Bukkit.getOnlinePlayers()) {
             if (!s.hasPermission("sourcechat.alerts")) continue;
-            s.sendMessage(plugin.messages().fmt(s, "filter-alert", Placeholder.unparsed("player", i.player()),
-                    Placeholder.unparsed("module", i.module()), Placeholder.unparsed("rule", i.rule()),
-                    Placeholder.unparsed("file", i.file()), Placeholder.unparsed("content", i.content()),
-                    Placeholder.unparsed("action", i.action())));
+            MessageRequest notice = MessageRequest.of("filter-alert")
+                    .with(MessageRequest.Argument.untrustedText("player", i.player()))
+                    .with(MessageRequest.Argument.untrustedText("module", i.module()))
+                    .with(MessageRequest.Argument.untrustedText("rule", i.rule()))
+                    .with(MessageRequest.Argument.untrustedText("file", i.file()))
+                    .with(MessageRequest.Argument.untrustedText("content", i.content()))
+                    .with(MessageRequest.Argument.untrustedText("action", i.action()));
+            plugin.messageService().send(s, notice);
         }
         plugin.getLogger().info("[Filtro] " + i.player() + " · " + i.module() + "/" + i.rule() + " (" + i.file() + ") → " + i.action());
         Discord d = plugin.discord();
@@ -2701,7 +2706,7 @@ final class Filters {
         if (!player.hasPermission("sourcechat.filter.list")
                 && !player.hasPermission("sourcechat.filter.lexicon")
                 && !player.hasPermission("sourcechat.admin")) {
-            player.sendMessage(plugin.messages().msg(player, "no-permission"));
+            plugin.messageService().send(player, MessageRequest.prefixed("no-permission"));
             return;
         }
         Gui gui = new Gui(player, Text.MM.deserialize(plugin.settings().raw(player, "filter-gui-title")), 3, g -> {
@@ -2717,7 +2722,7 @@ final class Filters {
                 g.set(10 + i, Items.of(material, Component.text(module), lore), click -> {
                     if (click == ClickType.RIGHT || click == ClickType.SHIFT_RIGHT) {
                         if (!canToggleFilters(player)) {
-                            player.sendMessage(plugin.messages().msg(player, "no-permission"));
+                            plugin.messageService().send(player, MessageRequest.prefixed("no-permission"));
                             return;
                         }
                         YamlConfiguration yaml = ymls.get(module);
@@ -2725,12 +2730,13 @@ final class Filters {
                         yaml.set("enabled", !previous);
                         if (!saveFilterFile(module)) {
                             yaml.set("enabled", previous);
-                            player.sendMessage(plugin.messages().msg(player, "filter-gui-save-failed"));
+                            plugin.messageService().send(player, MessageRequest.prefixed("filter-gui-save-failed"));
                             return;
                         }
-                        player.sendMessage(plugin.messages().msg(player, "filter-gui-module-toggled",
-                                Placeholder.unparsed("module", module),
-                                Placeholder.parsed("state", plugin.settings().raw(player, enabled(module) ? "state-on" : "state-off"))));
+                        plugin.messageService().send(player, MessageRequest.prefixed("filter-gui-module-toggled")
+                                .with(MessageRequest.Argument.untrustedText("module", module))
+                                .with(MessageRequest.Argument.trustedMarkup("state",
+                                        plugin.settings().raw(player, enabled(module) ? "state-on" : "state-off"))));
                         g.render();
                     } else {
                         openRulesGui(player, module, 0);
@@ -2773,13 +2779,13 @@ final class Filters {
                 g.set(slot, Items.of(active ? Material.LIME_DYE : Material.GRAY_DYE,
                         Component.text(language.toUpperCase(Locale.ROOT)), lore), click -> {
                     if (!canEditLexicon(player)) {
-                        player.sendMessage(plugin.messages().msg(player, "no-permission"));
+                        plugin.messageService().send(player, MessageRequest.prefixed("no-permission"));
                         return;
                     }
                     YamlConfiguration current = ymls.get("offense");
                     if (current == null) return;
                     if (exceedsListLimit(current, "languages", 20)) {
-                        player.sendMessage(plugin.messages().msg(player, "filter-gui-lexicon-save-failed"));
+                        plugin.messageService().send(player, MessageRequest.prefixed("filter-gui-lexicon-save-failed"));
                         openLexiconGui(player);
                         return;
                     }
@@ -2791,19 +2797,20 @@ final class Filters {
                     current.set("languages", updated);
                     if (!saveFilterFile("offense")) {
                         current.set("languages", previous);
-                        player.sendMessage(plugin.messages().msg(player, "filter-gui-save-failed"));
+                        plugin.messageService().send(player, MessageRequest.prefixed("filter-gui-save-failed"));
                         return;
                     }
-                    player.sendMessage(plugin.messages().msg(player, "filter-gui-lexicon-language-toggled",
-                            Placeholder.unparsed("language", language),
-                            Placeholder.parsed("state", plugin.settings().raw(player, enable ? "state-on" : "state-off"))));
+                    plugin.messageService().send(player, MessageRequest.prefixed("filter-gui-lexicon-language-toggled")
+                            .with(MessageRequest.Argument.untrustedText("language", language))
+                            .with(MessageRequest.Argument.trustedMarkup("state",
+                                    plugin.settings().raw(player, enable ? "state-on" : "state-off"))));
                     openLexiconGui(player);
                 });
             }
             g.set(22, Items.of(Material.SHIELD, Text.MM.deserialize(plugin.settings().raw(player, "filter-gui-lexicon-whitelist")),
                     plugin.messages().lines(player, "filter-gui-lexicon-whitelist-lore")), click -> {
                 if (!canEditLexicon(player)) {
-                    player.sendMessage(plugin.messages().msg(player, "no-permission"));
+                    plugin.messageService().send(player, MessageRequest.prefixed("no-permission"));
                     return;
                 }
                 plugin.prompts().ask(player, "filter-gui-lexicon-whitelist-prompt",
@@ -2814,7 +2821,7 @@ final class Filters {
             g.set(31, Items.of(Material.WRITABLE_BOOK, Text.MM.deserialize(plugin.settings().raw(player, "filter-gui-lexicon-add")),
                     plugin.messages().lines(player, "filter-gui-lexicon-add-lore")), click -> {
                 if (!canEditLexicon(player)) {
-                    player.sendMessage(plugin.messages().msg(player, "no-permission"));
+                    plugin.messageService().send(player, MessageRequest.prefixed("no-permission"));
                     return;
                 }
                 plugin.prompts().ask(player, "filter-gui-lexicon-add-prompt",
@@ -2823,7 +2830,7 @@ final class Filters {
             g.set(33, Items.of(Material.SHEARS, Text.MM.deserialize(plugin.settings().raw(player, "filter-gui-lexicon-remove")),
                     plugin.messages().lines(player, "filter-gui-lexicon-remove-lore")), click -> {
                 if (!canEditLexicon(player)) {
-                    player.sendMessage(plugin.messages().msg(player, "no-permission"));
+                    plugin.messageService().send(player, MessageRequest.prefixed("no-permission"));
                     return;
                 }
                 plugin.prompts().ask(player, "filter-gui-lexicon-remove-prompt",
@@ -2850,20 +2857,20 @@ final class Filters {
         if (player == null || !player.isOnline() || !canEditLexicon(player)) return;
         int separator = input == null ? -1 : input.indexOf(':');
         if (separator < 1 || separator == input.length() - 1) {
-            player.sendMessage(plugin.messages().msg(player, "filter-gui-lexicon-invalid"));
+            plugin.messageService().send(player, MessageRequest.prefixed("filter-gui-lexicon-invalid"));
             openLexiconGui(player);
             return;
         }
         String language = input.substring(0, separator).trim().toLowerCase(Locale.ROOT);
         String rawTerm = input.substring(separator + 1).trim();
         if (!language.matches("[a-z]{2}")) {
-            player.sendMessage(plugin.messages().msg(player, "filter-gui-lexicon-invalid"));
+            plugin.messageService().send(player, MessageRequest.prefixed("filter-gui-lexicon-invalid"));
             openLexiconGui(player);
             return;
         }
         String term = FilterLexicon.validateTerm(rawTerm);
         if (term == null) {
-            player.sendMessage(plugin.messages().msg(player, "filter-gui-lexicon-invalid"));
+            plugin.messageService().send(player, MessageRequest.prefixed("filter-gui-lexicon-invalid"));
             openLexiconGui(player);
             return;
         }
@@ -2872,25 +2879,25 @@ final class Filters {
         if (!target.isFile()) {
             try (InputStream resource = plugin.getResource(relative)) {
                 if (resource == null) {
-                    player.sendMessage(plugin.messages().msg(player, "filter-gui-lexicon-invalid"));
+                    plugin.messageService().send(player, MessageRequest.prefixed("filter-gui-lexicon-invalid"));
                     openLexiconGui(player);
                     return;
                 }
             } catch (IOException ex) {
-                player.sendMessage(plugin.messages().msg(player, "filter-gui-lexicon-save-failed"));
+                plugin.messageService().send(player, MessageRequest.prefixed("filter-gui-lexicon-save-failed"));
                 openLexiconGui(player);
                 return;
             }
             try {
                 plugin.saveResource(relative, false);
             } catch (IllegalArgumentException | SecurityException ex) {
-                player.sendMessage(plugin.messages().msg(player, "filter-gui-lexicon-save-failed"));
+                plugin.messageService().send(player, MessageRequest.prefixed("filter-gui-lexicon-save-failed"));
                 openLexiconGui(player);
                 return;
             }
         }
         if (!target.isFile() || target.length() > 2L * 1024L * 1024L) {
-            player.sendMessage(plugin.messages().msg(player, "filter-gui-lexicon-save-failed"));
+            plugin.messageService().send(player, MessageRequest.prefixed("filter-gui-lexicon-save-failed"));
             openLexiconGui(player);
             return;
         }
@@ -2899,12 +2906,12 @@ final class Filters {
             pack.load(target);
         } catch (IOException | InvalidConfigurationException ex) {
             plugin.getLogger().warning("No se modifica " + relative + " porque el paquete está dañado.");
-            player.sendMessage(plugin.messages().msg(player, "filter-gui-lexicon-save-failed"));
+            plugin.messageService().send(player, MessageRequest.prefixed("filter-gui-lexicon-save-failed"));
             openLexiconGui(player);
             return;
         }
         if (!pack.isList("words") || exceedsListLimit(pack, "words", 12_000)) {
-            player.sendMessage(plugin.messages().msg(player, "filter-gui-lexicon-save-failed"));
+            plugin.messageService().send(player, MessageRequest.prefixed("filter-gui-lexicon-save-failed"));
             openLexiconGui(player);
             return;
         }
@@ -2923,25 +2930,25 @@ final class Filters {
             boolean languageEnabled = offense != null && boundedStrings(offense, "languages", 20, "filters/offense.yml").stream()
                     .anyMatch(value -> value.equalsIgnoreCase(language));
             if (!languageEnabled) {
-                player.sendMessage(plugin.messages().msg(player, "filter-gui-lexicon-language-disabled"));
+                plugin.messageService().send(player, MessageRequest.prefixed("filter-gui-lexicon-language-disabled"));
                 openLexiconGui(player);
                 return;
             }
             if (existing >= 0) {
-                player.sendMessage(plugin.messages().msg(player, "filter-gui-lexicon-duplicate"));
+                plugin.messageService().send(player, MessageRequest.prefixed("filter-gui-lexicon-duplicate"));
                 openLexiconGui(player);
                 return;
             }
             int max = offense == null ? 6000 : boundedInt(offense.getInt("max-words", 6000), 500, 6000);
             if (!lexiconCapacityAllows(offenseTermCount, max, offenseCanonicalTerms.contains(key))) {
-                player.sendMessage(plugin.messages().msg(player, "filter-gui-lexicon-save-failed"));
+                plugin.messageService().send(player, MessageRequest.prefixed("filter-gui-lexicon-save-failed"));
                 openLexiconGui(player);
                 return;
             }
             words.add(term);
         } else {
             if (existing < 0) {
-                player.sendMessage(plugin.messages().msg(player, "filter-gui-lexicon-not-found"));
+                plugin.messageService().send(player, MessageRequest.prefixed("filter-gui-lexicon-not-found"));
                 openLexiconGui(player);
                 return;
             }
@@ -2949,7 +2956,7 @@ final class Filters {
         }
         pack.set("words", words);
         if (!saveLanguagePack(relative, target, pack)) {
-            player.sendMessage(plugin.messages().msg(player, "filter-gui-lexicon-save-failed"));
+            plugin.messageService().send(player, MessageRequest.prefixed("filter-gui-lexicon-save-failed"));
             openLexiconGui(player);
             return;
         }
@@ -2963,21 +2970,21 @@ final class Filters {
         if (player == null || !player.isOnline() || !canEditLexicon(player)) return;
         int separator = input == null ? -1 : input.indexOf(':');
         if (separator < 1 || separator == input.length() - 1) {
-            player.sendMessage(plugin.messages().msg(player, "filter-gui-lexicon-invalid"));
+            plugin.messageService().send(player, MessageRequest.prefixed("filter-gui-lexicon-invalid"));
             openLexiconGui(player);
             return;
         }
         String action = input.substring(0, separator).trim().toLowerCase(Locale.ROOT);
         String term = FilterLexicon.validateTerm(input.substring(separator + 1));
         if ((!action.equals("add") && !action.equals("remove")) || term == null) {
-            player.sendMessage(plugin.messages().msg(player, "filter-gui-lexicon-invalid"));
+            plugin.messageService().send(player, MessageRequest.prefixed("filter-gui-lexicon-invalid"));
             openLexiconGui(player);
             return;
         }
         YamlConfiguration offense = ymls.get("offense");
         if (offense == null) return;
         if (exceedsListLimit(offense, "word-whitelist", 500)) {
-            player.sendMessage(plugin.messages().msg(player, "filter-gui-lexicon-save-failed"));
+            plugin.messageService().send(player, MessageRequest.prefixed("filter-gui-lexicon-save-failed"));
             openLexiconGui(player);
             return;
         }
@@ -2994,19 +3001,19 @@ final class Filters {
         }
         if (action.equals("add")) {
             if (existing >= 0) {
-                player.sendMessage(plugin.messages().msg(player, "filter-gui-lexicon-duplicate"));
+                plugin.messageService().send(player, MessageRequest.prefixed("filter-gui-lexicon-duplicate"));
                 openLexiconGui(player);
                 return;
             }
             if (updated.size() >= 500) {
-                player.sendMessage(plugin.messages().msg(player, "filter-gui-lexicon-save-failed"));
+                plugin.messageService().send(player, MessageRequest.prefixed("filter-gui-lexicon-save-failed"));
                 openLexiconGui(player);
                 return;
             }
             updated.add(term);
         } else {
             if (existing < 0) {
-                player.sendMessage(plugin.messages().msg(player, "filter-gui-lexicon-not-found"));
+                plugin.messageService().send(player, MessageRequest.prefixed("filter-gui-lexicon-not-found"));
                 openLexiconGui(player);
                 return;
             }
@@ -3015,7 +3022,7 @@ final class Filters {
         offense.set("word-whitelist", updated);
         if (!saveFilterFile("offense")) {
             offense.set("word-whitelist", previous);
-            player.sendMessage(plugin.messages().msg(player, "filter-gui-lexicon-save-failed"));
+            plugin.messageService().send(player, MessageRequest.prefixed("filter-gui-lexicon-save-failed"));
             openLexiconGui(player);
             return;
         }
@@ -3069,13 +3076,13 @@ final class Filters {
                 lore.addAll(plugin.messages().lines(player, "filter-gui-rule-click"));
                 g.set(slot, Items.of(active ? Material.LIME_DYE : Material.GRAY_DYE, Component.text(id), lore), click -> {
                     if (!canToggleFilters(player)) {
-                        player.sendMessage(plugin.messages().msg(player, "no-permission"));
+                        plugin.messageService().send(player, MessageRequest.prefixed("no-permission"));
                         return;
                     }
                     yaml.set(path + ".enabled", !active);
                     if (!saveFilterFile(module)) {
                         yaml.set(path + ".enabled", active);
-                        player.sendMessage(plugin.messages().msg(player, "filter-gui-save-failed"));
+                        plugin.messageService().send(player, MessageRequest.prefixed("filter-gui-save-failed"));
                         return;
                     }
                     player.sendMessage(plugin.messages().msg(player, "filter-gui-rule-toggled",
@@ -3110,13 +3117,13 @@ final class Filters {
             default -> "list";
         };
         if (!s.hasPermission(perm) && !s.hasPermission("sourcechat.admin")) {
-            s.sendMessage(plugin.messages().msg(s, "no-permission"));
+            plugin.messageService().send(s, MessageRequest.prefixed("no-permission"));
             return;
         }
         switch (sub) {
             case "toggle" -> {
                 if (a.length < 2 || !MODULES.contains(a[1].toLowerCase(Locale.ROOT))) {
-                    s.sendMessage(plugin.messages().fmt(s, "filter-usage"));
+                    plugin.messageService().send(s, MessageRequest.of("filter-usage"));
                     return;
                 }
                 String m = a[1].toLowerCase(Locale.ROOT);
@@ -3126,7 +3133,7 @@ final class Filters {
                 y.set("enabled", now);
                 if (!saveFilterFile(m)) {
                     y.set("enabled", previous);
-                    s.sendMessage(plugin.messages().msg(s, "filter-gui-save-failed"));
+                    plugin.messageService().send(s, MessageRequest.prefixed("filter-gui-save-failed"));
                     return;
                 }
                 s.sendMessage(plugin.messages().msg(s, "filter-toggled", Placeholder.unparsed("module", m),
@@ -3134,7 +3141,7 @@ final class Filters {
             }
             case "reload" -> {
                 load();
-                s.sendMessage(plugin.messages().msg(s, "filter-reloaded"));
+                plugin.messageService().send(s, MessageRequest.prefixed("filter-reloaded"));
             }
             case "stats" -> sendLexiconStats(s);
             case "log" -> {
@@ -3149,7 +3156,7 @@ final class Filters {
                     list.addAll(recent);
                 }
                 if (list.isEmpty()) {
-                    s.sendMessage(plugin.messages().msg(s, "filter-history-empty"));
+                    plugin.messageService().send(s, MessageRequest.prefixed("filter-history-empty"));
                     return;
                 }
                 s.sendMessage(plugin.messages().fmt(s, "filter-log-header", Placeholder.unparsed("count", String.valueOf(list.size()))));
@@ -3165,7 +3172,7 @@ final class Filters {
             case "points" -> {
                 var t = a.length > 1 ? plugin.profiles().target(a[1]) : null;
                 if (t == null) {
-                    s.sendMessage(plugin.messages().msg(s, "player-not-found"));
+                    plugin.messageService().send(s, MessageRequest.prefixed("player-not-found"));
                     return;
                 }
                 PState ps = points.get(t.id());
@@ -3176,7 +3183,7 @@ final class Filters {
             case "clear" -> {
                 var t = a.length > 1 ? plugin.profiles().target(a[1]) : null;
                 if (t == null) {
-                    s.sendMessage(plugin.messages().msg(s, "player-not-found"));
+                    plugin.messageService().send(s, MessageRequest.prefixed("player-not-found"));
                     return;
                 }
                 clearPlayerRecords(t.id(), points, history, recent);
@@ -3185,14 +3192,14 @@ final class Filters {
             }
             case "test" -> {
                 if (!(s instanceof Player p) || a.length < 2) {
-                    s.sendMessage(plugin.messages().fmt(s, "filter-usage"));
+                    plugin.messageService().send(s, MessageRequest.of("filter-usage"));
                     return;
                 }
                 String text = String.join(" ", java.util.Arrays.copyOfRange(a, 1, a.length));
                 for (String line : test(p, text)) s.sendMessage(Component.text("  " + line, net.kyori.adventure.text.format.NamedTextColor.GRAY));
             }
             default -> {
-                s.sendMessage(plugin.messages().fmt(s, "filter-usage"));
+                plugin.messageService().send(s, MessageRequest.of("filter-usage"));
                 for (String m : MODULES) {
                     s.sendMessage(plugin.messages().msg(s, "module-line", Placeholder.unparsed("module", m),
                             Placeholder.parsed("state", st.raw(s, enabled(m) ? "state-on" : "state-off"))));

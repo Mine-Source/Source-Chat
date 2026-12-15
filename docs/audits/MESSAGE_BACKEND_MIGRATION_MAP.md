@@ -2,7 +2,7 @@
 
 **Rama:** `audit/sourcechat-spigot-platform-boundary`  
 **Revisión:** 15 de diciembre de 2026  
-**Estado:** modelo neutral inicial y renderer Paper implementados. Se migraron 140 respuestas sencillas y 15 call sites con argumentos no confiables tipados. Los mensajes complejos y los consumidores Paper restantes todavía requieren migración. No existe soporte funcional Spigot.
+**Estado:** modelo neutral inicial y renderer Paper implementados. Se migraron 194 respuestas sencillas y 25 call sites con argumentos tipados no confiables o de markup confiable. Los mensajes complejos y los consumidores Paper restantes todavía requieren migración. No existe soporte funcional Spigot.
 
 ## Implementado
 
@@ -11,8 +11,8 @@
 - `MessageDocument` y `MessageSegment`: segmentos inmutables y ordenados para texto literal, placeholders tipados, identidad de jugador y acciones asociadas al segmento concreto.
 - `PaperMessageService`: renderiza documentos neutrales, interpreta solo markup explícitamente confiable y aplica click/hover al segmento correspondiente.
 - Pruebas unitarias para inmutabilidad, confianza, identidad, acciones, renderizado Paper y argumentos tipados inmutables sin servidor activo.
-- Migración de 140 respuestas sencillas: `AdminCommand` (37), `Commands` (22), `ModCommands` (26), `Announcer` (14), `Extras` (6), `ProfileCommands` (16), `CustomCommands` (1), `MailService` (3), `MenuFile` (5) y `Menus` (10).
-- Migración de 15 call sites con placeholders `UNTRUSTED_TEXT`: `ProfileCommands` (7), `CustomCommands` (1), `MenuFile` (2), `Menus` (2), `DiscordGateway` (1), `ChatLog` (1) y `FilterListener` (1).
+- Migración de 194 respuestas sencillas: `AdminCommand` (37), `Commands` (22), `ModCommands` (26), `Announcer` (14), `Extras` (6), `ProfileCommands` (16), `CustomCommands` (1), `MailService` (3), `MenuFile` (5), `Menus` (10), `PartyGames` (7), `TokenService` (1), `Prompts` (2) y `Filters` (44).
+- Migración de 25 call sites con argumentos tipados: `ProfileCommands` (7), `CustomCommands` (1), `MenuFile` (2), `Menus` (2), `DiscordGateway` (1), `ChatLog` (1), `FilterListener` (1), `Filters` (7) y `PartyGames` (3). Se conserva la distinción entre texto no confiable y markup confiable.
 - Guard previo al bootstrap que rechaza Spigot sin Adventure de forma limpia.
 
 ## Pendiente
@@ -48,7 +48,7 @@
 1. Extender el modelo neutral con segmentos y acciones por segmento — primera versión completada.
 2. Implementar renderer Paper y pruebas puras — primera versión completada; equivalencia global pendiente.
 3. Migrar respuestas sencillas de comandos — 140 call sites migrados en 10 clases.
-4. Migrar placeholders no confiables — 15 call sites migrados; faltan nombres dinámicos enriquecidos, mensajes privados y placeholders de componentes.
+4. Migrar argumentos tipados — 25 call sites migrados; faltan nombres dinámicos enriquecidos, mensajes privados y placeholders de componentes.
 5. Migrar moderación, Join/Quit, Discord, anuncios y logs preservando permisos, privacidad y destinatarios.
 6. Aislar GUI, ítems, perfiles y efectos.
 7. Implementar listener Spigot con `AsyncPlayerChatEvent`, compartiendo reglas y destinatarios.

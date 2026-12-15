@@ -115,7 +115,8 @@ final class PartyGames {
             return false;
         }
         plugin.sounds().play(p, "success");
-        p.sendMessage(plugin.messages().msg(p, "party-joined", Placeholder.unparsed("count", String.valueOf(alive.size()))));
+        plugin.messageService().send(p, MessageRequest.prefixed("party-joined")
+                .with(MessageRequest.Argument.untrustedText("count", String.valueOf(alive.size()))));
         return true;
     }
 
@@ -150,7 +151,8 @@ final class PartyGames {
             long base = Math.max(0, gm.gc().getLong("party.reward", 150));
             long coins = gm.payout(w, "normal", base, 3);
             gm.recordChallengeWin(w);
-            if (coins > 0) w.sendMessage(plugin.messages().msg(w, "game-reward", Placeholder.unparsed("coins", plugin.eco().fmt(coins))));
+            if (coins > 0) plugin.messageService().send(w, MessageRequest.prefixed("game-reward")
+                    .with(MessageRequest.Argument.untrustedText("coins", plugin.eco().fmt(coins))));
             plugin.sounds().playAsync(w, "game-win");
         }
         stop();
@@ -295,8 +297,9 @@ final class PartyGames {
         }
         seated.add(p.getUniqueId());
         plugin.sounds().play(p, "success");
-        p.sendMessage(plugin.messages().msg(p, "party-seated", Placeholder.unparsed("n", String.valueOf(seated.size())),
-                Placeholder.unparsed("chairs", String.valueOf(chairs))));
+        plugin.messageService().send(p, MessageRequest.prefixed("party-seated")
+                .with(MessageRequest.Argument.untrustedText("n", String.valueOf(seated.size())))
+                .with(MessageRequest.Argument.untrustedText("chairs", String.valueOf(chairs))));
         return true;
     }
 
