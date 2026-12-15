@@ -1801,8 +1801,7 @@ final class Filters {
             }
             if (!p.hasPermission("sourcechat.bypass.filter")) {
                 Verdict v = evaluate(p, message, List.of("security"), false, null);
-                if (v.blocked()) return v.message() != null
-                        ? v.message() : toMessageDocument(plugin.messages().msg(p, "blocked"));
+                if (v.blocked()) return v.message();
             }
         }
         boolean commandSpamBypassed = commandSpamBypassed(
@@ -1825,7 +1824,7 @@ final class Filters {
             });
             if (spamResult.get()) {
                 hit(p, synthetic("user", "command-spam", userPoints("command-spam"), userAlerts), "/" + bare, "block", false, null);
-                return plugin.messages().msg(p, "filter-user-command");
+                return toMessageDocument(plugin.messages().msg(p, "filter-user-command"));
             }
         }
         return null;
