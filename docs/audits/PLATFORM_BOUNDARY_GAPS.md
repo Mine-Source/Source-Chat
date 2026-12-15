@@ -8,7 +8,7 @@
 
 `PlatformRuntime.hasAdventure(...)` se ejecuta antes de efectos secundarios del bootstrap. En Spigot sin Adventure, SourceChat informa el requisito Paper/Purpur y se desactiva limpiamente. Esto evita el fallo de enlace, pero no constituye compatibilidad funcional Spigot.
 
-El modelo `MessageDocument` / `MessageSegment` representa texto literal, placeholders tipados, identidad dinámica y acciones por segmento sin exponer tipos Bukkit/Adventure/Paper en sus datos. `PaperMessageService` renderiza el modelo. Se migraron 195 respuestas sencillas y 39 call sites con argumentos tipados; los call sites complejos siguen usando el renderer heredado.
+El modelo `MessageDocument` / `MessageSegment` representa texto literal, placeholders tipados, identidad dinámica y acciones por segmento sin exponer tipos Bukkit/Adventure/Paper en sus datos. `PaperMessageService` renderiza el modelo. Se migraron 207 respuestas sencillas y 44 call sites con argumentos tipados; los call sites complejos siguen usando el renderer heredado.
 
 ## Acoplamientos confirmados
 
@@ -17,13 +17,13 @@ El modelo `MessageDocument` / `MessageSegment` representa texto literal, placeho
 | `PaperMessages` | `Component`, `TagResolver`, MiniMessage. | Mantener como renderer heredado mientras se migran rutas complejas. |
 | `SourceChat` | Renderer heredado y servicio Paper detrás del guard. | Selección de backend neutral y bootstrap compartido sin clases Paper. |
 | `PaperMessageService` | Implementación Paper-only y renderer de documentos neutrales. | Equivalencia global y fallback Spigot. |
-| Comandos | 195 respuestas sencillas y 39 call sites con argumentos tipados migrados; componentes ricos restantes. | Migrar identidad dinámica enriquecida y rutas complejas. |
+| Comandos | 207 respuestas sencillas y 44 call sites con argumentos tipados migrados; componentes ricos restantes. | Migrar identidad dinámica enriquecida y rutas complejas. |
 | `PaperChatListener` | `AsyncChatEvent`, `ChatRenderer`, `SignedMessage`, `Audience`. | Aislar como adaptador Paper y crear listener Spigot independiente. |
 | `SourceChatAPI` | API pública expone `Component`. | Mantener puente y añadir API neutral versionada. |
 | `Gui`, `Menus` | Títulos y componentes ricos. | Adaptadores de inventario y fallback explícito. |
 | `Items` | Perfiles Paper y metadatos de componentes. | Aislar perfiles y metadatos de ítems. |
 | `Fx` | BossBar, Title, actionbar y Adventure. | Backend por plataforma. |
-| Filtros, Join, Discord, logs | 44 respuestas sencillas y 17 call sites tipados de `Filters`; 3 call sites tipados de `PartyGames`; aviso de comando spy, aviso de borrado y entrega entrante Discord migrados; componentes enriquecidos restantes. | Migración restante conservando permisos, privacidad y destinatarios. |
+| Filtros, Join, Discord, logs | 44 respuestas sencillas y 17 call sites tipados de `Filters`; 3 call sites tipados de `PartyGames`; 12 respuestas sencillas y 5 call sites tipados del pipeline de chat `PaperChatListener`; aviso de comando spy, aviso de borrado y entrega entrante Discord migrados; componentes enriquecidos restantes. | Migración restante conservando permisos, privacidad y destinatarios. |
 
 ## Validación
 
@@ -45,7 +45,7 @@ El modelo `MessageDocument` / `MessageSegment` representa texto literal, placeho
 
 1. Modelo neutral inmutable de segmentos, identidad dinámica y acciones por segmento — primera versión implementada.
 2. Renderer Paper y pruebas de confianza/orden/acciones — primera versión implementada; equivalencia global pendiente.
-3. Migrar respuestas sencillas — 195 respuestas migradas en 14 clases; migrar argumentos tipados — 39 call sites en nueve clases.
+3. Migrar respuestas sencillas — 207 respuestas migradas en 15 clases; migrar argumentos tipados — 44 call sites en 10 clases.
 4. Migrar placeholders, privados, moderación, Join/Quit, Discord y logs.
 5. Aislar GUI, ítems, perfiles y efectos.
 6. Implementar listener Spigot y probar chat, filtros, canales, ignorados y privados.

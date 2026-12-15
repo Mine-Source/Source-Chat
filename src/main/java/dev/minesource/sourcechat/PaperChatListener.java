@@ -102,18 +102,24 @@ final class PaperChatListener implements Listener {
         // 1) Silencio, chat oculto y chat bloqueado.
         if (me.muted()) {
             e.setCancelled(true);
-            p.sendMessage(plugin.messages().muted(p, me));
+            String muteTime = me.muteUntil == Long.MAX_VALUE
+                    ? plugin.settings().raw(p, "time-permanent")
+                    : Durations.format(me.muteUntil - System.currentTimeMillis());
+            MessageRequest mutedNotice = MessageRequest.prefixed("muted")
+                    .with(MessageRequest.Argument.trustedMarkup("time", muteTime))
+                    .with(MessageRequest.Argument.untrustedText("reason", me.muteReason));
+            plugin.messageService().send(p, mutedNotice);
             return;
         }
         if (!me.chat) {
             e.setCancelled(true);
-            p.sendMessage(plugin.messages().msg(p, "chat-hidden-self"));
+            plugin.messageService().send(p, MessageRequest.prefixed("chat-hidden-self"));
             return;
         }
         boolean bypassFilter = p.hasPermission("sourcechat.bypass.filter");
         if (plugin.state().locked && !p.hasPermission("sourcechat.bypass.lock")) {
             e.setCancelled(true);
-            p.sendMessage(plugin.messages().msg(p, "chat-locked"));
+            plugin.messageService().send(p, MessageRequest.prefixed("chat-locked"));
             return;
         }
 
@@ -121,13 +127,14 @@ final class PaperChatListener implements Listener {
         if (xt != null && !bypassFilter) {
             if (xt.antibotBlocked(p)) {
                 e.setCancelled(true);
-                p.sendMessage(plugin.messages().msg(p, "antibot-chat"));
+                plugin.messageService().send(p, MessageRequest.prefixed("antibot-chat"));
                 return;
             }
             long left = xt.newbieChatLeft(p);
             if (left > 0) {
                 e.setCancelled(true);
-                p.sendMessage(plugin.messages().msg(p, "newbie-chat", Placeholder.unparsed("time", Durations.format(left * 1000L))));
+                plugin.messageService().send(p, MessageRequest.prefixed("newbie-chat")
+                        .with(MessageRequest.Argument.untrustedText("time", Durations.format(left * 1000L))));
                 return;
             }
         }
@@ -153,7 +160,7 @@ final class PaperChatListener implements Listener {
                 Player partner = Bukkit.getPlayer(partnerId);
                 if (partner == null || !partner.isOnline()) {
                     me.conv = null;
-                    p.sendMessage(plugin.messages().msg(p, "conv-off"));
+                    plugin.messageService().send(p, MessageRequest.prefixed("conv-off"));
                 } else {
                     plugin.commands().whisper(p, partner, pm);
                 }
@@ -173,7 +180,10 @@ final class PaperChatListener implements Listener {
         if (chMute > 0) {
             e.setCancelled(true);
             String left = chMute == Long.MAX_VALUE ? s.raw(p, "time-permanent") : Durations.format(chMute - System.currentTimeMillis());
-            p.sendMessage(plugin.messages().msg(p, "channel-muted", Placeholder.unparsed("channel", ch.id()), Placeholder.parsed("time", left)));
+            MessageRequest mutedChannelNotice = MessageRequest.prefixed("channel-muted")
+                    .with(MessageRequest.Argument.untrustedText("channel", ch.id()))
+                    .with(MessageRequest.Argument.trustedMarkup("time", left));
+            plugin.messageService().send(p, mutedChannelNotice);
             return;
         }
         if (ch.cooldown() > 0 && !p.hasPermission("sourcechat.bypass.filter")) {
@@ -181,8 +191,9 @@ final class PaperChatListener implements Listener {
             Long lc = channelLast.get(id + "|" + ch.id());
             if (lc != null && nowC - lc < ch.cooldown() * 1000L) {
                 e.setCancelled(true);
-                p.sendMessage(plugin.messages().msg(p, "cooldown", Placeholder.unparsed("seconds",
-                        String.valueOf((ch.cooldown() * 1000L - (nowC - lc)) / 1000 + 1))));
+                plugin.messageService().send(p, MessageRequest.prefixed("cooldown")
+                        .with(MessageRequest.Argument.untrustedText("seconds",
+                                String.valueOf((ch.cooldown() * 1000L - (nowC - lc)) / 1000 + 1))));
                 return;
             }
             channelLast.put(id + "|" + ch.id(), nowC);
@@ -199,7 +210,7 @@ final class PaperChatListener implements Listener {
                     plugin.failModule("filters", ex);
                     e.setCancelled(true);
                     try {
-                        p.sendMessage(plugin.messages().msg(p, "blocked"));
+                        plugin.messageService().send(p, MessageRequest.prefixed("blocked"));
                     } catch (RuntimeException ignored) {
                         p.sendMessage(Component.text("Este mensaje no se pudo verificar y fue bloqueado por seguridad."));
                     }
@@ -224,13 +235,14 @@ final class PaperChatListener implements Listener {
             if (last != null && now - last < wait) {
                 e.setCancelled(true);
                 double left = (wait - (now - last)) / 1000.0;
-                p.sendMessage(plugin.messages().msg(p, "cooldown", Placeholder.unparsed("seconds", String.format(Locale.ROOT, "%.1f", left))));
+                plugin.messageService().send(p, MessageRequest.prefixed("cooldown")
+                        .with(MessageRequest.Argument.untrustedText("seconds", String.format(Locale.ROOT, "%.1f", left))));
                 return;
             }
             String prev = lastText.get(id);
             if (s.blockDupes() && prev != null && prev.equalsIgnoreCase(plain)) {
                 e.setCancelled(true);
-                p.sendMessage(plugin.messages().msg(p, "duplicate"));
+                plugin.messageService().send(p, MessageRequest.prefixed("duplicate"));
                 return;
             }
             int[] legacyRegexBudget = {50_000 + Math.min(plain.length(), 4096) * 200};
@@ -239,12 +251,12 @@ final class PaperChatListener implements Listener {
                 if (matches == null) {
                     warnRegexBudget(pt);
                     e.setCancelled(true);
-                    p.sendMessage(plugin.messages().msg(p, "blocked"));
+                    plugin.messageService().send(p, MessageRequest.prefixed("blocked"));
                     return;
                 }
                 if (!matches.isEmpty()) {
                     e.setCancelled(true);
-                    p.sendMessage(plugin.messages().msg(p, "blocked"));
+                    plugin.messageService().send(p, MessageRequest.prefixed("blocked"));
                     return;
                 }
             }
@@ -253,12 +265,12 @@ final class PaperChatListener implements Listener {
                 if (badLink == null) {
                     warnRegexBudget(s.linkPattern());
                     e.setCancelled(true);
-                    p.sendMessage(plugin.messages().msg(p, "blocked"));
+                    plugin.messageService().send(p, MessageRequest.prefixed("blocked"));
                     return;
                 }
                 if (badLink) {
                     e.setCancelled(true);
-                    p.sendMessage(plugin.messages().msg(p, "link-blocked"));
+                    plugin.messageService().send(p, MessageRequest.prefixed("link-blocked"));
                     return;
                 }
             }
@@ -277,7 +289,7 @@ final class PaperChatListener implements Listener {
                     if (allowed == null) {
                         warnRegexBudget(uni);
                         e.setCancelled(true);
-                        p.sendMessage(plugin.messages().msg(p, "blocked"));
+                        plugin.messageService().send(p, MessageRequest.prefixed("blocked"));
                         return;
                     }
                     if (allowed) sb.appendCodePoint(cp);
@@ -285,7 +297,7 @@ final class PaperChatListener implements Listener {
                 }
                 if (removed && s.unicodeBlock()) {
                     e.setCancelled(true);
-                    p.sendMessage(plugin.messages().msg(p, "unicode-blocked"));
+                    plugin.messageService().send(p, MessageRequest.prefixed("unicode-blocked"));
                     return;
                 }
                 plain = sb.toString();
