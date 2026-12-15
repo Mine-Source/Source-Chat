@@ -68,6 +68,23 @@ class MessageServiceBoundaryTest {
     }
 
     @Test
+    void typedArgumentsAreImmutableAndCannotBeDuplicated() {
+        MessageRequest original = MessageRequest.prefixed("mail-sent");
+        MessageRequest enriched = original.with(
+                MessageRequest.Argument.untrustedText("recipient", "<red>Guest</red>"));
+
+        assertTrue(original.arguments().isEmpty(), "with() must not mutate the original request");
+        assertTrue(enriched.prefixed(), "adding arguments must preserve prefix behavior");
+        assertEquals("mail-sent", enriched.key());
+        assertEquals("recipient", enriched.arguments().getFirst().name());
+        assertEquals(MessageRequest.ValueKind.UNTRUSTED_TEXT, enriched.arguments().getFirst().kind());
+        assertEquals("<red>Guest</red>", enriched.arguments().getFirst().value());
+
+        assertThrows(IllegalArgumentException.class, () -> enriched.with(
+                MessageRequest.Argument.literal("recipient", "second value")));
+    }
+
+    @Test
     void interactionRequiresAnActionAndNonBlankValue() {
         assertThrows(IllegalArgumentException.class,
                 () -> new MessageService.MessageInteraction(null, "/help", ""));

@@ -82,7 +82,7 @@ final class Menus {
     }
 
     private void disabled(Player p) {
-        p.sendMessage(plugin.messages().msg(p, "module-disabled"));
+        plugin.messageService().send(p, MessageRequest.prefixed("module-disabled"));
     }
 
     private MenuFile mf() {
@@ -175,7 +175,7 @@ final class Menus {
             put(g, p, "hub", "nick", 28, btn(p, Material.NAME_TAG, "menu-hub-nick"), c -> {
                 click(p);
                 if (!p.hasPermission("sourcechat.nick")) {
-                    p.sendMessage(plugin.messages().msg(p, "no-permission"));
+                    plugin.messageService().send(p, MessageRequest.prefixed("no-permission"));
                 } else if (c.isRightClick()) {
                     plugin.names().resetNick(p, p);
                     g.render();
@@ -185,7 +185,7 @@ final class Menus {
             });
             put(g, p, "hub", "help", 30, btn(p, Material.BOOK, "menu-hub-help"), c -> {
                 p.closeInventory();
-                p.sendMessage(plugin.messages().fmt(p, "help"));
+                plugin.messageService().send(p, MessageRequest.of("help"));
             });
             if (p.hasPermission("sourcechat.mod")) {
                 put(g, p, "hub", "admin", 32, btn(p, Material.COMMAND_BLOCK, "menu-hub-admin"), c -> {
@@ -326,7 +326,7 @@ final class Menus {
                                 g.render();
                             } else {
                                 click(p);
-                                p.sendMessage(plugin.messages().msg(p, c.claimed() ? "challenge-already-claimed" : "challenge-not-ready"));
+                                plugin.messageService().send(p, MessageRequest.prefixed(c.claimed() ? "challenge-already-claimed" : "challenge-not-ready"));
                             }
                         });
             }
@@ -398,11 +398,13 @@ final class Menus {
                         plugin.getConfig().set("language.default", code);
                         plugin.saveConfig();
                         plugin.lang().load();
-                        p.sendMessage(plugin.messages().msg(p, "language-default-set", Placeholder.unparsed("language", shown)));
+                        plugin.messageService().send(p, MessageRequest.prefixed("language-default-set")
+                                .with(MessageRequest.Argument.untrustedText("language", shown)));
                     } else {
                         plugin.profiles().of(p).lang = code;
                         plugin.profiles().touch();
-                        p.sendMessage(plugin.messages().msg(p, "language-set", Placeholder.unparsed("language", shown)));
+                        plugin.messageService().send(p, MessageRequest.prefixed("language-set")
+                                .with(MessageRequest.Argument.untrustedText("language", shown)));
                     }
                     openLang(p);
                 });
@@ -421,7 +423,7 @@ final class Menus {
     /** Abre la tienda de SourceCosmetics (el jugador ejecuta /cosmetics). Si no está instalado, avisa. */
     void openShop(Player p) {
         if (!shopInstalled()) {
-            p.sendMessage(plugin.messages().msg(p, "shop-missing"));
+            plugin.messageService().send(p, MessageRequest.prefixed("shop-missing"));
             return;
         }
         p.closeInventory();
@@ -432,7 +434,7 @@ final class Menus {
 
     void openAdmin(Player p) {
         if (!p.hasPermission("sourcechat.mod")) {
-            p.sendMessage(plugin.messages().msg(p, "no-permission"));
+            plugin.messageService().send(p, MessageRequest.prefixed("no-permission"));
             return;
         }
         gui(p, "admin", t(p, "menu-admin-title"), 6, ADMIN_IDS, g -> {
@@ -448,7 +450,7 @@ final class Menus {
                 put(g, p, "admin", "module-" + m, MODULE_SLOTS[i], look(on ? Material.LIME_DYE : Material.GRAY_DYE,
                         t(p, "module-" + m), lore).glow(on), c -> {
                     if (!admin) {
-                        p.sendMessage(plugin.messages().msg(p, "no-permission"));
+                        plugin.messageService().send(p, MessageRequest.prefixed("no-permission"));
                         return;
                     }
                     click(p);
@@ -494,11 +496,11 @@ final class Menus {
             });
             put(g, p, "admin", "gamestart", 32, btn(p, Material.FIREWORK_ROCKET, "menu-admin-gamestart"), c -> {
                 if (plugin.games() == null) disabled(p);
-                else p.sendMessage(plugin.messages().msg(p, plugin.games().startGame(true) ? "game-started-admin" : "game-already"));
+                else plugin.messageService().send(p, MessageRequest.prefixed(plugin.games().startGame(true) ? "game-started-admin" : "game-already"));
             });
             put(g, p, "admin", "gamestop", 33, btn(p, Material.TNT, "menu-admin-gamestop"), c -> {
                 if (plugin.games() == null) disabled(p);
-                else p.sendMessage(plugin.messages().msg(p, plugin.games().stopGame() ? "game-stopped" : "game-none"));
+                else plugin.messageService().send(p, MessageRequest.prefixed(plugin.games().stopGame() ? "game-stopped" : "game-none"));
             });
             put(g, p, "admin", "broadcast", 34, btn(p, Material.BELL, "menu-admin-broadcast"), c ->
                     plugin.prompts().ask(p, "prompt-broadcast", text ->
@@ -507,7 +509,7 @@ final class Menus {
             if (admin) {
                 put(g, p, "admin", "reload", 49, btn(p, Material.REPEATER, "menu-admin-reload"), c -> {
                     plugin.reloadAll();
-                    p.sendMessage(plugin.messages().msg(p, "reloaded"));
+                    plugin.messageService().send(p, MessageRequest.prefixed("reloaded"));
                     openAdmin(p);
                 });
             }

@@ -1,8 +1,8 @@
 # SourceChat — mapa de migración del backend de mensajes
 
 **Rama:** `audit/sourcechat-spigot-platform-boundary`  
-**HEAD de código revisado:** `3daa147fcea6deb6c79d51c6bde872b0c04e2d99`  
-**Estado:** modelo neutral inicial y renderer Paper implementados. Se migraron 105 respuestas sencillas de comandos; los mensajes complejos y los consumidores Paper restantes todavía requieren migración. No existe soporte funcional Spigot.
+**Revisión:** 15 de diciembre de 2026  
+**Estado:** modelo neutral inicial y renderer Paper implementados. Se migraron 140 respuestas sencillas y 15 call sites con argumentos no confiables tipados. Los mensajes complejos y los consumidores Paper restantes todavía requieren migración. No existe soporte funcional Spigot.
 
 ## Implementado
 
@@ -10,8 +10,9 @@
 - `MessageService`: contrato común Bukkit sin tipos Adventure/Paper en firmas.
 - `MessageDocument` y `MessageSegment`: segmentos inmutables y ordenados para texto literal, placeholders tipados, identidad de jugador y acciones asociadas al segmento concreto.
 - `PaperMessageService`: renderiza documentos neutrales, interpreta solo markup explícitamente confiable y aplica click/hover al segmento correspondiente.
-- Pruebas unitarias para inmutabilidad, confianza, identidad, acciones y renderizado Paper sin servidor activo.
-- Migración de 105 respuestas sencillas en `AdminCommand` (37), `Commands` (22), `ModCommands` (26), `Announcer` (14) y `Extras` (6) al contrato neutral.
+- Pruebas unitarias para inmutabilidad, confianza, identidad, acciones, renderizado Paper y argumentos tipados inmutables sin servidor activo.
+- Migración de 140 respuestas sencillas: `AdminCommand` (37), `Commands` (22), `ModCommands` (26), `Announcer` (14), `Extras` (6), `ProfileCommands` (16), `CustomCommands` (1), `MailService` (3), `MenuFile` (5) y `Menus` (10).
+- Migración de 15 call sites con placeholders `UNTRUSTED_TEXT`: `ProfileCommands` (7), `CustomCommands` (1), `MenuFile` (2), `Menus` (2), `DiscordGateway` (1), `ChatLog` (1) y `FilterListener` (1).
 - Guard previo al bootstrap que rechaza Spigot sin Adventure de forma limpia.
 
 ## Pendiente
@@ -24,10 +25,11 @@
 
 ## Validación del código
 
-- HEAD `342f03d`: Build & Release #49465486317 pasó build, pruebas y smoke Paper.
-- HEAD `3daa147`: Build & Release #49465808365 pasó build y pruebas; smoke Paper estaba en ejecución al redactar esta revisión.
-- La matriz multiplataforma y el laboratorio de preproducción del HEAD actual están pendientes/en cola. No se atribuyen al HEAD actual los resultados de commits anteriores.
-- Los smoke Spigot anteriores validan rechazo seguro por falta de Adventure, no enable ni comandos funcionales.
+- HEAD `a477639`: Build & Release y matriz de compatibilidad del evento pull request completados correctamente. Build/tests y smoke Paper, Purpur y Spigot pasaron. El smoke Spigot compila BuildTools y confirma rechazo preventivo limpio por falta de Adventure; no prueba soporte funcional.
+- Build & Release #49477496708: éxito.
+- Platform compatibility #49477496537: éxito en Paper, Purpur y rechazo seguro de Spigot.
+- El laboratorio de preproducción de dos horas para HEAD `a477639` está pendiente/en cola; una ejecución anterior sobre un HEAD antiguo continúa activa. No se atribuyen resultados antiguos al HEAD actual.
+- El siguiente commit debe repetir build, matriz y laboratorio sobre el nuevo HEAD.
 
 ## Call sites por migrar
 
@@ -45,8 +47,8 @@
 
 1. Extender el modelo neutral con segmentos y acciones por segmento — primera versión completada.
 2. Implementar renderer Paper y pruebas puras — primera versión completada; equivalencia global pendiente.
-3. Migrar respuestas sencillas de comandos — 105 call sites migrados.
-4. Migrar placeholders, mensajes privados y nombres dinámicos.
+3. Migrar respuestas sencillas de comandos — 140 call sites migrados en 10 clases.
+4. Migrar placeholders no confiables — 15 call sites migrados; faltan nombres dinámicos enriquecidos, mensajes privados y placeholders de componentes.
 5. Migrar moderación, Join/Quit, Discord, anuncios y logs preservando permisos, privacidad y destinatarios.
 6. Aislar GUI, ítems, perfiles y efectos.
 7. Implementar listener Spigot con `AsyncPlayerChatEvent`, compartiendo reglas y destinatarios.

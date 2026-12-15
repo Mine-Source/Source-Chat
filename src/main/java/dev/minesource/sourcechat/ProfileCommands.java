@@ -98,8 +98,9 @@ final class ProfileCommands implements TabExecutor {
             plugin.messageService().send(s, MessageRequest.prefixed("realname-none"));
             return;
         }
-        s.sendMessage(plugin.messages().msg(s, "realname-result", Placeholder.unparsed("input", String.join(" ", a)),
-                Placeholder.unparsed("player", t.getName())));
+        plugin.messageService().send(s, MessageRequest.prefixed("realname-result")
+                .with(MessageRequest.Argument.untrustedText("input", String.join(" ", a)))
+                .with(MessageRequest.Argument.untrustedText("player", t.getName())));
     }
 
     // ---------------------------------------------------------------- monedas
@@ -113,7 +114,8 @@ final class ProfileCommands implements TabExecutor {
         if (a.length == 0) {
             Player p = player(s);
             if (p != null) {
-                p.sendMessage(plugin.messages().msg(p, "coins-balance", Placeholder.unparsed("coins", plugin.eco().fmt(plugin.eco().balance(p)))));
+                plugin.messageService().send(p, MessageRequest.prefixed("coins-balance")
+                        .with(MessageRequest.Argument.untrustedText("coins", plugin.eco().fmt(plugin.eco().balance(p)))));
             }
             return;
         }
@@ -122,8 +124,9 @@ final class ProfileCommands implements TabExecutor {
             plugin.messageService().send(s, MessageRequest.prefixed("player-not-found"));
             return;
         }
-        s.sendMessage(plugin.messages().msg(s, "coins-balance-other", Placeholder.unparsed("player", t.getName()),
-                Placeholder.unparsed("coins", plugin.eco().fmt(plugin.eco().balance(t)))));
+        plugin.messageService().send(s, MessageRequest.prefixed("coins-balance-other")
+                .with(MessageRequest.Argument.untrustedText("player", t.getName()))
+                .with(MessageRequest.Argument.untrustedText("coins", plugin.eco().fmt(plugin.eco().balance(t)))));
     }
 
     private void pay(CommandSender s, String[] a) {
@@ -170,10 +173,12 @@ final class ProfileCommands implements TabExecutor {
             }
             return;
         }
-        p.sendMessage(plugin.messages().msg(p, "pay-done", Placeholder.unparsed("player", t.getName()),
-                Placeholder.unparsed("coins", plugin.eco().fmt(amount))));
-        t.sendMessage(plugin.messages().msg(t, "pay-received", Placeholder.unparsed("player", p.getName()),
-                Placeholder.unparsed("coins", plugin.eco().fmt(amount))));
+        plugin.messageService().send(p, MessageRequest.prefixed("pay-done")
+                .with(MessageRequest.Argument.untrustedText("player", t.getName()))
+                .with(MessageRequest.Argument.untrustedText("coins", plugin.eco().fmt(amount))));
+        plugin.messageService().send(t, MessageRequest.prefixed("pay-received")
+                .with(MessageRequest.Argument.untrustedText("player", p.getName()))
+                .with(MessageRequest.Argument.untrustedText("coins", plugin.eco().fmt(amount))));
     }
 
     // ---------------------------------------------------------------- idioma
@@ -188,12 +193,14 @@ final class ProfileCommands implements TabExecutor {
         }
         String code = a[0].toLowerCase(Locale.ROOT);
         if (!plugin.lang().has(code)) {
-            p.sendMessage(plugin.messages().msg(p, "lang-unknown", Placeholder.unparsed("list", String.join(", ", plugin.lang().codes()))));
+            plugin.messageService().send(p, MessageRequest.prefixed("lang-unknown")
+                    .with(MessageRequest.Argument.untrustedText("list", String.join(", ", plugin.lang().codes()))));
             return;
         }
         plugin.profiles().of(p).lang = code;
         plugin.profiles().touch();
-        p.sendMessage(plugin.messages().msg(p, "language-set", Placeholder.unparsed("language", Styler.plain(plugin.lang().meta(code).name(), 30))));
+        plugin.messageService().send(p, MessageRequest.prefixed("language-set")
+                .with(MessageRequest.Argument.untrustedText("language", Styler.plain(plugin.lang().meta(code).name(), 30))));
     }
 
     // ---------------------------------------------------------------- tab

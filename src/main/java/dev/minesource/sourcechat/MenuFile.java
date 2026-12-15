@@ -650,7 +650,8 @@ final class MenuFile {
             }
             case "book" -> {
                 if (plugin.customCommands() == null || !plugin.customCommands().openBook(p, arg)) {
-                    p.sendMessage(plugin.messages().msg(p, "book-not-found", net.kyori.adventure.text.minimessage.tag.resolver.Placeholder.unparsed("name", arg)));
+                    plugin.messageService().send(p, MessageRequest.prefixed("book-not-found")
+                            .with(MessageRequest.Argument.untrustedText("name", arg)));
                 }
             }
             case "message" -> p.sendMessage(text(p, arg, vars(p)));
@@ -704,8 +705,8 @@ final class MenuFile {
                 if (!plugin.lang().has(code)) return;
                 plugin.profiles().of(p).lang = code;
                 plugin.profiles().touch();
-                p.sendMessage(plugin.messages().msg(p, "language-set",
-                        Placeholder.unparsed("language", Styler.plain(plugin.lang().meta(code).name(), 30))));
+                plugin.messageService().send(p, MessageRequest.prefixed("language-set")
+                        .with(MessageRequest.Argument.untrustedText("language", Styler.plain(plugin.lang().meta(code).name(), 30))));
                 g.render();
             }
             default -> {

@@ -127,10 +127,12 @@ final class ChatLog {
         }
         if (!viaSignature && !mode.equals("signature")) resend(target);
         plugin.modlog().record(by, "delete-message", target.name(), auditText(target.restricted(), target.text()));
+        MessageRequest notice = MessageRequest.prefixed("delete-done")
+                .with(MessageRequest.Argument.untrustedText("player", target.name()))
+                .with(MessageRequest.Argument.untrustedText("by", by));
         for (Player st : Bukkit.getOnlinePlayers()) {
             if (st.hasPermission("sourcechat.delete")) {
-                st.sendMessage(plugin.messages().msg(st, "delete-done", Placeholder.unparsed("player", target.name()),
-                        Placeholder.unparsed("by", by)));
+                plugin.messageService().send(st, notice);
             }
         }
         return true;

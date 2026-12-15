@@ -337,7 +337,8 @@ final class CustomCommands implements Listener {
                 long now = System.currentTimeMillis();
                 Long until = cooldowns.get(p.getUniqueId());
                 if (until != null && until > now) {
-                    p.sendMessage(plugin.messages().msg(p, "command-cooldown", Placeholder.unparsed("seconds", String.valueOf((until - now + 999) / 1000))));
+                    plugin.messageService().send(p, MessageRequest.prefixed("command-cooldown")
+                            .with(MessageRequest.Argument.untrustedText("seconds", String.valueOf((until - now + 999) / 1000))));
                     return true;
                 }
                 if (cooldowns.size() > 500) cooldowns.values().removeIf(v -> v < now);
