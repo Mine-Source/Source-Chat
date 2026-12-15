@@ -110,7 +110,10 @@ final class Commands implements TabExecutor {
         if (s instanceof Player p) {
             Profile mine = plugin.profiles().of(p);
             if (mine.muted()) {
-                s.sendMessage(plugin.messages().muted(s, mine));
+                String muteTime = mine.muteUntil == Long.MAX_VALUE
+                        ? st.raw(s, "time-permanent")
+                        : Durations.format(mine.muteUntil - System.currentTimeMillis());
+                plugin.messageService().send(s, MessageRequests.muted(muteTime, mine.muteReason));
                 return;
             }
             if (p.equals(target)) {

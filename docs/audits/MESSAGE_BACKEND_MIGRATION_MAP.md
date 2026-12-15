@@ -2,7 +2,7 @@
 
 **Rama:** `audit/sourcechat-spigot-platform-boundary`  
 **Revisión:** 15 de diciembre de 2026  
-**Estado:** modelo neutral inicial y renderer Paper implementados. Se migraron 253 entregas mediante MessageService en 17 clases, con 84 argumentos tipados explícitos. Los mensajes complejos y los consumidores Paper restantes todavía requieren migración. No existe soporte funcional Spigot.
+**Estado:** modelo neutral inicial y renderer Paper implementados. Se migraron 256 entregas mediante MessageService en 17 clases; los argumentos dinámicos se clasifican explícitamente por confianza. Los mensajes complejos y los consumidores Paper restantes todavía requieren migración. No existe soporte funcional Spigot.
 
 ## Implementado
 
@@ -11,8 +11,8 @@
 - `MessageDocument` y `MessageSegment`: segmentos inmutables y ordenados para texto literal, placeholders tipados, identidad de jugador y acciones asociadas al segmento concreto.
 - `PaperMessageService`: renderiza documentos neutrales, interpreta solo markup explícitamente confiable y aplica click/hover al segmento correspondiente.
 - Pruebas unitarias para inmutabilidad, confianza, identidad, acciones, renderizado Paper y argumentos tipados inmutables sin servidor activo.
-- 253 entregas a través del servicio neutral: AdminCommand (37), Announcer (14), ChatLog (1), Commands (22), CustomCommands (2), DiscordGateway (2), Extras (6), FilterListener (1), Filters (61), MailService (4), MenuFile (7), Menus (16, incluidas cuatro broadcasts), ModCommands (26), PaperChatListener (19, incluidas actionbar y chatspy), PartyGames (10), ProfileCommands (23) y Prompts (2).
-- 84 argumentos tipados explícitos (LITERAL, TRUSTED_MARKUP o UNTRUSTED_TEXT) en los requests migrados. Los datos de jugador/canal/comando se insertan como texto no confiable; el markup se reserva para valores de configuración controlados. Se conserva la distinción entre texto no confiable y markup confiable.
+- 256 entregas a través del servicio neutral: AdminCommand (37), Announcer (14), ChatLog (1), Commands (23), CustomCommands (2), DiscordGateway (2), Extras (6), FilterListener (1), Filters (62), MailService (4), MenuFile (7), Menus (16, incluidas cuatro broadcasts), ModCommands (27), PaperChatListener (19, incluidas actionbar y chatspy), PartyGames (10), ProfileCommands (23) y Prompts (2).
+- Los argumentos se clasifican explícitamente como LITERAL, TRUSTED_MARKUP o UNTRUSTED_TEXT. Los datos de jugador/canal/comando/razón se insertan como texto no confiable; el markup se reserva para valores de configuración controlados. El factory común de mute conserva esta frontera en comandos, filtros, chat y correo.
 - Guard previo al bootstrap que rechaza Spigot sin Adventure de forma limpia.
 
 ## Pendiente
@@ -26,7 +26,8 @@
 ## Validación del código
 
 - HEAD `2e627f2`: Build & Release, matriz Paper/Purpur/Spigot y laboratorio de preproducción completados correctamente.
-- HEAD `2a6109f`: Build & Release (200 pruebas) y matriz Paper/Purpur/Spigot completados correctamente; Spigot valida rechazo seguro, no soporte funcional. El laboratorio de dos horas del HEAD actual está pendiente.
+- HEAD `2a6109f`: Build & Release (200 pruebas) y matriz Paper/Purpur/Spigot completados correctamente; Spigot valida rechazo seguro, no soporte funcional. El laboratorio de dos horas quedó cancelado al publicarse commits posteriores.
+- HEAD `38f192b`: CI detectó tres usos heredados de `PaperMessages.muted` que se habían omitido al retirar el método; el fallo está corregido en el siguiente commit, pendiente de revalidación.
 - Paper 1.21.11: Paper, LuckPerms, Vault, EssentialsX, PlaceholderAPI y SourceChat habilitaron correctamente. Se verificaron placeholders, permisos, economía, mensajes benignos y regla de toxicidad configurada como alerta.
 - Ocho clientes Mineflayer conectados (dos roles de prueba y seis generadores), 10.290 mensajes durante dos horas. Se validaron SourceMail: adjunto real en GUI, retiro del inventario del emisor, persistencia tras reload, reclamación única y rechazo de reclamación duplicada.
 - LuckPerms: grupo y permisos creados; denegación a usuario sin permiso y respuesta al administrador autorizada. Vault/Economy: saldo, pago y recepción verificados.

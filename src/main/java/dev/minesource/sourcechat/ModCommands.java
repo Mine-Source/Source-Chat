@@ -102,7 +102,12 @@ final class ModCommands implements TabExecutor {
         if (plugin.discord() != null) plugin.discord().alert("Mute", "**" + t.name() + "** · " + s.getName());
         s.sendMessage(plugin.messages().msg(s, "mute-done", Placeholder.unparsed("player", t.name()),
                 Placeholder.parsed("time", ms == 0 ? st.raw(s, "time-permanent") : Durations.format(ms))));
-        if (t.online() != null) t.online().sendMessage(plugin.messages().muted(t.online(), pr));
+        if (t.online() != null) {
+            String muteTime = pr.muteUntil == Long.MAX_VALUE
+                    ? st.raw(t.online(), "time-permanent")
+                    : Durations.format(pr.muteUntil - System.currentTimeMillis());
+            plugin.messageService().send(t.online(), MessageRequests.muted(muteTime, pr.muteReason));
+        }
     }
 
     private void unmute(CommandSender s, String[] a) {

@@ -2369,7 +2369,10 @@ final class Filters {
                 Profile pr = plugin.profiles().of(p);
                 pr.muteUntil = ms == 0 ? Long.MAX_VALUE : System.currentTimeMillis() + ms;
                 pr.muteReason = st.raw(p, "filter-mute-reason");
-                p.sendMessage(plugin.messages().muted(p, pr));
+                String muteTime = pr.muteUntil == Long.MAX_VALUE
+                        ? st.raw(p, "time-permanent")
+                        : Durations.format(pr.muteUntil - System.currentTimeMillis());
+                plugin.messageService().send(p, MessageRequests.muted(muteTime, pr.muteReason));
             } else if (low.equals("kick")) {
                 p.kick(plugin.messages().msg(p, "filter-kick"));
             } else if (low.startsWith("command:")) {
