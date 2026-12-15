@@ -912,11 +912,11 @@ final class MailService implements TabExecutor, Listener {
             return true;
         }
         if (!(sender instanceof Player player)) {
-            sender.sendMessage(plugin.messages().msg(sender, "mail-only-players"));
+            plugin.messageService().send(sender, MessageRequest.prefixed("mail-only-players"));
             return true;
         }
         if (!player.hasPermission("sourcechat.mail.use")) {
-            player.sendMessage(plugin.messages().msg(player, "no-permission"));
+            plugin.messageService().send(player, MessageRequest.prefixed("no-permission"));
             return true;
         }
         if (args.length == 0 || args[0].equalsIgnoreCase("inbox")) {
@@ -940,7 +940,7 @@ final class MailService implements TabExecutor, Listener {
             }
             case "attach" -> {
                 if (!player.hasPermission("sourcechat.mail.attach")) {
-                    player.sendMessage(plugin.messages().msg(player, "no-permission"));
+                    plugin.messageService().send(player, MessageRequest.prefixed("no-permission"));
                     return true;
                 }
                 if (args.length < 4) {

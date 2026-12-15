@@ -446,10 +446,11 @@ final class PaperChatListener implements Listener {
             Bukkit.getScheduler().runTask(plugin, () -> {
                 mentioned.forEach(t -> notifyMention(p, t));
                 for (Player sp : spies) {
-                    sp.sendMessage(plugin.messages().fmt(sp, "spy-chat",
-                            Placeholder.unparsed("channel", ch.id()),
-                            Placeholder.unparsed("player", p.getName()),
-                            Placeholder.unparsed("message", text)));
+                    MessageRequest spyNotice = MessageRequest.of("spy-chat")
+                            .with(MessageRequest.Argument.untrustedText("channel", ch.id()))
+                            .with(MessageRequest.Argument.untrustedText("player", p.getName()))
+                            .with(MessageRequest.Argument.untrustedText("message", text));
+                    plugin.messageService().send(sp, spyNotice);
                 }
             });
         }

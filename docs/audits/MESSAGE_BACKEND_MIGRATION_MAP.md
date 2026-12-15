@@ -2,7 +2,7 @@
 
 **Rama:** `audit/sourcechat-spigot-platform-boundary`  
 **Revisión:** 15 de diciembre de 2026  
-**Estado:** modelo neutral inicial y renderer Paper implementados. Se migraron 207 respuestas sencillas y 44 call sites con argumentos tipados no confiables o de markup confiable. Los mensajes complejos y los consumidores Paper restantes todavía requieren migración. No existe soporte funcional Spigot.
+**Estado:** modelo neutral inicial y renderer Paper implementados. Se migraron 251 entregas mediante MessageService en 17 clases, con 81 argumentos tipados explícitos no confiables o de markup confiable. Los mensajes complejos y los consumidores Paper restantes todavía requieren migración. No existe soporte funcional Spigot.
 
 ## Implementado
 
@@ -11,13 +11,13 @@
 - `MessageDocument` y `MessageSegment`: segmentos inmutables y ordenados para texto literal, placeholders tipados, identidad de jugador y acciones asociadas al segmento concreto.
 - `PaperMessageService`: renderiza documentos neutrales, interpreta solo markup explícitamente confiable y aplica click/hover al segmento correspondiente.
 - Pruebas unitarias para inmutabilidad, confianza, identidad, acciones, renderizado Paper y argumentos tipados inmutables sin servidor activo.
-- Migración de 207 respuestas sencillas: `AdminCommand` (37), `Commands` (22), `ModCommands` (26), `Announcer` (14), `Extras` (6), `ProfileCommands` (16), `CustomCommands` (1), `MailService` (3), `MenuFile` (5), `Menus` (10), `PartyGames` (7), `TokenService` (2), `Prompts` (2) y `Filters` (44), `PaperChatListener` (12).
-- Migración de 44 call sites con argumentos tipados: `ProfileCommands` (7), `CustomCommands` (1), `MenuFile` (2), `Menus` (6), `DiscordGateway` (1), `ChatLog` (1), `FilterListener` (1), `Filters` (17) y `PartyGames` (3), `PaperChatListener` (5). Se conserva la distinción entre texto no confiable y markup confiable.
+- 251 entregas a través del servicio neutral: AdminCommand (37), Announcer (14), ChatLog (1), Commands (22), CustomCommands (2), DiscordGateway (2), Extras (6), FilterListener (1), Filters (61), MailService (3), MenuFile (7), Menus (16, incluidas cuatro broadcasts), ModCommands (26), PaperChatListener (18), PartyGames (10), ProfileCommands (23) y Prompts (2).
+- 81 argumentos tipados explícitos (LITERAL, TRUSTED_MARKUP o UNTRUSTED_TEXT) en los requests migrados. Los datos de jugador/canal/comando se insertan como texto no confiable; el markup se reserva para valores de configuración controlados. Se conserva la distinción entre texto no confiable y markup confiable.
 - Guard previo al bootstrap que rechaza Spigot sin Adventure de forma limpia.
 
 ## Pendiente
 
-- Las rutas con placeholders complejos, componentes dinámicos, paginación y acciones todavía usan `PaperMessages`, `Component` y `TagResolver`. En `PaperChatListener` permanecen el aviso enriquecido de chatspy y la actionbar de menciones.
+- Las rutas con placeholders complejos, componentes dinámicos, paginación y acciones todavía usan `PaperMessages`, `Component` y `TagResolver`. En `PaperChatListener` permanece la actionbar de menciones; el aviso de chatspy ya usa el contrato neutral.
 - No se ha demostrado equivalencia del renderer neutral con todos los mensajes heredados.
 - No hay `SpigotMessageService` ni listener Spigot funcional.
 - GUI, títulos, actionbar, bossbar, perfiles, metadatos de ítems y API pública Adventure requieren adaptadores/versionado.
