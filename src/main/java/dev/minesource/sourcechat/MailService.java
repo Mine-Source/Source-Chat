@@ -766,8 +766,12 @@ final class MailService implements TabExecutor, Listener {
             tell(sender, "mail-unknown-recipient");
             return true;
         }
-        if (plugin.profiles().of(sender).muted() && plugin.getConfig().getBoolean("mail.block-muted-senders", true)) {
-            sender.sendMessage(plugin.messages().muted(sender, plugin.profiles().of(sender)));
+        Profile senderProfile = plugin.profiles().of(sender);
+        if (senderProfile.muted() && plugin.getConfig().getBoolean("mail.block-muted-senders", true)) {
+            String muteTime = senderProfile.muteUntil == Long.MAX_VALUE
+                    ? plugin.settings().raw(sender, "time-permanent")
+                    : Durations.format(senderProfile.muteUntil - System.currentTimeMillis());
+            plugin.messageService().send(sender, MessageRequests.muted(muteTime, senderProfile.muteReason));
             return true;
         }
         Profile recipientProfile = plugin.profiles().get(target.id());

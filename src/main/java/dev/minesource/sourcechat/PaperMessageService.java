@@ -37,6 +37,12 @@ final class PaperMessageService implements MessageService {
     }
 
     @Override
+    public InteractionResult sendActionBar(org.bukkit.entity.Player recipient, MessageRequest request) {
+        Objects.requireNonNull(recipient, "recipient").sendActionBar(render(recipient, request));
+        return InteractionResult.DELIVERED;
+    }
+
+    @Override
     public void broadcastDefault(MessageRequest request) {
         Bukkit.broadcast(renderDefault(request));
     }

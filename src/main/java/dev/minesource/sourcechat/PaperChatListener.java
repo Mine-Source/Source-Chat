@@ -105,10 +105,7 @@ final class PaperChatListener implements Listener {
             String muteTime = me.muteUntil == Long.MAX_VALUE
                     ? plugin.settings().raw(p, "time-permanent")
                     : Durations.format(me.muteUntil - System.currentTimeMillis());
-            MessageRequest mutedNotice = MessageRequest.prefixed("muted")
-                    .with(MessageRequest.Argument.trustedMarkup("time", muteTime))
-                    .with(MessageRequest.Argument.untrustedText("reason", me.muteReason));
-            plugin.messageService().send(p, mutedNotice);
+            plugin.messageService().send(p, MessageRequests.muted(muteTime, me.muteReason));
             return;
         }
         if (!me.chat) {
@@ -591,7 +588,8 @@ final class PaperChatListener implements Listener {
         if (!tp.mentions) return;
         if (tp.ignored.contains(plugin.profiles().id(from)) && !from.hasPermission("sourcechat.bypass.ignore")) return;
         Settings s = plugin.settings();
-        to.sendActionBar(plugin.messages().fmt(to, "mention-actionbar", Placeholder.unparsed("player", from.getName())));
+        plugin.messageService().sendActionBar(to, MessageRequest.of("mention-actionbar")
+                .with(MessageRequest.Argument.untrustedText("player", from.getName())));
         plugin.sounds().play(to, "mention");
     }
 

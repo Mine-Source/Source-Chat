@@ -40,6 +40,13 @@ class MessageServiceBoundaryTest {
                 .anyMatch(method -> method.getName().equals("broadcastDefault")
                         && Arrays.equals(method.getParameterTypes(), new Class<?>[]{MessageRequest.class})),
                 "MessageService must support neutral default-language broadcasts");
+
+        assertTrue(Arrays.stream(MessageService.class.getDeclaredMethods())
+                .anyMatch(method -> method.getName().equals("sendActionBar")
+                        && Arrays.equals(method.getParameterTypes(),
+                                new Class<?>[]{org.bukkit.entity.Player.class, MessageRequest.class})
+                        && method.getReturnType() == MessageService.InteractionResult.class),
+                "MessageService must expose a neutral action-bar delivery contract");
         for (var component : MessageService.MessageInteraction.class.getRecordComponents()) {
             assertPlatformNeutral(component.getType().getName(), "MessageInteraction." + component.getName());
         }

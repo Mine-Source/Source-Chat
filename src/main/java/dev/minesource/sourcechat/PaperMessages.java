@@ -49,11 +49,4 @@ final class PaperMessages {
         return Text.MM.deserialize("<prefix>" + raw, TagResolver.resolver(all));
     }
 
-    Component muted(CommandSender who, Profile profile) {
-        String time = profile.muteUntil == Long.MAX_VALUE
-                ? plugin.settings().raw(who, "time-permanent")
-                : Durations.format(profile.muteUntil - System.currentTimeMillis());
-        return msg(who, "muted", Placeholder.parsed("time", time),
-                Placeholder.unparsed("reason", profile.muteReason));
-    }
 }

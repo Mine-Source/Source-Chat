@@ -34,6 +34,17 @@ class MessageRequestTest {
     }
 
     @Test
+    void mutedNoticeKeepsConfiguredTimeTrustedAndPlayerReasonUntrusted() {
+        var request = MessageRequests.muted("<gold>Permanente</gold>", "<red>texto del jugador</red>");
+
+        assertEquals("muted", request.key());
+        assertTrue(request.prefixed());
+        assertEquals(MessageRequest.ValueKind.TRUSTED_MARKUP, request.arguments().get(0).kind());
+        assertEquals(MessageRequest.ValueKind.UNTRUSTED_TEXT, request.arguments().get(1).kind());
+        assertEquals("<red>texto del jugador</red>", request.arguments().get(1).value());
+    }
+
+    @Test
     void rejectsInvalidAndDuplicateArgumentNames() {
         assertThrows(IllegalArgumentException.class,
                 () -> MessageRequest.Argument.literal("bad name", "value"));

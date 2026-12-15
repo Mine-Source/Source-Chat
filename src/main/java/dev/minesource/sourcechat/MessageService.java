@@ -16,6 +16,9 @@ public interface MessageService {
     /** Sends a localized message using the configured default language, not the recipient's language. */
     void sendDefault(CommandSender recipient, MessageRequest request);
 
+    /** Sends a localized message in the player's action bar without exposing Adventure types. */
+    InteractionResult sendActionBar(org.bukkit.entity.Player recipient, MessageRequest request);
+
     /** Broadcasts a default-language message to the same Bukkit audience as a server broadcast. */
     void broadcastDefault(MessageRequest request);
 
