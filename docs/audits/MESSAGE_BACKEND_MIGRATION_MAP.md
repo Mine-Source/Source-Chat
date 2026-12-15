@@ -2,7 +2,7 @@
 
 **Rama:** `audit/sourcechat-spigot-platform-boundary`  
 **Revisión:** 15 de diciembre de 2026  
-**Estado:** modelo neutral inicial y renderer Paper implementados. Se migraron 258 entregas mediante MessageService en 18 clases; los argumentos dinámicos se clasifican explícitamente por confianza. Los mensajes complejos y los consumidores Paper restantes todavía requieren migración. No existe soporte funcional Spigot.
+**Estado:** modelo neutral inicial y renderer Paper implementados. Se migraron 260 entregas mediante MessageService en 18 clases; los argumentos dinámicos se clasifican explícitamente por confianza. Los mensajes complejos y los consumidores Paper restantes todavía requieren migración. No existe soporte funcional Spigot.
 
 ## Implementado
 
@@ -12,7 +12,7 @@
 - `MessageDocument` y `MessageSegment`: segmentos inmutables y ordenados para texto literal, placeholders tipados, identidad de jugador y acciones asociadas al segmento concreto.
 - `PaperMessageService`: renderiza documentos neutrales, interpreta solo markup explícitamente confiable y aplica click/hover al segmento correspondiente.
 - Pruebas unitarias para inmutabilidad, confianza, identidad, acciones, renderizado Paper y argumentos tipados inmutables sin servidor activo.
-- 258 entregas a través del servicio neutral: AdminCommand (37), Announcer (14), ChatLog (1), Commands (23), CustomCommands (2), DiscordGateway (2), Extras (6), FilterListener (1), Filters (62), LegacyArcadeRecovery (2), MailService (4), MenuFile (7), Menus (16, incluidas cuatro broadcasts), ModCommands (27), PaperChatListener (19, incluidas actionbar y chatspy), PartyGames (10), ProfileCommands (23) y Prompts (2).
+- 258 entregas a través del servicio neutral: AdminCommand (37), Announcer (14), ChatLog (3), Commands (23), CustomCommands (2), DiscordGateway (2), Extras (6), FilterListener (1), Filters (62), LegacyArcadeRecovery (2), MailService (4), MenuFile (7), Menus (16, incluidas cuatro broadcasts), ModCommands (27), PaperChatListener (19, incluidas actionbar y chatspy), PartyGames (10), ProfileCommands (23) y Prompts (2).
 - Los argumentos se clasifican explícitamente como LITERAL, TRUSTED_MARKUP o UNTRUSTED_TEXT. Los datos de jugador/canal/comando/razón se insertan como texto no confiable; el markup se reserva para valores de configuración controlados. El factory común de mute conserva esta frontera en comandos, filtros, chat y correo.
 - Guard previo al bootstrap que rechaza Spigot sin Adventure de forma limpia.
 
@@ -41,7 +41,7 @@
 | Moderación | `FilterListener`, filtros | Bloqueos, inspección/sanitización; separar análisis de presentación. |
 | Entrada/salida | `JoinListener` | Identidad, placeholders, cosméticos y evento público. |
 | GUI | `Menus`, `Gui` | Títulos, nombres, lore, navegación y acciones. |
-| Discord/logs | `DiscordGateway`, `ChatLog` | Enrutamiento jugador/consola, logs y acciones. |
+| Discord/logs | `DiscordGateway`, `ChatLog` | Discord usa el servicio neutral; historial/replay de ChatLog usa MessageDocument y acciones por segmento. La eliminación por firma permanece en callback Paper. |
 | API externa | `SourceChatAPI`, `SourceChatPlatformAPI` | API neutral v1 implementada y registrada; conservar puente Adventure sin romper integraciones existentes. |
 | Otros | `Items`, `Fx` | Adaptadores de perfiles, ítems, títulos, actionbar y bossbar. |
 
@@ -49,7 +49,7 @@
 
 1. Extender el modelo neutral con segmentos y acciones por segmento — primera versión completada.
 2. Implementar renderer Paper y pruebas puras — primera versión completada; equivalencia global pendiente.
-3. Migrar respuestas, broadcasts y actionbar — 258 entregas neutrales en 18 clases.
+3. Migrar respuestas, broadcasts y actionbar — 260 entregas neutrales en 18 clases.
 4. Mantener clasificación explícita de confianza; migrar nombres dinámicos enriquecidos, mensajes privados y placeholders de componentes.
 5. Migrar moderación, Join/Quit, Discord, anuncios y logs preservando permisos, privacidad y destinatarios.
 6. Aislar GUI, ítems, perfiles y efectos.

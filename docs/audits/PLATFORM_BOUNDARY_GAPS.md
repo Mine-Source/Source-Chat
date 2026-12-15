@@ -23,15 +23,15 @@ El modelo `MessageDocument` / `MessageSegment` representa texto literal, placeho
 | `Gui`, `Menus` | Títulos y componentes ricos. | Adaptadores de inventario y fallback explícito. |
 | `Items` | Perfiles Paper y metadatos de componentes. | Aislar perfiles y metadatos de ítems. |
 | `Fx` | BossBar, Title, actionbar y Adventure. | Backend por plataforma. |
-| Filtros, Join, Discord, logs | `Filters` (62 entregas), `PartyGames` (10), `PaperChatListener` (19), `DiscordGateway` (2), `ChatLog` (1) y `FilterListener` (1) migrados parcialmente; mute compartido en filtros/comandos/chat/correo; quedan componentes ricos y flujos Join/Quit. | Migración restante conservando permisos, privacidad y destinatarios. |
+| Filtros, Join, Discord, logs | `Filters` (62 entregas), `PartyGames` (10), `PaperChatListener` (19), `DiscordGateway` (2), `ChatLog` (3) y `FilterListener` (1) migrados parcialmente; mute compartido en filtros/comandos/chat/correo; quedan componentes ricos y flujos Join/Quit. | Migración restante conservando permisos, privacidad y destinatarios. |
 
 ## Validación
 
 - HEAD `2e627f2`: Build & Release, matriz Paper/Purpur/Spigot y laboratorio de preproducción completados correctamente.
 - HEAD `e27d75c`: Build & Release (202 pruebas) y matriz Paper/Purpur/Spigot completados correctamente. Spigot compila con BuildTools y valida el rechazo seguro por falta de Adventure; no demuestra compatibilidad funcional.
 - HEAD `71066cc`: 202 pruebas, smoke Paper/Purpur y matriz completa correctos; Spigot valida solo el rechazo preventivo seguro.
-- Inventario estático: 36 clases aún importan Adventure; imports explícitos `io.papermc.paper`/`com.destroystokyo.paper` en `PaperChatListener`, `Items` y `PaperSkinProfile`. Otros métodos Paper siguen en renderer, GUI, efectos y MOTD.
-- Inventario estático actual: 37 clases Java aún importan Adventure directamente; las referencias a APIs Paper específicas permanecen en `PaperChatListener`, `Items` y `PaperSkinProfile`. `Logs` ya usa `SignChangeEvent.getLines()` de Bukkit, `LegacyArcadeRecovery` migró sus avisos al servicio neutral y `DiscordGateway` ya no importa Adventure.
+- Inventario estático: 35 clases aún importan Adventure; imports explícitos `io.papermc.paper`/`com.destroystokyo.paper` en `PaperChatListener`, `Items` y `PaperSkinProfile`. Otros métodos Paper siguen en renderer, GUI, efectos y MOTD.
+- Inventario estático actual: 37 clases Java aún importan Adventure directamente; las referencias a APIs Paper específicas permanecen en `PaperChatListener`, `Items` y `PaperSkinProfile`. `Logs` ya usa `SignChangeEvent.getLines()` de Bukkit, `LegacyArcadeRecovery` migró sus avisos al servicio neutral y `DiscordGateway` ya no importa Adventure y `ChatLog` almacena/reproduce MessageDocument; la firma de borrado se inyecta desde el adaptador Paper.
 - HEAD `9bcb767`: el laboratorio de dos horas se ejecuta en pushes de código y eventos iniciales del PR, no en commits solo de documentación. El laboratorio del HEAD actual está en cola.
 - Laboratorio exitoso: run `49481595639`, HEAD `2e627f2`, dos horas en Paper 1.21.11, ocho clientes automatizados, 10.290 mensajes, SourceMail GUI/escrow y persistencia tras reload, LuckPerms, Vault/Economy, PlaceholderAPI, filtros benignos/alert-only, Discord Gateway entrante y webhook saliente HTTP 204.
 - Muestra final: 20 TPS, tick mediano 2,7 ms y p95 3,8 ms en ventana de un minuto. Sin OutOfMemoryError, excepciones ni `Can't keep up`; 241 muestras de heap y Native Memory Tracking archivadas. Esto no prueba ausencia universal de fugas.
@@ -49,7 +49,7 @@ El modelo `MessageDocument` / `MessageSegment` representa texto literal, placeho
 
 1. Modelo neutral inmutable de segmentos, identidad dinámica y acciones por segmento — primera versión implementada.
 2. Renderer Paper y pruebas de confianza/orden/acciones — primera versión implementada; equivalencia global pendiente.
-3. Migrar respuestas, broadcasts y actionbar — 258 entregas neutrales en 18 clases; mantener clasificación explícita de confianza.
+3. Migrar respuestas, broadcasts y actionbar — 260 entregas neutrales en 18 clases; mantener clasificación explícita de confianza.
 4. API neutral `SourceChatPlatformAPI` v1 y `ChannelDelivery` compartido implementados; validar API y preservar el puente Adventure.
 5. Migrar placeholders, privados, moderación, Join/Quit, Discord y logs.
 6. Aislar GUI, ítems, perfiles y efectos.

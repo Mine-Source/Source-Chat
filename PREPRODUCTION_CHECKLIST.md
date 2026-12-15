@@ -323,4 +323,6 @@ La compilación y las pruebas automatizadas del repositorio son necesarias, pero
 - Se archivaron 241 muestras de heap y Native Memory Tracking. Estos datos describen esta corrida sintética, no garantizan ausencia universal de fugas.
 - Artefacto: [sourcechat-preproduction-lab](https://github.com/Mine-Source/Source-Chat/actions/runs/49481595639/artifacts/16860067648), disponible hasta el 29 de diciembre de 2026.
 
+- Laboratorio del HEAD `b09b037`: run pendiente/en cola. La ejecución prolongada completada arriba corresponde a `2e627f2`; no se atribuyen sus resultados al código más reciente.
+
 **Límites aún abiertos:** los clientes usaron modo offline y no sustituyen aceptación manual con cuentas autenticadas reales. No se ejecutó una caída abrupta del proceso durante una reclamación de adjunto; la persistencia se verificó mediante reload controlado. Spigot sigue validando solo el rechazo preventivo por falta de Adventure, no el funcionamiento del plugin.

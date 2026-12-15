@@ -89,8 +89,9 @@ For HEAD `0b10e73f450bba43cb60c187b36d7b6536e1814f`, Build & Release run `492841
 
 ## Current status — 15 December 2026
 
-- Current branch HEAD: `76acc51`. The latest code-bearing commit is `71066cc`; subsequent commits update docs and CI triggers only.
-- Build & Release for `71066cc`: success, 202 tests with zero failures/errors/skips; Paper smoke passed.
+- Current branch HEAD: `b09b037`. Latest code-bearing commit: `b09b037` (neutral ChatLog replay); subsequent commits are documentation/CI updates.
+- Build & Release for `b09b037`: success, 203 tests with zero failures/errors/skips; Paper smoke passed.
+- Platform run for `b09b037`: Paper and Purpur smoke passed; Spigot BuildTools/smoke is still running. The last completed full matrix at `71066cc` passed all jobs with Spigot safe rejection.
 - Platform run for `71066cc`: complete success. Paper and Purpur smoke passed; Spigot compiled with BuildTools and passed the intentional safe-rejection check because Adventure is absent. This is not functional Spigot support. The latest completed full matrix at `e27d75c` passed Paper/Purpur and the deliberate Spigot safe-rejection check.
 - The Spigot result is **not functional compatibility**. SourceChat still disables on Spigot when Adventure is absent. No SpigotMessageService or AsyncPlayerChatEvent listener is implemented.
 - Platform-neutral progress: `MessageService`, typed `MessageRequest`, `MessageDocument`, `SourceChatPlatformAPI v1`, shared `ChannelDelivery`, action-bar contract, and 258 neutral message deliveries across 18 classes. A static scan still finds direct Adventure imports in 37 classes; Paper-specific method use remains in PaperMessageService, chat, GUI, items, effects and MOTD layers.

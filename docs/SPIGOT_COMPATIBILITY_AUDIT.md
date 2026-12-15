@@ -114,10 +114,11 @@ En la rama de laboratorio, el listener que consume `AsyncChatEvent` y `ChatRende
 
 ## Estado actualizado — 15 de diciembre de 2026
 
-- HEAD de rama: `76acc51`; último commit con cambios de código: `71066cc`.
+- HEAD de rama: `b09b037`; último commit con cambios de código: `b09b037`.
 
 - HEAD actual: `94ae4d9`; último commit con cambios de código: `71066cc`.
-- Build & Release de `71066cc`: correcto, 202 pruebas sin fallos, errores ni omitidas; smoke Paper correcto.
+- Build & Release de `b09b037`: correcto, 203 pruebas sin fallos, errores ni omitidas; smoke Paper correcto.
+- La matriz de `b09b037` pasó Paper y Purpur; Spigot continúa en BuildTools. La matriz completa anterior de `71066cc` pasó el rechazo seguro preventivo.
 - La matriz de `71066cc` terminó correctamente: Paper/Purpur funcionales en smoke y Spigot compila y pasa el rechazo seguro preventivo. La última matriz completa en `e27d75c` confirmó Paper/Purpur correctos y rechazo preventivo seguro en Spigot.
 - **Spigot no está soportado funcionalmente.** El plugin todavía se desactiva cuando falta Adventure; no existe aún SpigotMessageService ni listener AsyncPlayerChatEvent funcional.
 - Avances de frontera: MessageService, MessageRequest tipado, MessageDocument, SourceChatPlatformAPI v1 sin Adventure/Paper, ChannelDelivery compartido, contrato neutral de actionbar y 258 entregas neutrales en 18 clases. El inventario estático aún encuentra imports Adventure en 37 clases y usos de métodos Paper en renderer, chat, GUI, ítems, efectos y MOTD.
