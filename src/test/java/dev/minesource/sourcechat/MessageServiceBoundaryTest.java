@@ -53,6 +53,29 @@ class MessageServiceBoundaryTest {
     }
 
     @Test
+    void publicPlatformApiDoesNotExposeAdventureOrPaperTypes() {
+        for (Method method : SourceChatPlatformAPI.class.getDeclaredMethods()) {
+            assertPlatformNeutral(method.getReturnType().getName(), "SourceChatPlatformAPI." + method.getName());
+            for (Class<?> parameter : method.getParameterTypes()) {
+                assertPlatformNeutral(parameter.getName(), "SourceChatPlatformAPI." + method.getName());
+            }
+        }
+        for (var component : SourceChatPlatformAPI.ChannelInfo.class.getRecordComponents()) {
+            assertPlatformNeutral(component.getType().getName(), "SourceChatPlatformAPI.ChannelInfo." + component.getName());
+        }
+        assertTrue(Arrays.stream(SourceChatPlatformAPI.class.getDeclaredMethods())
+                .anyMatch(method -> method.getName().equals("sendToChannel")
+                        && Arrays.equals(method.getParameterTypes(),
+                                new Class<?>[]{org.bukkit.entity.Player.class, String.class, String.class})),
+                "Platform API must offer a literal-text channel publishing method");
+        assertTrue(Arrays.stream(SourceChatPlatformAPI.class.getDeclaredMethods())
+                .anyMatch(method -> method.getName().equals("sendDocumentToChannel")
+                        && Arrays.equals(method.getParameterTypes(),
+                                new Class<?>[]{org.bukkit.entity.Player.class, String.class, MessageDocument.class})),
+                "Platform API must offer a neutral document publishing method");
+    }
+
+    @Test
     void documentAndSegmentModelStayPlatformNeutral() {
         assertTrue(MessageSegment.class.isSealed(), "MessageSegment must keep a closed set of neutral variants");
         for (Class<?> segmentType : MessageSegment.class.getPermittedSubclasses()) {

@@ -16,10 +16,10 @@ El modelo `MessageDocument` / `MessageSegment` representa texto literal, placeho
 |---|---|---|
 | `PaperMessages` | `Component`, `TagResolver`, MiniMessage. | Mantener como renderer heredado mientras se migran rutas complejas. |
 | `SourceChat` | Renderer heredado y servicio Paper detrás del guard. | Selección de backend neutral y bootstrap compartido sin clases Paper. |
-| `PaperMessageService` | Implementación Paper-only y renderer de documentos neutrales. | Equivalencia global y fallback Spigot. |
+| `PaperMessageService` | Implementación Paper-only y renderer de documentos neutrales; actionbar neutral disponible. | Equivalencia global y backend/fallback Spigot. |
 | Comandos | 256 entregas mediante MessageService en 17 clases, con clasificación explícita de argumentos migrados; componentes ricos restantes. | Migrar identidad dinámica enriquecida y rutas complejas. |
 | `PaperChatListener` | `AsyncChatEvent`, `ChatRenderer`, `SignedMessage`, `Audience`. | Aislar como adaptador Paper y crear listener Spigot independiente. |
-| `SourceChatAPI` | API pública expone `Component`. | Mantener puente y añadir API neutral versionada. |
+| `SourceChatAPI` / `SourceChatPlatformAPI` | API antigua expone `Component`; API neutral v1 usa `Player`, `String` y `MessageDocument`. | Mantener puente compatible; habilitar el servicio neutral en Spigot solo después de implementar backend y listener funcionales. |
 | `Gui`, `Menus` | Títulos y componentes ricos. | Adaptadores de inventario y fallback explícito. |
 | `Items` | Perfiles Paper y metadatos de componentes. | Aislar perfiles y metadatos de ítems. |
 | `Fx` | BossBar, Title, actionbar y Adventure. | Backend por plataforma. |
@@ -29,7 +29,9 @@ El modelo `MessageDocument` / `MessageSegment` representa texto literal, placeho
 
 - HEAD `2e627f2`: Build & Release, matriz Paper/Purpur/Spigot y laboratorio de preproducción completados correctamente.
 - HEAD `2a6109f`: Build & Release (200 pruebas) y matriz Paper/Purpur/Spigot completados correctamente; su laboratorio se canceló por commits posteriores.
-- HEAD `38f192b`: CI detectó tres usos heredados de `PaperMessages.muted`; el fallo se corrigió en el siguiente commit, pendiente de revalidación.
+- HEAD `38f192b`: CI detectó tres usos heredados de `PaperMessages.muted`; se migraron a `MessageRequests.muted` en `c9eba97`.
+- HEAD `c9eba97`: Build & Release pasó con 201 pruebas; Paper/Purpur smoke correctos; Spigot BuildTools/smoke en curso.
+- HEAD actual: API neutral v1 y extracción del enrutador de destinatarios requieren nueva validación.
 - El laboratorio Paper 1.21.11 duró dos horas, con ocho clientes automatizados y 10.290 mensajes. Verificó SourceMail GUI/escrow, reload con adjunto pendiente, reclamación exactamente una vez, LuckPerms, Vault/Economy, PlaceholderAPI, filtros benignos y alerta-only, Discord Gateway entrante y webhook saliente HTTP 204.
 - En la muestra final: 20 TPS; tick mediano 2,7 ms y p95 3,8 ms en la ventana de un minuto. No se observaron `OutOfMemoryError`, excepciones ni `Can't keep up`. Se archivaron heap samples y Native Memory Tracking; no se interpreta una sola corrida como prueba universal de ausencia de fugas.
 - Spigot compila con BuildTools y pasa el rechazo seguro por falta de Adventure; esto no es soporte funcional.
@@ -48,6 +50,7 @@ El modelo `MessageDocument` / `MessageSegment` representa texto literal, placeho
 1. Modelo neutral inmutable de segmentos, identidad dinámica y acciones por segmento — primera versión implementada.
 2. Renderer Paper y pruebas de confianza/orden/acciones — primera versión implementada; equivalencia global pendiente.
 3. Migrar respuestas, broadcasts y actionbar — 256 entregas neutrales en 17 clases; mantener clasificación explícita de confianza.
+4. API neutral `SourceChatPlatformAPI` v1 y `ChannelDelivery` compartido implementados; validar API y preservar el puente Adventure.
 4. Migrar placeholders, privados, moderación, Join/Quit, Discord y logs.
 5. Aislar GUI, ítems, perfiles y efectos.
 6. Implementar listener Spigot y probar chat, filtros, canales, ignorados y privados.

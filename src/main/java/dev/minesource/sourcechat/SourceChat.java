@@ -51,6 +51,7 @@ public final class SourceChat extends JavaPlugin {
     private MailService mail;
     private SourceMailAPI mailApi;
     private SourceChatAPI chatApi;
+    private SourceChatPlatformAPI platformApi;
     private Logs logs;
     private Deaths deaths;
     private Extras extras;
@@ -98,7 +99,9 @@ public final class SourceChat extends JavaPlugin {
         mail = new MailService(this);
         mailApi = new SourceMailAPI(mail);
         chatApi = new SourceChatAPI(this);
+        platformApi = new SourceChatPlatformAPI(this);
         getServer().getServicesManager().register(SourceChatAPI.class, chatApi, this, ServicePriority.Normal);
+        getServer().getServicesManager().register(SourceChatPlatformAPI.class, platformApi, this, ServicePriority.Normal);
         getServer().getServicesManager().register(SourceMailAPI.class, mailApi, this, ServicePriority.Normal);
 
         papi = getServer().getPluginManager().isPluginEnabled("PlaceholderAPI");
@@ -217,6 +220,9 @@ public final class SourceChat extends JavaPlugin {
     /** Public, versioned API for trusted integrations with SourceChat channels. */
     public SourceChatAPI api() { return chatApi; }
 
+    /** Platform-neutral, versioned API for integrations that must not depend on Adventure. */
+    public SourceChatPlatformAPI platformApi() { return platformApi; }
+
     Commands commands() { return commands; }
 
     @Override
@@ -234,6 +240,7 @@ public final class SourceChat extends JavaPlugin {
         papi = false;
         getServer().getServicesManager().unregisterAll(this);
         chatApi = null;
+        platformApi = null;
         stopModules();
         if (logs != null) logs.stop();
         if (modLog != null) modLog.stop();

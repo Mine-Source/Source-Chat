@@ -73,37 +73,8 @@ public final class SourceChatAPI {
      */
     public int sendToChannel(Player sender, String channelId, Component message) {
         requireServerThread();
-        if (!plugin.settings().chatEnabled() || sender == null || !sender.isOnline() || channelId == null || message == null) return 0;
-        String id = channelId.trim().toLowerCase(Locale.ROOT);
-        Channel channel = plugin.settings().channels().get(id);
-        if (channel == null || !channel.canUse(sender)) return 0;
-
-        var settings = plugin.settings();
-        var origin = sender.getLocation();
-        boolean worldSplit = settings.worldChatFor(channel.id()) && !sender.hasPermission("sourcechat.worldchat.bypass");
-        String senderGroup = worldSplit ? settings.worldGroup(origin.getWorld().getName()) : null;
-        Profile senderProfile = plugin.profiles().of(sender);
-        long channelMuteUntil = senderProfile.channelMutedUntil(channel.id());
-        if (!senderProfile.chat || senderProfile.muted()
-                || channelMuteUntil == Long.MAX_VALUE || channelMuteUntil > System.currentTimeMillis()) return 0;
-        var senderId = plugin.profiles().id(sender);
-        boolean bypassIgnore = sender.hasPermission("sourcechat.bypass.ignore");
-        int delivered = 0;
-
-        for (Player viewer : Bukkit.getOnlinePlayers()) {
-            if (!channel.canUse(viewer)) continue;
-            if (worldSplit && !viewer.hasPermission("sourcechat.worldchat.bypass")
-                    && !senderGroup.equals(settings.worldGroup(viewer.getWorld().getName()))) continue;
-            if ((channel.worldOnly() || channel.radius() >= 0) && !viewer.getWorld().equals(origin.getWorld())) continue;
-            if (channel.radius() >= 0 && viewer.getLocation().distanceSquared(origin)
-                    > (double) channel.radius() * channel.radius()) continue;
-
-            Profile profile = plugin.profiles().of(viewer);
-            if (!profile.chat || (!bypassIgnore && profile.ignored.contains(senderId))) continue;
-            viewer.sendMessage(message);
-            delivered++;
-        }
-        return delivered;
+        if (message == null) return 0;
+        return ChannelDelivery.deliver(plugin, sender, channelId, viewer -> viewer.sendMessage(message));
     }
 
     private void requireServerThread() {
