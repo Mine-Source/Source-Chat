@@ -1,7 +1,5 @@
 package dev.minesource.sourcechat;
 
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -31,7 +29,6 @@ final class FilterListener implements Listener {
 
     private final SourceChat plugin;
     private final Filters filters;
-    private static final PlainTextComponentSerializer PLAIN = PlainTextComponentSerializer.plainText();
     private final Set<String> warnedFailures = ConcurrentHashMap.newKeySet();
 
     FilterListener(SourceChat plugin, Filters filters) {
@@ -44,10 +41,10 @@ final class FilterListener implements Listener {
         Player p = e.getPlayer();
         if (!filters.enabled("security") && !filters.enabled("user") && plugin.state().cmdSpies.isEmpty()) return;
         String msg = e.getMessage();
-        Component deny = safeCommandCheck(p, msg);
+        MessageDocument deny = safeCommandCheck(p, msg);
         if (deny != null) {
             e.setCancelled(true);
-            p.sendMessage(deny);
+            plugin.messageService().send(p, deny);
             return;
         }
         if (safeSpyIgnored(msg)) return;
@@ -66,26 +63,25 @@ final class FilterListener implements Listener {
     public void onSign(SignChangeEvent e) {
         Player p = e.getPlayer();
         if (!safeHasContentWork(p)) return;
-        List<Component> lines = e.lines();
+        String[] lines = e.getLines();
         StringBuilder signText = new StringBuilder();
-        for (Component line : lines) {
-            String content = PLAIN.serialize(line);
+        for (String content : lines) {
             if (content.isBlank()) continue;
             if (signText.length() > 0) signText.append(" | ");
             signText.append(content);
         }
         if (signText.length() > 0) safeSpyContent("sign", p, signText.toString());
         if (p.hasPermission("sourcechat.bypass.filter")) return;
-        for (int i = 0; i < lines.size(); i++) {
-            String t = PLAIN.serialize(lines.get(i));
+        for (int i = 0; i < lines.length; i++) {
+            String t = lines[i];
             if (t.isBlank()) continue;
             Filters.Verdict v = safeContentCheck(p, t);
             if (v.blocked()) {
                 e.setCancelled(true);
-                p.sendMessage(v.message());
+                sendVerdict(p, v);
                 return;
             }
-            if (!v.text().equals(t)) e.line(i, Component.text(v.text()));
+            if (!v.text().equals(t)) e.setLine(i, v.text());
         }
     }
 
@@ -94,14 +90,13 @@ final class FilterListener implements Listener {
         Player p = e.getPlayer();
         if (!safeHasContentWork(p)) return;
         BookMeta meta = e.getNewBookMeta();
-        List<Component> pages = meta.pages();
+        List<String> pages = meta.getPages();
         if (pages.size() > 100) {
             e.setCancelled(true);
             return;
         }
         StringBuilder bookText = new StringBuilder();
-        for (Component page : pages) {
-            String content = PLAIN.serialize(page);
+        for (String content : pages) {
             if (content.isBlank()) continue;
             if (bookText.length() > 0) bookText.append(" | ");
             int remaining = 512 - bookText.length();
@@ -110,25 +105,24 @@ final class FilterListener implements Listener {
         }
         if (bookText.length() > 0) safeSpyContent("book", p, bookText.toString());
         if (p.hasPermission("sourcechat.bypass.filter")) return;
-        List<Component> out = new ArrayList<>();
+        List<String> out = new ArrayList<>();
         boolean changed = false;
-        for (Component page : pages) {
-            String t = PLAIN.serialize(page);
-            Filters.Verdict v = t.isBlank() ? null : safeContentCheck(p, t);
+        for (String page : pages) {
+            Filters.Verdict v = page.isBlank() ? null : safeContentCheck(p, page);
             if (v != null && v.blocked()) {
                 e.setCancelled(true);
-                p.sendMessage(v.message());
+                sendVerdict(p, v);
                 return;
             }
-            if (v != null && !v.text().equals(t)) {
-                out.add(Component.text(v.text()));
+            if (v != null && !v.text().equals(page)) {
+                out.add(v.text());
                 changed = true;
             } else {
                 out.add(page);
             }
         }
         if (changed) {
-            meta.pages(out);
+            meta.setPages(out);
             e.setNewBookMeta(meta);
         }
     }
@@ -223,7 +217,7 @@ final class FilterListener implements Listener {
         }
     }
 
-    private Component safeCommandCheck(Player player, String command) {
+    private MessageDocument safeCommandCheck(Player player, String command) {
         try {
             return filters.checkCommand(player, command);
         } catch (RuntimeException ex) {
@@ -232,12 +226,18 @@ final class FilterListener implements Listener {
         }
     }
 
-    private Component blockedMessage(Player player) {
+    private MessageDocument blockedMessage(Player player) {
         try {
-            return plugin.messages().msg(player, "blocked");
+            return MessageDocument.of(new MessageSegment.Literal(
+                    plugin.messageService().plainText(player, MessageRequest.prefixed("blocked"))));
         } catch (RuntimeException ignored) {
-            return Component.text("Este contenido o comando no está permitido.");
+            return MessageDocument.of(new MessageSegment.Literal("Este contenido o comando no está permitido."));
         }
+    }
+
+    private void sendVerdict(Player player, Filters.Verdict verdict) {
+        if (verdict.message() != null) plugin.messageService().send(player, verdict.message());
+        else plugin.messageService().send(player, MessageRequest.prefixed("blocked"));
     }
 
     private void reportFailure(String area, RuntimeException ex) {

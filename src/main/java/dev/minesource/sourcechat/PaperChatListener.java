@@ -216,7 +216,8 @@ final class PaperChatListener implements Listener {
                 if (fv != null) {
                     if (fv.blocked()) {
                         e.setCancelled(true);
-                        plugin.messageService().send(p, fv.message());
+                        if (fv.message() != null) plugin.messageService().send(p, fv.message());
+                        else plugin.messageService().send(p, MessageRequest.prefixed("blocked"));
                         return;
                     }
                     plain = fv.text();

@@ -1801,7 +1801,8 @@ final class Filters {
             }
             if (!p.hasPermission("sourcechat.bypass.filter")) {
                 Verdict v = evaluate(p, message, List.of("security"), false, null);
-                if (v.blocked()) return v.message();
+                if (v.blocked()) return v.message() != null
+                        ? v.message() : toMessageDocument(plugin.messages().msg(p, "blocked"));
             }
         }
         boolean commandSpamBypassed = commandSpamBypassed(
