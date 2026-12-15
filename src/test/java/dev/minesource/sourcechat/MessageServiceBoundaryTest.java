@@ -89,6 +89,19 @@ class MessageServiceBoundaryTest {
     }
 
     @Test
+    void filterListenerAndVerdictBoundaryStayPlatformNeutral() {
+        for (Method method : FilterListener.class.getDeclaredMethods()) {
+            assertPlatformNeutral(method.getReturnType().getName(), "FilterListener." + method.getName());
+            for (Class<?> parameter : method.getParameterTypes()) {
+                assertPlatformNeutral(parameter.getName(), "FilterListener." + method.getName());
+            }
+        }
+        for (var component : Filters.Verdict.class.getRecordComponents()) {
+            assertPlatformNeutral(component.getType().getName(), "Filters.Verdict." + component.getName());
+        }
+    }
+
+    @Test
     void documentAndSegmentModelStayPlatformNeutral() {
         assertTrue(MessageSegment.class.isSealed(), "MessageSegment must keep a closed set of neutral variants");
         for (Class<?> segmentType : MessageSegment.class.getPermittedSubclasses()) {

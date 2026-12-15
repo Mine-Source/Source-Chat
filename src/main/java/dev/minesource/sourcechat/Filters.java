@@ -98,7 +98,7 @@ final class Filters {
                 String exceptPerm, List<String> allow, int priority, boolean host) {
     }
 
-    record Verdict(boolean blocked, String text, Component message) {
+    record Verdict(boolean blocked, String text, MessageDocument message) {
     }
 
     record NormalizedView(String text, int[] sourceStarts, int[] sourceEnds) {
@@ -1498,7 +1498,7 @@ final class Filters {
                     Rule budgetRule = synthetic(mod, "regex-budget-" + r.id(), 10, true);
                     hit(p, budgetRule, cur, "block", dry, trace, privateContent);
                     if (dry && trace != null) trace.add("Regla omitida por límite de accesos/coincidencias: " + r.id());
-                    return new Verdict(true, cur, plugin.messages().msg(p, "filter-regex-budget"));
+                    return new Verdict(true, cur, toMessageDocument(plugin.messages().msg(p, "filter-regex-budget")));
                 }
                 if (spans.isEmpty()) continue;
                 String content = v.substring(spans.get(0)[0], spans.get(0)[1]);
@@ -1535,9 +1535,17 @@ final class Filters {
         return new Verdict(false, cur, null);
     }
 
-    private Component blockMessage(Player p, Rule r) {
-        if (!r.message().isEmpty()) return Text.MM.deserialize(r.message());
-        return plugin.messages().msg(p, "filter-" + r.module());
+    private MessageDocument toMessageDocument(Component component) {
+        return MessageDocument.of(new MessageSegment.Placeholder(
+                MessageRequest.Argument.trustedMarkup("message", Text.MM.serialize(component))));
+    }
+
+    private MessageDocument blockMessage(Player p, Rule r) {
+        if (!r.message().isEmpty()) {
+            return MessageDocument.of(new MessageSegment.Placeholder(
+                    MessageRequest.Argument.trustedMarkup("message", r.message())));
+        }
+        return toMessageDocument(plugin.messages().msg(p, "filter-" + r.module()));
     }
 
     // ------------------------------------------------------------ módulo user (comportamiento)
@@ -1598,7 +1606,7 @@ final class Filters {
         Rule r = new Rule("user", "filters/user.yml", rule, null, View.RAW, Act.BLOCK, "", userPoints(rule), "", userAlerts,
                 List.of(), Set.of(), "", List.of(), 0, false);
         hit(p, r, text, "block", dry, trace, privateContent);
-        return new Verdict(true, text, plugin.messages().msg(p, "filter-user-" + rule));
+        return new Verdict(true, text, toMessageDocument(plugin.messages().msg(p, "filter-user-" + rule)));
     }
 
     /**
@@ -1765,7 +1773,7 @@ final class Filters {
     }
 
     /** @return null si el comando puede ejecutarse; si no, el mensaje a mostrar. */
-    Component checkCommand(Player p, String message) {
+    MessageDocument checkCommand(Player p, String message) {
         requireMainThread("Command filtering");
         if (message == null) return null;
         if ((enabled("security") || enabled("user")) && message.length() > maxCommandLength
@@ -1773,7 +1781,7 @@ final class Filters {
             Rule oversized = new Rule("security", "filters/security.yml", "command-length", null, View.RAW,
                     Act.BLOCK, "", 1.0, "", false, List.of(), Set.of(), "", List.of(), 0, false);
             hit(p, oversized, message, "block", false, null);
-            return plugin.messages().msg(p, "filter-cmd-blocked");
+            return toMessageDocument(plugin.messages().msg(p, "filter-cmd-blocked"));
         }
         String bare = resolveCommandRoot(message);
         String subcommandPath = commandSubcommandPath(message);
@@ -1786,8 +1794,10 @@ final class Filters {
                 String blockedPath = subcommandPath.isBlank() ? bare : subcommandPath;
                 hit(p, r, "/" + blockedPath, "block", false, null);
                 commandFeedback(p, policy, blockedPath);
-                return policy.message().isBlank() ? plugin.messages().msg(p, "filter-cmd-blocked")
-                        : Text.MM.deserialize(policy.message(), Placeholder.unparsed("player", p.getName()), Placeholder.unparsed("command", bare));
+                return policy.message().isBlank()
+                        ? toMessageDocument(plugin.messages().msg(p, "filter-cmd-blocked"))
+                        : toMessageDocument(Text.MM.deserialize(policy.message(),
+                                Placeholder.unparsed("player", p.getName()), Placeholder.unparsed("command", bare)));
             }
             if (!p.hasPermission("sourcechat.bypass.filter")) {
                 Verdict v = evaluate(p, message, List.of("security"), false, null);

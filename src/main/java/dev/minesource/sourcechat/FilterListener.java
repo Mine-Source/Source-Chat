@@ -219,7 +219,7 @@ final class FilterListener implements Listener {
             return filters.checkAnvilContent(player, text);
         } catch (RuntimeException ex) {
             reportFailure("anvil-check", ex);
-            return new Filters.Verdict(true, text, plugin.messages().msg(player, "blocked"));
+            return new Filters.Verdict(true, text, blockedMessage(player));
         }
     }
 
