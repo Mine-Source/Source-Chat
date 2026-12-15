@@ -45,22 +45,22 @@ final class Commands implements TabExecutor {
     private boolean conv(CommandSender s, String[] a) {
         Settings st = plugin.settings();
         if (!(s instanceof Player p)) {
-            s.sendMessage(plugin.messages().msg(s, "only-players"));
+            plugin.messageService().send(s, MessageRequest.prefixed("only-players"));
             return true;
         }
         Profile me = plugin.profiles().of(p);
         if (a.length == 0 || a[0].equalsIgnoreCase("off")) {
             if (me.conv == null && a.length == 0) {
-                s.sendMessage(plugin.messages().msg(s, "usage-conv"));
+                plugin.messageService().send(s, MessageRequest.prefixed("usage-conv"));
                 return true;
             }
             me.conv = null;
-            s.sendMessage(plugin.messages().msg(s, "conv-off"));
+            plugin.messageService().send(s, MessageRequest.prefixed("conv-off"));
             return true;
         }
         Player target = plugin.names().byName(a[0]);
         if (target == null || target.equals(p)) {
-            s.sendMessage(plugin.messages().msg(s, "player-not-found"));
+            plugin.messageService().send(s, MessageRequest.prefixed("player-not-found"));
             return true;
         }
         me.conv = target.getUniqueId();
@@ -73,12 +73,12 @@ final class Commands implements TabExecutor {
     private boolean msg(CommandSender s, String[] a) {
         Settings st = plugin.settings();
         if (a.length < 2) {
-            s.sendMessage(plugin.messages().msg(s, "usage-msg"));
+            plugin.messageService().send(s, MessageRequest.prefixed("usage-msg"));
             return true;
         }
         Player target = plugin.names().byName(a[0]);
         if (target == null) {
-            s.sendMessage(plugin.messages().msg(s, "player-not-found"));
+            plugin.messageService().send(s, MessageRequest.prefixed("player-not-found"));
             return true;
         }
         whisper(s, target, String.join(" ", Arrays.copyOfRange(a, 1, a.length)));
@@ -88,17 +88,17 @@ final class Commands implements TabExecutor {
     private boolean reply(CommandSender s, String[] a) {
         Settings st = plugin.settings();
         if (!(s instanceof Player p)) {
-            s.sendMessage(plugin.messages().msg(s, "only-players"));
+            plugin.messageService().send(s, MessageRequest.prefixed("only-players"));
             return true;
         }
         if (a.length == 0) {
-            s.sendMessage(plugin.messages().msg(s, "usage-reply"));
+            plugin.messageService().send(s, MessageRequest.prefixed("usage-reply"));
             return true;
         }
         UUID last = plugin.profiles().of(p).lastMsg;
         Player target = last == null ? null : Bukkit.getPlayer(last);
         if (target == null) {
-            s.sendMessage(plugin.messages().msg(s, "reply-none"));
+            plugin.messageService().send(s, MessageRequest.prefixed("reply-none"));
             return true;
         }
         whisper(s, target, String.join(" ", a));
@@ -114,7 +114,7 @@ final class Commands implements TabExecutor {
                 return;
             }
             if (p.equals(target)) {
-                s.sendMessage(plugin.messages().msg(s, "msg-self"));
+                plugin.messageService().send(s, MessageRequest.prefixed("msg-self"));
                 return;
             }
             Filters fl = plugin.filters();
@@ -129,11 +129,11 @@ final class Commands implements TabExecutor {
             boolean bypass = p.hasPermission("sourcechat.bypass.ignore");
             Profile tp = plugin.profiles().of(target);
             if (!bypass && tp.ignored.contains(plugin.profiles().id(p))) {
-                s.sendMessage(plugin.messages().msg(s, "msg-ignored"));
+                plugin.messageService().send(s, MessageRequest.prefixed("msg-ignored"));
                 return;
             }
             if (!bypass && !tp.messages) {
-                s.sendMessage(plugin.messages().msg(s, "msg-disabled"));
+                plugin.messageService().send(s, MessageRequest.prefixed("msg-disabled"));
                 return;
             }
         }
@@ -165,20 +165,20 @@ final class Commands implements TabExecutor {
     private boolean ignore(CommandSender s, String[] a) {
         Settings st = plugin.settings();
         if (!(s instanceof Player p)) {
-            s.sendMessage(plugin.messages().msg(s, "only-players"));
+            plugin.messageService().send(s, MessageRequest.prefixed("only-players"));
             return true;
         }
         if (a.length == 0) {
-            s.sendMessage(plugin.messages().msg(s, "usage-ignore"));
+            plugin.messageService().send(s, MessageRequest.prefixed("usage-ignore"));
             return true;
         }
         Player target = plugin.names().byName(a[0]);
         if (target == null) {
-            s.sendMessage(plugin.messages().msg(s, "player-not-found"));
+            plugin.messageService().send(s, MessageRequest.prefixed("player-not-found"));
             return true;
         }
         if (target.equals(p)) {
-            s.sendMessage(plugin.messages().msg(s, "ignore-self"));
+            plugin.messageService().send(s, MessageRequest.prefixed("ignore-self"));
             return true;
         }
         Profile me = plugin.profiles().of(p);
@@ -186,7 +186,7 @@ final class Commands implements TabExecutor {
         if (me.ignored.remove(tid)) {
             s.sendMessage(plugin.messages().msg(s, "ignore-off", Placeholder.unparsed("player", target.getName())));
         } else if (target.hasPermission("sourcechat.bypass.ignore")) {
-            s.sendMessage(plugin.messages().msg(s, "ignore-bypass"));
+            plugin.messageService().send(s, MessageRequest.prefixed("ignore-bypass"));
             return true;
         } else {
             me.ignored.add(tid);
@@ -199,7 +199,7 @@ final class Commands implements TabExecutor {
     private boolean toggleMsg(CommandSender s) {
         Settings st = plugin.settings();
         if (!(s instanceof Player p)) {
-            s.sendMessage(plugin.messages().msg(s, "only-players"));
+            plugin.messageService().send(s, MessageRequest.prefixed("only-players"));
             return true;
         }
         Profile pr = plugin.profiles().of(p);
@@ -214,12 +214,12 @@ final class Commands implements TabExecutor {
     private boolean helpop(CommandSender s, String[] a) {
         Settings st = plugin.settings();
         if (!s.hasPermission("sourcechat.helpop")) {
-            s.sendMessage(plugin.messages().msg(s, "no-permission"));
+            plugin.messageService().send(s, MessageRequest.prefixed("no-permission"));
             return true;
         }
         String message = String.join(" ", a).trim();
         if (message.isEmpty()) {
-            s.sendMessage(plugin.messages().msg(s, "usage-helpop"));
+            plugin.messageService().send(s, MessageRequest.prefixed("usage-helpop"));
             return true;
         }
         int maxLength = Math.max(1, Math.min(1000, plugin.getConfig().getInt("helpop.max-length", 256)));
@@ -247,7 +247,7 @@ final class Commands implements TabExecutor {
             }
         }
         if (receivers.isEmpty()) {
-            s.sendMessage(plugin.messages().msg(s, "helpop-nostaff"));
+            plugin.messageService().send(s, MessageRequest.prefixed("helpop-nostaff"));
             return true;
         }
 
@@ -276,7 +276,7 @@ final class Commands implements TabExecutor {
         if (s instanceof Player p && !p.hasPermission("sourcechat.helpop.bypass") && waitNanos > 0) {
             helpopLast.put(p.getUniqueId(), now);
         }
-        s.sendMessage(plugin.messages().msg(s, "helpop-sent"));
+        plugin.messageService().send(s, MessageRequest.prefixed("helpop-sent"));
         return true;
     }
 
