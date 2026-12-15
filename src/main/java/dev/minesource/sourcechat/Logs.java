@@ -1,7 +1,5 @@
 package dev.minesource.sourcechat;
 
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -35,7 +33,6 @@ import java.util.logging.Level;
 final class Logs implements Listener {
 
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm:ss");
-    private static final PlainTextComponentSerializer PLAIN = PlainTextComponentSerializer.plainText();
     private static final Set<String> KINDS = Set.of("chat", "commands", "signs");
     // Never persist commands that commonly carry credentials, recovery tokens, private messages or mail bodies.
     // Namespaced aliases are normalized by isExcludedCommand() before this set is checked.
@@ -165,9 +162,10 @@ final class Logs implements Listener {
     public void onSign(SignChangeEvent e) {
         if (!signs) return;
         StringBuilder sb = new StringBuilder();
-        for (Component l : e.lines()) {
+        for (String line : e.getLines()) {
             if (sb.length() > 0) sb.append(" / ");
-            sb.append(PLAIN.serialize(l));
+            String plain = org.bukkit.ChatColor.stripColor(line);
+            sb.append(plain == null ? "" : plain);
         }
         if (sb.toString().replace("/", "").isBlank()) return;
         var b = e.getBlock();
