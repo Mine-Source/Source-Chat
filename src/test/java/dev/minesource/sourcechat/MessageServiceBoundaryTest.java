@@ -32,6 +32,34 @@ class MessageServiceBoundaryTest {
     }
 
     @Test
+    void documentAndSegmentModelStayPlatformNeutral() {
+        assertTrue(MessageSegment.class.isSealed(), "MessageSegment must keep a closed set of neutral variants");
+        for (Class<?> segmentType : MessageSegment.class.getPermittedSubclasses()) {
+            assertPlatformNeutral(segmentType.getName(), "MessageSegment variant");
+            if (segmentType.isRecord()) {
+                for (var component : segmentType.getRecordComponents()) {
+                    assertPlatformNeutral(component.getType().getName(),
+                            segmentType.getSimpleName() + "." + component.getName());
+                }
+            }
+        }
+        for (var component : MessageDocument.class.getRecordComponents()) {
+            assertPlatformNeutral(component.getType().getName(), "MessageDocument." + component.getName());
+        }
+
+        assertTrue(Arrays.stream(MessageService.class.getDeclaredMethods())
+                .anyMatch(method -> method.getName().equals("send")
+                        && Arrays.equals(method.getParameterTypes(),
+                                new Class<?>[]{org.bukkit.command.CommandSender.class, MessageDocument.class})),
+                "MessageService must expose the neutral document send overload");
+        assertTrue(Arrays.stream(MessageService.class.getDeclaredMethods())
+                .anyMatch(method -> method.getName().equals("plainText")
+                        && Arrays.equals(method.getParameterTypes(),
+                                new Class<?>[]{org.bukkit.command.CommandSender.class, MessageDocument.class})),
+                "MessageService must expose neutral document plain-text conversion");
+    }
+
+    @Test
     void sharedContractUsesOnlyCommonBukkitSenderType() {
         var send = Arrays.stream(MessageService.class.getDeclaredMethods())
                 .filter(method -> method.getName().equals("send"))
