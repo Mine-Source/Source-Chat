@@ -100,5 +100,39 @@
     "maxMenus": 20,
     "maxButtons": 100
   },
-  "runnerContract": 2
+  "runnerContract": 2,
+  "scenarios": [
+    {
+      "id": "private-messaging-two-player-and-reply",
+      "stateChanges": true,
+      "steps": [
+        {
+          "id": "direct-message-delivery",
+          "actor": "admin",
+          "target": "guest",
+          "command": "/msg {guest} QA_DIRECT_MESSAGE_001",
+          "waitMs": 600,
+          "expectedMessagePattern": "QA_DIRECT_MESSAGE_001",
+          "expectedTargetMessagePattern": "QA_DIRECT_MESSAGE_001"
+        },
+        {
+          "id": "reply-to-last-private-message",
+          "actor": "guest",
+          "target": "admin",
+          "command": "/reply QA_REPLY_MESSAGE_002",
+          "waitMs": 600,
+          "expectedMessagePattern": "QA_REPLY_MESSAGE_002",
+          "expectedTargetMessagePattern": "QA_REPLY_MESSAGE_002"
+        },
+        {
+          "id": "private-message-rejects-self",
+          "actor": "guest",
+          "command": "/msg {guest} QA_SELF_MESSAGE",
+          "waitMs": 400,
+          "expectedMessagePattern": "ti mismo|a ti mismo|propio|yourself"
+        }
+      ],
+      "cleanupCommands": []
+    }
+  ]
 }
