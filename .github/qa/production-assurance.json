@@ -27,7 +27,8 @@
     },
     {
       "id": "source-mail",
-      "command": "/mail"
+      "command": "/mail",
+      "actor": "guest"
     }
   ],
   "featureProbes": [
@@ -93,5 +94,10 @@
         "moderation"
       ]
     }
-  ]
+  ],
+  "guiCoverage": {
+    "maxDepth": 2,
+    "maxMenus": 20,
+    "maxButtons": 100
+  }
 }
