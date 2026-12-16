@@ -98,6 +98,11 @@ jobs:
           grep -q 'Done (' server.log
           echo "SourceChat 4.1.1 enabled, info command and reload completed on Paper ${PAPER_VERSION} build ${BUILD_ID}."
 
+      - name: Shared synthetic-player production assurance
+        uses: Mine-Source/Source-Core/.github/actions/production-assurance@qa/universal-production-assurance
+        with:
+          manifest: .github/qa/production-assurance.json
+
       - name: Upload JAR
         uses: actions/upload-artifact@v6
         with:
