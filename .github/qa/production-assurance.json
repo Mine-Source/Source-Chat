@@ -109,8 +109,8 @@
   ],
   "guiCoverage": {
     "maxDepth": 2,
-    "maxMenus": 20,
-    "maxButtons": 100
+    "maxMenus": 30,
+    "maxButtons": 250
   },
   "runnerContract": 2,
   "scenarios": [
