@@ -1,0 +1,151 @@
+{
+  "schemaVersion": 1,
+  "pluginName": "SourceChat",
+  "descriptor": "src/main/resources/plugin.yml",
+  "artifactGlob": "target/SourceChat-*.jar",
+  "dataDirectory": "SourceChat",
+  "yamlRoots": [
+    "src/main/resources"
+  ],
+  "commandCoverage": {
+    "enumerateAll": true,
+    "additionalAliases": [
+      "ayuda",
+      "comandos",
+      "dc",
+      "discord",
+      "guia",
+      "info",
+      "pagina",
+      "servidor",
+      "tienda",
+      "web"
+    ]
+  },
+  "permissionCoverage": {
+    "auditAllDeclared": true,
+    "requireDescriptions": false
+  },
+  "runtime": {
+    "paperVersion": "1.21.11",
+    "bots": 10,
+    "durationSeconds": 60,
+    "maxRssMb": 3072
+  },
+  "guiRoots": [
+    {
+      "id": "chat-main",
+      "command": "/sourcechat"
+    },
+    {
+      "id": "source-mail",
+      "command": "/mail",
+      "actor": "guest"
+    }
+  ],
+  "featureProbes": [
+    {
+      "id": "chat-main",
+      "command": "/sourcechat",
+      "actor": "admin",
+      "kind": "gui"
+    },
+    {
+      "id": "source-mail",
+      "command": "/mail",
+      "actor": "admin",
+      "kind": "gui"
+    },
+    {
+      "id": "private-message",
+      "command": "/msg",
+      "actor": "guest",
+      "kind": "dispatch"
+    },
+    {
+      "id": "channels",
+      "command": "/channel",
+      "actor": "guest",
+      "kind": "dispatch"
+    },
+    {
+      "id": "moderation",
+      "command": "/mute",
+      "actor": "admin",
+      "kind": "dispatch"
+    }
+  ],
+  "features": [
+    {
+      "id": "chat-dashboard-and-settings",
+      "probes": [
+        "chat-main"
+      ]
+    },
+    {
+      "id": "sourcemail",
+      "probes": [
+        "source-mail"
+      ]
+    },
+    {
+      "id": "private-messaging",
+      "probes": [
+        "private-message"
+      ]
+    },
+    {
+      "id": "channels-and-staffchat",
+      "probes": [
+        "channels"
+      ]
+    },
+    {
+      "id": "moderation-and-filters",
+      "probes": [
+        "moderation"
+      ]
+    }
+  ],
+  "guiCoverage": {
+    "maxDepth": 3,
+    "maxMenus": 40,
+    "maxButtons": 500
+  },
+  "runnerContract": 2,
+  "scenarios": [
+    {
+      "id": "private-messaging-two-player-and-reply",
+      "stateChanges": false,
+      "steps": [
+        {
+          "id": "direct-message-delivery",
+          "actor": "admin",
+          "target": "guest",
+          "command": "/msg {guest} QA_DIRECT_MESSAGE_001",
+          "waitMs": 600,
+          "expectedMessagePattern": "QA_DIRECT_MESSAGE_001",
+          "expectedTargetMessagePattern": "QA_DIRECT_MESSAGE_001"
+        },
+        {
+          "id": "reply-to-last-private-message",
+          "actor": "guest",
+          "target": "admin",
+          "command": "/reply QA_REPLY_MESSAGE_002",
+          "waitMs": 600,
+          "expectedMessagePattern": "QA_REPLY_MESSAGE_002",
+          "expectedTargetMessagePattern": "QA_REPLY_MESSAGE_002"
+        },
+        {
+          "id": "private-message-rejects-self",
+          "actor": "guest",
+          "command": "/msg {guest} QA_SELF_MESSAGE",
+          "waitMs": 400,
+          "expectedMessagePattern": "ti mismo|a ti mismo|propio|yourself"
+        }
+      ],
+      "cleanupCommands": []
+    }
+  ],
+  "assuranceRevision": "shared-runner-bde6739"
+}
