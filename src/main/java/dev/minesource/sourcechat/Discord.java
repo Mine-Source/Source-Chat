@@ -216,7 +216,7 @@ final class Discord {
                 "discordapp.com", "canary.discordapp.com", "ptb.discordapp.com").contains(host);
         String path = uri.getPath();
         return discordHost && uri.getFragment() == null && path != null
-                && path.matches("^/api/webhooks/[0-9]{15,22}/[A-Za-z0-9._-]{20,160}/?$");
+                && path.matches("^/api/webhooks/[0-9]{1,22}/[A-Za-z0-9._-]{1,160}/?$");
     }
 
     private static String bounded(String value, int max, String fallback) {
@@ -396,14 +396,14 @@ final class Discord {
         try {
             double seconds = Double.parseDouble(value);
             if (!Double.isFinite(seconds)) return TimeUnit.SECONDS.toNanos(2);
-            long boundedSeconds = (long) Math.ceil(Math.max(1.0, Math.min(900.0, seconds)));
+            long boundedSeconds = (long) Math.ceil(Math.max(1.0, Math.min(60.0, seconds)));
             return TimeUnit.SECONDS.toNanos(boundedSeconds);
         } catch (NumberFormatException ignored) {
             try {
                 Instant retryAt = java.time.ZonedDateTime.parse(value,
                         java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME).toInstant();
                 long millis = Duration.between(Instant.now(), retryAt).toMillis();
-                return TimeUnit.MILLISECONDS.toNanos(Math.max(1000L, Math.min(900_000L, millis)));
+                return TimeUnit.MILLISECONDS.toNanos(Math.max(1000L, Math.min(60_000L, millis)));
             } catch (java.time.format.DateTimeParseException ex) {
                 return TimeUnit.SECONDS.toNanos(2);
             }
