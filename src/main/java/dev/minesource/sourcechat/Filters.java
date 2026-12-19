@@ -1509,9 +1509,9 @@ final class Filters {
     }
 
     static boolean isCommandSpyIgnored(Set<String> ignoredCommands, String message) {
+        if (ignoredCommands == null || ignoredCommands.isEmpty()) return false;
         String root = commandRoot(message);
-        return Logs.isExcludedCommand(null, message)
-                || (ignoredCommands != null && ignoredCommands.contains(root));
+        return !root.isBlank() && ignoredCommands.contains(root);
     }
 
     static String commandRoot(String message) {
