@@ -541,7 +541,6 @@ final class Filters {
             }
         }
         commandAliases = Map.copyOf(aliases);
-        commandAliases = commandAliases;
     }
 
     private static String boundedText(String value, int maxLength) {
@@ -1524,12 +1523,6 @@ final class Filters {
         String root = command.substring(0, end).toLowerCase(Locale.ROOT);
         int namespace = root.lastIndexOf(':');
         if (namespace >= 0) root = root.substring(namespace + 1);
-        Set<String> seen = new HashSet<>();
-        for (int i = 0; i < 5 && seen.add(root); i++) {
-            String canonical = commandAliases.get(root);
-            if (canonical == null || canonical.equals(root)) break;
-            root = canonical;
-        }
         return root;
     }
 
