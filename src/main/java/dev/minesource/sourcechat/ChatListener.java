@@ -161,7 +161,8 @@ final class ChatListener implements Listener {
             if (!picked.canUse(p)) picked = s.channel(null);
         }
         final Channel ch = picked;
-        final boolean restricted = ch.radius() >= 0 || ch.worldOnly() || !ch.permission().isEmpty() || s.worldChatFor(ch.id());
+        final boolean restricted = ch.radius() >= 0 || ch.worldOnly() || !ch.permission().isEmpty()
+                || !ch.worlds().isEmpty() || s.worldChatFor(ch.id());
 
         // 2c) Silencio por canal y enfriamiento propio del canal.
         long chMute = me.channelMutedUntil(ch.id());
@@ -192,6 +193,13 @@ final class ChatListener implements Listener {
                     fv = fl.checkChat(p, plain);
                 } catch (RuntimeException ex) {
                     plugin.failModule("filters", ex);
+                    e.setCancelled(true);
+                    try {
+                        p.sendMessage(s.msg(p, "blocked"));
+                    } catch (RuntimeException ignored) {
+                        p.sendMessage(Component.text("Este mensaje no se pudo verificar y fue bloqueado por seguridad."));
+                    }
+                    return;
                 }
                 if (fv != null) {
                     if (fv.blocked()) {
@@ -294,18 +302,20 @@ final class ChatListener implements Listener {
         }
         final String text = plain;
 
-        // 5) Los intentos de minijuego tienen prioridad sobre las respuestas automáticas.
+        // 5) Una conversación activa conserva el control de la respuesta antes de los minijuegos.
+        ChatBots bots = plugin.chatBots();
+        if (bots != null && bots.hasActiveSession(p) && bots.respond(p, text)) {
+            e.setCancelled(true);
+            return;
+        }
+        // Los intentos de minijuego tienen prioridad sobre las nuevas respuestas FAQ.
         final GameManager games = plugin.games();
         boolean gameAttempt = games != null && games.interested(text);
         if (gameAttempt) {
             Bukkit.getScheduler().runTask(plugin, () -> games.attempt(p, text));
-        } else {
-            // Las respuestas FAQ consumen el mensaje y se envían en privado.
-            ChatBots bots = plugin.chatBots();
-            if (bots != null && bots.respond(p, text)) {
-                e.setCancelled(true);
-                return;
-            }
+        } else if (bots != null && bots.respond(p, text)) {
+            e.setCancelled(true);
+            return;
         }
 
         // 6) Cosméticos publicados por SourceCosmetics (u otro plugin compatible); sin ellos, el chat es el mismo.
@@ -428,9 +438,15 @@ final class ChatListener implements Listener {
             });
         }
         Discord discord = plugin.discord();
-        if (discord != null && s.discordChannels().contains(ch.id())) {
+        boolean discordChannelSelected = s.discordChannels().contains(ch.id());
+        boolean includeRestrictedInDiscord = plugin.getConfig().getBoolean("discord.include-restricted", false);
+        if (discord != null && shouldForwardToDiscord(discordChannelSelected, restricted, includeRestrictedInDiscord)) {
             discord.send(p.getName(), text);
         }
+    }
+
+    static boolean shouldForwardToDiscord(boolean selectedChannel, boolean restricted, boolean includeRestricted) {
+        return selectedChannel && (!restricted || includeRestricted);
     }
 
     private Boolean hasBadLink(String text, Settings s, int[] budget) {

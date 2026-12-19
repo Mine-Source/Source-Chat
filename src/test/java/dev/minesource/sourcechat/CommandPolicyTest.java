@@ -72,6 +72,7 @@ class CommandPolicyTest {
     private static Filters.CommandGroup group(String id, String permission, int priority, String parent) {
         return new Filters.CommandGroup(id, permission, priority, parent, "",
                 Set.of(), Set.of(), Set.of(), Set.of(), Set.of(), Set.of(),
+                Set.of(), Set.of(), Set.of(), Set.of(), Set.of(), Set.of(),
                 null, "", -1.0, java.util.List.of(), null, null, "", "");
     }
 

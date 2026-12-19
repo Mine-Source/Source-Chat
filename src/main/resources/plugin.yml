@@ -209,6 +209,9 @@ permissions:
   sourcechat.games.start:
     default: op
     description: Iniciar partidas desde el Games Hub
+  sourcechat.discord.inbound.staff:
+    default: op
+    description: Recibir en Minecraft mensajes del canal privado de Discord configurado en discord.inbound.channels
   sourcechat.delete:
     default: op
     description: Eliminar mensajes del chat (boton [x]) y /sourcechat delmsg

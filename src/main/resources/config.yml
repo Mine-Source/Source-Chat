@@ -398,7 +398,7 @@ logs:
   signs: true
   keep-days: 30                   # borra los registros diarios con más días (0 = nunca borrar)
   max-file-mb: 20                 # filters.log y actions.log se rotan a .old.log al pasar este tamaño
-  excluded-commands: [login, l, log, logout, register, reg, unregister, auth, authme, nlogin, loginsecurity, librelogin, xauth, advancedlogin, fastlogin, loginplugin, password, changepassword, changepass, changepw, setpassword, setpw, resetpassword, resetpw, passwd, pass, pw, premium, cracked, 2fa, totp, otp, pin, captcha, verify, verification, recovery, recover, email, changeemail, setemail, verifyemail, emailverify, msg, m, w, tell, whisper, reply, r, conv, mail, correo, mailbox]   # Nunca se registran (credenciales, recuperación ni mensajes privados)
+  excluded-commands: [login, l, log, logout, register, reg, unregister, auth, authme, nlogin, loginsecurity, librelogin, xauth, advancedlogin, fastlogin, loginplugin, password, changepassword, changepass, changepw, setpassword, setpw, resetpassword, resetpw, passwd, pass, pw, premium, cracked, 2fa, totp, otp, pin, captcha, verify, verification, recovery, recover, email, changeemail, setemail, verifyemail, emailverify, msg, m, w, tell, whisper, reply, r, conv, mail, correo, mailbox, helpop, staffchat, sc, chatspy, spy]   # Nunca se registran (credenciales, recuperación, soporte privado ni canales de staff)
 
 # ── Anuncios ──────────────────────────────────────────────────────────
 # Se administran con /announce y se guardan en announcements.yml
@@ -440,7 +440,7 @@ discord:
   chat-format: "**{player}** › {message}"
   events: [chat, alerts, joins]         # chat · alerts (moderación/seguridad) · joins
   command-logs:
-    enabled: true                    # envía comandos al webhook; respeta logs.excluded-commands
+    enabled: false                   # desactivado por privacidad; actívalo solo tras revisar los comandos excluidos
   embed:
     color: "#8B5CF6"
     title: "{title}"                    # formato del título del embed ({title} = título de la alerta)
@@ -449,9 +449,15 @@ discord:
     fields:                             # campos extra opcionales ({online} {max} {server})
       - { name: "Jugadores", value: "{online}/{max}", inline: true }
   channels: [global]                    # canales del juego que se envían a Discord
+  include-restricted: false             # false = nunca reenviar canales privados/staff aunque estén en channels
   inbound:
     enabled: false
     # Mejor usa la variable de entorno SOURCECHAT_DISCORD_TOKEN que escribir el token aquí.
     bot-token: ""
-    channels:                           # id del canal de Discord: nombre que se muestra en el juego
-      "000000000000000000": "discord"
+    channels:                           # ID de Discord: etiqueta visible; rutas privadas admiten permiso
+      "000000000000000000": "discord"   # formato antiguo: público para todos y visible en consola
+      # Formato privado opcional:
+      # "111111111111111111":
+      #   label: "discord-staff"
+      #   permission: "sourcechat.discord.inbound.staff"
+      #   console: false

@@ -92,6 +92,8 @@ En `filters/security.yml`:
 
 El modo allowlist puede impedir comandos legítimos de otros plugins. Construye y prueba la lista con cuentas de cada rango antes de activarlo. `sourcechat.bypass.commands` permite al personal autorizado saltarse la restricción.
 
+El Command Guard también normaliza namespaces y aliases declarados por Bukkit (`commands.yml`) y por los `plugin.yml` de los plugins cargados. Para restringir el primer subcomando usa `blocked-subcommands`, `allowed-subcommands` y `hide-tab-subcommands` en `filters/security.yml`; por ejemplo, `lp user` controla esa ruta. Los grupos admiten `blocked-subcommands`, `unblocked-subcommands`, `allowed-subcommands`, `denied-subcommands`, `hide-tab-subcommands` y `show-tab-subcommands`, con herencia igual que las listas de comandos raíz. La ocultación de TAB es independiente del bloqueo de ejecución. Después de instalar o actualizar plugins que registren aliases, recarga los filtros para reconstruir el mapa de aliases.
+
 ## 4. Minijuegos de chat
 
 Los juegos automáticos se configuran en `chatgames/games.yml`; los datos de preguntas, palabras y acertijos viven en otros archivos de `chatgames/`. El Arcade visual tiene configuración separada.
@@ -171,7 +173,7 @@ triggers:
       - "<aqua>Web</aqua> <gray>Visita https://mi-servidor.example"
 ```
 
-Modos admitidos: `exact`, `contains` y `starts-with`. Usa `permission` si una respuesta debe ser visible solo para cierto rango. Las respuestas son privadas, no ejecutan comandos y tienen cooldown por jugador. Sustituye la URL de ejemplo por una dirección real.
+Modos admitidos para FAQ: `exact`, `contains`, `starts-with` y `regex` validada. Usa `permission` si una respuesta debe ser visible solo para cierto rango. Las respuestas son privadas y tienen cooldown por jugador. Para botones y allowlist exacta de comandos, consulta [ChatBots y privacidad de Discord](CHATBOTS-DISCORD.md).\n\nLos flujos conversacionales avanzados se configuran por separado en `chat-bot-flows.yml`: permiten Regex validada, pasos encadenados, variables por jugador, rutas condicionales, acciones seguras (`set`, `unset`, `clear`) y botones que solo sugieren comandos. La persistencia se activa por flujo con `persistent: true`; los datos se guardan en `chat-bot-data.yml`. Revisa la sección de privacidad antes de almacenar respuestas de jugadores. Consulta [la guía completa de ChatBots](CHATBOTS-DISCORD.md).ituye la URL de ejemplo por una dirección real.
 
 ## 8. SourceMail — correo offline
 

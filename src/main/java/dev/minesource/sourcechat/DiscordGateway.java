@@ -36,14 +36,16 @@ final class DiscordGateway implements WebSocket.Listener {
 
     private final SourceChat plugin;
     private final String token;
-    private final Map<String, String> channels = new HashMap<>();
-    private final HttpClient http = HttpClient.newHttpClient();
+    private record ChannelRoute(String label, String permission, boolean console) { }
+    private final Map<String, ChannelRoute> channels = new HashMap<>();
+    private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
     private final ScheduledExecutorService sched = Executors.newSingleThreadScheduledExecutor(r -> {
         Thread t = new Thread(r, "SourceChat-DiscordGateway");
         t.setDaemon(true);
         return t;
     });
     private final StringBuilder buf = new StringBuilder();
+    private boolean discardFrame;
     private final AtomicBoolean reconnecting = new AtomicBoolean();
     private volatile boolean stopped;
     private volatile WebSocket ws;
@@ -51,6 +53,8 @@ final class DiscordGateway implements WebSocket.Listener {
     private volatile int backoff = 5;
     private volatile ScheduledFuture<?> heartbeat;
     private volatile boolean heartbeatPending;
+    private volatile long heartbeatPendingSinceNanos;
+    private volatile long heartbeatIntervalNanos;
     private final SlidingWindowLimiter inboundLimiter = new SlidingWindowLimiter(5, TimeUnit.SECONDS.toNanos(10));
 
     static final class SlidingWindowLimiter {
@@ -74,7 +78,28 @@ final class DiscordGateway implements WebSocket.Listener {
     DiscordGateway(SourceChat plugin, String token, ConfigurationSection ch) {
         this.plugin = plugin;
         this.token = token;
-        for (String id : ch.getKeys(false)) channels.put(id, ch.getString(id, id));
+        for (String id : ch.getKeys(false)) {
+            if (channels.size() >= 100) {
+                plugin.getLogger().warning("Discord entrante: máximo 100 canales configurados; los restantes se ignoran.");
+                break;
+            }
+            if (!id.matches("[0-9]{15,22}")) {
+                plugin.getLogger().warning("Discord entrante: se ignora un ID de canal no válido.");
+                continue;
+            }
+            ConfigurationSection route = ch.getConfigurationSection(id);
+            if (route == null) {
+                String label = clean(ch.getString(id, id), 48);
+                if (!label.isEmpty()) channels.put(id, new ChannelRoute(label, "", true));
+                continue;
+            }
+            String label = clean(route.getString("label", id), 48);
+            String permission = java.util.Objects.requireNonNullElse(route.getString("permission", ""), "").trim();
+            boolean console = route.getBoolean("console", permission.isBlank());
+            if (!label.isEmpty() && permission.length() <= 128) {
+                channels.put(id, new ChannelRoute(label, permission, console));
+            }
+        }
     }
 
     void start() {
@@ -94,7 +119,12 @@ final class DiscordGateway implements WebSocket.Listener {
         http.newWebSocketBuilder().connectTimeout(Duration.ofSeconds(10)).buildAsync(GATEWAY, this)
                 .whenComplete((w, ex) -> {
                     if (ex != null) retry();
-                    else ws = w;
+                    else {
+                        synchronized (buf) {
+                            if (stopped || (ws != null && ws != w)) w.abort();
+                            else ws = w;
+                        }
+                    }
                 });
     }
 
@@ -103,7 +133,13 @@ final class DiscordGateway implements WebSocket.Listener {
         if (heartbeat != null) heartbeat.cancel(false);
         heartbeat = null;
         heartbeatPending = false;
-        ws = null;
+        heartbeatPendingSinceNanos = 0L;
+        heartbeatIntervalNanos = 0L;
+        synchronized (buf) {
+            ws = null;
+            buf.setLength(0);
+            discardFrame = false;
+        }
         int wait = backoff;
         backoff = Math.min(backoff * 2, 120);
         try {
@@ -118,20 +154,48 @@ final class DiscordGateway implements WebSocket.Listener {
 
     @Override
     public void onOpen(WebSocket w) {
+        if (stopped) {
+            w.abort();
+            return;
+        }
+        synchronized (buf) {
+            if (stopped || (ws != null && ws != w)) {
+                w.abort();
+                return;
+            }
+            ws = w;
+            buf.setLength(0);
+            discardFrame = false;
+        }
         w.request(1);
     }
 
     @Override
     public CompletionStage<?> onText(WebSocket w, CharSequence data, boolean last) {
-        buf.append(data);
-        if (buf.length() > 2_000_000) buf.setLength(0);
-        if (last) {
-            String s = buf.toString();
-            buf.setLength(0);
+        String payload = null;
+        synchronized (buf) {
+            if (stopped || ws != w) {
+                w.request(1);
+                return null;
+            }
+            if (discardFrame) {
+                if (last) discardFrame = false;
+            } else {
+                buf.append(data);
+                if (buf.length() > 2_000_000) {
+                    buf.setLength(0);
+                    discardFrame = !last;
+                } else if (last) {
+                    payload = buf.toString();
+                    buf.setLength(0);
+                }
+            }
+        }
+        if (payload != null && !payload.isEmpty()) {
             try {
-                handle(w, JsonParser.parseString(s).getAsJsonObject());
+                handle(w, JsonParser.parseString(payload).getAsJsonObject());
             } catch (RuntimeException ex) {
-                // mensaje malformado: se ignora
+                // paquete malformado: se ignora sin registrar contenido ni credenciales
             }
         }
         w.request(1);
@@ -140,13 +204,21 @@ final class DiscordGateway implements WebSocket.Listener {
 
     @Override
     public CompletionStage<?> onClose(WebSocket w, int code, String reason) {
-        retry();
+        if (ws != w) return null;
+        if (code == 4004 || code == 4010 || code == 4011 || code == 4012 || code == 4013 || code == 4014) {
+            stopped = true;
+            if (heartbeat != null) heartbeat.cancel(false);
+            sched.shutdownNow();
+            plugin.getLogger().warning("Discord entrante: el Gateway rechazó la autenticación, versión o intents; revisa el token y los intents del bot. No se reintentará automáticamente.");
+        } else {
+            retry();
+        }
         return null;
     }
 
     @Override
     public void onError(WebSocket w, Throwable error) {
-        retry();
+        if (ws == w) retry();
     }
 
     private void handle(WebSocket w, JsonObject o) {
@@ -156,8 +228,15 @@ final class DiscordGateway implements WebSocket.Listener {
         switch (op) {
             case 10 -> {
                 long interval = o.getAsJsonObject("d").get("heartbeat_interval").getAsLong();
+                if (interval < 1000L || interval > 120_000L) {
+                    retry();
+                    w.abort();
+                    break;
+                }
                 if (heartbeat != null) heartbeat.cancel(false);
+                heartbeatIntervalNanos = TimeUnit.MILLISECONDS.toNanos(interval);
                 heartbeatPending = false;
+                heartbeatPendingSinceNanos = 0L;
                 long initialDelay = java.util.concurrent.ThreadLocalRandom.current().nextLong(Math.max(1L, interval));
                 heartbeat = sched.scheduleAtFixedRate(() -> heartbeatTick(w), initialDelay, interval, TimeUnit.MILLISECONDS);
                 w.sendText("{\"op\":2,\"d\":{\"token\":" + Discord.quote(token) + ",\"intents\":" + INTENTS
@@ -165,7 +244,10 @@ final class DiscordGateway implements WebSocket.Listener {
             }
             case 1 -> beat(w);
             case 7, 9 -> w.sendClose(4000, "reconnect");
-            case 11 -> heartbeatPending = false;
+            case 11 -> {
+                heartbeatPending = false;
+                heartbeatPendingSinceNanos = 0L;
+            }
             case 0 -> {
                 String t = o.get("t").getAsString();
                 if (t.equals("READY")) {
@@ -181,29 +263,32 @@ final class DiscordGateway implements WebSocket.Listener {
     }
 
     private void heartbeatTick(WebSocket w) {
-        if (stopped || (ws != null && ws != w)) return;
+        if (stopped || ws != w) return;
         if (heartbeatPending) {
-            retry();
-            w.abort();
+            long timeout = Math.max(TimeUnit.SECONDS.toNanos(2), heartbeatIntervalNanos * 2L);
+            if (System.nanoTime() - heartbeatPendingSinceNanos >= timeout) {
+                retry();
+                w.abort();
+            }
             return;
         }
-        heartbeatPending = true;
         beat(w);
     }
 
     private void beat(WebSocket w) {
         heartbeatPending = true;
+        heartbeatPendingSinceNanos = System.nanoTime();
         w.sendText("{\"op\":1,\"d\":" + (seq < 0 ? "null" : String.valueOf(seq)) + "}", true);
     }
 
     private void message(JsonObject d) {
-        String label = channels.get(str(d, "channel_id"));
-        if (label == null) return;
+        ChannelRoute route = channels.get(str(d, "channel_id"));
+        if (route == null) return;
         if (d.has("webhook_id") && !d.get("webhook_id").isJsonNull()) return;
         JsonObject author = d.getAsJsonObject("author");
         if (author == null || (author.has("bot") && author.get("bot").getAsBoolean())) return;
         String name = clean(!str(author, "global_name").isEmpty() ? str(author, "global_name") : str(author, "username"), 32);
-        String text = clean(str(d, "content"), 256);
+        String text = clean(str(d, "content"), 2000);
         if (text.isEmpty() || name.isEmpty()) return;
         String reply = "";
         if (d.has("referenced_message") && d.get("referenced_message").isJsonObject()) {
@@ -216,15 +301,19 @@ final class DiscordGateway implements WebSocket.Listener {
 
         final String fReply = reply;
         Bukkit.getScheduler().runTask(plugin, () -> {
+            if (stopped || !plugin.isEnabled()) return;
             Settings st = plugin.settings();
             String key = fReply.isEmpty() ? "discord-in" : "discord-in-reply";
             for (Player p : Bukkit.getOnlinePlayers()) {
+                if (!route.permission().isBlank() && !p.hasPermission(route.permission())) continue;
                 p.sendMessage(st.fmt(p, key, Placeholder.unparsed("author", name), Placeholder.unparsed("message", text),
-                        Placeholder.unparsed("channel", label), Placeholder.unparsed("reply", fReply)));
+                        Placeholder.unparsed("channel", route.label()), Placeholder.unparsed("reply", fReply)));
             }
-            Bukkit.getConsoleSender().sendMessage(st.fmt(key, Placeholder.unparsed("author", name),
-                    Placeholder.unparsed("message", text), Placeholder.unparsed("channel", label),
-                    Placeholder.unparsed("reply", fReply)));
+            if (route.console()) {
+                Bukkit.getConsoleSender().sendMessage(st.fmt(key, Placeholder.unparsed("author", name),
+                        Placeholder.unparsed("message", text), Placeholder.unparsed("channel", route.label()),
+                        Placeholder.unparsed("reply", fReply)));
+            }
         });
     }
 
@@ -234,7 +323,10 @@ final class DiscordGateway implements WebSocket.Listener {
     }
 
     private static String clean(String s, int max) {
-        String t = s.replaceAll("<@[!&]?\\d+>|<#\\d+>|@everyone|@here", "").replaceAll("[\\p{Cc}\\u202A-\\u202E\\u2066-\\u2069\\u200B-\\u200F]", " ")
+        if (s == null || s.isEmpty() || max <= 0) return "";
+        String bounded = s.length() > max * 4 ? s.substring(0, max * 4) : s;
+        String t = bounded.replaceAll("<@[!&]?\\d+>|<#\\d+>|@everyone|@here", "")
+                .replaceAll("[\\p{Cc}\\u202A-\\u202E\\u2066-\\u2069\\u200B-\\u200C\\u200E-\\u200F\\uFEFF]", " ")
                 .replaceAll("\\s+", " ").trim();
         return t.length() > max ? t.substring(0, max) : t;
     }
