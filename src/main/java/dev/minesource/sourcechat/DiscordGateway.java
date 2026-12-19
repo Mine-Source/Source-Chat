@@ -36,7 +36,7 @@ final class DiscordGateway implements WebSocket.Listener {
 
     private final SourceChat plugin;
     private final String token;
-    private record ChannelRoute(String label, String permission, boolean console) { }
+    private record ChannelRoute(String label, String permission, boolean console, boolean trusted) { }
     private final Map<String, ChannelRoute> channels = new HashMap<>();
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
     private final ScheduledExecutorService sched = Executors.newSingleThreadScheduledExecutor(r -> {
@@ -44,8 +44,41 @@ final class DiscordGateway implements WebSocket.Listener {
         t.setDaemon(true);
         return t;
     });
-    private final StringBuilder buf = new StringBuilder();
-    private boolean discardFrame;
+    private final FrameAccumulator frames = new FrameAccumulator(2_000_000);
+
+    /** Bounds fragmented Gateway payloads without retaining oversized frames. */
+    static final class FrameAccumulator {
+        private final int maxChars;
+        private final StringBuilder buffer = new StringBuilder();
+        private boolean discarding;
+
+        FrameAccumulator(int maxChars) {
+            this.maxChars = Math.max(1, maxChars);
+        }
+
+        synchronized String append(CharSequence fragment, boolean last) {
+            if (discarding) {
+                if (last) discarding = false;
+                return null;
+            }
+            if (fragment != null) buffer.append(fragment);
+            if (buffer.length() > maxChars) {
+                buffer.setLength(0);
+                discarding = !last;
+                return null;
+            }
+            if (!last) return null;
+            String complete = buffer.toString();
+            buffer.setLength(0);
+            return complete;
+        }
+
+        synchronized void reset() {
+            buffer.setLength(0);
+            discarding = false;
+        }
+    }
+
     private final AtomicBoolean reconnecting = new AtomicBoolean();
     private volatile boolean stopped;
     private volatile WebSocket ws;
@@ -90,14 +123,15 @@ final class DiscordGateway implements WebSocket.Listener {
             ConfigurationSection route = ch.getConfigurationSection(id);
             if (route == null) {
                 String label = clean(ch.getString(id, id), 48);
-                if (!label.isEmpty()) channels.put(id, new ChannelRoute(label, "", true));
+                if (!label.isEmpty()) channels.put(id, new ChannelRoute(label, "", true, false));
                 continue;
             }
             String label = clean(route.getString("label", id), 48);
             String permission = java.util.Objects.requireNonNullElse(route.getString("permission", ""), "").trim();
             boolean console = route.getBoolean("console", permission.isBlank());
+            boolean trusted = route.getBoolean("trusted", false);
             if (!label.isEmpty() && permission.length() <= 128) {
-                channels.put(id, new ChannelRoute(label, permission, console));
+                channels.put(id, new ChannelRoute(label, permission, console, trusted));
             }
         }
     }
@@ -120,7 +154,7 @@ final class DiscordGateway implements WebSocket.Listener {
                 .whenComplete((w, ex) -> {
                     if (ex != null) retry();
                     else {
-                        synchronized (buf) {
+                        synchronized (frames) {
                             if (stopped || (ws != null && ws != w)) w.abort();
                             else ws = w;
                         }
@@ -135,11 +169,8 @@ final class DiscordGateway implements WebSocket.Listener {
         heartbeatPending = false;
         heartbeatPendingSinceNanos = 0L;
         heartbeatIntervalNanos = 0L;
-        synchronized (buf) {
-            ws = null;
-            buf.setLength(0);
-            discardFrame = false;
-        }
+        frames.reset();
+        ws = null;
         int wait = backoff;
         backoff = Math.min(backoff * 2, 120);
         try {
@@ -158,38 +189,26 @@ final class DiscordGateway implements WebSocket.Listener {
             w.abort();
             return;
         }
-        synchronized (buf) {
+        synchronized (frames) {
             if (stopped || (ws != null && ws != w)) {
                 w.abort();
                 return;
             }
             ws = w;
-            buf.setLength(0);
-            discardFrame = false;
+            frames.reset();
         }
         w.request(1);
     }
 
     @Override
     public CompletionStage<?> onText(WebSocket w, CharSequence data, boolean last) {
-        String payload = null;
-        synchronized (buf) {
+        String payload;
+        synchronized (frames) {
             if (stopped || ws != w) {
                 w.request(1);
                 return null;
             }
-            if (discardFrame) {
-                if (last) discardFrame = false;
-            } else {
-                buf.append(data);
-                if (buf.length() > 2_000_000) {
-                    buf.setLength(0);
-                    discardFrame = !last;
-                } else if (last) {
-                    payload = buf.toString();
-                    buf.setLength(0);
-                }
-            }
+            payload = frames.append(data, last);
         }
         if (payload != null && !payload.isEmpty()) {
             try {
@@ -289,7 +308,8 @@ final class DiscordGateway implements WebSocket.Listener {
         if (author == null || (author.has("bot") && author.get("bot").getAsBoolean())) return;
         String name = clean(!str(author, "global_name").isEmpty() ? str(author, "global_name") : str(author, "username"), 32);
         String text = clean(str(d, "content"), 2000);
-        if (text.isEmpty() || name.isEmpty()) return;
+        boolean allowedAuthor = author != null && (!author.has("bot") || !author.get("bot").getAsBoolean());
+        if (!shouldDeliverInbound(route.trusted(), !text.isEmpty() && !name.isEmpty(), allowedAuthor)) return;
         String reply = "";
         if (d.has("referenced_message") && d.get("referenced_message").isJsonObject()) {
             JsonObject ref = d.getAsJsonObject("referenced_message");
@@ -317,17 +337,28 @@ final class DiscordGateway implements WebSocket.Listener {
         });
     }
 
+    static boolean shouldDeliverInbound(boolean trusted, boolean hasContent, boolean allowedAuthor) {
+        return trusted && hasContent && allowedAuthor;
+    }
+
     private static String str(JsonObject o, String k) {
         JsonElement e = o.get(k);
         return e == null || e.isJsonNull() ? "" : e.getAsString();
     }
 
-    private static String clean(String s, int max) {
+    static String clean(String s, int max) {
         if (s == null || s.isEmpty() || max <= 0) return "";
-        String bounded = s.length() > max * 4 ? s.substring(0, max * 4) : s;
+        int preLimit = max > Integer.MAX_VALUE / 4 ? Integer.MAX_VALUE : max * 4;
+        String bounded = truncateCodePoints(s, preLimit);
         String t = bounded.replaceAll("<@[!&]?\\d+>|<#\\d+>|@everyone|@here", "")
                 .replaceAll("[\\p{Cc}\\u202A-\\u202E\\u2066-\\u2069\\u200B-\\u200C\\u200E-\\u200F\\uFEFF]", " ")
                 .replaceAll("\\s+", " ").trim();
-        return t.length() > max ? t.substring(0, max) : t;
+        return truncateCodePoints(t, max);
+    }
+
+    private static String truncateCodePoints(String value, int maxCodePoints) {
+        int count = value.codePointCount(0, value.length());
+        if (count <= maxCodePoints) return value;
+        return value.substring(0, value.offsetByCodePoints(0, maxCodePoints));
     }
 }

@@ -54,7 +54,7 @@ Para usar una imagen local, coloca el archivo en `plugins/SourceChat/images/` y 
 
 ## 3. Filtros y moderación automática
 
-Los archivos se encuentran en `filters/`. Entre los módulos de filtro hay controles de seguridad, clientes, publicidad, ofensas y reglas propias. El archivo `filters/security.yml` contiene la protección de comandos y reglas relacionadas con contenido peligroso.
+Los archivos se encuentran en `filters/`. Entre los módulos de filtro hay controles de seguridad, clientes, publicidad, ofensas, toxicidad/amenazas y reglas propias. El archivo `filters/security.yml` contiene la protección de comandos y reglas relacionadas con contenido peligroso. `filters/toxicity.yml` separa amenazas, intimidación y acoso grave del diccionario de profanidad. Sus patrones iniciales cubren ES/EN/PT/FR/DE/RU y solo generan alertas, con cero puntos, por defecto; revisa falsos positivos antes de cambiar la acción.
 
 Administración:
 
@@ -63,6 +63,7 @@ Administración:
 /sourcechat filter test <texto>
 /sourcechat filter reload
 /sourcechat filter list
+/sourcechat filter stats
 /sourcechat filter log
 ```
 
@@ -82,6 +83,22 @@ rules:
 ```
 
 Acciones documentadas: `block`, `replace` y `warn`. Usa expresiones regulares sencillas, prueba falsos positivos y revisa el comportamiento en staging. No pegues patrones complejos sin entenderlos.
+
+### Diccionario de moderación y evasiones
+
+El módulo `offense` carga los paquetes locales `filters/languages/{idioma}.yml`. Los paquetes disponibles son español (`es`), inglés (`en`), alemán (`de`), francés (`fr`), portugués (`pt`), ruso (`ru`), italiano (`it`), neerlandés (`nl`), polaco (`pl`) y turco (`tr`). Activa solo los idiomas relevantes para tu comunidad en `filters/offense.yml`.
+
+- `max-words` limita a 500–6000 **términos fuente únicos** combinados; no equivale al número de variantes que se pueden detectar.
+- `words` permite agregar términos propios del servidor.
+- Los términos repetidos entre paquetes se deduplican; los términos inválidos se rechazan.
+- La consola informa cuántos términos únicos se cargaron por paquete, además de duplicados, entradas rechazadas y entradas que excedieron el límite. Usa `/sourcechat filter stats` para consultar esas cifras en cualquier momento. Desde la GUI principal de filtros abre el diccionario para activar/desactivar los diez paquetes, consultar estadísticas, añadir/eliminar términos con el formato `idioma:término` (por ejemplo `es:palabra`) y gestionar excepciones exactas con `add:término` o `remove:término`. El acceso a la GUI del diccionario y su edición requieren `sourcechat.filter.lexicon`; el paquete debe estar habilitado en `languages`.
+- La normalización usa puntos de código Unicode y NFKD: conserva caracteres suplementarios, expande ligaduras de compatibilidad y elimina marcas combinantes/formato; también tolera separadores, letras repetidas, ciertas sustituciones visuales y leetspeak. Los reemplazos mantienen un mapa de offsets hacia el texto original para no cortar ni desplazar caracteres cuando la normalización cambia la longitud.
+- Los patrones se compilan en bloques acotados; las estadísticas distinguen términos duplicados, inválidos y únicos que exceden el límite configurado.
+- `word-whitelist` permite excepciones por término completo normalizado; no uses excepciones parciales. La GUI limita la lista a 500 excepciones; la carga también limita las entradas YAML por lista y las reglas personalizadas para proteger el tiempo de inicio y el coste por mensaje.
+- Las listas de políticas de comandos globales y por grupo, subcomandos, exclusiones de CommandSpy, nombres de clientes y TLD también tienen topes de carga; las entradas que exceden el máximo se ignoran con un aviso en consola. Los grupos de comandos se limitan a 100 y cada lista de grupo a 1000 entradas. Si una lista editable del diccionario excede su límite, la GUI rechaza la modificación en vez de guardar solo el prefijo y truncar el archivo.
+- En allowlists de dominios de publicidad puedes autorizar cualquier puerto con `youtube.com` o restringirlo a uno concreto con `youtube.com:443`; los puertos inválidos y las URLs con user-info se rechazan.
+
+El diccionario actual es una base curada, no una promesa de 6000 términos ni de cobertura perfecta. Añade vocabulario regional con cuidado y revisa los falsos positivos antes de activar reglas más estrictas. No descargues ni combines listas sin revisar su licencia, idioma, calidad y contexto.
 
 ### Protección de comandos
 
@@ -173,7 +190,9 @@ triggers:
       - "<aqua>Web</aqua> <gray>Visita https://mi-servidor.example"
 ```
 
-Modos admitidos para FAQ: `exact`, `contains`, `starts-with` y `regex` validada. Usa `permission` si una respuesta debe ser visible solo para cierto rango. Las respuestas son privadas y tienen cooldown por jugador. Para botones y allowlist exacta de comandos, consulta [ChatBots y privacidad de Discord](CHATBOTS-DISCORD.md).\n\nLos flujos conversacionales avanzados se configuran por separado en `chat-bot-flows.yml`: permiten Regex validada, pasos encadenados, variables por jugador, rutas condicionales, acciones seguras (`set`, `unset`, `clear`) y botones que solo sugieren comandos. La persistencia se activa por flujo con `persistent: true`; los datos se guardan en `chat-bot-data.yml`. Revisa la sección de privacidad antes de almacenar respuestas de jugadores. Consulta [la guía completa de ChatBots](CHATBOTS-DISCORD.md).ituye la URL de ejemplo por una dirección real.
+Modos admitidos para FAQ: `exact`, `contains`, `starts-with` y `regex` validada. Usa `permission` si una respuesta debe ser visible solo para cierto rango. Las respuestas son privadas y tienen cooldown por jugador. Para botones y allowlist exacta de comandos, consulta [ChatBots y privacidad de Discord](CHATBOTS-DISCORD.md).
+
+Los flujos conversacionales avanzados se configuran por separado en `chat-bot-flows.yml`: permiten Regex validada, pasos encadenados, variables por jugador, rutas condicionales, acciones seguras (`set`, `unset`, `clear`) y botones que solo sugieren comandos. La persistencia se activa por flujo con `persistent: true`; los datos se guardan en `chat-bot-data.yml`. Revisa la sección de privacidad antes de almacenar respuestas de jugadores. Consulta [la guía completa de ChatBots](CHATBOTS-DISCORD.md).
 
 ## 8. SourceMail — correo offline
 
@@ -230,3 +249,14 @@ No pegues tokens en capturas, tickets ni repositorios. Prueba reconexión y apag
 - Conserva los logs y una copia de los archivos antes de cambiar varias opciones a la vez.
 
 El README principal incluye detalles adicionales de cada subsistema y sus límites conocidos.
+
+
+### Privacidad de la moderación
+
+Los mensajes privados, SourceMail, solicitudes `/helpop` y canales restringidos siguen pasando por las reglas de moderación, pero el contenido original se redacta en el historial y las alertas de filtros. Se conserva el jugador, módulo, regla y acción para auditoría sin copiar el texto privado.
+
+
+La normalización del diccionario y la generación de patrones procesan letras Unicode por puntos de código, además de los caracteres latinos básicos. La detección de homoglifos cubre sustituciones comunes del alfabeto cirílico, griego y variantes latinas compatibles; no equivale a una transliteración completa de todos los alfabetos.
+
+
+El detector de spam normaliza y compara texto por puntos de código Unicode; el porcentaje de símbolos no cuenta por separado los pares sustitutos de caracteres suplementarios.

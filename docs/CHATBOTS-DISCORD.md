@@ -56,10 +56,13 @@ No configures webhooks en repositorios públicos ni compartas sus URLs. Usa cana
 
 ### Discord entrante
 
+**Límite de moderación:** el Gateway entrante no pasa por `ChatListener` ni por `Filters`; los filtros de Minecraft no moderan los mensajes recibidos desde Discord. Por seguridad, ahora cada ruta exige `trusted: true` de forma explícita. Las rutas antiguas en formato `ID: "etiqueta"` y las rutas estructuradas sin `trusted: true` se descartan silenciosamente. Esto es una declaración administrativa de confianza, NO moderación automática. Habilítalo solo para un canal controlado por moderadores y con permisos de publicación restringidos; si no puedes garantizarlo, mantén `trusted: false` o `inbound.enabled: false`.
+
+
 `discord.inbound.channels` admite dos formatos:
 
-- `ID: "etiqueta"` conserva compatibilidad y retransmite a todos los jugadores y a la consola.
-- `ID: { label, permission, console }` permite restringir la recepción. Si se configura `permission`, solo los jugadores con ese permiso reciben los mensajes y la consola queda excluida por defecto. `console: true` habilita la consola explícitamente.
+- `ID: "etiqueta"` se sigue leyendo para compatibilidad, pero ahora queda sin confianza y no retransmite mensajes.
+- `ID: { label, trusted, permission, console }` define la ruta. `trusted` debe ser `true` para permitir retransmisión; su valor predeterminado es `false`. Si se configura `permission`, solo los jugadores con ese permiso reciben los mensajes y la consola queda excluida por defecto. `console: true` habilita la consola explícitamente.
 
 Ejemplo de canal privado:
 
@@ -69,6 +72,7 @@ inbound:
   channels:
     "123456789012345678":
       label: "Discord Staff"
+      trusted: true # solo si el canal está controlado por moderadores
       permission: "sourcechat.discord.inbound.staff"
       console: false
 ```
