@@ -340,19 +340,25 @@ final class PaperChatListener implements Listener {
         final String text = plain;
 
         // 5) Una conversación activa conserva el control de la respuesta antes de los minijuegos.
-        ChatBots bots = plugin.chatBots();
-        if (bots != null && bots.hasActiveSession(p) && bots.respond(p, text)) {
-            e.setCancelled(true);
-            return;
-        }
-        // Los intentos de minijuego tienen prioridad sobre las nuevas respuestas FAQ.
-        final GameManager games = plugin.games();
-        boolean gameAttempt = games != null && games.interested(text);
-        if (gameAttempt) {
-            Bukkit.getScheduler().runTask(plugin, () -> games.attempt(p, text));
-        } else if (bots != null && bots.respond(p, text)) {
-            e.setCancelled(true);
-            return;
+        long automationStarted = System.nanoTime();
+        try {
+            ChatBots bots = plugin.chatBots();
+            if (bots != null && bots.hasActiveSession(p) && bots.respond(p, text)) {
+                e.setCancelled(true);
+                return;
+            }
+            // Los intentos de minijuego tienen prioridad sobre las nuevas respuestas FAQ.
+            final GameManager games = plugin.games();
+            boolean gameAttempt = games != null && games.interested(text);
+            if (gameAttempt) {
+                Bukkit.getScheduler().runTask(plugin, () -> games.attempt(p, text));
+            } else if (bots != null && bots.respond(p, text)) {
+                e.setCancelled(true);
+                return;
+            }
+        } finally {
+            plugin.chatPipelineMetrics().record(ChatPipelineMetrics.Stage.AUTOMATION,
+                    System.nanoTime() - automationStarted);
         }
 
         // 6) Render: cosméticos, tokens, menciones y formato.
