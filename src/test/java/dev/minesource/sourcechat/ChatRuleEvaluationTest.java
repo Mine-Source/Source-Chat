@@ -124,6 +124,28 @@ class ChatRuleEvaluationTest {
     }
 
     @Test
+    void compiledRuleDefensivelyCopiesAllCollectionInputs() {
+        List<String> commands = new ArrayList<>(List.of("say %player%"));
+        Set<String> worlds = new HashSet<>(Set.of("world"));
+        List<String> whitelist = new ArrayList<>(List.of("good.example"));
+
+        Filters.Rule compiled = new Filters.Rule("offense", "filters/offense.yml", "immutable",
+                Pattern.compile("bad"), Filters.View.RAW, Filters.Act.BLOCK, "", 1.0,
+                "", true, commands, worlds, "", whitelist, 0, false);
+
+        commands.add("op %player%");
+        worlds.add("world_nether");
+        whitelist.add("trusted.example");
+
+        assertEquals(List.of("say %player%"), compiled.commands());
+        assertEquals(Set.of("world"), compiled.worlds());
+        assertEquals(List.of("good.example"), compiled.allow());
+        assertThrows(UnsupportedOperationException.class, () -> compiled.commands().add("stop"));
+        assertThrows(UnsupportedOperationException.class, () -> compiled.worlds().add("world_the_end"));
+        assertThrows(UnsupportedOperationException.class, () -> compiled.allow().add("other.example"));
+    }
+
+    @Test
     void exhaustedRegexBudgetFailsClosedAndReturnsTheSyntheticRule() {
         Filters.Rule block = rule("offense", "bounded-rule", "bad",
                 Filters.Act.BLOCK, "", Set.of(), "");
