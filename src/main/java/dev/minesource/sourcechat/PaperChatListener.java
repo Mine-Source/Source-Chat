@@ -356,7 +356,7 @@ final class PaperChatListener implements Listener {
         }
 
         // 6) Render: cosméticos, tokens, menciones y formato.
-        long renderStarted = System.nanoTime();
+        long formatStarted = System.nanoTime();
         final String style = Cosmo.chatStyle(p);
         final Component prefix = Cosmo.slot(p, Cosmo.PREFIX);
         final Component tag = Cosmo.slot(p, Cosmo.TAG);
@@ -418,11 +418,18 @@ final class PaperChatListener implements Listener {
         final ChatLog chatLog = plugin.chatLog();
         e.message(body);
         // Quien tiene sourcechat.delete ve un botón [✖] al final para eliminar el mensaje.
-        e.renderer((source, name, message, viewer) ->
-                viewer instanceof Player v && v.hasPermission("sourcechat.delete")
-                        ? line.append(deleteButton(messageId, v)) : line);
-        plugin.chatPipelineMetrics().record(ChatPipelineMetrics.Stage.RENDER,
-                System.nanoTime() - renderStarted);
+        e.renderer((source, name, message, viewer) -> {
+            long viewerRenderStarted = System.nanoTime();
+            try {
+                return viewer instanceof Player v && v.hasPermission("sourcechat.delete")
+                        ? line.append(deleteButton(messageId, v)) : line;
+            } finally {
+                plugin.chatPipelineMetrics().record(ChatPipelineMetrics.Stage.RENDER,
+                        System.nanoTime() - viewerRenderStarted);
+            }
+        });
+        plugin.chatPipelineMetrics().record(ChatPipelineMetrics.Stage.FORMAT_SETUP,
+                System.nanoTime() - formatStarted);
 
         // 9) Destinatarios: permiso del canal, radio/mundo, chat oculto e ignorados.
         long audienceStarted = System.nanoTime();
