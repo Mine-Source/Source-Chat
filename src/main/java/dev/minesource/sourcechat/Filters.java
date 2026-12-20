@@ -1599,15 +1599,22 @@ final class Filters {
         RulePreparation preparation = prepareRuleEvaluation(p, text, mods, dry, trace, privateContent);
         if (!preparation.evaluateRules()) return preparation.immediateVerdict();
 
+        RuleEvaluation evaluation = evaluatePreparedRules(text, preparation.snapshot());
+        return completeRuleEvaluation(p, preparation, evaluation, trace, privateContent);
+    }
+
+    /**
+     * Pure rule evaluation over an immutable snapshot. Safe to invoke from a bounded worker:
+     * it reads no Bukkit state and performs no logging, persistence, permission check or effect.
+     */
+    RuleEvaluation evaluatePreparedRules(String text, RuleSnapshot snapshot) {
         long evaluationStarted = System.nanoTime();
-        RuleEvaluation evaluation;
         try {
-            evaluation = evaluateRules(text, preparation.snapshot());
+            return evaluateRules(text, snapshot);
         } finally {
             plugin.chatPipelineMetrics().record(ChatPipelineMetrics.Stage.RULE_EVALUATION,
                     System.nanoTime() - evaluationStarted);
         }
-        return completeRuleEvaluation(p, preparation, evaluation, trace, privateContent);
     }
 
     /**
