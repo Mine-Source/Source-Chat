@@ -28,10 +28,14 @@ Los valores se acumulan desde el arranque del plugin y se reinician al reiniciar
 | Automatización | Detección/respuesta de ChatBots, sesiones y despacho de intentos de minijuego. |
 | Preparación del formato | Cosméticos, tokens, reemplazos, menciones, gramática y construcción del componente/renderer. |
 | Renderizado | Ejecución real de `ChatRenderer` por destinatario, incluida la comprobación del botón de borrado. |
+| Automatización | Detección/respuesta de ChatBots, sesiones y despacho de intentos de minijuego. |
+| Preparación del formato | Cosméticos, tokens, reemplazos, menciones, gramática y construcción del componente/renderer. |
 | Destinatarios | Evaluación de permisos, mundo, radio, chat oculto e ignore sobre la audiencia. |
 | Registro y entrega | Historial de chat, logs locales, notificaciones de spy/menciones y envío a Discord. |
 
 Las etapas internas son subconjuntos del procesamiento total y no deben sumarse como si fueran fases secuenciales independientes en todos los caminos. Los mensajes consumidos por prompt, conversación, chatbot o minijuego pueden no producir muestras de renderizado, audiencia o entrega.
+
+El contador de `render` representa invocaciones del callback de Paper y normalmente se aproxima al número de destinatarios que reciben el mensaje; no es un conteo de mensajes. `format-setup` y `render` son etapas distintas: la primera prepara el renderer, la segunda mide la ejecución real por viewer.
 
 ## Interpretación
 
@@ -41,10 +45,11 @@ Cada etapa informa cantidad de muestras, p50, p95, p99 y máximo en milisegundos
 
 - `Filters.RuleSnapshot` copia reglas compiladas, módulos habilitados, mundo, bypasses y excepciones de permiso. No contiene `Player`, perfiles, mundos Bukkit ni configuración mutable.
 - `Filters.Rule` hace inmutables sus listas y conjuntos internos. Las reglas sintéticas de infracción pueden conservar `pattern == null` porque no pasan por el evaluador regex.
+- Cada snapshot incluye `rulesRevision`. El contador aumenta cuando se publica una nueva configuración de reglas; `isCurrentRuleSnapshot()` permite comprobar, en el hilo principal, que una evaluación de worker no quedó obsoleta por un reload.
 - `Filters.evaluateRules(text, snapshot)` es pura: no recibe `Player`, no llama Bukkit ni persiste datos; devuelve el texto transformado, el bloqueo, la regla causante y los efectos ordenados.
 - Los efectos (`hit`, puntos, historial, alertas, comandos y acción de censura) se aplican después en el hilo principal.
 - El módulo `user` sigue en el hilo principal porque actualiza colas de rate/similitud por jugador y consulta puntos adaptativos.
-- **Esta separación todavía se invoca de forma síncrona desde el pipeline actual.** No se ha enviado aún a un executor ni eliminado `Future.get`. Las métricas ya distinguen snapshot, evaluación pura, efectos y antispam para comprobar su coste antes de cambiar la concurrencia.
+- **Esta separación todavía se invoca de forma síncrona desde el pipeline actual.** La revisión aún no se usa para aceptar/rechazar una tarea de worker porque no se ha creado ese executor; queda como precondición obligatoria antes del commit de cualquier resultado asíncrono.
 
 La etapa `async event wait` cuantifica directamente el bloqueo actual en `Future.get`. No representa únicamente el tiempo que tarda el scheduler: se presenta también `scheduler queue` para separar la latencia hasta iniciar la tarea.
 
