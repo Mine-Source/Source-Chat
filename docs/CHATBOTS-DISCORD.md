@@ -56,7 +56,7 @@ No configures webhooks en repositorios públicos ni compartas sus URLs. Usa cana
 
 ### Discord entrante
 
-**Moderación entrante:** el Gateway no ejecuta `ChatListener`, pero cuando `Filters` está disponible cada mensaje de una ruta confiable pasa por `Filters.checkExternalContent()` en el hilo principal antes de entregarse. Se evalúan las reglas globales aplicables; las que requieren mundo o permisos de un jugador fallan cerradas. `trusted: true` solo declara que el canal de Discord está bajo control administrativo: no omite ni sustituye los filtros. Las rutas antiguas `ID: "etiqueta"` y las rutas estructuradas sin `trusted: true` no se retransmiten. La E2E con un mensaje real de Discord sigue pendiente. **Limitación conocida:** una regla externa `WARN` bloquea el mensaje, pero actualmente esta ruta no genera por sí misma una alerta ni un registro de moderación para el staff; puede desaparecer silenciosamente y debe corregirse antes de considerar completa la moderación externa.
+**Moderación entrante:** el Gateway no ejecuta `ChatListener`, pero cuando `Filters` está disponible cada mensaje de una ruta confiable pasa por `Filters.checkExternalContent()` en el hilo principal antes de entregarse. Se evalúan las reglas globales aplicables; las que requieren mundo o permisos de un jugador fallan cerradas. `trusted: true` solo declara que el canal de Discord está bajo control administrativo: no omite ni sustituye los filtros. Las rutas antiguas `ID: "etiqueta"` y las rutas estructuradas sin `trusted: true` no se retransmiten. Cuando la regla coincidente tiene `alert: true`, SourceChat registra un incidente externo con autor, canal, módulo, regla y acción, avisa a los jugadores con `sourcechat.alerts` y envía una alerta resumida a Discord; el texto original no se almacena ni se incluye en la alerta. La E2E con un mensaje real de Discord sigue pendiente.
 
 
 `discord.inbound.channels` admite dos formatos:
@@ -146,11 +146,11 @@ flows:
 Las rutas entrantes requieren `trusted: true` para aceptar mensajes del canal declarado. Si el módulo Filters está activo, SourceChat analiza cada mensaje de Discord en el hilo principal antes de entregarlo:
 
 - Se aplican los módulos globales `security`, `client`, `advertisement`, `offense` y `toxicity` con sus regex, normalización, listas permitidas y presupuesto de análisis.
-- Las coincidencias `BLOCK` y `WARN` bloquean el mensaje externo. Las reglas `REPLACE` aplican la sustitución antes de retransmitirlo.
+- Las coincidencias `BLOCK` y `WARN` bloquean el mensaje externo. Si la regla tiene `alert: true`, se registra y notifica el incidente sin guardar el texto original. Las reglas `REPLACE` aplican la sustitución antes de retransmitirlo.
 - No se inventa un jugador para evaluar el mensaje. No se atribuyen infracciones, puntos, comandos, sonidos ni sanciones a los jugadores que reciben el mensaje. En el estado actual, `WARN` bloquea el contenido pero no produce una alerta de moderación en esta ruta; esta carencia sigue pendiente.
 - Las reglas que dependan de mundos o de `except-permission` no pueden evaluarse con identidad externa. Si existe una regla de ese tipo en un módulo activo, el mensaje se bloquea de forma preventiva.
 - El módulo `user` (spam/rate limit individual) no se aplica al autor externo: Discord ya tiene su propio límite de entrada y no existe una identidad Minecraft a la que atribuir esa historia.
 
 `allow-unmoderated: true` queda como excepción de emergencia: solo permite retransmitir si Filters no está disponible. Con Filters activo, el mensaje siempre pasa por moderación; esta opción no desactiva los filtros. Si Filters no está disponible y la opción permanece en `false`, el mensaje se descarta. Mantén `trusted: false` en canales que no controles.
 
-La moderación externa no ejecuta las acciones de sanción de jugadores ni genera historial de infracciones; su responsabilidad es permitir, transformar o bloquear el texto antes de la entrega. La moderación contextual por mundos/permisos y la atribución auditable de infracciones externas siguen siendo trabajo separado.
+La moderación externa no ejecuta sanciones ni suma puntos al historial de ningún jugador receptor. Las alertas se registran como incidentes de origen externo, sin guardar el texto original. La moderación contextual por mundos/permisos y la E2E con Discord real siguen pendientes.

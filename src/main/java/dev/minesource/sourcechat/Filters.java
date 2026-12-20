@@ -1384,8 +1384,8 @@ final class Filters {
                 .with(MessageRequest.Argument.untrustedText("module", module))
                 .with(MessageRequest.Argument.untrustedText("rule", rule))
                 .with(MessageRequest.Argument.untrustedText("file", "Discord/Gateway"))
-                .with(MessageRequest.Argument.untrustedText("content", "[contenido externo omitido]"))
-                .with(MessageRequest.Argument.untrustedText("action", action + " (externo)"));
+                .with(MessageRequest.Argument.untrustedText("content", "***"))
+                .with(MessageRequest.Argument.untrustedText("action", action));
         for (Player staff : Bukkit.getOnlinePlayers()) {
             if (staff.hasPermission("sourcechat.alerts")) plugin.messageService().send(staff, notice);
         }
