@@ -23,6 +23,10 @@ final class ChatPipelineMetrics {
         ASYNC_WAIT("async-wait"),
         HANDLER_TOTAL("handler-total"),
         MODERATION("moderation"),
+        RULE_SNAPSHOT("rule-snapshot"),
+        RULE_EVALUATION("rule-evaluation"),
+        RULE_EFFECTS("rule-effects"),
+        USER_SPAM("user-spam"),
         RENDER("render"),
         AUDIENCE("audience"),
         DELIVERY("delivery");
