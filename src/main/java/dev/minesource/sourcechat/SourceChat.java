@@ -419,6 +419,9 @@ public final class SourceChat extends JavaPlugin {
     Doctor doctor() { return doctor; }
     ChatPipelineMetrics chatPipelineMetrics() { return chatPipelineMetrics; }
     ChatRuleExecutor chatRuleExecutor() { return chatRuleExecutor; }
+    boolean isChatRuleExecutorAvailable() {
+        return chatRuleExecutor != null && !chatRuleExecutor.isShutdown();
+    }
     Extras extras() { return extras; }
     Lang lang() { return lang; }
     Settings settings() { return settings; }
