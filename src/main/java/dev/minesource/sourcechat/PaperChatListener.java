@@ -217,108 +217,108 @@ final class PaperChatListener implements Listener {
         if (!bypassFilter) {
             long moderationStarted = System.nanoTime();
             try {
-            Filters fl = plugin.filters();
-            if (fl != null && fl.hasChatWork(p)) {
-                Filters.Verdict fv = null;
-                try {
-                    fv = restricted ? fl.checkPrivateChat(p, plain) : fl.checkChat(p, plain);
-                } catch (RuntimeException ex) {
-                    plugin.failModule("filters", ex);
-                    e.setCancelled(true);
+                Filters fl = plugin.filters();
+                if (fl != null && fl.hasChatWork(p)) {
+                    Filters.Verdict fv = null;
                     try {
-                        plugin.messageService().send(p, MessageRequest.prefixed("blocked"));
-                    } catch (RuntimeException ignored) {
-                        p.sendMessage(Component.text("Este mensaje no se pudo verificar y fue bloqueado por seguridad."));
-                    }
-                    return;
-                }
-                if (fv != null) {
-                    if (fv.blocked()) {
+                        fv = restricted ? fl.checkPrivateChat(p, plain) : fl.checkChat(p, plain);
+                    } catch (RuntimeException ex) {
+                        plugin.failModule("filters", ex);
                         e.setCancelled(true);
-                        if (fv.message() != null) plugin.messageService().send(p, fv.message());
-                        else plugin.messageService().send(p, MessageRequest.prefixed("blocked"));
+                        try {
+                            plugin.messageService().send(p, MessageRequest.prefixed("blocked"));
+                        } catch (RuntimeException ignored) {
+                            p.sendMessage(Component.text("Este mensaje no se pudo verificar y fue bloqueado por seguridad."));
+                        }
                         return;
                     }
-                    plain = fv.text();
-                    if (plain.isBlank()) {
-                        e.setCancelled(true);
-                        return;
+                    if (fv != null) {
+                        if (fv.blocked()) {
+                            e.setCancelled(true);
+                            if (fv.message() != null) plugin.messageService().send(p, fv.message());
+                            else plugin.messageService().send(p, MessageRequest.prefixed("blocked"));
+                            return;
+                        }
+                        plain = fv.text();
+                        if (plain.isBlank()) {
+                            e.setCancelled(true);
+                            return;
+                        }
                     }
                 }
-            }
-            long now = System.currentTimeMillis();
-            long wait = Math.max(s.cooldownMs(), plugin.state().slowSeconds * 1000L);
-            Long last = lastTime.get(id);
-            if (last != null && now - last < wait) {
-                e.setCancelled(true);
-                double left = (wait - (now - last)) / 1000.0;
-                plugin.messageService().send(p, MessageRequest.prefixed("cooldown")
-                        .with(MessageRequest.Argument.untrustedText("seconds", String.format(Locale.ROOT, "%.1f", left))));
-                return;
-            }
-            String prev = lastText.get(id);
-            if (s.blockDupes() && prev != null && prev.equalsIgnoreCase(plain)) {
-                e.setCancelled(true);
-                plugin.messageService().send(p, MessageRequest.prefixed("duplicate"));
-                return;
-            }
-            int[] legacyRegexBudget = {50_000 + Math.min(plain.length(), 4096) * 200};
-            for (Pattern pt : s.blocked()) {
-                List<String> matches = Settings.findAllWithinBudget(pt, plain, legacyRegexBudget);
-                if (matches == null) {
-                    warnRegexBudget(pt);
+                long now = System.currentTimeMillis();
+                long wait = Math.max(s.cooldownMs(), plugin.state().slowSeconds * 1000L);
+                Long last = lastTime.get(id);
+                if (last != null && now - last < wait) {
                     e.setCancelled(true);
-                    plugin.messageService().send(p, MessageRequest.prefixed("blocked"));
+                    double left = (wait - (now - last)) / 1000.0;
+                    plugin.messageService().send(p, MessageRequest.prefixed("cooldown")
+                            .with(MessageRequest.Argument.untrustedText("seconds", String.format(Locale.ROOT, "%.1f", left))));
                     return;
                 }
-                if (!matches.isEmpty()) {
+                String prev = lastText.get(id);
+                if (s.blockDupes() && prev != null && prev.equalsIgnoreCase(plain)) {
                     e.setCancelled(true);
-                    plugin.messageService().send(p, MessageRequest.prefixed("blocked"));
+                    plugin.messageService().send(p, MessageRequest.prefixed("duplicate"));
                     return;
                 }
-            }
-            if (!p.hasPermission("sourcechat.bypass.links")) {
-                Boolean badLink = hasBadLink(plain, s, legacyRegexBudget);
-                if (badLink == null) {
-                    warnRegexBudget(s.linkPattern());
-                    e.setCancelled(true);
-                    plugin.messageService().send(p, MessageRequest.prefixed("blocked"));
-                    return;
-                }
-                if (badLink) {
-                    e.setCancelled(true);
-                    plugin.messageService().send(p, MessageRequest.prefixed("link-blocked"));
-                    return;
-                }
-            }
-            if (s.floodPattern() != null) {
-                plain = s.floodPattern().matcher(plain).replaceAll(s.floodReplacement());
-            }
-            plain = fixCaps(plain, s);
-            Pattern uni = s.unicodeAllowed();
-            if (uni != null) {
-                StringBuilder sb = new StringBuilder(plain.length());
-                boolean removed = false;
-                for (int i = 0; i < plain.length(); ) {
-                    int cp = plain.codePointAt(i);
-                    i += Character.charCount(cp);
-                    Boolean allowed = Settings.matchesWithinBudget(uni, new String(Character.toChars(cp)), legacyRegexBudget);
-                    if (allowed == null) {
-                        warnRegexBudget(uni);
+                int[] legacyRegexBudget = {50_000 + Math.min(plain.length(), 4096) * 200};
+                for (Pattern pt : s.blocked()) {
+                    List<String> matches = Settings.findAllWithinBudget(pt, plain, legacyRegexBudget);
+                    if (matches == null) {
+                        warnRegexBudget(pt);
                         e.setCancelled(true);
                         plugin.messageService().send(p, MessageRequest.prefixed("blocked"));
                         return;
                     }
-                    if (allowed) sb.appendCodePoint(cp);
-                    else removed = true;
+                    if (!matches.isEmpty()) {
+                        e.setCancelled(true);
+                        plugin.messageService().send(p, MessageRequest.prefixed("blocked"));
+                        return;
+                    }
                 }
-                if (removed && s.unicodeBlock()) {
-                    e.setCancelled(true);
-                    plugin.messageService().send(p, MessageRequest.prefixed("unicode-blocked"));
-                    return;
+                if (!p.hasPermission("sourcechat.bypass.links")) {
+                    Boolean badLink = hasBadLink(plain, s, legacyRegexBudget);
+                    if (badLink == null) {
+                        warnRegexBudget(s.linkPattern());
+                        e.setCancelled(true);
+                        plugin.messageService().send(p, MessageRequest.prefixed("blocked"));
+                        return;
+                    }
+                    if (badLink) {
+                        e.setCancelled(true);
+                        plugin.messageService().send(p, MessageRequest.prefixed("link-blocked"));
+                        return;
+                    }
                 }
-                plain = sb.toString();
-            }
+                if (s.floodPattern() != null) {
+                    plain = s.floodPattern().matcher(plain).replaceAll(s.floodReplacement());
+                }
+                plain = fixCaps(plain, s);
+                Pattern uni = s.unicodeAllowed();
+                if (uni != null) {
+                    StringBuilder sb = new StringBuilder(plain.length());
+                    boolean removed = false;
+                    for (int i = 0; i < plain.length(); ) {
+                        int cp = plain.codePointAt(i);
+                        i += Character.charCount(cp);
+                        Boolean allowed = Settings.matchesWithinBudget(uni, new String(Character.toChars(cp)), legacyRegexBudget);
+                        if (allowed == null) {
+                            warnRegexBudget(uni);
+                            e.setCancelled(true);
+                            plugin.messageService().send(p, MessageRequest.prefixed("blocked"));
+                            return;
+                        }
+                        if (allowed) sb.appendCodePoint(cp);
+                        else removed = true;
+                    }
+                    if (removed && s.unicodeBlock()) {
+                        e.setCancelled(true);
+                        plugin.messageService().send(p, MessageRequest.prefixed("unicode-blocked"));
+                        return;
+                    }
+                    plain = sb.toString();
+                }
             } finally {
                 plugin.chatPipelineMetrics().record(ChatPipelineMetrics.Stage.MODERATION,
                         System.nanoTime() - moderationStarted);
