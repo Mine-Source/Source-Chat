@@ -56,9 +56,12 @@ final class PaperChatListener implements Listener {
         // AsyncChatEvent suele dispararse fuera del hilo principal. Este listener usa permisos,
         // perfiles, mundos, destinatarios y otros servicios Bukkit; procesarlo en main evita
         // accesos inseguros y mantiene la modificación del evento antes de que continúe el pipeline.
+        long queuedAt = System.nanoTime();
         java.util.concurrent.Future<?> task;
         try {
             task = Bukkit.getScheduler().callSyncMethod(plugin, () -> {
+                plugin.chatPipelineMetrics().record(ChatPipelineMetrics.Stage.SCHEDULER_QUEUE,
+                        System.nanoTime() - queuedAt);
                 if (!e.isCancelled()) handleChat(e);
                 return null;
             });
@@ -67,6 +70,7 @@ final class PaperChatListener implements Listener {
             plugin.getLogger().warning("No se pudo programar el procesamiento del chat: " + ex.getMessage());
             return;
         }
+        long waitStarted = System.nanoTime();
         try {
             task.get(5, java.util.concurrent.TimeUnit.SECONDS);
         } catch (InterruptedException ex) {
@@ -81,10 +85,23 @@ final class PaperChatListener implements Listener {
         } catch (java.util.concurrent.ExecutionException | java.util.concurrent.CancellationException ex) {
             e.setCancelled(true);
             plugin.getLogger().log(java.util.logging.Level.SEVERE, "Error procesando el chat de " + e.getPlayer().getName(), ex);
+        } finally {
+            plugin.chatPipelineMetrics().record(ChatPipelineMetrics.Stage.ASYNC_WAIT,
+                    System.nanoTime() - waitStarted);
         }
     }
 
     private void handleChat(AsyncChatEvent e) {
+        long started = System.nanoTime();
+        try {
+            handleChatPipeline(e);
+        } finally {
+            plugin.chatPipelineMetrics().record(ChatPipelineMetrics.Stage.HANDLER_TOTAL,
+                    System.nanoTime() - started);
+        }
+    }
+
+    private void handleChatPipeline(AsyncChatEvent e) {
         Settings s = plugin.settings();
         if (!s.chatEnabled()) return;
 
@@ -198,6 +215,8 @@ final class PaperChatListener implements Listener {
 
         // 3) Filtros.
         if (!bypassFilter) {
+            long moderationStarted = System.nanoTime();
+            try {
             Filters fl = plugin.filters();
             if (fl != null && fl.hasChatWork(p)) {
                 Filters.Verdict fv = null;
@@ -300,6 +319,10 @@ final class PaperChatListener implements Listener {
                 }
                 plain = sb.toString();
             }
+            } finally {
+                plugin.chatPipelineMetrics().record(ChatPipelineMetrics.Stage.MODERATION,
+                        System.nanoTime() - moderationStarted);
+            }
         }
         if (plain.isBlank()) {
             e.setCancelled(true);
@@ -332,7 +355,8 @@ final class PaperChatListener implements Listener {
             return;
         }
 
-        // 6) Cosméticos publicados por SourceCosmetics (u otro plugin compatible); sin ellos, el chat es el mismo.
+        // 6) Render: cosméticos, tokens, menciones y formato.
+        long renderStarted = System.nanoTime();
         final String style = Cosmo.chatStyle(p);
         final Component prefix = Cosmo.slot(p, Cosmo.PREFIX);
         final Component tag = Cosmo.slot(p, Cosmo.TAG);
@@ -397,8 +421,11 @@ final class PaperChatListener implements Listener {
         e.renderer((source, name, message, viewer) ->
                 viewer instanceof Player v && v.hasPermission("sourcechat.delete")
                         ? line.append(deleteButton(messageId, v)) : line);
+        plugin.chatPipelineMetrics().record(ChatPipelineMetrics.Stage.RENDER,
+                System.nanoTime() - renderStarted);
 
         // 9) Destinatarios: permiso del canal, radio/mundo, chat oculto e ignorados.
+        long audienceStarted = System.nanoTime();
         final boolean bypassIgnore = p.hasPermission("sourcechat.bypass.ignore");
         final var origin = p.getLocation();
         final boolean worldSplit = s.worldChatFor(ch.id()) && !p.hasPermission("sourcechat.worldchat.bypass");
@@ -417,7 +444,10 @@ final class PaperChatListener implements Listener {
             Profile vp = plugin.profiles().of(v);
             return !vp.chat || (!bypassIgnore && vp.ignored.contains(id));
         });
+        plugin.chatPipelineMetrics().record(ChatPipelineMetrics.Stage.AUDIENCE,
+                System.nanoTime() - audienceStarted);
 
+        long deliveryStarted = System.nanoTime();
         final SignedMessage.Signature signature = e.signedMessage().signature();
         final Set<UUID> viewerIds = new java.util.HashSet<>();
         for (Audience a : e.viewers()) if (a instanceof Player vp) viewerIds.add(vp.getUniqueId());
@@ -459,6 +489,8 @@ final class PaperChatListener implements Listener {
         if (discord != null && shouldForwardToDiscord(discordChannelSelected, restricted, includeRestrictedInDiscord)) {
             discord.send(p.getName(), text);
         }
+        plugin.chatPipelineMetrics().record(ChatPipelineMetrics.Stage.DELIVERY,
+                System.nanoTime() - deliveryStarted);
     }
 
     static boolean shouldForwardToDiscord(boolean selectedChannel, boolean restricted, boolean includeRestricted) {
