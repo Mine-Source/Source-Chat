@@ -1,0 +1,101 @@
+package dev.minesource.sourcechat;
+
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Future;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class ChatRuleExecutorTest {
+
+    private static Filters.RuleSnapshot snapshot() {
+        return new Filters.RuleSnapshot(3L, List.of("offense"), Map.of(),
+                Set.of("offense"), "world", Set.of(), Set.of(), 10_000, 100);
+    }
+
+    @Test
+    void evaluatesOnDedicatedWorkerAndReturnsTheSnapshotRevision() throws Exception {
+        ChatPipelineMetrics metrics = new ChatPipelineMetrics();
+        AtomicReference<String> threadName = new AtomicReference<>();
+        try (ChatRuleExecutor executor = new ChatRuleExecutor(metrics,
+                1, 2, (text, context) -> {
+                    threadName.set(Thread.currentThread().getName());
+                    return Filters.evaluateRules(text, context);
+                })) {
+            Filters.RuleEvaluation result = executor.submit("clean message", snapshot()).get(2, TimeUnit.SECONDS);
+
+            assertFalse(result.blocked());
+            assertEquals(3L, result.revision());
+            assertNotNull(threadName.get());
+            assertTrue(threadName.get().startsWith("SourceChat-RuleWorker-"));
+            assertEquals(1, executor.maximumWorkers());
+            assertEquals(0, executor.queuedTasks());
+        }
+
+        assertTrue(metrics.snapshot().stream()
+                .anyMatch(s -> s.stage() == ChatPipelineMetrics.Stage.RULE_EVALUATION && s.count() == 1));
+    }
+
+    @Test
+    void boundedQueueRejectsOverflowInsteadOfRunningOnCallerThread() throws Exception {
+        CountDownLatch workerStarted = new CountDownLatch(1);
+        CountDownLatch releaseWorker = new CountDownLatch(1);
+        ChatRuleExecutor executor = new ChatRuleExecutor(new ChatPipelineMetrics(), 1, 1,
+                (text, context) -> {
+                    workerStarted.countDown();
+                    if (!releaseWorker.await(2, TimeUnit.SECONDS)) {
+                        throw new IllegalStateException("test worker release timed out");
+                    }
+                    return Filters.evaluateRules(text, context);
+                });
+        try {
+            Future<Filters.RuleEvaluation> active = executor.submit("first", snapshot());
+            assertTrue(workerStarted.await(1, TimeUnit.SECONDS));
+
+            Future<Filters.RuleEvaluation> queued = executor.submit("second", snapshot());
+            assertEquals(1, executor.queuedTasks());
+            assertThrows(RejectedExecutionException.class,
+                    () -> executor.submit("third", snapshot()));
+
+            releaseWorker.countDown();
+            assertEquals(3L, active.get(2, TimeUnit.SECONDS).revision());
+            assertEquals(3L, queued.get(2, TimeUnit.SECONDS).revision());
+        } finally {
+            releaseWorker.countDown();
+            executor.close();
+        }
+    }
+
+    @Test
+    void closingExecutorRejectsNewWork() {
+        ChatRuleExecutor executor = new ChatRuleExecutor(new ChatPipelineMetrics(), 1, 1,
+                Filters::evaluateRules);
+        executor.close();
+
+        assertTrue(executor.isShutdown());
+        assertThrows(RejectedExecutionException.class,
+                () -> executor.submit("after close", snapshot()));
+    }
+
+    @Test
+    void validatesWorkerAndQueueBounds() {
+        ChatPipelineMetrics metrics = new ChatPipelineMetrics();
+
+        assertThrows(IllegalArgumentException.class,
+                () -> new ChatRuleExecutor(metrics, 0, 1, Filters::evaluateRules));
+        assertThrows(IllegalArgumentException.class,
+                () -> new ChatRuleExecutor(metrics, 5, 1, Filters::evaluateRules));
+        assertThrows(IllegalArgumentException.class,
+                () -> new ChatRuleExecutor(metrics, 1, 0, Filters::evaluateRules));
+        assertThrows(IllegalArgumentException.class,
+                () -> new ChatRuleExecutor(metrics, 1, 1025, Filters::evaluateRules));
+    }
+}
