@@ -44,6 +44,10 @@ class FiltersRegexTest {
         assertEquals("this is bad", blocked.text());
         assertTrue(warned.blocked());
         assertEquals("toxic content", warned.text());
+        assertEquals("offense", warned.module());
+        assertEquals("external-test", warned.rule());
+        assertEquals("warn", warned.action());
+        assertTrue(warned.alert());
     }
 
     @Test
