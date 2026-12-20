@@ -58,6 +58,7 @@ public final class SourceChat extends JavaPlugin {
     private CustomCommands customCommands;
     private ChatBots chatBots;
     private Doctor doctor;
+    private final ChatPipelineMetrics chatPipelineMetrics = new ChatPipelineMetrics();
 
     @Override
     public void onEnable() {
@@ -409,6 +410,7 @@ public final class SourceChat extends JavaPlugin {
     CustomCommands customCommands() { return customCommands; }
     ChatBots chatBots() { return chatBots; }
     Doctor doctor() { return doctor; }
+    ChatPipelineMetrics chatPipelineMetrics() { return chatPipelineMetrics; }
     Extras extras() { return extras; }
     Lang lang() { return lang; }
     Settings settings() { return settings; }
