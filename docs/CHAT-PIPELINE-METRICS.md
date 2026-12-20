@@ -63,6 +63,19 @@ La etapa `async event wait` cuantifica directamente el bloqueo actual en `Future
 - La captura usa `System.nanoTime()` y contadores atómicos; no crea una tarea por mensaje ni hace I/O.
 - Las métricas sirven para comparar perfiles antes/después en la misma versión de servidor, JVM, hardware, plugins y carga.
 
+## Executor acotado y orquestación del evento (primera implementación)
+
+- `ChatRuleExecutor` usa dos workers como máximo y una cola fija de 128 trabajos. El rechazo usa `AbortPolicy`: nunca ejecuta el trabajo rechazado en el hilo que llama.
+- Cada trabajo recibe únicamente `String` y `Filters.RuleSnapshot`, y devuelve `RuleEvaluation`. No captura `PreparedChat`, `Player`, `AsyncChatEvent`, `SourceChat`, scheduler ni servicios Bukkit.
+- El timeout de evaluación worker es 2 segundos. Saturación, cierre, cancelación, excepción o timeout bloquean el mensaje; no se acepta una degradación a moderación omitida.
+- Las etapas de Bukkit tienen espera de 5 segundos. El worker nunca modifica el evento. El commit de cancelación/mensaje/renderer/audiencia sigue ejecutándose en la fase principal.
+- `ChatEventGate` serializa la mutación principal y el timeout. Una acción principal que ya está mutando el evento conserva el bloqueo hasta terminar; el listener no retorna mientras esa acción pueda modificarlo. Las tareas principales que lleguen tras el cierre se descartan.
+- Si la evaluación es síncrona (el evento se dispara en el hilo principal), la ruta sigue inline y no espera al executor.
+- `SourceChat.onDisable()` cierra el executor antes de detener filtros/servicios y cancela explícitamente los `FutureTask` que quedaron en cola.
+- La referencia del executor es `volatile` porque el listener asíncrono la consulta mientras el hilo principal puede cerrarla.
+
+**Limitación:** el límite de tiempo de un commit principal ya iniciado no puede forzar la terminación del hilo principal. Para garantizar que no exista una mutación tardía, el camino asíncrono espera a que esa sección crítica termine antes de devolver el evento. Esta decisión prioriza integridad sobre una latencia estrictamente limitada bajo un bloqueo del hilo principal.
+
 ## Siguiente unidad de arquitectura
 
-Diseñar un executor dedicado con cola acotada, política explícita de saturación, ciclo de vida y rechazo seguro; adjuntar una revisión/version de configuración al snapshot para descartar resultados obsoletos después de un reload. El flujo futuro debe conservar el evento abierto hasta que la modificación de cancelación/mensaje/audiencia/renderer se aplique dentro del listener y no debe bloquear el hilo principal esperando al worker. Cuando el evento se dispare de forma síncrona, mantener un camino inline que evite bloquear el hilo principal sobre el mismo executor. No sustituir `Future.get` por `runTask` y retornar: el evento podría continuar antes del commit.
+Medir el comportamiento del executor y la ruta de evento bajo carga real, verificar saturación/rechazo y recuperación con reload/disable, y comprobar la matriz Paper/Purpur/Spigot. Después ajustar budgets/colas y solo entonces optimizar el snapshot/regex o ampliar el paralelismo. El laboratorio de dos horas debe recoger las métricas del HEAD actual, no de una versión anterior.
