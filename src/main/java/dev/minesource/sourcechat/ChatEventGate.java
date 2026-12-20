@@ -36,4 +36,8 @@ final class ChatEventGate {
     synchronized boolean isClosed() {
         return closed;
     }
+
+    static boolean deadlineExceeded(long deadlineNanos) {
+        return System.nanoTime() - deadlineNanos >= 0L;
+    }
 }

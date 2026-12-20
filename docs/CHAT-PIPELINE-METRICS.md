@@ -73,6 +73,7 @@ La etapa `async event wait` cuantifica directamente el bloqueo actual en `Future
 - Cada trabajo recibe únicamente `String` y `Filters.RuleSnapshot`, y devuelve `RuleEvaluation`. No captura `PreparedChat`, `Player`, `AsyncChatEvent`, `SourceChat`, scheduler ni servicios Bukkit.
 - El timeout de evaluación worker es 2 segundos. Saturación, cierre, cancelación, excepción o timeout bloquean el mensaje; no se acepta una degradación a moderación omitida.
 - El evento asíncrono dispone de un presupuesto global de 5 segundos compartido por preparación, evaluación y commit; el worker usa como máximo 2 segundos dentro de ese mismo presupuesto. El commit de cancelación/mensaje/renderer/audiencia sigue ejecutándose en la fase principal.
+- Si la fase de commit principal empezó antes del deadline pero termina después, comprueba de nuevo el presupuesto dentro de la compuerta y cancela el evento antes de cerrarla; los efectos ya cometidos no pueden deshacerse, pero el mensaje no llega a publicarse.
 - `ChatEventGate` serializa la mutación principal y el timeout. Una acción principal que ya está mutando el evento conserva el bloqueo hasta terminar; el listener no retorna mientras esa acción pueda modificarlo. Las tareas principales que lleguen tras el cierre se descartan.
 - Si la evaluación es síncrona (el evento se dispara en el hilo principal), la ruta sigue inline y no espera al executor.
 - `SourceChat.onDisable()` cierra el executor antes de detener filtros/servicios y cancela explícitamente los `FutureTask` que quedaron en cola.

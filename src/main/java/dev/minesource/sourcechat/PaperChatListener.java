@@ -114,6 +114,13 @@ final class PaperChatListener implements Listener {
             Filters.RuleEvaluation completedEvaluation = evaluation;
             completionTask = scheduleMain(gate, () -> {
                 finishChatPipeline(event, prepared, completedEvaluation);
+                // The commit may start before the deadline but finish after it.
+                // Cancel while still holding the gate, before the event can return.
+                if (ChatEventGate.deadlineExceeded(deadline)) {
+                    event.setCancelled(true);
+                    plugin.getLogger().warning(
+                            "El commit principal del chat superó el presupuesto global; mensaje cancelado por seguridad.");
+                }
                 return null;
             }, true);
             completionTask.get(remainingNanos(deadline), java.util.concurrent.TimeUnit.NANOSECONDS);

@@ -47,6 +47,13 @@ class ChatEventGateTest {
     }
 
     @Test
+    void deadlineCheckUsesMonotonicNanoTime() {
+        long now = System.nanoTime();
+        assertFalse(ChatEventGate.deadlineExceeded(now + TimeUnit.SECONDS.toNanos(1)));
+        assertTrue(ChatEventGate.deadlineExceeded(now - 1L));
+    }
+
+    @Test
     void timeoutCancellationWaitsForAnAlreadyRunningMainThreadMutation() throws Exception {
         ChatEventGate gate = new ChatEventGate();
         CountDownLatch actionStarted = new CountDownLatch(1);
