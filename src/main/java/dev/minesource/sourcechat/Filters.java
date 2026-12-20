@@ -57,6 +57,21 @@ final class Filters {
 
     static final List<String> MODULES = List.of("security", "client", "advertisement", "offense", "toxicity", "user");
 
+    // Privacy-critical command roots are never exposed through CommandSpy, even when
+    // an administrator has not configured additional exclusions.
+    private static final Set<String> COMMAND_SPY_PRIVATE_ROOTS = Set.of(
+            "msg", "m", "w", "tell", "whisper", "reply", "r", "conv",
+            "mail", "correo", "mailbox",
+            "login", "l", "log", "logout", "register", "reg", "unregister",
+            "auth", "authme", "nlogin", "loginsecurity", "librelogin", "xauth",
+            "advancedlogin", "fastlogin", "loginplugin",
+            "password", "changepassword", "changepass", "changepw", "setpassword",
+            "setpw", "resetpassword", "resetpw", "passwd", "pass", "pw",
+            "2fa", "totp", "otp", "pin", "captcha", "verify", "verification",
+            "recovery", "recover", "email", "changeemail", "setemail",
+            "verifyemail", "emailverify", "premium", "cracked");
+
+
     static final String CLIENT_AD_REGEX =
             "\\b(?:meteor|rusherhack|wurst|aristois|liquidbounce|vape|future|impact|sigma|inertia|thunderhack|bleachhack|fdp|raven|rise|tenacity|astolfo|novoline|exhibition|drip|wolfram|ares|kami)\\b\\s+(?:client|hack|hacks|hacked|cheat|cheats|v?\\d+)\\b";
     static final String CLIENT_SPAM_REGEX =
@@ -1966,15 +1981,19 @@ final class Filters {
     }
 
     boolean spyIgnored(String message) {
-        if (spyIgnore == null || spyIgnore.isEmpty()) return false;
         String root = resolveCommandRoot(message);
-        return !root.isBlank() && spyIgnore.contains(root);
+        return isCommandSpyPrivateRoot(root)
+                || (!root.isBlank() && spyIgnore != null && spyIgnore.contains(root));
     }
 
     static boolean isCommandSpyIgnored(Set<String> ignoredCommands, String message) {
-        if (ignoredCommands == null || ignoredCommands.isEmpty()) return false;
         String root = commandRoot(message);
-        return !root.isBlank() && ignoredCommands.contains(root);
+        return isCommandSpyPrivateRoot(root)
+                || (!root.isBlank() && ignoredCommands != null && ignoredCommands.contains(root));
+    }
+
+    private static boolean isCommandSpyPrivateRoot(String root) {
+        return root != null && COMMAND_SPY_PRIVATE_ROOTS.contains(root);
     }
 
     static String commandRoot(String message) {
