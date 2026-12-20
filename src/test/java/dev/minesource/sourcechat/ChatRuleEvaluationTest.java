@@ -143,6 +143,11 @@ class ChatRuleEvaluationTest {
         assertThrows(UnsupportedOperationException.class, () -> compiled.commands().add("stop"));
         assertThrows(UnsupportedOperationException.class, () -> compiled.worlds().add("world_the_end"));
         assertThrows(UnsupportedOperationException.class, () -> compiled.allow().add("other.example"));
+
+        Filters.Rule synthetic = new Filters.Rule("user", "filters/user.yml", "length",
+                null, Filters.View.RAW, Filters.Act.BLOCK, "", 1.0, "", false,
+                List.of(), Set.of(), "", List.of(), 0, false);
+        assertNull(synthetic.pattern(), "Synthetic moderation records do not compile a regex.");
     }
 
     @Test
