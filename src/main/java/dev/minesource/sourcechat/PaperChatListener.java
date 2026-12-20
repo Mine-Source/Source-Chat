@@ -81,6 +81,8 @@ final class PaperChatListener implements Listener {
         java.util.concurrent.Future<PreparedChat> preparationTask = null;
         java.util.concurrent.Future<Filters.RuleEvaluation> evaluationTask = null;
         java.util.concurrent.Future<Void> completionTask = null;
+        ChatRuleExecutor activeExecutor = null;
+        boolean waitingForRuleEvaluation = false;
 
         try {
             preparationTask = scheduleMain(gate, () -> prepareChat(event), false);
@@ -94,17 +96,19 @@ final class PaperChatListener implements Listener {
             if (prepared.filterWork()
                     && prepared.rulePreparation() != null
                     && prepared.rulePreparation().evaluateRules()) {
-                ChatRuleExecutor executor = plugin.chatRuleExecutor();
-                if (executor == null || !plugin.isChatRuleExecutorAvailable()) {
+                activeExecutor = plugin.chatRuleExecutor();
+                if (activeExecutor == null || !plugin.isChatRuleExecutorAvailable()) {
                     throw new java.util.concurrent.RejectedExecutionException(
                             "Chat rule executor is unavailable");
                 }
                 // The worker receives only immutable text and the immutable snapshot.
                 // Never capture PreparedChat, Player, AsyncChatEvent, or Bukkit services here.
-                evaluationTask = executor.submit(prepared.plain(), prepared.rulePreparation().snapshot());
+                evaluationTask = activeExecutor.submit(prepared.plain(), prepared.rulePreparation().snapshot());
+                waitingForRuleEvaluation = true;
                 evaluation = evaluationTask.get(Math.min(
                         java.util.concurrent.TimeUnit.SECONDS.toNanos(CHAT_RULE_EVALUATION_TIMEOUT_SECONDS),
                         remainingNanos(deadline)), java.util.concurrent.TimeUnit.NANOSECONDS);
+                waitingForRuleEvaluation = false;
             }
 
             Filters.RuleEvaluation completedEvaluation = evaluation;
@@ -117,6 +121,7 @@ final class PaperChatListener implements Listener {
             Thread.currentThread().interrupt();
             cancelEventAndLog(gate, event, "Se interrumpió el procesamiento asíncrono del chat.", ex);
         } catch (java.util.concurrent.TimeoutException ex) {
+            if (waitingForRuleEvaluation && activeExecutor != null) activeExecutor.recordTimeout();
             cancelEventAndLog(gate, event, "Se agotó el tiempo para verificar el chat; mensaje cancelado por seguridad.", ex);
         } catch (java.util.concurrent.ExecutionException ex) {
             cancelEventAndLog(gate, event, "Falló una fase del procesamiento asíncrono; mensaje cancelado por seguridad.", ex.getCause());

@@ -161,7 +161,9 @@ final class AdminCommand implements TabExecutor {
                     Placeholder.unparsed("active", String.valueOf(executor.activeWorkers())),
                     Placeholder.unparsed("workers", String.valueOf(executor.maximumWorkers())),
                     Placeholder.unparsed("queued", String.valueOf(executor.queuedTasks())),
-                    Placeholder.unparsed("capacity", String.valueOf(executor.queueCapacity()))));
+                    Placeholder.unparsed("capacity", String.valueOf(executor.queueCapacity())),
+                    Placeholder.unparsed("rejected", String.valueOf(executor.rejectedTasks())),
+                    Placeholder.unparsed("timeouts", String.valueOf(executor.timedOutTasks()))));
         }
     }
 

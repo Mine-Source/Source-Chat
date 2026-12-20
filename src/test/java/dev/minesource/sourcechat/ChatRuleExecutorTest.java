@@ -66,6 +66,8 @@ class ChatRuleExecutorTest {
             assertEquals(1, executor.queuedTasks());
             assertThrows(RejectedExecutionException.class,
                     () -> executor.submit("third", snapshot()));
+            assertEquals(1L, executor.rejectedTasks());
+            assertEquals(0L, executor.timedOutTasks());
 
             releaseWorker.countDown();
             assertEquals(3L, active.get(2, TimeUnit.SECONDS).revision());
@@ -85,6 +87,7 @@ class ChatRuleExecutorTest {
         assertTrue(executor.isShutdown());
         assertThrows(RejectedExecutionException.class,
                 () -> executor.submit("after close", snapshot()));
+        assertEquals(1L, executor.rejectedTasks());
     }
 
     @Test
@@ -111,6 +114,22 @@ class ChatRuleExecutorTest {
             assertThrows(ExecutionException.class, () -> active.get(1, TimeUnit.SECONDS));
         } finally {
             neverReleased.countDown();
+            executor.close();
+        }
+    }
+
+    @Test
+    void recordsWorkerTimeoutsSeparatelyFromQueueRejections() {
+        ChatRuleExecutor executor = new ChatRuleExecutor(new ChatPipelineMetrics(), 1, 1,
+                Filters::evaluateRules);
+        try {
+            assertEquals(0L, executor.rejectedTasks());
+            assertEquals(0L, executor.timedOutTasks());
+            executor.recordTimeout();
+            executor.recordTimeout();
+            assertEquals(2L, executor.timedOutTasks());
+            assertEquals(0L, executor.rejectedTasks());
+        } finally {
             executor.close();
         }
     }

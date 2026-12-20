@@ -55,7 +55,7 @@ Cada etapa informa cantidad de muestras, p50, p95, p99 y máximo en milisegundos
 - `Filters.evaluateRules(text, snapshot)` es pura: no recibe `Player`, no llama Bukkit ni persiste datos; devuelve el texto transformado, el bloqueo, la regla causante y los efectos ordenados.
 - Los efectos (`hit`, puntos, historial, alertas, comandos y acción de censura) se aplican después en el hilo principal.
 - El módulo `user` sigue en el hilo principal porque actualiza colas de rate/similitud por jugador y consulta puntos adaptativos.
-- **Esta separación todavía se invoca de forma síncrona desde el pipeline actual.** La revisión aún no se usa para aceptar/rechazar una tarea de worker porque no se ha creado ese executor; queda como precondición obligatoria antes del commit de cualquier resultado asíncrono.
+- `prepareRuleEvaluation()` captura contexto en main, `evaluatePreparedRules()` evalúa en el worker dedicado y `completeRuleEvaluation()` valida la revisión y aplica efectos en main. El listener conserva el evento abierto hasta el commit.
 
 La etapa `async event wait` cuantifica directamente el bloqueo actual en `Future.get`. No representa únicamente el tiempo que tarda el scheduler: se presenta también `scheduler queue` para separar la latencia hasta iniciar la tarea.
 
@@ -69,6 +69,7 @@ La etapa `async event wait` cuantifica directamente el bloqueo actual en `Future
 ## Executor acotado y orquestación del evento (primera implementación)
 
 - `ChatRuleExecutor` usa dos workers como máximo y una cola fija de 128 trabajos. El rechazo usa `AbortPolicy`: nunca ejecuta el trabajo rechazado en el hilo que llama.
+- El executor acumula contadores separados de tareas rechazadas por saturación/cierre y timeouts de evaluación worker; se muestran en `/sourcechat metrics`.
 - Cada trabajo recibe únicamente `String` y `Filters.RuleSnapshot`, y devuelve `RuleEvaluation`. No captura `PreparedChat`, `Player`, `AsyncChatEvent`, `SourceChat`, scheduler ni servicios Bukkit.
 - El timeout de evaluación worker es 2 segundos. Saturación, cierre, cancelación, excepción o timeout bloquean el mensaje; no se acepta una degradación a moderación omitida.
 - El evento asíncrono dispone de un presupuesto global de 5 segundos compartido por preparación, evaluación y commit; el worker usa como máximo 2 segundos dentro de ese mismo presupuesto. El commit de cancelación/mensaje/renderer/audiencia sigue ejecutándose en la fase principal.

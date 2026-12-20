@@ -34,6 +34,8 @@ final class ChatRuleExecutor implements AutoCloseable {
     private final Evaluator evaluator;
     private final ChatPipelineMetrics metrics;
     private final AtomicBoolean closed = new AtomicBoolean();
+    private final java.util.concurrent.atomic.AtomicLong rejectedTasks = new java.util.concurrent.atomic.AtomicLong();
+    private final java.util.concurrent.atomic.AtomicLong timedOutTasks = new java.util.concurrent.atomic.AtomicLong();
 
     ChatRuleExecutor(ChatPipelineMetrics metrics) {
         this(metrics, DEFAULT_WORKERS, DEFAULT_QUEUE_CAPACITY, Filters::evaluateRules);
@@ -74,7 +76,10 @@ final class ChatRuleExecutor implements AutoCloseable {
     Future<Filters.RuleEvaluation> submit(String text, Filters.RuleSnapshot snapshot) {
         if (text == null) throw new IllegalArgumentException("text must not be null");
         Objects.requireNonNull(snapshot, "snapshot");
-        if (closed.get()) throw new RejectedExecutionException("chat rule executor is closed");
+        if (closed.get()) {
+            rejectedTasks.incrementAndGet();
+            throw new RejectedExecutionException("chat rule executor is closed");
+        }
 
         long submittedAt = System.nanoTime();
         FutureTask<Filters.RuleEvaluation> task = new FutureTask<>(() -> {
@@ -93,6 +98,7 @@ final class ChatRuleExecutor implements AutoCloseable {
             executor.execute(task);
         } catch (RejectedExecutionException rejected) {
             task.cancel(false);
+            rejectedTasks.incrementAndGet();
             throw rejected;
         }
         return task;
@@ -112,6 +118,18 @@ final class ChatRuleExecutor implements AutoCloseable {
 
     int queueCapacity() {
         return executor.getQueue().size() + executor.getQueue().remainingCapacity();
+    }
+
+    long rejectedTasks() {
+        return rejectedTasks.get();
+    }
+
+    long timedOutTasks() {
+        return timedOutTasks.get();
+    }
+
+    void recordTimeout() {
+        timedOutTasks.incrementAndGet();
     }
 
     boolean isShutdown() {
