@@ -55,7 +55,7 @@ final class PaperChatListener implements Listener {
         this.plugin = plugin;
     }
 
-    private static final long CHAT_MAIN_STAGE_TIMEOUT_SECONDS = 5L;
+    private static final long CHAT_ASYNC_BUDGET_SECONDS = 5L;
     private static final long CHAT_RULE_EVALUATION_TIMEOUT_SECONDS = 2L;
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
@@ -75,6 +75,8 @@ final class PaperChatListener implements Listener {
     private void handleAsyncChat(AsyncChatEvent event) {
         long handlerStarted = System.nanoTime();
         long waitStarted = handlerStarted;
+        long deadline = handlerStarted
+                + java.util.concurrent.TimeUnit.SECONDS.toNanos(CHAT_ASYNC_BUDGET_SECONDS);
         ChatEventGate gate = new ChatEventGate();
         java.util.concurrent.Future<PreparedChat> preparationTask = null;
         java.util.concurrent.Future<Filters.RuleEvaluation> evaluationTask = null;
@@ -82,8 +84,7 @@ final class PaperChatListener implements Listener {
 
         try {
             preparationTask = scheduleMain(gate, () -> prepareChat(event), false);
-            PreparedChat prepared = preparationTask.get(
-                    CHAT_MAIN_STAGE_TIMEOUT_SECONDS, java.util.concurrent.TimeUnit.SECONDS);
+            PreparedChat prepared = preparationTask.get(remainingNanos(deadline), java.util.concurrent.TimeUnit.NANOSECONDS);
             if (prepared == null) {
                 gate.close();
                 return;
@@ -101,8 +102,9 @@ final class PaperChatListener implements Listener {
                 // The worker receives only immutable text and the immutable snapshot.
                 // Never capture PreparedChat, Player, AsyncChatEvent, or Bukkit services here.
                 evaluationTask = executor.submit(prepared.plain(), prepared.rulePreparation().snapshot());
-                evaluation = evaluationTask.get(CHAT_RULE_EVALUATION_TIMEOUT_SECONDS,
-                        java.util.concurrent.TimeUnit.SECONDS);
+                evaluation = evaluationTask.get(Math.min(
+                        java.util.concurrent.TimeUnit.SECONDS.toNanos(CHAT_RULE_EVALUATION_TIMEOUT_SECONDS),
+                        remainingNanos(deadline)), java.util.concurrent.TimeUnit.NANOSECONDS);
             }
 
             Filters.RuleEvaluation completedEvaluation = evaluation;
@@ -110,7 +112,7 @@ final class PaperChatListener implements Listener {
                 finishChatPipeline(event, prepared, completedEvaluation);
                 return null;
             }, true);
-            completionTask.get(CHAT_MAIN_STAGE_TIMEOUT_SECONDS, java.util.concurrent.TimeUnit.SECONDS);
+            completionTask.get(remainingNanos(deadline), java.util.concurrent.TimeUnit.NANOSECONDS);
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
             cancelEventAndLog(gate, event, "Se interrumpió el procesamiento asíncrono del chat.", ex);
@@ -134,6 +136,12 @@ final class PaperChatListener implements Listener {
             plugin.chatPipelineMetrics().record(ChatPipelineMetrics.Stage.HANDLER_TOTAL,
                     System.nanoTime() - handlerStarted);
         }
+    }
+
+    private static long remainingNanos(long deadline) throws java.util.concurrent.TimeoutException {
+        long remaining = deadline - System.nanoTime();
+        if (remaining <= 0L) throw new java.util.concurrent.TimeoutException("Chat event time budget exhausted");
+        return remaining;
     }
 
     private <T> java.util.concurrent.Future<T> scheduleMain(
