@@ -120,6 +120,42 @@ final class Filters {
         }
     }
 
+    /**
+     * Immutable input for the rule-only moderation stage. It contains no Bukkit objects,
+     * live Player references, profile references, or mutable configuration sections.
+     */
+    record RuleSnapshot(List<String> modules, Map<String, List<Rule>> rules,
+                        Set<String> enabledModules, String world,
+                        Set<String> bypassedModules, Set<String> exceptPermissions,
+                        int regexBudgetBase, int regexBudgetPerChar) {
+        RuleSnapshot {
+            modules = List.copyOf(modules);
+            Map<String, List<Rule>> copiedRules = new HashMap<>();
+            if (rules != null) {
+                rules.forEach((module, moduleRules) ->
+                        copiedRules.put(module, List.copyOf(moduleRules == null ? List.of() : moduleRules)));
+            }
+            rules = Map.copyOf(copiedRules);
+            enabledModules = Set.copyOf(enabledModules);
+            world = world == null ? "" : world;
+            bypassedModules = Set.copyOf(bypassedModules);
+            exceptPermissions = Set.copyOf(exceptPermissions);
+            regexBudgetBase = Math.max(0, regexBudgetBase);
+            regexBudgetPerChar = Math.max(0, regexBudgetPerChar);
+        }
+    }
+
+    record RuleEffect(Rule rule, String content, String action) {
+    }
+
+    record RuleEvaluation(String text, boolean blocked, Rule blockedRule,
+                          boolean regexBudgetExceeded, List<RuleEffect> effects) {
+        RuleEvaluation {
+            text = text == null ? "" : text;
+            effects = List.copyOf(effects);
+        }
+    }
+
     record NormalizedView(String text, int[] sourceStarts, int[] sourceEnds) {
     }
 
@@ -1536,67 +1572,143 @@ final class Filters {
     private Verdict evaluate(Player p, String text, List<String> mods, boolean dry, List<String> trace, boolean privateContent) {
         requireMainThread("Filter evaluation");
         if (text == null) return null;
-        boolean userBypassed = !dry && p.hasPermission("sourcechat.bypass.filter.user");
-        if (mods.contains("user") && enabled("user") && !userBypassed && text.length() > maxLen) {
+
+        RuleSnapshot snapshot = snapshotRuleState(p, mods, dry);
+        boolean userBypassed = !dry && snapshot.bypassedModules().contains("user");
+        if (mods.contains("user") && snapshot.enabledModules().contains("user")
+                && !userBypassed && text.length() > maxLen) {
             return user(p, text, dry, trace, privateContent);
         }
-        String cur = text;
+
+        RuleEvaluation evaluation = evaluateRules(text, snapshot);
+        for (RuleEffect effect : evaluation.effects()) {
+            hit(p, effect.rule(), effect.content(), effect.action(), dry, trace, privateContent);
+            if ("replace".equals(effect.action()) && notifyReplace && !dry
+                    && effect.rule().module().equals("offense")) {
+                p.sendActionBar(plugin.messages().fmt(p, "filter-censored"));
+            }
+        }
+
+        if (evaluation.regexBudgetExceeded() && dry && trace != null) {
+            trace.add("Regla omitida por límite de accesos/coincidencias: " + evaluation.blockedRule().id());
+        }
+        if (evaluation.blocked()) {
+            if (evaluation.regexBudgetExceeded()) {
+                Rule failedRule = evaluation.blockedRule();
+                if (warned.add(failedRule.module() + "/" + failedRule.id())) {
+                    plugin.getLogger().warning("La regla " + failedRule.module() + "/" + failedRule.id()
+                            + " agotó el presupuesto de análisis; el mensaje se bloqueó por seguridad.");
+                }
+                return new Verdict(true, evaluation.text(),
+                        toMessageDocument(plugin.messages().msg(p, "filter-regex-budget")));
+            }
+            return new Verdict(true, evaluation.text(), blockMessage(p, evaluation.blockedRule()));
+        }
+
+        if (mods.contains("user") && snapshot.enabledModules().contains("user") && !userBypassed) {
+            Verdict userVerdict = user(p, evaluation.text(), dry, trace, privateContent);
+            if (userVerdict != null) return userVerdict;
+        }
+        return new Verdict(false, evaluation.text(), null);
+    }
+
+    /**
+     * Capture the platform-dependent inputs once on the server thread. The returned value
+     * is safe to hand to a worker because it contains only immutable data and compiled rules.
+     */
+    RuleSnapshot snapshotRuleState(Player player, List<String> modules, boolean dry) {
+        requireMainThread("Filter rule snapshot");
+        Map<String, List<Rule>> rulesSnapshot = rules;
+        Map<String, Boolean> enabledSnapshot = on;
+        Set<String> active = new HashSet<>();
+        Set<String> bypassed = new HashSet<>();
+        Set<String> permissionExceptions = new HashSet<>();
+        String world = player.getWorld().getName();
+
+        for (String module : modules) {
+            if (!Boolean.TRUE.equals(enabledSnapshot.get(module))) continue;
+            active.add(module);
+            if (!dry && player.hasPermission("sourcechat.bypass.filter." + module)) {
+                bypassed.add(module);
+            }
+            for (Rule rule : rulesSnapshot.getOrDefault(module, List.of())) {
+                String exception = rule.exceptPerm();
+                if (!dry && exception != null && !exception.isBlank()
+                        && player.hasPermission(exception)) {
+                    permissionExceptions.add(exception);
+                }
+            }
+        }
+        return new RuleSnapshot(modules, rulesSnapshot, active, world, bypassed,
+                permissionExceptions, regexBudgetBase, regexBudgetPerChar);
+    }
+
+    /**
+     * Pure player-rule evaluation. No Bukkit calls, player state, logging, persistence,
+     * or moderation side effects are allowed here. This is the unit that can later move
+     * to a bounded worker executor without changing moderation policy.
+     */
+    static RuleEvaluation evaluateRules(String text, RuleSnapshot snapshot) {
+        if (text == null) return new RuleEvaluation("", false, null, false, List.of());
+        if (snapshot == null) throw new IllegalArgumentException("snapshot must not be null");
+
+        String current = text;
         EnumMap<View, String> normalizedViews = new EnumMap<>(View.class);
         EnumMap<View, NormalizedView> mappedViews = new EnumMap<>(View.class);
-        int[] regexBudget = {regexBudgetBase + Math.min(text.length(), 512) * regexBudgetPerChar};
-        for (String mod : mods) {
-            if (!enabled(mod)) continue;
-            if (!dry && p.hasPermission("sourcechat.bypass.filter." + mod)) continue;
-            if (mod.equals("user")) {
-                Verdict v = user(p, cur, dry, trace, privateContent);
-                if (v != null) return v;
-                continue;
-            }
-            for (Rule r : rules.getOrDefault(mod, List.of())) {
-                if (!r.worlds().isEmpty() && !r.worlds().contains(p.getWorld().getName())) continue;
-                if (!r.exceptPerm().isEmpty() && !dry && p.hasPermission(r.exceptPerm())) continue;
-                String currentText = cur;
-                String v = normalizedViews.computeIfAbsent(r.view(), key -> view(currentText, key));
-                List<int[]> spans = find(r, v, regexBudget);
+        int[] budget = {snapshot.regexBudgetBase()
+                + Math.min(text.length(), 512) * snapshot.regexBudgetPerChar()};
+        List<RuleEffect> effects = new ArrayList<>();
+
+        for (String module : snapshot.modules()) {
+            if (module.equals("user") || !snapshot.enabledModules().contains(module)
+                    || snapshot.bypassedModules().contains(module)) continue;
+
+            for (Rule rule : snapshot.rules().getOrDefault(module, List.of())) {
+                if (!rule.worlds().isEmpty() && !rule.worlds().contains(snapshot.world())) continue;
+                if (!rule.exceptPerm().isEmpty()
+                        && snapshot.exceptPermissions().contains(rule.exceptPerm())) continue;
+
+                String currentText = current;
+                String normalized = normalizedViews.computeIfAbsent(rule.view(),
+                        key -> view(currentText, key));
+                List<int[]> spans = findExternal(rule, normalized, budget);
                 if (spans == null) {
-                    Rule budgetRule = synthetic(mod, "regex-budget-" + r.id(), 10, true);
-                    hit(p, budgetRule, cur, "block", dry, trace, privateContent);
-                    if (dry && trace != null) trace.add("Regla omitida por límite de accesos/coincidencias: " + r.id());
-                    return new Verdict(true, cur, toMessageDocument(plugin.messages().msg(p, "filter-regex-budget")));
+                    Rule budgetRule = synthetic(module, "regex-budget-" + rule.id(), 10, true);
+                    effects.add(new RuleEffect(budgetRule, current, "block"));
+                    return new RuleEvaluation(current, true, budgetRule, true, effects);
                 }
                 if (spans.isEmpty()) continue;
-                String content = v.substring(spans.get(0)[0], spans.get(0)[1]);
-                Act act = r.act() == Act.REPLACE && r.view() == View.ADS ? Act.BLOCK : r.act();
-                switch (act) {
-                    case WARN -> hit(p, r, content, "warn", dry, trace, privateContent);
+
+                String matchedContent = normalized.substring(spans.get(0)[0], spans.get(0)[1]);
+                Act action = rule.act() == Act.REPLACE && rule.view() == View.ADS
+                        ? Act.BLOCK : rule.act();
+                switch (action) {
+                    case WARN -> effects.add(new RuleEffect(rule, matchedContent, "warn"));
                     case BLOCK -> {
-                        hit(p, r, content, "block", dry, trace, privateContent);
-                        return new Verdict(true, cur, blockMessage(p, r));
+                        effects.add(new RuleEffect(rule, matchedContent, "block"));
+                        return new RuleEvaluation(current, true, rule, false, effects);
                     }
                     case REPLACE -> {
-                        NormalizedView normalized = mappedViews.computeIfAbsent(r.view(),
+                        NormalizedView mapped = mappedViews.computeIfAbsent(rule.view(),
                                 key -> viewWithOffsets(currentText, key));
-                        List<int[]> originalSpans = sourceSpans(normalized, spans);
+                        List<int[]> originalSpans = sourceSpans(mapped, spans);
                         if (originalSpans.isEmpty()) continue;
-                        StringBuilder sb = new StringBuilder(cur);
-                        for (int i = originalSpans.size() - 1; i >= 0; i--) {
-                            int[] span = originalSpans.get(i);
-                            String rep = r.replace().isEmpty() && !r.module().equals("security")
-                                    ? "*".repeat(cur.codePointCount(span[0], span[1])) : r.replace();
-                            sb.replace(span[0], span[1], rep);
+                        StringBuilder sanitized = new StringBuilder(current);
+                        for (int index = originalSpans.size() - 1; index >= 0; index--) {
+                            int[] span = originalSpans.get(index);
+                            String replacement = rule.replace().isEmpty() && !rule.module().equals("security")
+                                    ? "*".repeat(current.codePointCount(span[0], span[1])) : rule.replace();
+                            sanitized.replace(span[0], span[1], replacement);
                         }
-                        cur = sb.toString();
+                        current = sanitized.toString();
                         normalizedViews.clear();
                         mappedViews.clear();
-                        hit(p, r, content, "replace", dry, trace, privateContent);
-                        if (notifyReplace && !dry && r.module().equals("offense")) {
-                            p.sendActionBar(plugin.messages().fmt(p, "filter-censored"));
-                        }
+                        effects.add(new RuleEffect(rule, matchedContent, "replace"));
                     }
                 }
             }
         }
-        return new Verdict(false, cur, null);
+        return new RuleEvaluation(current, false, null, false, effects);
     }
 
     private MessageDocument toMessageDocument(Component component) {
