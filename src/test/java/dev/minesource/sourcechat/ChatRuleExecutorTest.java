@@ -86,6 +86,34 @@ class ChatRuleExecutorTest {
     }
 
     @Test
+    void shutdownCancelsQueuedFuturesSoTheirWaitersCannotHang() throws Exception {
+        CountDownLatch workerStarted = new CountDownLatch(1);
+        CountDownLatch neverReleased = new CountDownLatch(1);
+        ChatRuleExecutor executor = new ChatRuleExecutor(new ChatPipelineMetrics(), 1, 1,
+                (text, context) -> {
+                    workerStarted.countDown();
+                    neverReleased.await();
+                    return Filters.evaluateRules(text, context);
+                });
+        try {
+            Future<Filters.RuleEvaluation> active = executor.submit("active", snapshot());
+            assertTrue(workerStarted.await(1, TimeUnit.SECONDS));
+            Future<Filters.RuleEvaluation> queued = executor.submit("queued", snapshot());
+            assertEquals(1, executor.queuedTasks());
+
+            executor.close();
+
+            assertTrue(executor.isShutdown());
+            assertThrows(java.util.concurrent.CancellationException.class,
+                    () -> queued.get(1, TimeUnit.SECONDS));
+            assertTrue(active.isDone() || active.isCancelled());
+        } finally {
+            neverReleased.countDown();
+            executor.close();
+        }
+    }
+
+    @Test
     void validatesWorkerAndQueueBounds() {
         ChatPipelineMetrics metrics = new ChatPipelineMetrics();
 
