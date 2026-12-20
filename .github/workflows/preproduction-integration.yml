@@ -276,7 +276,7 @@ jobs:
               throw new Error('SourceMail accepted a duplicate GUI claim; diamond count is '+diamondsAfterDuplicateClaim);
             const sourceMailReloadRecoveryPassed=true;
             const sourceMailGuiPassed=true;
-            consoleInput.end();
+            // Keep the console channel open: the post-load metrics command runs after the two-hour traffic window.
 
             // Small benign corpus: each phrase should reach the observer unchanged (false-positive guard).
             for(let i=0;i<workers.length;i++) workers[i].chat(corpus[i]+' [FP-CORPUS-'+i+']');
@@ -319,8 +319,18 @@ jobs:
               await wait(4200);
             }
             await wait(2500);
+            await consoleCommand('sourcechat metrics');
+            await wait(1800);
+            const metricOutput=fs.readFileSync('server.log','utf8');
+            const pipelineMetricRows=metricOutput.split('\n').filter(line=>/p50=/.test(line));
+            if(pipelineMetricRows.length<5)
+              throw new Error('Chat pipeline metrics did not produce at least five populated stage rows after the load window');
+            const pipelineMetricText=pipelineMetricRows.join('\n')+'\n';
+            fs.writeFileSync('chat-pipeline-metrics.txt',pipelineMetricText);
+            consoleInput.end();
             fs.writeFileSync('client-test-summary.json',JSON.stringify({
               connected:bots.map(b=>b.username),messagesSent:sent,durationSeconds:7200,
+              chatPipelineMetricsCollected:true,chatPipelineMetricStages:pipelineMetricRows.length,
               permissionGuestDenied:true,permissionAdminAllowed:true,
               sourceMailGuiAttachmentEscrow:sourceMailGuiPassed,
               sourceMailSenderItemRemoved:true,sourceMailRecipientClaimed:true,
@@ -377,6 +387,7 @@ jobs:
           path: |
             lab/server.log
             lab/client-test-summary.json
+            lab/chat-pipeline-metrics.txt
             lab/heap-after-load.txt
             lab/heap-samples.txt
             lab/native-memory.txt
