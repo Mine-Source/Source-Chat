@@ -98,7 +98,11 @@ final class Filters {
                 String exceptPerm, List<String> allow, int priority, boolean host) {
     }
 
-    record Verdict(boolean blocked, String text, MessageDocument message) {
+    record Verdict(boolean blocked, String text, MessageDocument message,
+                   String module, String rule, String action, boolean alert) {
+        Verdict(boolean blocked, String text, MessageDocument message) {
+            this(blocked, text, message, "", "", "", false);
+        }
     }
 
     record NormalizedView(String text, int[] sourceStarts, int[] sourceEnds) {
@@ -1356,6 +1360,46 @@ final class Filters {
         return evaluateExternalContent(text, rules, enabledExternalModules(), regexBudgetBase, regexBudgetPerChar);
     }
 
+    /**
+     * Reports an external moderation match without attributing it to a Minecraft player or
+     * retaining the external message body. Must be called from the server thread.
+     */
+    void alertExternalContent(String author, String channel, Verdict verdict) {
+        requireMainThread("External moderation alert");
+        if (verdict == null || !verdict.alert()) return;
+
+        String safeAuthor = boundedText(author, 32);
+        String safeChannel = boundedText(channel, 64);
+        String module = boundedText(verdict.module(), 32);
+        String rule = boundedText(verdict.rule(), 64);
+        String action = boundedText(verdict.action(), 24);
+        String source = "Discord:" + (safeAuthor.isBlank() ? "unknown" : safeAuthor);
+        String target = "#" + (safeChannel.isBlank() ? "unknown" : safeChannel);
+        String detail = module + "/" + rule + " · " + action + " · blocked";
+        ModLog log = plugin.modlog();
+        if (log != null) log.record(source, "external-filter", target, detail);
+
+        MessageRequest notice = MessageRequest.of("filter-alert")
+                .with(MessageRequest.Argument.untrustedText("player", source))
+                .with(MessageRequest.Argument.untrustedText("module", module))
+                .with(MessageRequest.Argument.untrustedText("rule", rule))
+                .with(MessageRequest.Argument.untrustedText("file", "Discord/Gateway"))
+                .with(MessageRequest.Argument.untrustedText("content", "[contenido externo omitido]"))
+                .with(MessageRequest.Argument.untrustedText("action", action + " (externo)"));
+        for (Player staff : Bukkit.getOnlinePlayers()) {
+            if (staff.hasPermission("sourcechat.alerts")) plugin.messageService().send(staff, notice);
+        }
+
+        plugin.getLogger().warning("[Filtro externo] " + source + " · " + target + " · " + detail);
+        Discord discord = plugin.discord();
+        if (discord != null) {
+            discord.alert("Filtro externo · " + module,
+                    "**" + Discord.escape(source) + "** · #" + Discord.escape(safeChannel)
+                            + " · `" + Discord.escape(rule) + "` → " + Discord.escape(action)
+                            + " (contenido omitido)");
+        }
+    }
+
     /** Pure external-content pipeline: identical rule semantics, without Bukkit/player side effects. */
     static Verdict evaluateExternalContent(String text, Map<String, List<Rule>> rules,
                                            Set<String> enabledModules, int regexBudgetBase,
@@ -1368,14 +1412,21 @@ final class Filters {
         for (String mod : List.of("security", "client", "advertisement", "offense", "toxicity")) {
             if (!enabledModules.contains(mod)) continue;
             for (Rule r : rules.getOrDefault(mod, List.of())) {
-                if (!externalRuleScopeSupported(r)) return new Verdict(true, cur, null);
+                if (!externalRuleScopeSupported(r)) {
+                    return new Verdict(true, cur, null, r.module(), r.id(), "scope-block", r.alert());
+                }
                 String currentText = cur;
                 String normalized = normalizedViews.computeIfAbsent(r.view(), key -> view(currentText, key));
                 List<int[]> spans = findExternal(r, normalized, regexBudget);
-                if (spans == null) return new Verdict(true, cur, null);
+                if (spans == null) {
+                    return new Verdict(true, cur, null, r.module(), r.id(), "regex-budget", true);
+                }
                 if (spans.isEmpty()) continue;
                 Act act = r.act() == Act.REPLACE && r.view() == View.ADS ? Act.BLOCK : r.act();
-                if (act == Act.BLOCK || act == Act.WARN) return new Verdict(true, cur, null);
+                if (act == Act.BLOCK || act == Act.WARN) {
+                    return new Verdict(true, cur, null, r.module(), r.id(),
+                            act == Act.WARN ? "warn" : "block", r.alert());
+                }
                 NormalizedView mapped = mappedViews.computeIfAbsent(r.view(), key -> viewWithOffsets(currentText, key));
                 List<int[]> originalSpans = sourceSpans(mapped, spans);
                 if (originalSpans.isEmpty()) continue;
