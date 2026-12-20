@@ -56,13 +56,13 @@ No configures webhooks en repositorios públicos ni compartas sus URLs. Usa cana
 
 ### Discord entrante
 
-**Límite de moderación:** el Gateway entrante no pasa por `ChatListener` ni por `Filters`; los filtros de Minecraft no moderan los mensajes recibidos desde Discord. Por seguridad, ahora cada ruta exige `trusted: true` de forma explícita. Las rutas antiguas en formato `ID: "etiqueta"` y las rutas estructuradas sin `trusted: true` se descartan silenciosamente. Esto es una declaración administrativa de confianza, NO moderación automática. Habilítalo solo para un canal controlado por moderadores y con permisos de publicación restringidos; si no puedes garantizarlo, mantén `trusted: false` o `inbound.enabled: false`.
+**Moderación entrante:** el Gateway no ejecuta `ChatListener`, pero cuando `Filters` está disponible cada mensaje de una ruta confiable pasa por `Filters.checkExternalContent()` en el hilo principal antes de entregarse. Se evalúan las reglas globales aplicables; las que requieren mundo o permisos de un jugador fallan cerradas. `trusted: true` solo declara que el canal de Discord está bajo control administrativo: no omite ni sustituye los filtros. Las rutas antiguas `ID: "etiqueta"` y las rutas estructuradas sin `trusted: true` no se retransmiten. La E2E con un mensaje real de Discord sigue pendiente. **Limitación conocida:** una regla externa `WARN` bloquea el mensaje, pero actualmente esta ruta no genera por sí misma una alerta ni un registro de moderación para el staff; puede desaparecer silenciosamente y debe corregirse antes de considerar completa la moderación externa.
 
 
 `discord.inbound.channels` admite dos formatos:
 
 - `ID: "etiqueta"` se sigue leyendo para compatibilidad, pero ahora queda sin confianza y no retransmite mensajes.
-- `ID: { label, trusted, allow-unmoderated, permission, console }` define la ruta. `trusted` y `allow-unmoderated` deben ser `true` para retransmitir; ambos valores predeterminados son `false`. `allow-unmoderated` es una aceptación explícita de retransmisión sin filtros, no un modo moderado. Si se configura `permission`, solo los jugadores con ese permiso reciben los mensajes y la consola queda excluida por defecto. `console` ahora es `false` por defecto, incluso cuando no hay permiso configurado; solo `console: true` habilita la consola explícitamente.
+- `ID: { label, trusted, allow-unmoderated, permission, console }` define la ruta. `trusted` debe ser `true` para aceptar mensajes; su valor predeterminado es `false`. `allow-unmoderated` también es `false` por defecto y solo habilita la retransmisión como fallback de emergencia cuando `Filters` no está disponible. Si `Filters` está disponible, los mensajes siempre pasan por moderación, aunque `allow-unmoderated: true`. Si se configura `permission`, solo los jugadores con ese permiso reciben los mensajes y la consola queda excluida por defecto. `console` también es `false` por defecto; solo `console: true` habilita la consola explícitamente.
 
 Ejemplo de canal privado:
 
@@ -73,7 +73,7 @@ inbound:
     "123456789012345678":
       label: "Discord Staff"
       trusted: true # declara confianza administrativa; no aplica filtros
-      allow-unmoderated: false # mantener false hasta integrar Filters
+      allow-unmoderated: false # fallback de emergencia solo si Filters no está disponible
       permission: "sourcechat.discord.inbound.staff"
       console: false # la consola no recibe mensajes salvo opt-in explícito
 ```
@@ -90,7 +90,7 @@ Antes de producción comprueba:
 4. Los comandos de login, contraseñas, 2FA, recuperación, mensajes privados y correo nunca aparecen en los logs de comandos.
 5. Los botones FAQ no permiten `op`, `stop`, `reload`, namespaces ni comandos fuera de la allowlist.
 6. Las respuestas de los bots se entregan solo al jugador que activó la regla.
-7. Los canales privados de Discord entrantes usan una ruta con permiso explícito, `console: false` y `allow-unmoderated: false`; no se configuran como cadenas públicas.
+7. Los canales privados de Discord entrantes usan una ruta con permiso explícito, `console: false` y `allow-unmoderated: false`; no se configuran como cadenas públicas. Comprueba además que las reglas `WARN` externas generen una alerta visible al staff.
 
 La integración no debe utilizarse para publicar conversaciones privadas ni datos de autenticación. La existencia de un webhook no convierte un canal privado en público.
 
@@ -147,7 +147,7 @@ Las rutas entrantes requieren `trusted: true` para aceptar mensajes del canal de
 
 - Se aplican los módulos globales `security`, `client`, `advertisement`, `offense` y `toxicity` con sus regex, normalización, listas permitidas y presupuesto de análisis.
 - Las coincidencias `BLOCK` y `WARN` bloquean el mensaje externo. Las reglas `REPLACE` aplican la sustitución antes de retransmitirlo.
-- No se inventa un jugador para evaluar el mensaje. No se atribuyen infracciones, puntos, comandos, sonidos ni sanciones a los jugadores que reciben el mensaje.
+- No se inventa un jugador para evaluar el mensaje. No se atribuyen infracciones, puntos, comandos, sonidos ni sanciones a los jugadores que reciben el mensaje. En el estado actual, `WARN` bloquea el contenido pero no produce una alerta de moderación en esta ruta; esta carencia sigue pendiente.
 - Las reglas que dependan de mundos o de `except-permission` no pueden evaluarse con identidad externa. Si existe una regla de ese tipo en un módulo activo, el mensaje se bloquea de forma preventiva.
 - El módulo `user` (spam/rate limit individual) no se aplica al autor externo: Discord ya tiene su propio límite de entrada y no existe una identidad Minecraft a la que atribuir esa historia.
 
