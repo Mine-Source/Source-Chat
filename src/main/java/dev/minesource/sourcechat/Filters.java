@@ -162,7 +162,10 @@ final class Filters {
     record RuleEffect(Rule rule, String content, String action) {
     }
 
-    record RuleEvaluation(String text, boolean blocked, Rule blockedRule,
+    record RuleCommitResult(boolean applied, Verdict verdict) {
+    }
+
+    record RuleEvaluation(long revision, String text, boolean blocked, Rule blockedRule,
                           boolean regexBudgetExceeded, List<RuleEffect> effects) {
         RuleEvaluation {
             text = text == null ? "" : text;
@@ -1615,35 +1618,9 @@ final class Filters {
                     System.nanoTime() - evaluationStarted);
         }
 
-        long effectsStarted = System.nanoTime();
-        try {
-            for (RuleEffect effect : evaluation.effects()) {
-                hit(p, effect.rule(), effect.content(), effect.action(), dry, trace, privateContent);
-                if ("replace".equals(effect.action()) && notifyReplace && !dry
-                        && effect.rule().module().equals("offense")) {
-                    p.sendActionBar(plugin.messages().fmt(p, "filter-censored"));
-                }
-            }
-        } finally {
-            plugin.chatPipelineMetrics().record(ChatPipelineMetrics.Stage.RULE_EFFECTS,
-                    System.nanoTime() - effectsStarted);
-        }
-
-        if (evaluation.regexBudgetExceeded() && dry && trace != null) {
-            trace.add("Regla omitida por límite de accesos/coincidencias: " + evaluation.blockedRule().id());
-        }
-        if (evaluation.blocked()) {
-            if (evaluation.regexBudgetExceeded()) {
-                Rule failedRule = evaluation.blockedRule();
-                if (warned.add(failedRule.module() + "/" + failedRule.id())) {
-                    plugin.getLogger().warning("La regla " + failedRule.module() + "/" + failedRule.id()
-                            + " agotó el presupuesto de análisis; el mensaje se bloqueó por seguridad.");
-                }
-                return new Verdict(true, evaluation.text(),
-                        toMessageDocument(plugin.messages().msg(p, "filter-regex-budget")));
-            }
-            return new Verdict(true, evaluation.text(), blockMessage(p, evaluation.blockedRule()));
-        }
+        RuleCommitResult committed = commitRuleEvaluation(p, snapshot, evaluation, dry, trace, privateContent);
+        Verdict ruleVerdict = committed.verdict();
+        if (ruleVerdict.blocked()) return ruleVerdict;
 
         if (mods.contains("user") && snapshot.enabledModules().contains("user") && !userBypassed) {
             long userStarted = System.nanoTime();
@@ -1655,7 +1632,57 @@ final class Filters {
                         System.nanoTime() - userStarted);
             }
         }
-        return new Verdict(false, evaluation.text(), null);
+        return new Verdict(false, ruleVerdict.text(), null);
+    }
+
+    /**
+     * Applies effects from a pure evaluation on the server thread. A result from an
+     * obsolete configuration revision is rejected before any infraction, points, alert,
+     * command or notification can be committed.
+     */
+    RuleCommitResult commitRuleEvaluation(Player player, RuleSnapshot snapshot, RuleEvaluation evaluation,
+                                          boolean dry, List<String> trace, boolean privateContent) {
+        requireMainThread("Rule evaluation commit");
+        if (evaluation == null || snapshot == null
+                || !isCurrentRuleSnapshot(snapshot)
+                || evaluation.revision() != snapshot.revision()) {
+            String text = evaluation == null ? "" : evaluation.text();
+            return new RuleCommitResult(false, new Verdict(true, text,
+                    toMessageDocument(plugin.messages().msg(player, "filter-reload-retry"))));
+        }
+
+        long effectsStarted = System.nanoTime();
+        try {
+            for (RuleEffect effect : evaluation.effects()) {
+                hit(player, effect.rule(), effect.content(), effect.action(), dry, trace, privateContent);
+                if ("replace".equals(effect.action()) && notifyReplace && !dry
+                        && effect.rule().module().equals("offense")) {
+                    player.sendActionBar(plugin.messages().fmt(player, "filter-censored"));
+                }
+            }
+        } finally {
+            plugin.chatPipelineMetrics().record(ChatPipelineMetrics.Stage.RULE_EFFECTS,
+                    System.nanoTime() - effectsStarted);
+        }
+
+        if (evaluation.regexBudgetExceeded() && dry && trace != null) {
+            trace.add("Regla omitida por límite de accesos/coincidencias: "
+                    + evaluation.blockedRule().id());
+        }
+        if (!evaluation.blocked()) {
+            return new RuleCommitResult(true, new Verdict(false, evaluation.text(), null));
+        }
+        if (evaluation.regexBudgetExceeded()) {
+            Rule failedRule = evaluation.blockedRule();
+            if (warned.add(failedRule.module() + "/" + failedRule.id())) {
+                plugin.getLogger().warning("La regla " + failedRule.module() + "/" + failedRule.id()
+                        + " agotó el presupuesto de análisis; el mensaje se bloqueó por seguridad.");
+            }
+            return new RuleCommitResult(true, new Verdict(true, evaluation.text(),
+                    toMessageDocument(plugin.messages().msg(player, "filter-regex-budget"))));
+        }
+        return new RuleCommitResult(true,
+                new Verdict(true, evaluation.text(), blockMessage(player, evaluation.blockedRule())));
     }
 
     /**
@@ -1705,7 +1732,7 @@ final class Filters {
      * to a bounded worker executor without changing moderation policy.
      */
     static RuleEvaluation evaluateRules(String text, RuleSnapshot snapshot) {
-        if (text == null) return new RuleEvaluation("", false, null, false, List.of());
+        if (text == null) return new RuleEvaluation(snapshot == null ? 0L : snapshot.revision(), "", false, null, false, List.of());
         if (snapshot == null) throw new IllegalArgumentException("snapshot must not be null");
 
         String current = text;
@@ -1731,7 +1758,7 @@ final class Filters {
                 if (spans == null) {
                     Rule budgetRule = synthetic(module, "regex-budget-" + rule.id(), 10, true);
                     effects.add(new RuleEffect(budgetRule, current, "block"));
-                    return new RuleEvaluation(current, true, budgetRule, true, effects);
+                    return new RuleEvaluation(snapshot.revision(), current, true, budgetRule, true, effects);
                 }
                 if (spans.isEmpty()) continue;
 
@@ -1742,7 +1769,7 @@ final class Filters {
                     case WARN -> effects.add(new RuleEffect(rule, matchedContent, "warn"));
                     case BLOCK -> {
                         effects.add(new RuleEffect(rule, matchedContent, "block"));
-                        return new RuleEvaluation(current, true, rule, false, effects);
+                        return new RuleEvaluation(snapshot.revision(), current, true, rule, false, effects);
                     }
                     case REPLACE -> {
                         NormalizedView mapped = mappedViews.computeIfAbsent(rule.view(),
@@ -1764,7 +1791,7 @@ final class Filters {
                 }
             }
         }
-        return new RuleEvaluation(current, false, null, false, effects);
+        return new RuleEvaluation(snapshot.revision(), current, false, null, false, effects);
     }
 
     private MessageDocument toMessageDocument(Component component) {
