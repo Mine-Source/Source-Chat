@@ -327,7 +327,11 @@ final class DiscordGateway implements WebSocket.Listener {
             Filters inboundFilters = plugin.filters();
             if (inboundFilters != null) {
                 Filters.Verdict verdict = inboundFilters.checkExternalContent(text);
-                if (verdict == null || verdict.blocked()) return;
+                if (verdict == null) return;
+                if (verdict.blocked()) {
+                    inboundFilters.alertExternalContent(name, route.label(), verdict);
+                    return;
+                }
                 deliveryText = verdict.text();
             } else if (!route.allowUnmoderated()) {
                 return;
