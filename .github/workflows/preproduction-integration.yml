@@ -314,23 +314,34 @@ jobs:
             if(!/Términos únicos|Diccionario|Unique terms|Offense|filtros/i.test(adminOutput))
               throw new Error('LabAdmin no recibió respuesta de estadísticas; revisar comando/permisos');
             let sent=0; const end=Date.now()+7200000;
+            const metricIntervalMs=300000;
+            let nextMetricSample=Date.now()+metricIntervalMs;
             while(Date.now()<end){
               for(let i=0;i<workers.length;i++){workers[i].chat(corpus[(sent+i)%corpus.length]+' ['+sent+']');sent++;}
               await wait(4200);
+              if(Date.now()>=nextMetricSample){
+                await consoleCommand('sourcechat metrics');
+                nextMetricSample=Date.now()+metricIntervalMs;
+              }
             }
             await wait(2500);
             await consoleCommand('sourcechat metrics');
             await wait(1800);
             const metricOutput=fs.readFileSync('server.log','utf8');
-            const pipelineMetricRows=metricOutput.split('\n').filter(line=>/p50=/.test(line));
+            const metricLines=metricOutput.split('\n');
+            const pipelineMetricRows=metricLines.filter(line=>/p50=/.test(line));
+            const executorPressureRows=metricLines.filter(line=>/Executor de reglas:|Rule executor:/i.test(line));
             if(pipelineMetricRows.length<5)
               throw new Error('Chat pipeline metrics did not produce at least five populated stage rows after the load window');
-            const pipelineMetricText=pipelineMetricRows.join('\n')+'\n';
+            if(executorPressureRows.length<2)
+              throw new Error('Executor pressure was not sampled during the load and after it completed');
+            const pipelineMetricText=[...pipelineMetricRows,...executorPressureRows].join('\n')+'\n';
             fs.writeFileSync('chat-pipeline-metrics.txt',pipelineMetricText);
             consoleInput.end();
             fs.writeFileSync('client-test-summary.json',JSON.stringify({
               connected:bots.map(b=>b.username),messagesSent:sent,durationSeconds:7200,
               chatPipelineMetricsCollected:true,chatPipelineMetricStages:pipelineMetricRows.length,
+              executorPressureSamples:executorPressureRows.length,
               permissionGuestDenied:true,permissionAdminAllowed:true,
               sourceMailGuiAttachmentEscrow:sourceMailGuiPassed,
               sourceMailSenderItemRemoved:true,sourceMailRecipientClaimed:true,
