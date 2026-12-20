@@ -25,7 +25,9 @@ Los valores se acumulan desde el arranque del plugin y se reinician al reiniciar
 | Evaluación pura de reglas | Normalización, búsqueda regex con presupuesto, whitelists y transformación de texto sin llamadas Bukkit ni efectos secundarios. |
 | Efectos de moderación | Registro de infracciones, puntos, alertas, comandos configurados y avisos de censura. |
 | Antispam por jugador | Estado mutable de rate, similitud, secuencias y límites adaptativos asociado al UUID. |
-| Renderizado | Cosméticos, tokens, reemplazos, menciones, formato y renderer. |
+| Automatización | Detección/respuesta de ChatBots, sesiones y despacho de intentos de minijuego. |
+| Preparación del formato | Cosméticos, tokens, reemplazos, menciones, gramática y construcción del componente/renderer. |
+| Renderizado | Ejecución real de `ChatRenderer` por destinatario, incluida la comprobación del botón de borrado. |
 | Destinatarios | Evaluación de permisos, mundo, radio, chat oculto e ignore sobre la audiencia. |
 | Registro y entrega | Historial de chat, logs locales, notificaciones de spy/menciones y envío a Discord. |
 
@@ -37,11 +39,12 @@ Cada etapa informa cantidad de muestras, p50, p95, p99 y máximo en milisegundos
 
 ## Límite de arquitectura ya separado
 
-- `Filters.RuleSnapshot` es una copia inmutable de las reglas compiladas, módulos habilitados, mundo, bypasses y excepciones de permiso. Se captura en el hilo principal porque consulta permisos y mundo.
-- `Filters.evaluateRules(text, snapshot)` es una función pura: no recibe `Player`, no llama Bukkit, no persiste datos y devuelve el texto final, la decisión y la lista ordenada de efectos.
+- `Filters.RuleSnapshot` copia reglas compiladas, módulos habilitados, mundo, bypasses y excepciones de permiso. No contiene `Player`, perfiles, mundos Bukkit ni configuración mutable.
+- `Filters.Rule` hace inmutables sus listas y conjuntos internos. Las reglas sintéticas de infracción pueden conservar `pattern == null` porque no pasan por el evaluador regex.
+- `Filters.evaluateRules(text, snapshot)` es pura: no recibe `Player`, no llama Bukkit ni persiste datos; devuelve el texto transformado, el bloqueo, la regla causante y los efectos ordenados.
 - Los efectos (`hit`, puntos, historial, alertas, comandos y acción de censura) se aplican después en el hilo principal.
 - El módulo `user` sigue en el hilo principal porque actualiza colas de rate/similitud por jugador y consulta puntos adaptativos.
-- **Esta separación todavía se invoca de forma síncrona desde el pipeline actual.** No se ha enviado aún a un executor ni eliminado `Future.get`; primero debe validarse equivalencia y medirse por separado el snapshot, la evaluación y el commit de efectos.
+- **Esta separación todavía se invoca de forma síncrona desde el pipeline actual.** No se ha enviado aún a un executor ni eliminado `Future.get`. Las métricas ya distinguen snapshot, evaluación pura, efectos y antispam para comprobar su coste antes de cambiar la concurrencia.
 
 La etapa `async event wait` cuantifica directamente el bloqueo actual en `Future.get`. No representa únicamente el tiempo que tarda el scheduler: se presenta también `scheduler queue` para separar la latencia hasta iniciar la tarea.
 
@@ -54,4 +57,4 @@ La etapa `async event wait` cuantifica directamente el bloqueo actual en `Future
 
 ## Siguiente unidad de arquitectura
 
-Conservar estas medidas mientras se diseña el snapshot inmutable. Eliminar la espera bloqueante exige cambiar el contrato de procesamiento del evento con cuidado: no se debe devolver de `AsyncChatEvent` y modificar después su cancelación, mensaje, renderer o audiencia. Primero se delimitarán las decisiones puras, los datos que necesitan acceso Bukkit y el punto de commit síncrono del evento.
+Diseñar un executor dedicado con cola acotada, política explícita de saturación, ciclo de vida y rechazo seguro; adjuntar una revisión/version de configuración al snapshot para descartar resultados obsoletos después de un reload. El flujo futuro debe conservar el evento abierto hasta que la modificación de cancelación/mensaje/audiencia/renderer se aplique dentro del listener y no debe bloquear el hilo principal esperando al worker. Cuando el evento se dispare de forma síncrona, mantener un camino inline que evite bloquear el hilo principal sobre el mismo executor. No sustituir `Future.get` por `runTask` y retornar: el evento podría continuar antes del commit.
