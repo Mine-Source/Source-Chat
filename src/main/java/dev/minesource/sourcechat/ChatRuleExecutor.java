@@ -76,7 +76,10 @@ final class ChatRuleExecutor implements AutoCloseable {
         Objects.requireNonNull(snapshot, "snapshot");
         if (closed.get()) throw new RejectedExecutionException("chat rule executor is closed");
 
+        long submittedAt = System.nanoTime();
         FutureTask<Filters.RuleEvaluation> task = new FutureTask<>(() -> {
+            metrics.record(ChatPipelineMetrics.Stage.RULE_QUEUE_WAIT,
+                    System.nanoTime() - submittedAt);
             long started = System.nanoTime();
             try {
                 return evaluator.evaluate(text, snapshot);

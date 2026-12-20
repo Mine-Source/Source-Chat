@@ -137,20 +137,31 @@ final class AdminCommand implements TabExecutor {
 
     private void pipelineMetrics(CommandSender sender) {
         List<ChatPipelineMetrics.Snapshot> snapshots = plugin.chatPipelineMetrics().snapshot();
+        sender.sendMessage(plugin.messages().msg(sender, "chat-metrics-header"));
         if (snapshots.isEmpty()) {
             plugin.messageService().send(sender, MessageRequest.of("chat-metrics-empty"));
-            return;
+        } else {
+            for (ChatPipelineMetrics.Snapshot snapshot : snapshots) {
+                String stageKey = "chat-metrics-stage-" + snapshot.stage().key();
+                sender.sendMessage(plugin.messages().msg(sender, "chat-metrics-row",
+                        Placeholder.component("stage", plugin.messages().msg(sender, stageKey)),
+                        Placeholder.unparsed("count", String.valueOf(snapshot.count())),
+                        Placeholder.unparsed("p50", ChatPipelineMetrics.formatNanos(snapshot.p50Nanos())),
+                        Placeholder.unparsed("p95", ChatPipelineMetrics.formatNanos(snapshot.p95Nanos())),
+                        Placeholder.unparsed("p99", ChatPipelineMetrics.formatNanos(snapshot.p99Nanos())),
+                        Placeholder.unparsed("max", ChatPipelineMetrics.formatNanos(snapshot.maxNanos()))));
+            }
         }
-        sender.sendMessage(plugin.messages().msg(sender, "chat-metrics-header"));
-        for (ChatPipelineMetrics.Snapshot snapshot : snapshots) {
-            String stageKey = "chat-metrics-stage-" + snapshot.stage().key();
-            sender.sendMessage(plugin.messages().msg(sender, "chat-metrics-row",
-                    Placeholder.component("stage", plugin.messages().msg(sender, stageKey)),
-                    Placeholder.unparsed("count", String.valueOf(snapshot.count())),
-                    Placeholder.unparsed("p50", ChatPipelineMetrics.formatNanos(snapshot.p50Nanos())),
-                    Placeholder.unparsed("p95", ChatPipelineMetrics.formatNanos(snapshot.p95Nanos())),
-                    Placeholder.unparsed("p99", ChatPipelineMetrics.formatNanos(snapshot.p99Nanos())),
-                    Placeholder.unparsed("max", ChatPipelineMetrics.formatNanos(snapshot.maxNanos()))));
+
+        ChatRuleExecutor executor = plugin.chatRuleExecutor();
+        if (executor == null || executor.isShutdown()) {
+            plugin.messageService().send(sender, MessageRequest.of("chat-metrics-executor-offline"));
+        } else {
+            sender.sendMessage(plugin.messages().msg(sender, "chat-metrics-executor",
+                    Placeholder.unparsed("active", String.valueOf(executor.activeWorkers())),
+                    Placeholder.unparsed("workers", String.valueOf(executor.maximumWorkers())),
+                    Placeholder.unparsed("queued", String.valueOf(executor.queuedTasks())),
+                    Placeholder.unparsed("capacity", String.valueOf(executor.queueCapacity()))));
         }
     }
 

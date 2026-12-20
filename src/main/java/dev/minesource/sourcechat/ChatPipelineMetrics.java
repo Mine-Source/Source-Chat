@@ -27,6 +27,7 @@ final class ChatPipelineMetrics {
         RULE_EVALUATION("rule-evaluation"),
         RULE_EFFECTS("rule-effects"),
         USER_SPAM("user-spam"),
+        RULE_QUEUE_WAIT("rule-queue-wait"),
         AUTOMATION("automation"),
         FORMAT_SETUP("format-setup"),
         RENDER("render"),

@@ -11,6 +11,8 @@ Con permiso `sourcechat.admin`:
 /sourcechat pipeline
 ```
 
+Además de los percentiles, el comando muestra el número instantáneo de workers activos y la ocupación/capacidad de la cola. No representa un histórico; la etapa `rule-queue-wait` sí acumula la latencia de espera de cada tarea que llega a ejecutarse.
+
 Los valores se acumulan desde el arranque del plugin y se reinician al reiniciar el servidor. No existe persistencia ni exportación automática en esta primera versión.
 
 ## Etapas medidas
@@ -22,6 +24,7 @@ Los valores se acumulan desde el arranque del plugin y se reinician al reiniciar
 | Procesamiento total | Duración de `handleChat`, incluidos los caminos que cancelan o consumen el mensaje. |
 | Moderación | Filtros configurables, cooldown, duplicados, regex legacy, enlaces, flood, caps y Unicode. |
 | Snapshot de reglas | Captura de reglas compiladas, mundo y bypasses/excepciones de permiso en el hilo principal. |
+| Espera en cola del executor | Tiempo desde el envío hasta que un worker comienza a evaluar el snapshot. |
 | Evaluación pura de reglas | Normalización, búsqueda regex con presupuesto, whitelists y transformación de texto sin llamadas Bukkit ni efectos secundarios. |
 | Efectos de moderación | Registro de infracciones, puntos, alertas, comandos configurados y avisos de censura. |
 | Antispam por jugador | Estado mutable de rate, similitud, secuencias y límites adaptativos asociado al UUID. |

@@ -42,6 +42,8 @@ class ChatRuleExecutorTest {
 
         assertTrue(metrics.snapshot().stream()
                 .anyMatch(s -> s.stage() == ChatPipelineMetrics.Stage.RULE_EVALUATION && s.count() == 1));
+        assertTrue(metrics.snapshot().stream()
+                .anyMatch(s -> s.stage() == ChatPipelineMetrics.Stage.RULE_QUEUE_WAIT && s.count() == 1));
     }
 
     @Test
