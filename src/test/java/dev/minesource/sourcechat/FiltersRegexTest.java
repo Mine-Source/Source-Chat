@@ -706,11 +706,14 @@ class FiltersRegexTest {
     }
 
     @Test
-    void commandSpyExclusionsOnlyApplyToConfiguredCommandRoots() {
-        assertFalse(Filters.isCommandSpyIgnored(Set.of(), "/login secret"));
-        assertFalse(Filters.isCommandSpyIgnored(Set.of("msg"), "/login secret"));
-        assertTrue(Filters.isCommandSpyIgnored(Set.of("msg"), "/msg Player private text"));
-        assertFalse(Filters.isCommandSpyIgnored(Set.of("mail"), "/msg Player private text"));
+    void commandSpyAlwaysProtectsPrivateAndAuthenticationRootsWithoutApplyingEveryLogExclusion() {
+        assertTrue(Filters.isCommandSpyIgnored(Set.of(), "/msg Player private text"));
+        assertTrue(Filters.isCommandSpyIgnored(null, "/minecraft:msg Player private text"));
+        assertTrue(Filters.isCommandSpyIgnored(Set.of(), "/mail send Player private subject"));
+        assertTrue(Filters.isCommandSpyIgnored(Set.of("msg"), "/login secret"));
+        assertFalse(Filters.isCommandSpyIgnored(Set.of("msg"), "/home"));
+        assertFalse(Filters.isCommandSpyIgnored(Set.of("mail"), "/message Player hello"));
+        assertFalse(Filters.isCommandSpyIgnored(Set.of(), "/helpop report text"));
         assertFalse(Filters.isCommandSpyIgnored(Set.of("msg"), ""));
         assertEquals("msg", Filters.commandRoot("/minecraft:msg Player private text"));
     }
