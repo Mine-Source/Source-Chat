@@ -165,6 +165,13 @@ final class Filters {
     record RuleCommitResult(boolean applied, Verdict verdict) {
     }
 
+    record RulePreparation(boolean evaluateRules, List<String> modules, RuleSnapshot snapshot,
+                           Verdict immediateVerdict, boolean userBypassed, boolean dry) {
+        RulePreparation {
+            modules = List.copyOf(modules);
+        }
+    }
+
     record RuleEvaluation(long revision, String text, boolean blocked, Rule blockedRule,
                           boolean regexBudgetExceeded, List<RuleEffect> effects) {
         RuleEvaluation {
@@ -1589,43 +1596,72 @@ final class Filters {
     }
 
     private Verdict evaluate(Player p, String text, List<String> mods, boolean dry, List<String> trace, boolean privateContent) {
-        requireMainThread("Filter evaluation");
-        if (text == null) return null;
+        RulePreparation preparation = prepareRuleEvaluation(p, text, mods, dry, trace, privateContent);
+        if (!preparation.evaluateRules()) return preparation.immediateVerdict();
 
-        long snapshotStarted = System.nanoTime();
-        RuleSnapshot snapshot = snapshotRuleState(p, mods, dry);
-        plugin.chatPipelineMetrics().record(ChatPipelineMetrics.Stage.RULE_SNAPSHOT,
-                System.nanoTime() - snapshotStarted);
+        long evaluationStarted = System.nanoTime();
+        RuleEvaluation evaluation;
+        try {
+            evaluation = evaluateRules(text, preparation.snapshot());
+        } finally {
+            plugin.chatPipelineMetrics().record(ChatPipelineMetrics.Stage.RULE_EVALUATION,
+                    System.nanoTime() - evaluationStarted);
+        }
+        return completeRuleEvaluation(p, preparation, evaluation, trace, privateContent);
+    }
 
-        boolean userBypassed = !dry && snapshot.bypassedModules().contains("user");
-        if (mods.contains("user") && snapshot.enabledModules().contains("user")
-                && !userBypassed && text.length() > maxLen) {
+    /**
+     * Main-thread preflight for the worker-safe rule engine. It handles the mutable
+     * player antispam length gate first, then captures a deeply immutable rule snapshot.
+     * No worker should receive the Player or Profile used here.
+     */
+    RulePreparation prepareRuleEvaluation(Player player, String text, List<String> modules,
+                                          boolean dry, List<String> trace, boolean privateContent) {
+        requireMainThread("Rule evaluation preparation");
+        if (text == null) return new RulePreparation(false, modules, null, null, false, dry);
+
+        boolean userBypassed = !dry && player.hasPermission("sourcechat.bypass.filter.user");
+        if (modules.contains("user") && enabled("user") && !userBypassed && text.length() > maxLen) {
             long userStarted = System.nanoTime();
             try {
-                return user(p, text, dry, trace, privateContent);
+                return new RulePreparation(false, modules, null,
+                        user(player, text, dry, trace, privateContent), userBypassed, dry);
             } finally {
                 plugin.chatPipelineMetrics().record(ChatPipelineMetrics.Stage.USER_SPAM,
                         System.nanoTime() - userStarted);
             }
         }
 
-        long evaluationStarted = System.nanoTime();
-        RuleEvaluation evaluation;
-        try {
-            evaluation = evaluateRules(text, snapshot);
-        } finally {
-            plugin.chatPipelineMetrics().record(ChatPipelineMetrics.Stage.RULE_EVALUATION,
-                    System.nanoTime() - evaluationStarted);
+        long snapshotStarted = System.nanoTime();
+        RuleSnapshot snapshot = snapshotRuleState(player, modules, dry);
+        plugin.chatPipelineMetrics().record(ChatPipelineMetrics.Stage.RULE_SNAPSHOT,
+                System.nanoTime() - snapshotStarted);
+        return new RulePreparation(true, modules, snapshot, null, userBypassed, dry);
+    }
+
+    /**
+     * Main-thread completion for a prepared evaluation. The supplied evaluation may have
+     * been calculated by a bounded worker; its revision is checked before any side effect.
+     */
+    Verdict completeRuleEvaluation(Player player, RulePreparation preparation,
+                                   RuleEvaluation evaluation, List<String> trace,
+                                   boolean privateContent) {
+        requireMainThread("Rule evaluation completion");
+        if (preparation == null || !preparation.evaluateRules()) {
+            return preparation == null ? null : preparation.immediateVerdict();
         }
 
-        RuleCommitResult committed = commitRuleEvaluation(p, snapshot, evaluation, dry, trace, privateContent);
+        RuleCommitResult committed = commitRuleEvaluation(player, preparation.snapshot(),
+                evaluation, preparation.dry(), trace, privateContent);
         Verdict ruleVerdict = committed.verdict();
         if (ruleVerdict.blocked()) return ruleVerdict;
 
-        if (mods.contains("user") && snapshot.enabledModules().contains("user") && !userBypassed) {
+        if (preparation.modules().contains("user")
+                && preparation.snapshot().enabledModules().contains("user")
+                && !preparation.userBypassed()) {
             long userStarted = System.nanoTime();
             try {
-                Verdict userVerdict = user(p, evaluation.text(), dry, trace, privateContent);
+                Verdict userVerdict = user(player, ruleVerdict.text(), preparation.dry(), trace, privateContent);
                 if (userVerdict != null) return userVerdict;
             } finally {
                 plugin.chatPipelineMetrics().record(ChatPipelineMetrics.Stage.USER_SPAM,
