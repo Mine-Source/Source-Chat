@@ -49,9 +49,9 @@ final class ChatPipelineMetrics {
 
         void record(long elapsedNanos) {
             long value = Math.max(1L, elapsedNanos);
-            count.incrementAndGet();
-            updateMax(value);
             histogram.incrementAndGet(bucket(value));
+            updateMax(value);
+            count.incrementAndGet();
         }
 
         Snapshot snapshot(Stage stage) {
