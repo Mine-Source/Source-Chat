@@ -1643,9 +1643,8 @@ final class Filters {
     RuleCommitResult commitRuleEvaluation(Player player, RuleSnapshot snapshot, RuleEvaluation evaluation,
                                           boolean dry, List<String> trace, boolean privateContent) {
         requireMainThread("Rule evaluation commit");
-        if (evaluation == null || snapshot == null
-                || !isCurrentRuleSnapshot(snapshot)
-                || evaluation.revision() != snapshot.revision()) {
+        if (!isCurrentRuleSnapshot(snapshot)
+                || !ruleEvaluationMatchesSnapshot(snapshot, evaluation)) {
             String text = evaluation == null ? "" : evaluation.text();
             return new RuleCommitResult(false, new Verdict(true, text,
                     toMessageDocument(plugin.messages().msg(player, "filter-reload-retry"))));
@@ -1724,6 +1723,11 @@ final class Filters {
 
     static boolean ruleSnapshotRevisionMatches(long currentRevision, RuleSnapshot snapshot) {
         return snapshot != null && snapshot.revision() == currentRevision;
+    }
+
+    static boolean ruleEvaluationMatchesSnapshot(RuleSnapshot snapshot, RuleEvaluation evaluation) {
+        return snapshot != null && evaluation != null
+                && snapshot.revision() == evaluation.revision();
     }
 
     /**
