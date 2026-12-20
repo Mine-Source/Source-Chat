@@ -29,7 +29,7 @@ class ChatRuleEvaluationTest {
                                                    Set<String> exceptPermissions,
                                                    int budgetBase,
                                                    int budgetPerChar) {
-        return new Filters.RuleSnapshot(modules, rules, enabled, "world",
+        return new Filters.RuleSnapshot(7L, modules, rules, enabled, "world",
                 bypassed, exceptPermissions, budgetBase, budgetPerChar);
     }
 
@@ -148,6 +148,18 @@ class ChatRuleEvaluationTest {
                 null, Filters.View.RAW, Filters.Act.BLOCK, "", 1.0, "", false,
                 List.of(), Set.of(), "", List.of(), 0, false);
         assertNull(synthetic.pattern(), "Synthetic moderation records do not compile a regex.");
+    }
+
+    @Test
+    void snapshotRevisionCanBeCheckedBeforeCommittingAWorkerResult() {
+        Filters.RuleSnapshot context = snapshot(
+                List.of("offense"), Map.of(), Set.of("offense"),
+                Set.of(), Set.of(), 10_000, 100);
+
+        assertEquals(7L, context.revision());
+        assertTrue(Filters.ruleSnapshotRevisionMatches(7L, context));
+        assertFalse(Filters.ruleSnapshotRevisionMatches(8L, context));
+        assertFalse(Filters.ruleSnapshotRevisionMatches(7L, null));
     }
 
     @Test
