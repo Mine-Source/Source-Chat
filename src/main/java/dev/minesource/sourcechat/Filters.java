@@ -162,7 +162,6 @@ final class Filters {
     private volatile Set<String> hiddenTabSubcommands = Set.of();
     private volatile Map<String, CommandGroup> commandGroups = Map.of();
     private volatile Map<String, String> commandAliases = Map.of();
-    private static volatile Map<String, String> GLOBAL_COMMAND_ALIASES = Map.of();
     private volatile String commandMode = "blocklist";
     private volatile boolean hideBlockedTab = true;
     private volatile Set<String> spyIgnore = Set.of();
@@ -557,7 +556,6 @@ final class Filters {
             }
         }
         commandAliases = Map.copyOf(aliases);
-        GLOBAL_COMMAND_ALIASES = commandAliases;
     }
 
     private static String boundedText(String value, int maxLength) {
@@ -1917,13 +1915,15 @@ final class Filters {
     }
 
     boolean spyIgnored(String message) {
-        return isCommandSpyIgnored(spyIgnore, message);
+        if (spyIgnore == null || spyIgnore.isEmpty()) return false;
+        String root = resolveCommandRoot(message);
+        return !root.isBlank() && spyIgnore.contains(root);
     }
 
     static boolean isCommandSpyIgnored(Set<String> ignoredCommands, String message) {
+        if (ignoredCommands == null || ignoredCommands.isEmpty()) return false;
         String root = commandRoot(message);
-        return Logs.isExcludedCommand(null, message)
-                || (ignoredCommands != null && ignoredCommands.contains(root));
+        return !root.isBlank() && ignoredCommands.contains(root);
     }
 
     static String commandRoot(String message) {
@@ -1935,12 +1935,6 @@ final class Filters {
         String root = command.substring(0, end).toLowerCase(Locale.ROOT);
         int namespace = root.lastIndexOf(':');
         if (namespace >= 0) root = root.substring(namespace + 1);
-        Set<String> seen = new HashSet<>();
-        for (int i = 0; i < 5 && seen.add(root); i++) {
-            String canonical = GLOBAL_COMMAND_ALIASES.get(root);
-            if (canonical == null || canonical.equals(root)) break;
-            root = canonical;
-        }
         return root;
     }
 
