@@ -221,7 +221,15 @@ final class PaperChatListener implements Listener {
                 if (fl != null && fl.hasChatWork(p)) {
                     Filters.Verdict fv = null;
                     try {
-                        fv = restricted ? fl.checkPrivateChat(p, plain) : fl.checkChat(p, plain);
+                        Filters.RulePreparation preparation = fl.prepareRuleEvaluation(
+                                p, plain, Filters.MODULES, false, null, restricted);
+                        if (preparation.evaluateRules()) {
+                            Filters.RuleEvaluation evaluation = fl.evaluatePreparedRules(
+                                    plain, preparation.snapshot());
+                            fv = fl.completeRuleEvaluation(p, preparation, evaluation, null, restricted);
+                        } else {
+                            fv = preparation.immediateVerdict();
+                        }
                     } catch (RuntimeException ex) {
                         plugin.failModule("filters", ex);
                         e.setCancelled(true);
