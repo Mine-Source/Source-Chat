@@ -1692,7 +1692,11 @@ final class Filters {
     /** Must be checked on the server thread immediately before an asynchronous result is committed. */
     boolean isCurrentRuleSnapshot(RuleSnapshot snapshot) {
         requireMainThread("Rule snapshot revision check");
-        return snapshot != null && snapshot.revision() == rulesRevision;
+        return ruleSnapshotRevisionMatches(rulesRevision, snapshot);
+    }
+
+    static boolean ruleSnapshotRevisionMatches(long currentRevision, RuleSnapshot snapshot) {
+        return snapshot != null && snapshot.revision() == currentRevision;
     }
 
     /**
