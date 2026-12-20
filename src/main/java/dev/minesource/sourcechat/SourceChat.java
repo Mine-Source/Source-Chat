@@ -59,7 +59,7 @@ public final class SourceChat extends JavaPlugin {
     private ChatBots chatBots;
     private Doctor doctor;
     private final ChatPipelineMetrics chatPipelineMetrics = new ChatPipelineMetrics();
-    private ChatRuleExecutor chatRuleExecutor;
+    private volatile ChatRuleExecutor chatRuleExecutor;
 
     @Override
     public void onEnable() {
