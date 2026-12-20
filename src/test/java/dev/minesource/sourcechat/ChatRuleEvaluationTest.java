@@ -48,6 +48,7 @@ class ChatRuleEvaluationTest {
 
         assertFalse(result.blocked());
         assertEquals("rude and [censored] behavior", result.text());
+        assertEquals(context.revision(), result.revision());
         assertEquals(List.of("warn", "replace"),
                 result.effects().stream().map(Filters.RuleEffect::action).toList());
         assertEquals(List.of("warn-word", "replace-word"),
@@ -160,6 +161,14 @@ class ChatRuleEvaluationTest {
         assertTrue(Filters.ruleSnapshotRevisionMatches(7L, context));
         assertFalse(Filters.ruleSnapshotRevisionMatches(8L, context));
         assertFalse(Filters.ruleSnapshotRevisionMatches(7L, null));
+
+        Filters.RuleEvaluation current = Filters.evaluateRules("clean", context);
+        Filters.RuleEvaluation stale = new Filters.RuleEvaluation(6L, "clean",
+                false, null, false, List.of());
+        assertTrue(Filters.ruleEvaluationMatchesSnapshot(context, current));
+        assertFalse(Filters.ruleEvaluationMatchesSnapshot(context, stale));
+        assertFalse(Filters.ruleEvaluationMatchesSnapshot(null, current));
+        assertFalse(Filters.ruleEvaluationMatchesSnapshot(context, null));
     }
 
     @Test
