@@ -111,6 +111,9 @@ final class AdminCommand implements TabExecutor {
                     if (l.size() > 30) s.sendMessage(plugin.messages().msg(s, "check-more", Placeholder.unparsed("count", String.valueOf(l.size() - 30))));
                 }
             }
+            case "metrics", "pipeline" -> {
+                if (admin(s)) pipelineMetrics(s);
+            }
             case "book" -> {
                 if (!admin(s)) return true;
                 if (a.length < 2) {
@@ -130,6 +133,25 @@ final class AdminCommand implements TabExecutor {
             default -> plugin.messageService().send(s, MessageRequest.of("help"));
         }
         return true;
+    }
+
+    private void pipelineMetrics(CommandSender sender) {
+        List<ChatPipelineMetrics.Snapshot> snapshots = plugin.chatPipelineMetrics().snapshot();
+        if (snapshots.isEmpty()) {
+            plugin.messageService().send(sender, MessageRequest.of("chat-metrics-empty"));
+            return;
+        }
+        sender.sendMessage(plugin.messages().msg(sender, "chat-metrics-header"));
+        for (ChatPipelineMetrics.Snapshot snapshot : snapshots) {
+            String stageKey = "chat-metrics-stage-" + snapshot.stage().key();
+            sender.sendMessage(plugin.messages().msg(sender, "chat-metrics-row",
+                    Placeholder.component("stage", plugin.messages().msg(sender, stageKey)),
+                    Placeholder.unparsed("count", String.valueOf(snapshot.count())),
+                    Placeholder.unparsed("p50", ChatPipelineMetrics.formatNanos(snapshot.p50Nanos())),
+                    Placeholder.unparsed("p95", ChatPipelineMetrics.formatNanos(snapshot.p95Nanos())),
+                    Placeholder.unparsed("p99", ChatPipelineMetrics.formatNanos(snapshot.p99Nanos())),
+                    Placeholder.unparsed("max", ChatPipelineMetrics.formatNanos(snapshot.maxNanos()))));
+        }
     }
 
     // ---------------------------------------------------------------- bienvenida y menús
@@ -395,7 +417,7 @@ final class AdminCommand implements TabExecutor {
             if (s.hasPermission("sourcechat.mod")) out.add("admin");
             if (s.hasPermission("sourcechat.delete")) out.add("delmsg");
             if (s.hasPermission("sourcechat.logs")) out.addAll(List.of("chatlog", "actions"));
-            if (adm) out.addAll(List.of("reload", "module", "refresh", "coins", "info", "game", "motd", "menus", "check", "book"));
+            if (adm) out.addAll(List.of("reload", "module", "refresh", "coins", "info", "game", "motd", "menus", "check", "metrics", "pipeline", "book"));
         } else if (a.length == 2 && (a[0].equalsIgnoreCase("chatlog") || a[0].equalsIgnoreCase("actions")
                 || a[0].equalsIgnoreCase("delmsg")) && s.hasPermission("sourcechat.logs")) {
             for (Player p : Bukkit.getOnlinePlayers()) out.add(p.getName());
