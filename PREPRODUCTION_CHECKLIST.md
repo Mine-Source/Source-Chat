@@ -143,6 +143,7 @@ El workflow `.github/workflows/preproduction-integration.yml` construye un Paper
 
 - [ ] Probar Discord Gateway desconectado, reconexión, heartbeat y apagado limpio.
 - [x] El Gateway aplica `Filters.checkExternalContent` dentro del hilo principal; no necesita pasar por `ChatListener` ni simula un jugador. La ruta requiere `trusted: true`; `allow-unmoderated` solo sirve como fallback explícito si Filters no está disponible, nunca omite Filters cuando sí existe. La E2E con Discord real sigue pendiente.
+- [ ] Implementar una alerta/auditoría visible para el staff cuando una regla externa `WARN` bloquee contenido. El evaluador actual devuelve bloqueo, pero no crea el incidente/alerta que sí espera el administrador.
 - [ ] Seleccionar el canal staff/local y canales limitados por mundo en discord.channels con include-restricted=false: ningún mensaje restringido debe salir al webhook.
 - [ ] Configurar un canal entrante como ruta con label, permission y console: false: solo los jugadores con permiso deben recibirlo; la consola no debe verlo.
 - [x] Confirmar que las rutas antiguas de tipo cadena no retransmiten por defecto; requieren la estructura nueva y las dos banderas explícitas.
