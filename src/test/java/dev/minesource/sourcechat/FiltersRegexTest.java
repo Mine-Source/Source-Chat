@@ -701,4 +701,14 @@ class FiltersRegexTest {
         assertTrue(totalEntries > 250, "Bundled dictionaries should provide substantial multilingual coverage");
     }
 
+    @Test
+    void commandSpyExclusionsOnlyApplyToConfiguredCommandRoots() {
+        assertFalse(Filters.isCommandSpyIgnored(Set.of(), "/login secret"));
+        assertFalse(Filters.isCommandSpyIgnored(Set.of("msg"), "/login secret"));
+        assertTrue(Filters.isCommandSpyIgnored(Set.of("msg"), "/msg Player private text"));
+        assertFalse(Filters.isCommandSpyIgnored(Set.of("mail"), "/msg Player private text"));
+        assertFalse(Filters.isCommandSpyIgnored(Set.of("msg"), ""));
+        assertEquals("msg", Filters.commandRoot("/minecraft:msg Player private text"));
+    }
+
 }
