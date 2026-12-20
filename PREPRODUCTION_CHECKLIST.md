@@ -2,6 +2,44 @@
 
 > Esta lista no certifica el plugin en un servidor real. La certificación final requiere ejecutar estos pasos en una instancia de prueba Paper 1.21.11 con los plugins y permisos reales del servidor.
 
+## Validación automatizada registrada
+
+- [x] CI del commit `a8438f8c650e931bfb6b7b8f75c92f0ef4fd1538`: 146 tests, 0 fallos, 0 errores y 0 omitidos; smoke test en Paper 1.21.11 build 132 con arranque, `/sourcechat info`, `/sourcechat reload` y apagado limpio. JAR generado como artefacto [16616064383](https://github.com/Mine-Source/Source-Chat/actions/runs/48974339086/artifacts/16616064383); [ejecución #1682](https://github.com/Mine-Source/Source-Chat/actions/runs/48974339086).
+- [x] `mvn verify` en Java 21: 144 tests, 0 fallos, 0 errores y 0 omitidos (commit `33c7823c76812c4809d0d834765cbf5e0d3f8693`, Actions run [48945494778](https://github.com/Mine-Source/Source-Chat/actions/runs/48945494778)).
+- [x] Smoke test en Paper 1.21.11 build 132: arranque, habilitación de SourceChat 4.1.1, `/sourcechat info`, `/sourcechat reload` y apagado limpio.
+- [x] JAR de CI generado y conservado como artefacto [16604601346](https://github.com/Mine-Source/Source-Chat/actions/runs/48945494778/artifacts/16604601346).
+- [x] Laboratorio de integraciones y carga extendido completado correctamente sobre el commit actual; ejecución [48945497532](https://github.com/Mine-Source/Source-Chat/actions/runs/48945497532), artefacto de evidencias [16605396434](https://github.com/Mine-Source/Source-Chat/actions/runs/48945497532/artifacts/16605396434).
+- [ ] Esta validación no sustituye staging con la configuración, permisos, población y complementos exactos del servidor final, ni una prueba de estabilidad de horas/días.
+
+
+
+## Resultados adicionales del laboratorio SourceMail (PR #50)
+
+- [x] Build de la rama con prueba de doble clic: 152 tests sin fallos, Maven `BUILD SUCCESS` y smoke test Paper 1.21.11 build 133; JAR [16672905204](https://github.com/Mine-Source/Source-Chat/actions/runs/49105160914/artifacts/16672905204). [Run #49105160914](https://github.com/Mine-Source/Source-Chat/actions/runs/49105160914).
+
+- [x] Build del commit `26eabd04c9f89150f06914900a717e62a7538c32`: 152 tests, 0 fallos, 0 errores y 0 omitidos; Paper 1.21.11 build 133 arrancó y completó `/sourcechat info` y `/sourcechat reload`. [Run #49103395291](https://github.com/Mine-Source/Source-Chat/actions/runs/49103395291), JAR [16671956388](https://github.com/Mine-Source/Source-Chat/actions/runs/49103395291/artifacts/16671956388).
+- [x] SourceMail GUI E2E básico: remitente adjuntó un diamante, el escrow lo retiró del inventario y destinatario lo reclamó desde la GUI. Ocho clientes, 1.290 mensajes benignos durante 15 minutos, LuckPerms/Vault/PlaceholderAPI y Discord Gateway/webhook verificados. [Run #49101987214](https://github.com/Mine-Source/Source-Chat/actions/runs/49101987214), evidencias [16671054214](https://github.com/Mine-Source/Source-Chat/actions/runs/49101987214/artifacts/16671054214).
+- [x] E2E de entrega exacta: el detalle GUI mostró un diamante y el destinatario recibió exactamente uno; ocho clientes, 1.290 mensajes/15 minutos, integraciones y Discord Gateway/webhook HTTP 2xx. [Run #49102851671](https://github.com/Mine-Source/Source-Chat/actions/runs/49102851671), evidencias [16671703171](https://github.com/Mine-Source/Source-Chat/actions/runs/49102851671/artifacts/16671703171).
+- [x] Repetición del mismo clic de reclamación: tras recibir el diamante, Mineflayer volvió a pulsar la ranura 16 y el inventario permaneció en exactamente una unidad (`sourceMailDuplicateClaimBlocked: true`). Ocho clientes, 1.290 mensajes/15 minutos; Discord Gateway y webhook HTTP 2xx. [E2E #49105160915](https://github.com/Mine-Source/Source-Chat/actions/runs/49105160915), evidencias [16673097312](https://github.com/Mine-Source/Source-Chat/actions/runs/49105160915/artifacts/16673097312).
+- [x] E2E de `/sourcechat reload` con un adjunto `committed` esperando en el buzón: recarga confirmada, mensaje y adjunto visibles de nuevo en GUI, reclamación exacta y replay del clic bloqueado. El artefacto registra `sourceMailReloadRecoveryPreservedCommittedAttachment: true`. [Laboratorio #49174071516](https://github.com/Mine-Source/Source-Chat/actions/runs/49174071516), evidencias [16702182316](https://github.com/Mine-Source/Source-Chat/actions/runs/49174071516/artifacts/16702182316).
+- [ ] Persistencia/crash de transacciones de inventario en servidor staging real; el harness de snapshots de archivos y los tests de estados no sustituyen fallos físicos ni reinicios reales.
+- [x] Persistencia del adjunto `committed` después de detener y volver a iniciar Paper: el workflow completo [#49177910943](https://github.com/Mine-Source/Source-Chat/actions/runs/49177910943) terminó en success. El resumen de artefacto [16703744801](https://github.com/Mine-Source/Source-Chat/actions/runs/49177910943/artifacts/16703744801) registra los cinco flags de reinicio/reclamación en `true`; el log confirma apagado limpio, nuevo arranque con el mismo directorio, remitente sin diamante reaparecido, reclamación exacta y replay bloqueado. Esto no sustituye crash abrupto ni pérdida de energía.
+
+## 0. Laboratorio automatizado de integraciones y carga
+
+El workflow `.github/workflows/preproduction-integration.yml` construye un Paper 1.21.11 temporal con LuckPerms, Vault 1.7.3, EssentialsX como proveedor económico, PlaceholderAPI y SourceChat. Incluye clientes Minecraft simulados, permisos efectivos, operaciones económicas y carga sintética. Ver [docs/PREPRODUCTION_LAB.md](docs/PREPRODUCTION_LAB.md).
+
+- [x] Ejecutar el laboratorio y revisar el artefacto `sourcechat-preproduction-lab` de la ejecución [48945497532](https://github.com/Mine-Source/Source-Chat/actions/runs/48945497532).
+- [x] Permisos efectivos: el usuario sin permiso no obtuvo estadísticas y el usuario autorizado sí.
+- [x] `/coins` y `/pay` consultaron y transfirieron saldo mediante EssentialsX/Vault.
+- [x] PlaceholderAPI resolvió `%sourcechat_language%` como `es`.
+- [x] Ocho clientes conectados; 1.290 mensajes benignos ES/EN en 15 minutos; 31 muestras de heap. TPS observado: 20,0; heap usado entre ~428 y ~937 MB y ~650 MB en la muestra final; sin OOM ni `Can't keep up`.
+- [x] Discord saliente: 59 entregas registradas por SourceChat con HTTP 204; además, el usuario confirmó la recepción de los mensajes en Discord.
+- [x] Discord Gateway entrante: autenticación y conexión verificadas en el laboratorio #104 y en la ronda extendida #49218908969. Esto valida la conexión, no la moderación ni la entrega segura a jugadores.
+- [x] Barrera fail-closed: las rutas requieren `trusted: true`; si Filters está disponible, los mensajes se moderan siempre y `allow-unmoderated` no lo omite. Si Filters no está disponible, el fallback solo retransmite con `allow-unmoderated: true` explícito (false por defecto). Se ignoran bots/webhooks, contenido vacío y se limita el flujo a 5 mensajes por ventana deslizante de 10 segundos.
+- [x] Pipeline Discord → Filters: los mensajes entrantes de autores humanos en rutas confiables se moderan con los módulos globales activos; reglas que requieren mundo/permisos fallan cerradas. No se atribuyen sanciones ni historial a los jugadores receptores. La E2E con Discord real sigue pendiente.
+- [x] La prueba de 15 minutos es sintética; no certifica estabilidad de horas/días ni tasas reales de falsos positivos/negativos.
+
 ## 1. Entorno y respaldo
 
 - [ ] Java 21.
@@ -25,16 +63,26 @@
 
 ## 3. Pruebas funcionales de filtros
 
-- [ ] Conversación normal en español e inglés.
+- [ ] Conversación normal en español e inglés; verificar expresiones de varias palabras y falsos positivos en contexto benigno.
 - [ ] Palabras ofensivas directas y variantes con mayúsculas/minúsculas.
+- [ ] Verificar los diez paquetes disponibles (es/en/de/fr/pt/ru/it/nl/pl/tr), activar solo los idiomas de la comunidad y comprobar que el límite configurable `filters/offense.yml → max-words` no descarta silenciosamente entradas antes de llegar a 6000.
+- [ ] Probar diccionarios de 500, 2000 y 6000 entradas: confirmar compilación en bloques acotados, detección de una palabra situada en el último bloque, whitelist exacta en todos los bloques y ausencia de pérdida de entradas.
+- [ ] Medir tiempo de arranque, memoria y coste por mensaje con cada tamaño de diccionario; el límite de 6000 es capacidad máxima, no una recomendación de activar vocabulario irrelevante para el servidor.
 - [ ] Evasiones con números, símbolos, separadores, caracteres invisibles y homoglifos.
+- [ ] Enviar un mensaje con más de 128 coincidencias no permitidas en una regla de reemplazo: debe bloquearse por seguridad, nunca censurar solo las primeras coincidencias.
+- [ ] Confirmar que la censura de ligaduras, `ß/ss`, homoglifos y texto con marcas combinantes reemplaza el tramo original correcto sin alterar caracteres vecinos.
 - [ ] Revisar falsos positivos con nombres, palabras comunes, URLs legítimas y mensajes técnicos.
 - [ ] Spam repetido, flood, similitud y alternancia A-B-A-B.
 - [ ] Ciclos A-B-C-A-B-C con el máximo de repeticiones configurado.
 - [ ] AntiCaps y límites de longitud.
-- [ ] Publicidad con dominios, TLDs nuevos, puntos escritos como palabras y dominios camuflados.
-- [ ] IPv4 válida, IPv4 inválida y direcciones incrustadas en palabras.
+- [ ] Publicidad con dominios, TLDs actuales, ccTLD regionales (incluido .pa), puntos escritos como palabras y dominios camuflados.
+- [ ] IPv4/IPv6 válidas e inválidas, puertos válidos/inválidos y direcciones incrustadas en palabras.
+- [ ] En allowlists de dominios, validar cualquier puerto cuando no se especifica uno, coincidencia exacta cuando se configura `dominio:puerto`, y rechazo de user-info (`dominio@host`).
 - [ ] Whitelist por dominio y por ruta específica de invitación.
+- [ ] Whitelist de ofensas: comprobar excepciones exactas para palabras y frases completas, coincidencias parciales no permitidas y normalización de leetspeak/separadores.
+- [ ] Filtro de clientes modificados: comprobar catálogo `client-names` editable en YAML, promociones de clientes conocidos, entradas inválidas/duplicadas y que mencionar nombres aislados no bloquee mensajes normales.
+- [ ] Filtro MiniMessage: comprobar que se eliminan etiquetas interactivas/dinámicas como click, hover e insertion, sin bloquear formato inocuo como bold o gradient.
+- [ ] Reglas explícitas de amenazas/autolesión: confirmar que solo alertan al staff, no bloquean mensajes ni añaden puntos.
 - [ ] Verificar que el modo de simulación informa acciones sin sancionar.
 - [ ] Abrir `/sourcechat filter gui`; comprobar acceso por permisos, toggles de módulos, reglas builtin/custom, paginación y persistencia atómica tras reiniciar.
 
@@ -44,6 +92,11 @@
 - [ ] Probar un comando personalizado con `override: true`, recargar SourceChat y confirmar que el comando original se restaura; verificar que los comandos protegidos de SourceChat y del ecosistema nunca se reemplazan.
 - [ ] Probar prioridad, herencia, grupos inexistentes y ciclos.
 - [ ] Probar reglas exactas y comodines de prefijo.
+- [ ] Confirmar que las listas globales y por grupo normalizan aliases y namespaces al mismo comando raíz (`minecraft:op`, `plugin:op`, `/op`).
+- [ ] Probar `allowlist` y `blocklist`: `unblocked/allowed` deben abrir excepciones solo en blocklist; `blocked/denied` deben retirarlas solo en allowlist.
+- [ ] Verificar resolución dinámica de aliases desde `commands.yml` y `plugin.yml`, incluidos aliases con namespace y conflictos entre plugins.
+- [ ] Probar `blocked-subcommands`, `allowed-subcommands` y sus excepciones por grupo; confirmar que el bloqueo de una ruta no altera otras.
+- [ ] Probar TAB dinámico: ocultar rutas raíz y primer subcomando sin confundir ocultación con bloqueo de ejecución; probar `sourcechat.bypass.tab`.
 - [ ] Probar comandos vanilla, aliases y namespaces como `minecraft:op`.
 - [ ] Probar bloqueo de ejecución separado de ocultación TAB.
 - [ ] Probar `sourcechat.bypass.commands` y `sourcechat.bypass.tab`.
@@ -72,17 +125,44 @@
 - [ ] Probar recarga y apagado mientras hay escrituras pendientes.
 - [ ] Probar varios jugadores enviando chat/comandos simultáneamente.
 - [ ] Confirmar que no hay excepciones de concurrencia ni pérdida de historial.
-- [ ] Probar YAML inválido en `data.yml` e `infractions.yml`: los archivos dañados deben conservarse sin sobrescritura; perfiles deben impedir escrituras y el historial de filtros debe desactivar solo su persistencia. Probar también Regex inválida, idioma desconocido y sonido mal formado.
+- [ ] Probar YAML inválido y registros parciales en `data.yml` e `infractions.yml`: los archivos dañados deben conservarse sin sobrescritura; perfiles deben impedir escrituras y el historial de filtros debe desactivar solo su persistencia. Verificar también el límite de tamaño del archivo de historial y que snapshots/entradas corruptos no se descarten silenciosamente al guardar. Probar Regex inválida, idioma desconocido y sonido mal formado.
 - [ ] Probar Regex personalizadas con entradas adversariales largas; recordar que el límite de accesos no es un timeout de CPU.
+
+## 6.4 ChatBots
+
+- [ ] Confirmar que cada respuesta FAQ se envía solo al jugador que activó la regla.
+- [ ] Probar modos exact, contains y starts-with, permisos y cooldown por jugador/regla.
+- [ ] Probar botones configurados: solo ejecutan al hacer clic y como el jugador.
+- [ ] Rechazar botones con raíces fuera de allowed-click-commands, namespaces, separadores, saltos de línea y comandos administrativos.
+- [ ] Actualizar desde un chat-bots.yml antiguo: se incorporan valores predeterminados nuevos en memoria sin sobrescribir las personalizaciones ni reescribir un YAML dañado; un YAML inválido debe dejar los bots desactivados.
+- [ ] Confirmar que sourcechat solo se permite sin argumentos y chatgame solo con stats; probar que una allowlist exacta no permite otros subcomandos ni argumentos.
+- [ ] Confirmar límites de reglas/frases y que una configuración excesiva no dispara un recorrido ilimitado por mensaje.
+- [ ] Enviar mensajes simultáneos desde varios jugadores y confirmar que los cooldowns no generan excepciones ni respuestas duplicadas.
 
 ## 6.5 Discord
 
 - [ ] Probar Discord Gateway desconectado, reconexión, heartbeat y apagado limpio.
+- [x] El Gateway aplica `Filters.checkExternalContent` dentro del hilo principal; no necesita pasar por `ChatListener` ni simula un jugador. La ruta requiere `trusted: true`; `allow-unmoderated` solo sirve como fallback explícito si Filters no está disponible, nunca omite Filters cuando sí existe. La E2E con Discord real sigue pendiente.
+- [x] Alertas de moderación externa: cuando una regla activa marca `alert: true`, se registra un incidente sin el texto original, se notifica a `sourcechat.alerts` y se envía un resumen al webhook Discord. La prueba E2E con un mensaje real de Discord continúa pendiente.
+- [ ] Seleccionar el canal staff/local y canales limitados por mundo en discord.channels con include-restricted=false: ningún mensaje restringido debe salir al webhook.
+- [ ] Configurar un canal entrante como ruta con label, permission y console: false: solo los jugadores con permiso deben recibirlo; la consola no debe verlo.
+- [x] Confirmar que las rutas antiguas de tipo cadena no retransmiten por defecto; requieren la estructura nueva y las dos banderas explícitas.
+- [ ] Confirmar que discord.command-logs.enabled está desactivado por defecto; activarlo explícitamente solo tras revisar las exclusiones.
+- [ ] Activar include-restricted=true solo en un entorno de prueba y confirmar que el envío es explícito y limitado a los canales seleccionados.
+- [ ] Confirmar que la cola reintenta HTTP 429 (incluido Retry-After como fecha) /5xx y errores de red sin imprimir webhook ni token; respetar el límite de peticiones del webhook.
+- [ ] Revocar el webhook y probar HTTP 401/403/404: el envío saliente debe desactivarse sin un ciclo de warnings/reintentos infinito.
+- [ ] Probar embeds con muchos campos y textos largos: el payload debe respetar el límite agregado de Discord.
+- [ ] Cerrar o recargar el módulo con mensajes en cola: debe informar los eventos pendientes que no pudo conservar.
 - [ ] Confirmar que el limitador entrante usa reloj monotónico y limita a cinco mensajes por cada ventana deslizante de diez segundos, incluso si cambia la hora del sistema.
 - [ ] Confirmar que mensajes entrantes con menciones, formato o texto malicioso se muestran como texto plano y no ejecutan acciones.
 
 
 ## 6.6 SourceMail
+
+> Estado de laboratorio: el recorrido GUI básico, la entrega exacta de una unidad y la repetición del clic para detectar doble reclamación ya pasaron en Paper + Mineflayer. Los puntos que requieren crash/reinicio, inventarios adversariales y staging real permanecen sin certificar.
+
+**Validación automatizada añadida:** [E2E #49171091085](https://github.com/Mine-Source/Source-Chat/actions/runs/49171091085) aprobó el caso concreto de adjunto `committed` esperando en el buzón durante `/sourcechat reload`: el correo siguió visible, el destinatario reclamó exactamente un diamante y repetir el clic no lo duplicó. Ocho clientes y 1.290 mensajes/15 min; artefacto [#16700364703](https://github.com/Mine-Source/Source-Chat/actions/runs/49171091085/artifacts/16700364703). Esto no marca como completados los casos de crash/reinicio real de la lista.
+
 
 - [ ] Enviar correo a jugador conectado y desconectado; confirmar identidad UUID/nombre esperada.
 - [ ] Adjuntar un objeto de mano principal, recogerlo en el buzón y verificar que el remitente ya no lo conserva y el destinatario recibe una sola copia.
@@ -96,7 +176,7 @@
 - [ ] Verificar SourceMailReceivedEvent solo después de persistencia satisfactoria.
 - [ ] Confirmar que `/mail`, `/correo` y `/mailbox` no filtran asunto/cuerpo a CommandSpy, archivos de comandos ni Discord.
 - [ ] Probar módulo SourceMail desde `/sourcechat` → administración → módulos; al desactivarlo no debe aceptar comandos ni llamadas API.
-- [ ] Simular `/sourcechat reload` y apagado/crash tras cada estado de escrow: `prepared`, `marked`, `claim-prepared`, `claim-added` y `claimed`; verificar que el objeto se restaura o entrega exactamente una vez y que el marcador PDC se limpia.
+- [ ] Simular `/sourcechat reload` y apagado/crash tras cada estado de escrow: `prepared`, `marked`, `committed`, `claim-prepared`, `claim-added`, `claimed` y `aborted`; verificar que el objeto se restaura o entrega exactamente una vez, que `committed` permanece disponible en el buzón del destinatario y que el marcador PDC se limpia.
 - [ ] Forzar un fallo de escritura de `mail.yml` durante la recuperación después de detectar un marcador: la transacción debe conservar un estado terminal reintentable, no duplicar el objeto y no permitir borrar el correo hasta cerrar la limpieza del marcador.
 
 ## 7. Rendimiento y aceptación
@@ -128,3 +208,122 @@ La compilación y las pruebas automatizadas del repositorio son necesarias, pero
 - [ ] La GUI permite activar/desactivar módulos y reglas. La creación de expresiones Regex complejas, condiciones encadenadas, grupos de comandos y acciones personalizadas sigue requiriendo YAML; no se debe prometer un editor visual para esas capacidades todavía.
 - [ ] Ejecutar benchmarks reproducibles de latencia/CPU/memoria con tráfico sintético y un servidor Paper staging; comparar las mismas condiciones con los plugins de referencia.
 - [ ] Validar falsos positivos/negativos con un corpus multilingüe y casos adversariales, no solo pruebas unitarias de helpers.
+
+- [ ] Probar flujos de `chat-bot-flows.yml`: Regex con presupuesto, condiciones, variables, rutas encadenadas y botones de sugerencia con allowlist exacta.
+- [ ] Probar persistencia de `chat-bot-data.yml`, TTL, límites, archivo corrupto y apagado durante guardado pendiente.
+
+- [ ] Verificar servicios Bukkit de SourceChatAPI/SourceMailAPI, límites de hilo y entrega de canal respetando permisos y privacidad.
+
+
+## Diccionario multilingüe y normalización
+
+- [ ] Revisar `/sourcechat filter stats`: términos únicos por paquete, duplicados, rechazados y límites.
+- [ ] Revisar muestras legítimas y ofensivas de cada idioma habilitado.
+- [ ] Medir evasiones con separadores, repetición, acentos, Unicode y leetspeak.
+- [ ] Confirmar que las excepciones de `word-whitelist` no anulan coincidencias parciales.
+- [ ] Confirmar que el número de términos fuente no se presenta como número de variantes detectadas.
+
+
+## Módulo de toxicidad
+
+- [ ] Verificar permisos independientes `sourcechat.bypass.filter.toxicity`.
+- [ ] Verificar que amenazas e intimidación solo generen alertas por defecto.
+- [ ] Verificar cobertura en chat, mensajes privados, libros, carteles y yunques.
+
+- [ ] Probar añadir/eliminar términos desde la GUI con permisos y formato `idioma:término`.
+- [ ] Con listas `words`, `languages` y `word-whitelist` por encima de sus límites, confirmar que la GUI rechaza la edición sin truncar ni sobrescribir el YAML original.
+- [ ] Confirmar que un paquete YAML dañado no se sobrescribe al editar el diccionario.
+- [ ] Confirmar que no se pueden añadir términos inválidos, duplicados ni superar `max-words`.
+- [ ] Cargar YAML sobredimensionados de diccionario, excepciones y reglas: comprobar que se aplican los límites documentados y se informa qué entradas se ignoran.
+- [ ] Cargar listas sobredimensionadas de comandos globales, listas por grupo, subcomandos, exclusiones de CommandSpy, nombres de clientes y TLD: comprobar topes y avisos; confirmar que las primeras entradas válidas conservan su comportamiento.
+
+- [ ] Confirmar que `/helpop`, mensajes privados y SourceMail aplican los módulos de moderación correspondientes.
+- [ ] Confirmar que los filtros censuran contenido privado sin reenviarlo a logs/Discord ni exponerlo a otros jugadores.
+
+- [ ] Revisar falsos positivos de reglas de amenazas e intimidación en ES/EN/PT/FR/DE/RU con contexto conversacional real.
+- [ ] Comprobar normalización de homoglifos, ligaduras de compatibilidad NFKD y caracteres suplementarios Unicode sin dividir pares sustitutos.
+
+- [ ] Probar desde GUI añadir/eliminar excepciones exactas; confirmar que una excepción parcial no anula una palabra o frase más larga.
+- [ ] Confirmar que una whitelist de frase acepta sus separadores visuales pero no exime la misma secuencia concatenada como una sola palabra.
+- [ ] Cambiar el permiso `sourcechat.bypass.filter.toxicity` con un nombre de yunque sin modificar y confirmar que el resultado cacheado se invalida correctamente.
+- [ ] Recargar filtros con un nombre de yunque previamente evaluado y confirmar que la decisión usa las reglas nuevas.
+- [ ] Confirmar que la lista de excepciones respeta el límite de 500 entradas y no sobrescribe YAML dañado.
+
+
+## Laboratorio extendido de dos horas — ejecución 49218908969
+
+- [x] El job `paper-integrations-and-load` terminó con `success` en Paper 1.21.11 y Java 21.
+- [x] Maven: 152 pruebas, 0 fallos, 0 errores y 0 omitidas; `BUILD SUCCESS`.
+- [x] Ocho clientes Mineflayer completaron 7.200 segundos de carga sintética y enviaron 10.290 mensajes benignos ES/EN.
+- [x] El mismo recorrido verificó SourceMail GUI, escrow, retirada del objeto del remitente, reclamación exacta, bloqueo de reclamación duplicada y recuperación tras `/sourcechat reload`.
+- [x] LuckPerms, Vault/Economy, PlaceholderAPI y Discord Gateway entrante autenticaron/conectaron; Discord saliente confirmó respuesta HTTP 2xx.
+- [x] Se subió el artefacto `sourcechat-preproduction-lab` con logs, resumen de clientes, heap, memoria nativa y señales de estabilidad: [artefacto 16726363213](https://github.com/Mine-Source/Source-Chat/actions/runs/49218908969/artifacts/16726363213).
+- [ ] Esta ejecución sigue siendo carga sintética en laboratorio. No demuestra uso real de jugadores, prueba multidiaria ni terminación abrupta de Paper durante cada frontera de persistencia de inventario; el bloqueo descrito en `docs/SOURCEMAIL_CRASH_RECOVERY.md` permanece abierto.
+
+
+## Revalidación de seguridad Discord — commit c602911fa04ec26901e4cd20afa0bf5c80adb49e
+
+- [x] Build & Release #1738 terminó con éxito: compilación, suite de pruebas, smoke test Paper 1.21.11 y subida del JAR. [Ejecución #49250295132](https://github.com/Mine-Source/Source-Chat/actions/runs/49250295132).
+- [x] La suite incluye pruebas de fail-closed para rutas sin confianza, sin autorización explícita de retransmisión, autores bot y contenido vacío; también cubre el límite de cinco mensajes por diez segundos y su concurrencia.
+- [ ] La ejecución de integración #159 ([#49249941479](https://github.com/Mine-Source/Source-Chat/actions/runs/49249941479)) fue cancelada; no cuenta como validación superada. Debe repetirse.
+- [x] La integración de moderación externa con Filters está implementada y tiene pruebas unitarias deterministas. [ ] La E2E con Discord real y el crash abrupto de SourceMail continúan abiertos.
+
+## Revalidación final de seguridad Discord — 14 dic 2026
+
+- [x] Build & Release #1744 terminó correctamente en el commit `ee30eb386f4fd2d831f4ce73dffef624c18a1bce`: 154 pruebas, 0 fallos, 0 errores y 0 omitidas; `BUILD SUCCESS`.
+- [x] Smoke test real de arranque en Paper 1.21.11 build 133: SourceChat 4.1.1 habilitó correctamente y completó `/sourcechat info` y `/sourcechat reload`.
+- [x] El JAR se conservó como artefacto de CI [SourceChat #16734147724](https://github.com/Mine-Source/Source-Chat/actions/runs/49252831860).
+- [x] La suite incluye 15 pruebas de `DiscordGatewayTest`, incluidas las guardas de retransmisión a consola opt-in explícita.
+- [x] La moderación externa Discord → Filters está integrada y tiene pruebas unitarias; esta ejecución no valida el transporte E2E con Discord real. [ ] Spigot sigue sin soporte confirmado; Purpur tiene smoke positivo. [ ] El crash abrupto de Paper durante transacciones de inventario de SourceMail sigue pendiente.
+
+## Integración de moderación externa Discord — 14 dic 2026
+
+- [x] Se añadió `Filters.checkExternalContent`: análisis en hilo principal, sin crear jugador ficticio ni atribuir puntos, historial, comandos, alertas o sanciones a los receptores.
+- [x] Los módulos globales activos `security`, `client`, `advertisement`, `offense` y `toxicity` aplican sus regex, normalización, whitelist y presupuesto. `BLOCK` y `WARN` bloquean; `REPLACE` transforma el texto.
+- [x] Si una regla activa requiere mundo o `except-permission`, la entrada externa se bloquea preventivamente porque Discord no aporta ese contexto. El módulo `user` y su historial de spam por jugador no se ejecutan.
+- [x] El Gateway resuelve la instancia de Filters dentro del hilo principal para evitar lectura concurrente de la referencia del módulo. Sin Filters, solo se permite el fallback si `trusted: true` y `allow-unmoderated: true` están configurados explícitamente.
+- [x] Build & Release #1753 terminó correctamente en el commit `6388fd9c1671158cf803f15a41ea92d5b4a3b98b`: 158 pruebas, 0 fallos, 0 errores, 0 omitidas; Paper 1.21.11 build 133 inició SourceChat 4.1.1, ejecutó `/sourcechat info` y `/sourcechat reload`; JAR [artefacto 16735450967](https://github.com/Mine-Source/Source-Chat/actions/runs/49254556035).
+- [ ] Aún falta prueba E2E con un mensaje real desde Discord a un servidor de laboratorio que verifique bloqueo y reemplazo en la ruta completa. Las pruebas actuales validan la política y el motor mediante unit tests, no un bot/canal Discord real.
+- [ ] La compatibilidad Spigot y la terminación abrupta de Paper en cada frontera de persistencia de SourceMail siguen pendientes; Purpur ya pasó el smoke test básico.
+
+## Matriz de compatibilidad de plataformas — 14 dic 2026
+
+- [x] Se añadió `.github/workflows/platform-compatibility.yml` para compilar una vez y probar el mismo JAR en tres servidores separados: Paper 1.21.11, Purpur 1.21.11 y Spigot 1.21.11 construido con BuildTools.
+- [x] Cada servidor debe iniciar SourceChat 4.1.1, responder `/sourcechat info`, completar `/sourcechat reload` y no registrar errores de enlace como `NoClassDefFoundError` o `NoSuchMethodError`.
+- [x] Primera ejecución de matriz #49255499061: Paper 1.21.11 y Purpur 1.21.11 completaron correctamente arranque, `/sourcechat info` y `/sourcechat reload`.
+- [x] Spigot 1.21.11 construido mediante BuildTools y arrancado, pero SourceChat **falló al habilitarse** con `NoClassDefFoundError: net/kyori/adventure/text/event/HoverEventSource`. Evidencia: [artifact sourcechat-spigot-smoke](https://github.com/Mine-Source/Source-Chat/actions/runs/49255499061).
+- [x] Revalidación #49258655440 en commit `b1e10290fce982748b941180c6a9c7c5f05c1804`: Paper y Purpur volvieron a pasar; Spigot volvió a fallar al habilitar SourceChat con el mismo `NoClassDefFoundError: net/kyori/adventure/text/event/HoverEventSource`. El artefacto [16737092467](https://github.com/Mine-Source/Source-Chat/actions/runs/49258655440/artifacts/16737092467) conserva el log. La nueva aserción de CI ahora imprime el registro completo al fallar.
+- [x] Se documentó la causa y el plan de portabilidad en `docs/SPIGOT_COMPATIBILITY_AUDIT.md`. El soporte Spigot no se declara hasta separar el listener Paper `AsyncChatEvent`, crear backend de mensajería multiplataforma y auditar las demás APIs Paper-only.
+- [x] Se configuró `cancel-in-progress: false` para que los nuevos commits no cancelen una matriz que ya está ejecutando pruebas.
+- [x] Build & Release #49256508967, commit `3c7119dd4cba54cab101048e22f4cc4bd74de953`: build, suite Maven y smoke test Paper 1.21.11 completados correctamente; publicación de release omitida por tratarse de rama de trabajo.
+- [ ] Esta matriz valida arranque y comandos básicos, no todas las funciones en cada fork.
+
+## Moderación externa Discord — pruebas deterministas
+
+- [x] Se extrajo el motor de moderación de contenido externo a `Filters.evaluateExternalContent`, una ruta pura que reutiliza normalización, límites regex, allowlists, reglas y sustitución sin crear un jugador Bukkit ni ejecutar sanciones.
+- [x] El adaptador real `checkExternalContent` exige hilo principal y pasa únicamente los módulos realmente habilitados en la configuración. Se añadió prueba de selección de módulos para evitar moderar categorías desactivadas.
+- [x] Pruebas añadidas para BLOCK, WARN, REPLACE de todas las coincidencias, reglas dependientes de mundo (fail-closed), REPLACE de anuncios (sigue bloqueando), módulos desactivados y entrada nula.
+- [x] CI #49257417302, commit `a542a1e564966163c00d8e0ae457588d2f1dd963`: `mvn verify` completó con **164 pruebas, 0 fallos, 0 errores y 0 omitidas**; Paper 1.21.11 build 133 habilitó SourceChat 4.1.1 y completó `/sourcechat info` y `/sourcechat reload`.
+- [x] La prueba explícita de agotamiento del presupuesto regex también pasó dentro de las 53 pruebas de `FiltersRegexTest`.
+- [x] Revalidación posterior, commit `b1e10290fce982748b941180c6a9c7c5f05c1804`, Build & Release #49258655564: **165 pruebas, 0 fallos, 0 errores y 0 omitidas**; incluye sustitución externa con Unicode expandido (`ß → ss`) conservando emoji y límites UTF-16. Paper 1.21.11 build 133 inició SourceChat 4.1.1 y completó `/sourcechat info` y `/sourcechat reload`.
+- [ ] La E2E con un mensaje real de Discord desde un autor no-bot sigue pendiente.
+
+
+## Evidencia del laboratorio prolongado — 15 de diciembre de 2026
+
+**Validación automatizada completada**
+
+- Run: [49481595639](https://github.com/Mine-Source/Source-Chat/actions/runs/49481595639), HEAD `2e627f2`, duración de dos horas, Paper 1.21.11.
+- Ocho clientes Mineflayer offline (dos roles de prueba y seis generadores), 10.290 mensajes.
+- SourceMail: adjunto real desde GUI, escrow, retiro del inventario del emisor, persistencia del adjunto tras reload, reclamación única y rechazo de reclamación duplicada.
+- LuckPerms: grupos/permisos, denegación sin permiso y autorización administrativa.
+- Vault/Economy: saldo, pago y recepción. PlaceholderAPI verificado.
+- Filtros: mensajes benignos permitidos; regla de toxicidad configurada en alerta-only.
+- Discord: Gateway entrante conectado y webhook saliente respondió HTTP 204.
+- Muestra final: 20 TPS, tick mediano 2,7 ms y p95 3,8 ms en ventana de un minuto. No se detectaron OutOfMemoryError, excepciones ni `Can't keep up`.
+- Se archivaron 241 muestras de heap y Native Memory Tracking. Estos datos describen esta corrida sintética, no garantizan ausencia universal de fugas.
+- Artefacto: [sourcechat-preproduction-lab](https://github.com/Mine-Source/Source-Chat/actions/runs/49481595639/artifacts/16860067648), disponible hasta el 29 de diciembre de 2026.
+
+- Laboratorio del HEAD `b09b037`: run pendiente/en cola. La ejecución prolongada completada arriba corresponde a `2e627f2`; no se atribuyen sus resultados al código más reciente.
+
+**Límites aún abiertos:** los clientes usaron modo offline y no sustituyen aceptación manual con cuentas autenticadas reales. No se ejecutó una caída abrupta del proceso durante una reclamación de adjunto; la persistencia se verificó mediante reload controlado. Spigot sigue validando solo el rechazo preventivo por falta de Adventure, no el funcionamiento del plugin.

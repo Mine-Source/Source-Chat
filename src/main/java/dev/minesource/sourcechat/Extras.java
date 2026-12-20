@@ -227,14 +227,14 @@ final class Extras implements Listener, CommandExecutor, TabCompleter {
         Settings st = plugin.settings();
         if (antibot && antibotCommands && unverified.containsKey(p.getUniqueId()) && !antibotAllowed.contains(bare)) {
             e.setCancelled(true);
-            p.sendMessage(st.msg(p, "antibot-command"));
+            plugin.messageService().send(p, MessageRequest.prefixed("antibot-command"));
             return;
         }
         if (newbie && newbieCommands.contains(bare) && !p.hasPermission("sourcechat.bypass.newbie")) {
             long left = left(p);
             if (left > 0) {
                 e.setCancelled(true);
-                p.sendMessage(st.msg(p, "newbie-command", Placeholder.unparsed("time", Durations.format(left * 1000L))));
+                p.sendMessage(plugin.messages().msg(p, "newbie-command", Placeholder.unparsed("time", Durations.format(left * 1000L))));
             }
         }
     }
@@ -262,7 +262,7 @@ final class Extras implements Listener, CommandExecutor, TabCompleter {
             case "players" -> {
                 List<Component> names = new ArrayList<>();
                 for (Player p : Bukkit.getOnlinePlayers()) if (!vanished(p) || s.hasPermission("sourcechat.list.vanished")) names.add(display(p));
-                s.sendMessage(st.fmt(s, "list-players", Placeholder.unparsed("count", String.valueOf(names.size())),
+                s.sendMessage(plugin.messages().fmt(s, "list-players", Placeholder.unparsed("count", String.valueOf(names.size())),
                         Placeholder.component("players", join(names))));
             }
             case "staff" -> {
@@ -271,8 +271,8 @@ final class Extras implements Listener, CommandExecutor, TabCompleter {
                 for (Player p : Bukkit.getOnlinePlayers()) {
                     if (p.hasPermission(perm) && (!vanished(p) || s.hasPermission("sourcechat.list.vanished"))) names.add(display(p));
                 }
-                if (names.isEmpty()) s.sendMessage(st.msg(s, "list-staff-none"));
-                else s.sendMessage(st.fmt(s, "list-staff", Placeholder.unparsed("count", String.valueOf(names.size())),
+                if (names.isEmpty()) plugin.messageService().send(s, MessageRequest.prefixed("list-staff-none"));
+                else s.sendMessage(plugin.messages().fmt(s, "list-staff", Placeholder.unparsed("count", String.valueOf(names.size())),
                         Placeholder.component("players", join(names))));
             }
             default -> {
@@ -298,7 +298,7 @@ final class Extras implements Listener, CommandExecutor, TabCompleter {
         Settings st = plugin.settings();
         List<List<String>> pages = rules;
         if (pages.isEmpty()) {
-            s.sendMessage(st.msg(s, "rules-none"));
+            plugin.messageService().send(s, MessageRequest.prefixed("rules-none"));
             return;
         }
         int n = 1;
@@ -310,14 +310,14 @@ final class Extras implements Listener, CommandExecutor, TabCompleter {
             }
         }
         if (n < 1 || n > pages.size()) {
-            s.sendMessage(st.msg(s, "rules-page-invalid", Placeholder.unparsed("pages", String.valueOf(pages.size()))));
+            s.sendMessage(plugin.messages().msg(s, "rules-page-invalid", Placeholder.unparsed("pages", String.valueOf(pages.size()))));
             return;
         }
         for (String l : pages.get(n - 1)) s.sendMessage(line(s, l));
         if (pages.size() > 1) {
-            Component prev = n > 1 ? st.fmt(s, "rules-prev").clickEvent(ClickEvent.runCommand("/rules " + (n - 1))) : Component.empty();
-            Component next = n < pages.size() ? st.fmt(s, "rules-next").clickEvent(ClickEvent.runCommand("/rules " + (n + 1))) : Component.empty();
-            s.sendMessage(st.fmt(s, "rules-nav", Placeholder.unparsed("page", String.valueOf(n)),
+            Component prev = n > 1 ? plugin.messages().fmt(s, "rules-prev").clickEvent(ClickEvent.runCommand("/rules " + (n - 1))) : Component.empty();
+            Component next = n < pages.size() ? plugin.messages().fmt(s, "rules-next").clickEvent(ClickEvent.runCommand("/rules " + (n + 1))) : Component.empty();
+            s.sendMessage(plugin.messages().fmt(s, "rules-nav", Placeholder.unparsed("page", String.valueOf(n)),
                     Placeholder.unparsed("pages", String.valueOf(pages.size())),
                     Placeholder.component("prev", prev), Placeholder.component("next", next)));
         }
@@ -328,23 +328,23 @@ final class Extras implements Listener, CommandExecutor, TabCompleter {
         Player target;
         if (a.length > 0) {
             if (!s.hasPermission("sourcechat.ping.others")) {
-                s.sendMessage(st.msg(s, "no-permission"));
+                plugin.messageService().send(s, MessageRequest.prefixed("no-permission"));
                 return;
             }
             target = Bukkit.getPlayerExact(a[0]);
             if (target == null) {
-                s.sendMessage(st.msg(s, "player-not-found"));
+                plugin.messageService().send(s, MessageRequest.prefixed("player-not-found"));
                 return;
             }
         } else if (s instanceof Player p) {
             target = p;
         } else {
-            s.sendMessage(st.msg(s, "only-players"));
+            plugin.messageService().send(s, MessageRequest.prefixed("only-players"));
             return;
         }
         int ms = target.getPing();
         Component shown = Component.text(ms + "ms", ms <= 80 ? NamedTextColor.GREEN : ms <= 150 ? NamedTextColor.YELLOW : NamedTextColor.RED);
-        s.sendMessage(st.msg(s, target.equals(s) ? "ping-self" : "ping-other",
+        s.sendMessage(plugin.messages().msg(s, target.equals(s) ? "ping-self" : "ping-other",
                 Placeholder.component("ping", shown), Placeholder.unparsed("player", target.getName())));
     }
 

@@ -55,7 +55,54 @@ import java.util.regex.PatternSyntaxException;
  */
 final class Filters {
 
-    static final List<String> MODULES = List.of("security", "client", "advertisement", "offense", "user");
+    static final List<String> MODULES = List.of("security", "client", "advertisement", "offense", "toxicity", "user");
+
+    // Privacy-critical command roots are never exposed through CommandSpy, even when
+    // an administrator has not configured additional exclusions.
+    private static final Set<String> COMMAND_SPY_PRIVATE_ROOTS = Set.of(
+            "msg", "m", "w", "tell", "whisper", "reply", "r", "conv",
+            "mail", "correo", "mailbox",
+            "login", "l", "log", "logout", "register", "reg", "unregister",
+            "auth", "authme", "nlogin", "loginsecurity", "librelogin", "xauth",
+            "advancedlogin", "fastlogin", "loginplugin",
+            "password", "changepassword", "changepass", "changepw", "setpassword",
+            "setpw", "resetpassword", "resetpw", "passwd", "pass", "pw",
+            "2fa", "totp", "otp", "pin", "captcha", "verify", "verification",
+            "recovery", "recover", "email", "changeemail", "setemail",
+            "verifyemail", "emailverify", "premium", "cracked");
+
+
+    static final String CLIENT_AD_REGEX =
+            "\\b(?:meteor|rusherhack|wurst|aristois|liquidbounce|vape|future|impact|sigma|inertia|thunderhack|bleachhack|fdp|raven|rise|tenacity|astolfo|novoline|exhibition|drip|wolfram|ares|kami)\\b\\s+(?:client|hack|hacks|hacked|cheat|cheats|v?\\d+)\\b";
+    static final String CLIENT_SPAM_REGEX =
+            "\\b(?:meteor|rusherhack|wurst|aristois|liquidbounce|thunderhack|bleachhack|fdp|raven|rise|tenacity|astolfo|novoline|exhibition|drip|wolfram|ares|kami)\\b.{0,15}\\b(?:download|free|cracked|best|discord)\\b";
+
+    /** Builds a bounded client-name alternation from client.yml; invalid entries are ignored. */
+    static String clientNameRegex(List<String> configuredNames) {
+        if (configuredNames == null || configuredNames.isEmpty()) return "(?!)";
+        List<String> names = configuredNames.stream()
+                .filter(java.util.Objects::nonNull)
+                .map(name -> name.trim().toLowerCase(Locale.ROOT))
+                .filter(name -> name.matches("[a-z0-9](?:[a-z0-9_-]{0,30}[a-z0-9])"))
+                .distinct()
+                .limit(100)
+                .sorted((a, b) -> Integer.compare(b.length(), a.length()))
+                .toList();
+        if (names.isEmpty()) return "(?!)";
+        return names.stream().map(Pattern::quote).collect(java.util.stream.Collectors.joining("|", "(?:", ")"));
+    }
+
+    static String clientAdvertisementRegex(List<String> configuredNames, boolean promotional) {
+        String names = clientNameRegex(configuredNames);
+        if (promotional) {
+            String promotion = "\\b(?:download|free|cracked|best|discord|join|sale|selling|buy|paid|inject|cheat)\\b";
+            return "(?:" + promotion + ".{0,24}\\b" + names + "\\b|\\b" + names + "\\b.{0,24}" + promotion + ")";
+        }
+        return "\\b" + names + "\\b\\s+(?:client|hack|hacks|hacked|cheat|cheats|mod|mods|v?\\d+(?:\\.\\d+){0,2})\\b";
+    }
+
+    static final String MINIMESSAGE_DANGEROUS_TAGS_REGEX =
+            "<\\s*/?\\s*(?:click|hover|insert|insertion|font|selector|score|nbt|key|lang|translate|tr)\\b[^>]{0,200}>";
 
     enum Act { BLOCK, REPLACE, WARN }
 
@@ -64,9 +111,76 @@ final class Filters {
     record Rule(String module, String file, String id, Pattern pattern, View view, Act act, String replace,
                 double points, String message, boolean alert, List<String> commands, Set<String> worlds,
                 String exceptPerm, List<String> allow, int priority, boolean host) {
+        Rule {
+            module = java.util.Objects.requireNonNull(module, "module");
+            file = java.util.Objects.requireNonNullElse(file, "");
+            id = java.util.Objects.requireNonNullElse(id, "");
+            // Synthetic moderation rules intentionally have no regex pattern.
+            java.util.Objects.requireNonNull(view, "view");
+            java.util.Objects.requireNonNull(act, "act");
+            replace = java.util.Objects.requireNonNullElse(replace, "");
+            message = java.util.Objects.requireNonNullElse(message, "");
+            commands = List.copyOf(commands == null ? List.of() : commands);
+            worlds = Set.copyOf(worlds == null ? Set.of() : worlds);
+            exceptPerm = java.util.Objects.requireNonNullElse(exceptPerm, "");
+            allow = List.copyOf(allow == null ? List.of() : allow);
+        }
     }
 
-    record Verdict(boolean blocked, String text, Component message) {
+    record Verdict(boolean blocked, String text, MessageDocument message,
+                   String module, String rule, String action, boolean alert) {
+        Verdict(boolean blocked, String text, MessageDocument message) {
+            this(blocked, text, message, "", "", "", false);
+        }
+    }
+
+    /**
+     * Immutable input for the rule-only moderation stage. It contains no Bukkit objects,
+     * live Player references, profile references, or mutable configuration sections.
+     */
+    record RuleSnapshot(long revision, List<String> modules, Map<String, List<Rule>> rules,
+                        Set<String> enabledModules, String world,
+                        Set<String> bypassedModules, Set<String> exceptPermissions,
+                        int regexBudgetBase, int regexBudgetPerChar) {
+        RuleSnapshot {
+            modules = List.copyOf(modules);
+            Map<String, List<Rule>> copiedRules = new HashMap<>();
+            if (rules != null) {
+                rules.forEach((module, moduleRules) ->
+                        copiedRules.put(module, List.copyOf(moduleRules == null ? List.of() : moduleRules)));
+            }
+            rules = Map.copyOf(copiedRules);
+            enabledModules = Set.copyOf(enabledModules);
+            world = world == null ? "" : world;
+            bypassedModules = Set.copyOf(bypassedModules);
+            exceptPermissions = Set.copyOf(exceptPermissions);
+            regexBudgetBase = Math.max(0, regexBudgetBase);
+            regexBudgetPerChar = Math.max(0, regexBudgetPerChar);
+        }
+    }
+
+    record RuleEffect(Rule rule, String content, String action) {
+    }
+
+    record RuleCommitResult(boolean applied, Verdict verdict) {
+    }
+
+    record RulePreparation(boolean evaluateRules, List<String> modules, RuleSnapshot snapshot,
+                           Verdict immediateVerdict, boolean userBypassed, boolean dry) {
+        RulePreparation {
+            modules = List.copyOf(modules);
+        }
+    }
+
+    record RuleEvaluation(long revision, String text, boolean blocked, Rule blockedRule,
+                          boolean regexBudgetExceeded, List<RuleEffect> effects) {
+        RuleEvaluation {
+            text = text == null ? "" : text;
+            effects = List.copyOf(effects);
+        }
+    }
+
+    record NormalizedView(String text, int[] sourceStarts, int[] sourceEnds) {
     }
 
     record Inf(long time, UUID id, String player, String module, String rule, String file, String content,
@@ -78,11 +192,18 @@ final class Filters {
 
     record CommandGroup(String id, String permission, int priority, String inherits, String mode,
                                 Set<String> blocked, Set<String> unblocked, Set<String> allowed, Set<String> denied,
-                                Set<String> hidden, Set<String> unhidden, Boolean hideBlocked, String message, double points, List<String> commands, Boolean alert, Key sound, String title, String subtitle) {
+                                Set<String> hidden, Set<String> unhidden,
+                                Set<String> blockedSubcommands, Set<String> unblockedSubcommands,
+                                Set<String> allowedSubcommands, Set<String> deniedSubcommands,
+                                Set<String> hiddenSubcommands, Set<String> unhiddenSubcommands,
+                                Boolean hideBlocked, String message, double points, List<String> commands,
+                                Boolean alert, Key sound, String title, String subtitle) {
     }
 
     private record CommandPolicy(String mode, Set<String> blocked, Set<String> allowed, Set<String> hidden,
-                                 boolean hideBlocked, String message, double points, List<String> commands, boolean alert, Key sound, String title, String subtitle) {
+                                 Set<String> blockedSubcommands, Set<String> allowedSubcommands, Set<String> hiddenSubcommands,
+                                 boolean hideBlocked, String message, double points, List<String> commands,
+                                 boolean alert, Key sound, String title, String subtitle) {
     }
 
     private static final class PState {
@@ -111,11 +232,16 @@ final class Filters {
     private final Map<String, YamlConfiguration> ymls = new ConcurrentHashMap<>();
     private volatile Map<String, Boolean> on = Map.of();
     private volatile Map<String, List<Rule>> rules = Map.of();
+    private volatile long rulesRevision;
     private volatile List<Threshold> thresholds = List.of();
     private volatile Set<String> blockedCommands = Set.of();
     private volatile Set<String> allowedCommands = Set.of();
     private volatile Set<String> hiddenTabCommands = Set.of();
+    private volatile Set<String> blockedSubcommands = Set.of();
+    private volatile Set<String> allowedSubcommands = Set.of();
+    private volatile Set<String> hiddenTabSubcommands = Set.of();
     private volatile Map<String, CommandGroup> commandGroups = Map.of();
+    private volatile Map<String, String> commandAliases = Map.of();
     private volatile String commandMode = "blocklist";
     private volatile boolean hideBlockedTab = true;
     private volatile Set<String> spyIgnore = Set.of();
@@ -124,6 +250,7 @@ final class Filters {
     private volatile double decay = 1.0;
     private volatile boolean notifyReplace = true;
     private volatile boolean logToFile = true;
+    private volatile long filterLogMaxBytes = 20L * 1024L * 1024L;
     private volatile int maxLen = 256;
     private volatile int maxCommandLength = 1024;
     private volatile int symMin = 8;
@@ -149,6 +276,13 @@ final class Filters {
     private volatile boolean userAlerts = false;
     private volatile int historyMax = 100;
     private volatile int historyRetentionDays = 90;
+    private volatile int offenseTermCount;
+    private volatile int offensePatternCount;
+    private volatile int offenseDuplicates;
+    private volatile int offenseRejected;
+    private volatile int offenseTruncated;
+    private volatile Map<String, Integer> offenseSourceCounts = Map.of();
+    private volatile Set<String> offenseCanonicalTerms = Set.of();
 
     private final Map<UUID, PState> points = new ConcurrentHashMap<>();
     private final Map<UUID, Rate> rates = new ConcurrentHashMap<>();
@@ -159,6 +293,9 @@ final class Filters {
     private record AnvilCache(String text, String world, int permissionMask, Verdict verdict) {}
     private final Map<UUID, AnvilCache> anvilChecks = new ConcurrentHashMap<>();
     private final Object historyWriteLock = new Object();
+    private static final int MAX_RULE_MATCHES = 128;
+    private static final int[] NO_OFFSETS = new int[0];
+    private static final ConcurrentHashMap<String, Pattern> WORD_WHITELIST_PATTERNS = new ConcurrentHashMap<>();
     private static final int FILTER_LOG_QUEUE_CAPACITY = 2048;
     private static final int FILTER_LOG_BATCH_SIZE = 256;
     private final Object filterLogWriteLock = new Object();
@@ -232,6 +369,8 @@ final class Filters {
     // ------------------------------------------------------------ carga
 
     void load() {
+        // A reload replaces rules and module state; cached anvil verdicts are no longer authoritative.
+        anvilChecks.clear();
         Map<String, Boolean> en = new HashMap<>();
         Map<String, List<Rule>> rl = new HashMap<>();
         for (String m : MODULES) {
@@ -243,9 +382,13 @@ final class Filters {
             rl.put(m, buildRules(m, rel, y));
         }
         YamlConfiguration sec = ymls.get("security");
-        blockedCommands = lower(sec.getStringList("blocked-commands"));
-        allowedCommands = lower(sec.getStringList("allowed-commands"));
-        hiddenTabCommands = lower(sec.getStringList("hide-tab-commands"));
+        rebuildCommandAliases();
+        blockedCommands = lowerCommandRoots(boundedStrings(sec, "blocked-commands", 1000, "filters/security.yml"));
+        allowedCommands = lowerCommandRoots(boundedStrings(sec, "allowed-commands", 1000, "filters/security.yml"));
+        hiddenTabCommands = lowerCommandRoots(boundedStrings(sec, "hide-tab-commands", 1000, "filters/security.yml"));
+        blockedSubcommands = lowerCommandPaths(boundedStrings(sec, "blocked-subcommands", 2000, "filters/security.yml"));
+        allowedSubcommands = lowerCommandPaths(boundedStrings(sec, "allowed-subcommands", 2000, "filters/security.yml"));
+        hiddenTabSubcommands = lowerCommandPaths(boundedStrings(sec, "hide-tab-subcommands", 2000, "filters/security.yml"));
         Map<String, CommandGroup> groups = new HashMap<>();
         ConfigurationSection groupSection = sec.getConfigurationSection("command-groups");
         if (groupSection != null) {
@@ -265,22 +408,34 @@ final class Filters {
                     plugin.getLogger().warning("filters/security.yml · grupo '" + id + "': mode inválido; se hereda el modo padre.");
                     mode = "";
                 }
+                String permission = java.util.Objects.requireNonNullElse(group.getString("permission", ""), "").trim();
+                String inherits = java.util.Objects.requireNonNullElse(group.getString("inherits", "default"), "default").trim().toLowerCase(Locale.ROOT);
+                if (permission.length() > 128 || inherits.length() > 64) {
+                    plugin.getLogger().warning("filters/security.yml · grupo '" + id + "': permission o inherits demasiado largo; se ignora.");
+                    continue;
+                }
                 Boolean hide = group.contains("hide-blocked-tab-completions")
                         ? group.getBoolean("hide-blocked-tab-completions") : null;
                 groups.put(id, new CommandGroup(id,
-                        java.util.Objects.requireNonNullElse(group.getString("permission", ""), "").trim(),
+                        permission,
                         boundedInt(group.getInt("priority", 0), -10_000, 10_000),
-                        java.util.Objects.requireNonNullElse(group.getString("inherits", "default"), "default").toLowerCase(Locale.ROOT),
-                        mode, lower(group.getStringList("blocked-commands").stream().limit(1000).toList()),
-                        lower(group.getStringList("unblocked-commands").stream().limit(1000).toList()),
-                        lower(group.getStringList("allowed-commands").stream().limit(1000).toList()),
-                        lower(group.getStringList("denied-commands").stream().limit(1000).toList()),
-                        lower(group.getStringList("hide-tab-commands").stream().limit(1000).toList()),
-                        lower(group.getStringList("show-tab-commands").stream().limit(1000).toList()), hide,
+                        inherits,
+                        mode, lowerCommandRoots(boundedStrings(group, "blocked-commands", 1000, "filters/security.yml · grupo " + id)),
+                        lowerCommandRoots(boundedStrings(group, "unblocked-commands", 1000, "filters/security.yml · grupo " + id)),
+                        lowerCommandRoots(boundedStrings(group, "allowed-commands", 1000, "filters/security.yml · grupo " + id)),
+                        lowerCommandRoots(boundedStrings(group, "denied-commands", 1000, "filters/security.yml · grupo " + id)),
+                        lowerCommandRoots(boundedStrings(group, "hide-tab-commands", 1000, "filters/security.yml · grupo " + id)),
+                        lowerCommandRoots(boundedStrings(group, "show-tab-commands", 1000, "filters/security.yml · grupo " + id)),
+                        lowerCommandPaths(boundedStrings(group, "blocked-subcommands", 1000, "filters/security.yml · grupo " + id)),
+                        lowerCommandPaths(boundedStrings(group, "unblocked-subcommands", 1000, "filters/security.yml · grupo " + id)),
+                        lowerCommandPaths(boundedStrings(group, "allowed-subcommands", 1000, "filters/security.yml · grupo " + id)),
+                        lowerCommandPaths(boundedStrings(group, "denied-subcommands", 1000, "filters/security.yml · grupo " + id)),
+                        lowerCommandPaths(boundedStrings(group, "hide-tab-subcommands", 1000, "filters/security.yml · grupo " + id)),
+                        lowerCommandPaths(boundedStrings(group, "show-tab-subcommands", 1000, "filters/security.yml · grupo " + id)), hide,
                         java.util.Objects.requireNonNullElse(group.getString("message", ""), "").substring(0,
                                 Math.min(512, java.util.Objects.requireNonNullElse(group.getString("message", ""), "").length())),
                         group.contains("points") ? boundedDouble(group.getDouble("points", 5.0), 5.0, 0.0, 100.0) : -1.0,
-                        safeStrings(group.getStringList("commands")).stream().filter(command -> command.length() <= 256).limit(8).toList(),
+                        boundedStrings(group, "commands", 8, "filters/security.yml · grupo " + id).stream().filter(command -> command.length() <= 256).toList(),
                         group.contains("alert") ? group.getBoolean("alert") : null,
                         parseCommandSound(group.getString("sound", ""), id),
                         java.util.Objects.requireNonNullElse(group.getString("title", ""), "").substring(0,
@@ -293,7 +448,7 @@ final class Filters {
         commandMode = sec.getString("command-mode", "blocklist").equalsIgnoreCase("allowlist") ? "allowlist" : "blocklist";
         maxCommandLength = boundedInt(sec.getInt("max-command-length", 1024), 64, 4096);
         hideBlockedTab = sec.getBoolean("hide-blocked-tab-completions", true);
-        spyIgnore = lower(sec.getStringList("command-spy.ignore"));
+        spyIgnore = lower(boundedStrings(sec, "command-spy.ignore", 500, "filters/security.yml"));
         contentSpyEnabled = sec.getBoolean("content-spy.enabled", false);
         contentSpyIgnorePermission = java.util.Objects.requireNonNullElse(sec.getString("content-spy.ignore-permission", "sourcechat.spy.content.bypass"), "sourcechat.spy.content.bypass");
         regexBudgetBase = boundedInt(sec.getInt("regex-budget.base-operations", 100_000), 10_000, 1_000_000);
@@ -333,6 +488,7 @@ final class Filters {
         ymls.put("punishments", p);
         decay = boundedDouble(p.getDouble("decay-per-minute", 1.0), 1.0, 0.0, 1000.0);
         logToFile = p.getBoolean("log-to-file", true);
+        filterLogMaxBytes = Math.max(1L, Math.min(2048L, plugin.getConfig().getLong("logs.max-file-mb", 20L))) * 1024L * 1024L;
         historyMax = Math.max(10, Math.min(500, p.getInt("history-size", 100)));
         historyRetentionDays = Math.max(0, Math.min(3650, p.getInt("history-retention-days", 90)));
         List<Threshold> th = new ArrayList<>();
@@ -350,6 +506,7 @@ final class Filters {
         thresholds = List.copyOf(th);
         on = Map.copyOf(en);
         rules = Map.copyOf(rl);
+        rulesRevision++;
         warned.clear();
         lastAnvilSpy.clear();
         anvilChecks.clear();
@@ -385,9 +542,101 @@ final class Filters {
     }
 
     private static Set<String> lower(List<String> l) {
-        Set<String> s = new HashSet<>();
-        for (String x : l) if (x != null && !x.isBlank()) s.add(x.toLowerCase(Locale.ROOT).replaceFirst("^/", ""));
-        return Set.copyOf(s);
+        Set<String> normalized = new HashSet<>();
+        if (l == null) return Set.of();
+        for (String value : l.stream().limit(1000).toList()) {
+            if (value == null || value.isBlank()) continue;
+            String command = value.strip().toLowerCase(Locale.ROOT);
+            while (command.startsWith("/")) command = command.substring(1);
+            int end = 0;
+            while (end < command.length() && !Character.isWhitespace(command.charAt(end))) end++;
+            String root = command.substring(0, end);
+            int namespace = root.lastIndexOf(':');
+            if (namespace >= 0) root = root.substring(namespace + 1);
+            if (!root.isBlank()) normalized.add(root);
+        }
+        return Set.copyOf(normalized);
+    }
+
+    private Set<String> lowerCommandRoots(List<String> values) {
+        Set<String> normalized = new HashSet<>();
+        if (values == null) return Set.of();
+        for (String value : values.stream().limit(1000).toList()) {
+            String root = resolveCommandRoot(value);
+            if (!root.isBlank()) normalized.add(root);
+        }
+        return Set.copyOf(normalized);
+    }
+
+    private Set<String> lowerCommandPaths(List<String> values) {
+        Set<String> normalized = new HashSet<>();
+        if (values == null) return Set.of();
+        for (String value : values.stream().limit(1000).toList()) {
+            if (value == null || value.strip().split("\\s+").length != 2) continue;
+            String path = normalizeCommandPath(value);
+            if (!path.isBlank()) normalized.add(path);
+        }
+        return Set.copyOf(normalized);
+    }
+
+    private String normalizeCommandPath(String value) {
+        if (value == null || value.isBlank()) return "";
+        String[] parts = value.strip().split("\\s+");
+        if (parts.length < 2) return "";
+        String root = resolveCommandRoot(parts[0]);
+        String subcommand = parts[1].toLowerCase(Locale.ROOT);
+        if (!subcommand.matches("[a-z0-9:_-]{1,64}")) return "";
+        int namespace = subcommand.lastIndexOf(':');
+        if (namespace >= 0) subcommand = subcommand.substring(namespace + 1);
+        return root.isBlank() ? "" : root + " " + subcommand;
+    }
+
+    private String commandSubcommandPath(String message) {
+        return normalizeCommandPath(message);
+    }
+
+    private String resolveCommandRoot(String message) {
+        String root = commandRoot(message);
+        Set<String> seen = new HashSet<>();
+        for (int i = 0; i < 5 && !root.isBlank() && seen.add(root); i++) {
+            String target = commandAliases.get(root);
+            if (target == null || target.equals(root)) break;
+            root = target;
+        }
+        return root;
+    }
+
+    private void rebuildCommandAliases() {
+        Map<String, String> aliases = new HashMap<>();
+        try {
+            plugin.getServer().getCommandAliases().forEach((alias, targets) -> {
+                if (alias == null || targets == null || targets.length == 0) return;
+                String key = commandRoot(alias);
+                String target = commandRoot(targets[0]);
+                if (!key.isBlank() && !target.isBlank()) aliases.put(key, target);
+            });
+        } catch (RuntimeException ex) {
+            plugin.getLogger().warning("Command Guard: no se pudieron leer los aliases globales del servidor.");
+        }
+        for (org.bukkit.plugin.Plugin loaded : plugin.getServer().getPluginManager().getPlugins()) {
+            Map<String, Map<String, Object>> definitions = loaded.getDescription().getCommands();
+            if (definitions == null) continue;
+            for (Map.Entry<String, Map<String, Object>> entry : definitions.entrySet()) {
+                String target = commandRoot(entry.getKey());
+                if (target.isBlank() || entry.getValue() == null) continue;
+                Object rawAliases = entry.getValue().get("aliases");
+                if (rawAliases instanceof String alias) {
+                    String key = commandRoot(alias);
+                    if (!key.isBlank()) aliases.putIfAbsent(key, target);
+                } else if (rawAliases instanceof List<?> list) {
+                    for (Object raw : list) {
+                        String key = commandRoot(raw == null ? "" : String.valueOf(raw));
+                        if (!key.isBlank()) aliases.putIfAbsent(key, target);
+                    }
+                }
+            }
+        }
+        commandAliases = Map.copyOf(aliases);
     }
 
     private static String boundedText(String value, int maxLength) {
@@ -408,6 +657,29 @@ final class Filters {
         return values.stream().filter(v -> v != null && !v.isBlank()).toList();
     }
 
+    private static boolean exceedsListLimit(ConfigurationSection section, String path, int max) {
+        if (section == null || max < 1) return false;
+        List<?> values = section.getList(path);
+        return values != null && values.size() > max;
+    }
+
+    private List<String> boundedStrings(ConfigurationSection section, String path, int max, String source) {
+        if (section == null || max < 1) return List.of();
+        List<?> values = section.getList(path);
+        if (values == null || values.isEmpty()) return List.of();
+        int inspected = Math.min(max, values.size());
+        List<String> bounded = new ArrayList<>(inspected);
+        for (int index = 0; index < inspected; index++) {
+            Object raw = values.get(index);
+            if (raw instanceof String value && !value.isBlank()) bounded.add(value);
+        }
+        if (values.size() > max) {
+            plugin.getLogger().warning(source + " · '" + path + "' supera el límite de " + max
+                    + " entradas; las restantes se ignoran.");
+        }
+        return List.copyOf(bounded);
+    }
+
     private List<Rule> buildRules(String mod, String file, YamlConfiguration y) {
         List<Rule> out = new ArrayList<>();
         switch (mod) {
@@ -415,37 +687,50 @@ final class Filters {
                 add(out, builtin(y, mod, file, "lookup", "(?:\\$|%24|&#0*36;)\\s*(?:\\{|%7b|&#0*123;)", View.RAW, Act.BLOCK, 10, false));
                 add(out, builtin(y, mod, file, "jndi", "jndi\\s*[:/]|(?:ldaps?|rmi|iiop)://", View.RAW, Act.BLOCK, 10, false));
                 add(out, builtin(y, mod, file, "control-chars", "[\\p{Cc}\\u202A-\\u202E\\u2066-\\u2069\\u200B-\\u200F\\uFEFF]", View.RAW, Act.REPLACE, 0, false));
-                add(out, builtin(y, mod, file, "minimessage-tags", "<\\s*/?\\s*(?:click|hover|insert|font|selector|score|nbt|key|lang|translate|tr)\\b[^>]{0,200}>", View.RAW, Act.REPLACE, 1, false));
+                add(out, builtin(y, mod, file, "minimessage-tags", MINIMESSAGE_DANGEROUS_TAGS_REGEX, View.RAW, Act.REPLACE, 1, false));
                 add(out, builtin(y, mod, file, "placeholders", "%[A-Za-z0-9_]{2,40}(?:[:_][^%\\s]{0,60})?%", View.RAW, Act.REPLACE, 0, false));
             }
             case "client" -> {
-                add(out, builtin(y, mod, file, "client-ad", "\\b(?:meteor|rusherhack|wurst|aristois|liquidbounce|vape|future|impact|sigma|inertia)\\b\\s+(?:client|hack|hacks|cheat|cheats|v?\\d+)\\b", View.FOLD, Act.BLOCK, 3, false));
-                add(out, builtin(y, mod, file, "client-spam", "\\b(?:meteor|rusherhack|wurst|aristois|liquidbounce)\\b.{0,15}\\b(?:download|free|cracked|best|discord)\\b", View.FOLD, Act.BLOCK, 3, false));
+                List<String> clientNames = boundedStrings(y, "client-names", 100, file);
+                String configuredAd = y.contains("client-names")
+                        ? clientAdvertisementRegex(clientNames, false) : CLIENT_AD_REGEX;
+                String configuredSpam = y.contains("client-names")
+                        ? clientAdvertisementRegex(clientNames, true) : CLIENT_SPAM_REGEX;
+                add(out, builtin(y, mod, file, "client-ad", configuredAd, View.FOLD, Act.BLOCK, 3, false));
+                add(out, builtin(y, mod, file, "client-spam", configuredSpam, View.FOLD, Act.BLOCK, 3, false));
                 add(out, builtin(y, mod, file, "buy-hacks", "\\b(?:get|buy|download|use)\\s+(?:\\w+\\s+){0,2}(?:hacks?|hacked|cheats?)\\s+client\\b", View.FOLD, Act.BLOCK, 3, false));
                 add(out, builtin(y, mod, file, "long-token", "\\S{40,}", View.RAW, Act.BLOCK, 2, false));
             }
             case "advertisement" -> {
                 add(out, builtin(y, mod, file, "ip", IPV4_ENDPOINT.pattern(), View.ADS, Act.BLOCK, 4, true));
+                add(out, builtin(y, mod, file, "ipv6", IPV6_ENDPOINT.pattern(), View.ADS, Act.BLOCK, 4, true));
                 Set<String> tldSet = new LinkedHashSet<>();
                 if (y.getBoolean("use-default-tlds", true)) {
                     YamlConfiguration defaults = Cfg.load(plugin, "filters/default-tlds.yml");
-                    tldSet.addAll(safeStrings(defaults.getStringList("tlds")));
+                    addLimited(tldSet, boundedStrings(defaults, "tlds", 500, "filters/default-tlds.yml"), 500);
                 }
-                tldSet.addAll(safeStrings(y.getStringList("tlds")));
+                addLimited(tldSet, boundedStrings(y, "tlds", 500, file), 500);
                 StringBuilder tlds = new StringBuilder();
-                for (String t : tldSet) {
-                    if (!t.matches("[a-zA-Z]{2,12}")) continue;
+                List<String> validTlds = tldSet.stream()
+                        .filter(t -> t.matches("[a-zA-Z]{2,24}"))
+                        .map(t -> t.toLowerCase(Locale.ROOT))
+                        .distinct()
+                        .sorted((a, b) -> Integer.compare(b.length(), a.length()))
+                        .toList();
+                for (String t : validTlds) {
                     if (tlds.length() > 0) tlds.append('|');
-                    tlds.append(t.toLowerCase(Locale.ROOT));
+                    tlds.append(t);
                 }
                 if (tlds.length() > 0) {
                     add(out, builtin(y, mod, file, "domain", "(?<![a-z0-9_-])(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+(?:" + tlds + ")(?![a-z0-9_])(?:/\\S*)?", View.ADS, Act.BLOCK, 4, true));
                 }
             }
             case "offense" -> {
-                Set<String> offensiveWords = new LinkedHashSet<>();
-                List<String> selectedLanguages = y.contains("languages") ? y.getStringList("languages") : List.of("es", "en");
-                for (String language : safeStrings(selectedLanguages).stream().limit(20).toList()) {
+                List<String> selectedLanguages = y.contains("languages")
+                        ? boundedStrings(y, "languages", 20, file) : List.of("es", "en");
+                int maxOffenseWords = boundedInt(y.getInt("max-words", 6000), 500, 6000);
+                FilterLexicon lexicon = new FilterLexicon(maxOffenseWords);
+                for (String language : selectedLanguages) {
                     String code = language.toLowerCase(Locale.ROOT);
                     if (!code.matches("[a-z]{2}")) {
                         plugin.getLogger().warning(file + " · código de idioma inválido: " + language);
@@ -465,36 +750,45 @@ final class Filters {
                         }
                     }
                     YamlConfiguration pack = Cfg.load(plugin, packPath);
-                    List<String> packWords = safeStrings(pack.getStringList("words"));
+                    List<String> packWords = boundedStrings(pack, "words", 12_000, packPath);
                     if (packWords.isEmpty()) {
                         plugin.getLogger().warning(file + " · paquete de idioma vacío o inexistente '" + code + "'; se ignora.");
                         continue;
                     }
-                    addLimited(offensiveWords, packWords, 500);
+                    lexicon.addAll(code, packWords);
                 }
-                addLimited(offensiveWords, safeStrings(y.getStringList("words")), 500);
-                StringBuilder alt = new StringBuilder();
-                int processedWords = 0;
-                for (String w : offensiveWords) {
-                    if (processedWords >= 500 || alt.length() >= 100_000) {
-                        plugin.getLogger().warning(file + " · diccionario limitado a 500 entradas / 100000 caracteres de patrón.");
-                        break;
-                    }
-                    processedWords++;
-                    String rx = wordRegex(w);
-                    if (rx == null) continue;
-                    if (alt.length() > 0) alt.append('|');
-                    alt.append(rx);
+                lexicon.addAll("custom", boundedStrings(y, "words", 12_000, file));
+                FilterLexicon.Snapshot lexiconSnapshot = lexicon.snapshot();
+                List<String> offensiveWords = lexiconSnapshot.terms();
+
+                // Terms are validated and deduplicated before bounded regex compilation.
+                // The configured cap counts distinct source terms, not generated evasions.
+                List<String> orderedOffenses = offensiveWords.stream()
+                        .sorted((a, b) -> Integer.compare(
+                                normalizeOffenseWhitelistTerm(b).length(),
+                                normalizeOffenseWhitelistTerm(a).length()))
+                        .toList();
+                List<List<String>> offenseChunks = offenseRegexChunks(orderedOffenses, 350, 80_000);
+                offenseTermCount = offensiveWords.size();
+                offensePatternCount = offenseChunks.size();
+                offenseDuplicates = lexiconSnapshot.duplicates();
+                offenseRejected = lexiconSnapshot.rejected();
+                offenseTruncated = lexiconSnapshot.truncated();
+                offenseSourceCounts = lexiconSnapshot.acceptedBySource();
+                offenseCanonicalTerms = offensiveWords.stream().map(FilterLexicon::canonicalKey)
+                        .collect(java.util.stream.Collectors.toUnmodifiableSet());
+                for (int i = 0; i < offenseChunks.size(); i++) {
+                    addOffenseChunk(out, y, mod, file, offenseChunks.get(i), i + 1);
                 }
-                if (alt.length() > 0) {
-                    String full = "(?<![\\p{L}\\p{N}])(?:" + alt + ")(?:e?s)?(?![\\p{L}\\p{N}])";
-                    Rule r = builtin(y, mod, file, "word", full, View.LEET, Act.REPLACE, 1, false);
-                    if (r != null) {
-                        List<String> allow = new ArrayList<>();
-                        for (String w : y.getStringList("word-whitelist")) allow.add(w.toLowerCase(Locale.ROOT));
-                        out.add(new Rule(r.module(), r.file(), r.id(), r.pattern(), r.view(), r.act(), r.replace(), r.points(),
-                                r.message(), r.alert(), r.commands(), r.worlds(), r.exceptPerm(), List.copyOf(allow), r.priority(), false));
-                    }
+                if (!offensiveWords.isEmpty()) {
+                    plugin.getLogger().info(file + " · " + offensiveWords.size() + "/" + maxOffenseWords
+                            + " términos únicos cargados; por idioma: " + lexiconSnapshot.acceptedBySource()
+                            + "; duplicados: " + lexiconSnapshot.duplicates()
+                            + "; rechazados: " + lexiconSnapshot.rejected()
+                            + "; descartados por límite: " + lexiconSnapshot.truncated() + ".");
+                }
+                if (lexiconSnapshot.truncated() > 0) {
+                    plugin.getLogger().warning(file + " · diccionario limitado a " + maxOffenseWords + " términos únicos.");
                 }
             }
             default -> {
@@ -516,14 +810,14 @@ final class Filters {
                 Pattern pt = Rx.compile(rx, x.getBoolean("ignore-case", true), why ->
                         plugin.getLogger().warning(file + " · regla '" + id + "' descartada: " + why));
                 if (pt == null) continue;
-                Set<String> worlds = new HashSet<>(safeStrings(x.getStringList("worlds")).stream().limit(1000).toList());
+                Set<String> worlds = new HashSet<>(boundedStrings(x, "worlds", 1000, file + " · regla " + id));
                 List<String> allow = new ArrayList<>();
-                for (String w : safeStrings(x.getStringList("whitelist")).stream().limit(1000).toList()) allow.add(w.toLowerCase(Locale.ROOT));
+                for (String w : boundedStrings(x, "whitelist", 500, file + " · regla " + id)) allow.add(w.toLowerCase(Locale.ROOT));
                 out.add(new Rule(mod, file, id.toLowerCase(Locale.ROOT), pt, parseView(x.getString("view", mod.equals("offense") ? "leet" : "raw")),
                         parseAct(x.getString("action", "block")), boundedText(x.getString("replace", ""), 512),
                         boundedDouble(x.getDouble("points", 1), 1.0, 0.0, 1000.0),
                         boundedText(x.getString("message", ""), 512), x.getBoolean("alert", true),
-                        safeStrings(x.getStringList("commands")).stream().filter(command -> command.length() <= 256).limit(8).toList(), Set.copyOf(worlds),
+                        boundedStrings(x, "commands", 8, file + " · regla " + id).stream().filter(command -> command.length() <= 256).toList(), Set.copyOf(worlds),
                         boundedText(x.getString("except-permission", ""), 128), List.copyOf(allow),
                         boundedInt(x.getInt("priority", 0), -10_000, 10_000), false));
             }
@@ -542,18 +836,56 @@ final class Filters {
         if (r != null) l.add(r);
     }
 
+    static List<List<String>> offenseRegexChunks(Collection<String> words, int maxEntries, int maxChars) {
+        if (words == null || words.isEmpty()) return List.of();
+        int entryLimit = Math.max(1, Math.min(1000, maxEntries));
+        int charLimit = Math.max(256, Math.min(100_000, maxChars));
+        List<List<String>> chunks = new ArrayList<>();
+        List<String> current = new ArrayList<>();
+        int currentChars = 0;
+        for (String word : words) {
+            String expression = wordRegex(word);
+            if (expression == null || expression.length() > charLimit) continue;
+            if (!current.isEmpty() && (current.size() >= entryLimit || currentChars + expression.length() + 1 > charLimit)) {
+                chunks.add(List.copyOf(current));
+                current.clear();
+                currentChars = 0;
+            }
+            current.add(expression);
+            currentChars += expression.length() + 1;
+        }
+        if (!current.isEmpty()) chunks.add(List.copyOf(current));
+        return List.copyOf(chunks);
+    }
+
+    private void addOffenseChunk(List<Rule> out, YamlConfiguration y, String mod, String file,
+                                 List<String> expressions, int chunkIndex) {
+        String full = "(?<![\\p{L}\\p{N}])(?:" + String.join("|", expressions)
+                + ")(?:e?s)?(?![\\p{L}\\p{N}])";
+        Rule base = builtin(y, mod, file, "word", full, View.LEET, Act.REPLACE, 1, false);
+        if (base == null) return;
+        List<String> allow = new ArrayList<>();
+        for (String term : boundedStrings(y, "word-whitelist", 500, file)) {
+            allow.add(term.toLowerCase(Locale.ROOT));
+        }
+        String id = chunkIndex == 1 ? "word" : "word-" + chunkIndex;
+        out.add(new Rule(base.module(), base.file(), id, base.pattern(), base.view(), base.act(), base.replace(),
+                base.points(), base.message(), base.alert(), base.commands(), base.worlds(), base.exceptPerm(),
+                List.copyOf(allow), base.priority(), false));
+    }
+
     private Rule builtin(YamlConfiguration y, String mod, String file, String id, String regex, View view, Act act,
                          double pts, boolean host) {
         String b = "builtin." + id + ".";
         if (!y.getBoolean(b + "enabled", true)) return null;
         Pattern p = Pattern.compile(regex, Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
         List<String> allow = new ArrayList<>();
-        for (String w : safeStrings(y.getStringList("whitelist"))) allow.add(w.toLowerCase(Locale.ROOT));
+        for (String w : boundedStrings(y, "whitelist", 500, file)) allow.add(w.toLowerCase(Locale.ROOT));
         return new Rule(mod, file, id, p, view, parseAct(y.getString(b + "action", act.name())),
                 java.util.Objects.requireNonNullElse(y.getString(b + "replace", ""), ""),
                 boundedDouble(y.getDouble(b + "points", pts), pts, 0.0, 1000.0),
                 java.util.Objects.requireNonNullElse(y.getString(b + "message", ""), ""), y.getBoolean(b + "alert", true),
-                safeStrings(y.getStringList(b + "commands")), Set.of(), "", host ? List.copyOf(allow) : List.of(), 0, host);
+                boundedStrings(y, b + "commands", 8, file).stream().filter(command -> command.length() <= 256).toList(), Set.of(), "", host ? List.copyOf(allow) : List.of(), 0, host);
     }
 
     private static Act parseAct(String s) {
@@ -573,14 +905,35 @@ final class Filters {
     }
 
     /** "idiota" -> i+[\W_]*d+[\W_]*i+... (tolera símbolos entre letras y letras repetidas). */
+    static String normalizeOffenseWhitelistTerm(String value) {
+        return value == null ? "" : fold(value.toLowerCase(Locale.ROOT), false).strip();
+    }
+
     static String wordRegex(String w) {
         if (w == null) return null;
-        String f = fold(w.toLowerCase(Locale.ROOT), false).replaceAll("[^\\p{L}\\p{N}]", "");
-        if (f.length() < 3 || f.length() > 30) return null;
+        String folded = fold(w.toLowerCase(Locale.ROOT), false).trim();
+        String[] rawTokens = folded.split("\\s+");
+        if (rawTokens.length == 0 || rawTokens.length > 6) return null;
+        List<String> tokens = new ArrayList<>();
+        for (String raw : rawTokens) {
+            String token = raw.replaceAll("[^\\p{L}\\p{N}]", "");
+            if (token.isEmpty()) continue;
+            tokens.add(token);
+        }
+        int totalLength = tokens.stream().mapToInt(value ->
+                value.codePointCount(0, value.length())).sum();
+        if (tokens.isEmpty() || totalLength < 3 || totalLength > 30) return null;
         StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < f.length(); i++) {
-            if (i > 0) sb.append("[^\\p{L}\\p{N}]{0,3}");
-            sb.append(f.charAt(i)).append('+');
+        for (String token : tokens) {
+            if (sb.length() > 0) sb.append("[^\\p{L}\\p{N}]{1,6}");
+            int position = 0;
+            int index = 0;
+            while (position < token.length()) {
+                int cp = token.codePointAt(position);
+                position += Character.charCount(cp);
+                if (index++ > 0) sb.append("[^\\p{L}\\p{N}]{0,3}");
+                sb.append(Pattern.quote(new String(Character.toChars(cp)))).append('+');
+            }
         }
         return sb.toString();
     }
@@ -592,66 +945,201 @@ final class Filters {
             Map.entry('7', 't'), Map.entry('2', 'z'), Map.entry('6', 'g'), Map.entry('8', 'b'), Map.entry('9', 'g'),
             Map.entry('@', 'a'), Map.entry('$', 's'), Map.entry('!', 'i'), Map.entry('|', 'l'));
     private static final Map<Character, Character> HOMOGLYPH = Map.ofEntries(
-            Map.entry('а', 'a'), Map.entry('е', 'e'), Map.entry('о', 'o'), Map.entry('р', 'p'), Map.entry('с', 'c'),
-            Map.entry('х', 'x'), Map.entry('у', 'y'), Map.entry('і', 'i'), Map.entry('ѕ', 's'),
-            Map.entry('в', 'b'), Map.entry('м', 'm'), Map.entry('т', 't'), Map.entry('к', 'k'), Map.entry('н', 'h'),
-            Map.entry('α', 'a'), Map.entry('β', 'b'), Map.entry('ε', 'e'), Map.entry('ι', 'i'), Map.entry('κ', 'k'),
-            Map.entry('μ', 'm'), Map.entry('ν', 'v'), Map.entry('ο', 'o'), Map.entry('ρ', 'p'), Map.entry('τ', 't'),
-            Map.entry('υ', 'y'), Map.entry('χ', 'x'));
-
-    private static char fold1(char c, boolean leet) {
-        char r;
-        if (c >= 'a' && c <= 'z') r = c;
-        else if (c >= 'A' && c <= 'Z') r = (char) (c + 32);
-        else if (c < 128) r = c;
-        else if ((c >= '​' && c <= '‏') || c == '⁠' || c == '﻿' || (c >= '‪' && c <= '‮')) r = '\u0000';
-        else {
-            String d = Normalizer.normalize(String.valueOf(c), Normalizer.Form.NFKD);
-            r = d.isEmpty() ? c : Character.toLowerCase(d.charAt(0));
-            Character h = HOMOGLYPH.get(r);
-            if (h != null) r = h;
-        }
-        if (leet) {
-            Character l = LEET.get(r);
-            if (l != null) r = l;
-        }
-        return r;
-    }
+            // Cyrillic characters commonly substituted for visually similar Latin letters.
+            Map.entry('а', 'a'), Map.entry('ә', 'a'), Map.entry('е', 'e'), Map.entry('ё', 'e'),
+            Map.entry('о', 'o'), Map.entry('ө', 'o'), Map.entry('р', 'p'), Map.entry('с', 'c'),
+            Map.entry('х', 'x'), Map.entry('у', 'y'), Map.entry('ү', 'y'), Map.entry('і', 'i'),
+            Map.entry('ї', 'i'), Map.entry('ј', 'j'), Map.entry('ѕ', 's'), Map.entry('в', 'b'),
+            Map.entry('м', 'm'), Map.entry('т', 't'), Map.entry('к', 'k'), Map.entry('н', 'h'),
+            Map.entry('ԁ', 'd'), Map.entry('ԛ', 'q'), Map.entry('ӏ', 'l'),
+            // Greek lookalikes, including variants used in mixed-script obfuscation.
+            Map.entry('α', 'a'), Map.entry('β', 'b'), Map.entry('ϐ', 'b'), Map.entry('ε', 'e'),
+            Map.entry('ϵ', 'e'), Map.entry('ι', 'i'), Map.entry('κ', 'k'), Map.entry('μ', 'm'),
+            Map.entry('ν', 'v'), Map.entry('ο', 'o'), Map.entry('ρ', 'p'), Map.entry('ς', 'σ'), Map.entry('ϱ', 'p'),
+            Map.entry('τ', 't'), Map.entry('υ', 'y'), Map.entry('χ', 'x'), Map.entry('ϲ', 'c'),
+            Map.entry('ϳ', 'j'), Map.entry('ℓ', 'l'),
+            // Latin variants that NFKD does not reduce to their ASCII base.
+            Map.entry('ı', 'i'), Map.entry('ſ', 's'));
 
     static String fold(String s, boolean leet) {
-        char[] c = s.toCharArray();
-        for (int i = 0; i < c.length; i++) c[i] = fold1(c[i], leet);
-        return new String(c);
+        return normalizeFold(s, leet, false).text();
     }
 
-    private static final Pattern DOT_BRACKET = Pattern.compile("[(\\[{]\\s*(?:dot|punto)\\s*[)\\]}]");
+    private static NormalizedView foldWithOffsets(String s, boolean leet) {
+        return normalizeFold(s, leet, true);
+    }
+
+    private static NormalizedView normalizeFold(String s, boolean leet, boolean withOffsets) {
+        if (s == null || s.isEmpty()) return new NormalizedView("", NO_OFFSETS, NO_OFFSETS);
+        StringBuilder result = new StringBuilder(s.length());
+        List<Integer> starts = withOffsets ? new ArrayList<>(s.length()) : null;
+        List<Integer> ends = withOffsets ? new ArrayList<>(s.length()) : null;
+        int lastOutputStartIndex = -1;
+        for (int offset = 0; offset < s.length();) {
+            int sourceStart = offset;
+            int sourceCodePoint = s.codePointAt(offset);
+            offset += Character.charCount(sourceCodePoint);
+            int sourceEnd = offset;
+            String decomposed = Normalizer.normalize(
+                    new String(Character.toChars(sourceCodePoint)), Normalizer.Form.NFKD).toLowerCase(Locale.ROOT);
+            for (int index = 0; index < decomposed.length();) {
+                int codePoint = decomposed.codePointAt(index);
+                index += Character.charCount(codePoint);
+                int type = Character.getType(codePoint);
+                if (type == Character.FORMAT || type == Character.NON_SPACING_MARK
+                        || type == Character.COMBINING_SPACING_MARK || type == Character.ENCLOSING_MARK) {
+                    // Attach dropped marks/format controls to the preceding source character for safe replacement.
+                    if (ends != null && lastOutputStartIndex >= 0) {
+                        for (int mappedIndex = lastOutputStartIndex; mappedIndex < ends.size(); mappedIndex++) {
+                            ends.set(mappedIndex, sourceEnd);
+                        }
+                    }
+                    continue;
+                }
+                // Java lowercasing does not perform full Unicode case folding for sharp-s.
+                if (codePoint == 0x00DF) {
+                    lastOutputStartIndex = starts == null ? -1 : starts.size();
+                    appendMapped(result, starts, ends, "ss", sourceStart, sourceEnd);
+                    continue;
+                }
+                if (codePoint <= Character.MAX_VALUE) {
+                    Character mapped = HOMOGLYPH.get((char) codePoint);
+                    if (mapped != null) codePoint = mapped;
+                    if (leet) {
+                        Character replacement = LEET.get((char) codePoint);
+                        if (replacement != null) codePoint = replacement;
+                    }
+                }
+                String output = new String(Character.toChars(codePoint));
+                lastOutputStartIndex = starts == null ? -1 : starts.size();
+                appendMapped(result, starts, ends, output, sourceStart, sourceEnd);
+            }
+        }
+        return new NormalizedView(result.toString(), toIntArray(starts), toIntArray(ends));
+    }
+
+    private static void appendMapped(StringBuilder result, List<Integer> starts, List<Integer> ends,
+                                     String output, int sourceStart, int sourceEnd) {
+        result.append(output);
+        if (starts == null || ends == null) return;
+        for (int i = 0; i < output.length(); i++) {
+            starts.add(sourceStart);
+            ends.add(sourceEnd);
+        }
+    }
+
+    private static int[] toIntArray(List<Integer> values) {
+        if (values == null || values.isEmpty()) return NO_OFFSETS;
+        int[] result = new int[values.size()];
+        for (int i = 0; i < values.size(); i++) result[i] = values.get(i);
+        return result;
+    }
+
+    static String truncateUtf16(String value, int maxChars) {
+        if (value == null || value.isEmpty() || maxChars <= 0) return "";
+        if (value.length() <= maxChars) return value;
+        int end = maxChars;
+        if (end < value.length() && Character.isHighSurrogate(value.charAt(end - 1))
+                && Character.isLowSurrogate(value.charAt(end))) end--;
+        return value.substring(0, end);
+    }
+    private static final Pattern DOT_BRACKET = Pattern.compile("[(\\[{]\\s*(?:dot|punto)\\s*[)\\]}]", Pattern.CASE_INSENSITIVE);
+    private static final Pattern DOT_SYMBOL_BRACKET = Pattern.compile("[(\\[{]\\s*\\.\\s*[)\\]}]");
     static final Pattern IPV4_ENDPOINT = Pattern.compile(
             "(?<![a-z0-9_])\\d{1,3}(?:\\.\\d{1,3}){3}(?::\\d{1,5})?(?![a-z0-9_])",
             Pattern.CASE_INSENSITIVE);
+    static final Pattern IPV6_ENDPOINT = Pattern.compile(
+            "(?<![a-z0-9_])(?:\\[[0-9a-f:]{2,45}\\](?::\\d{1,5})?|[0-9a-f:]{2,45})(?![a-z0-9_])",
+            Pattern.CASE_INSENSITIVE);
+    static boolean validIpv6Endpoint(String value) {
+        if (value == null || value.isBlank()) return false;
+        String address = value.trim();
+        if (address.startsWith("[")) {
+            int close = address.indexOf(']');
+            if (close < 0) return false;
+            String suffix = address.substring(close + 1);
+            if (!suffix.isEmpty()) {
+                if (!suffix.matches(":\\d{1,5}")) return false;
+                try {
+                    int port = Integer.parseInt(suffix.substring(1));
+                    if (port < 1 || port > 65535) return false;
+                } catch (NumberFormatException ex) {
+                    return false;
+                }
+            }
+            address = address.substring(1, close);
+        } else if (address.indexOf('[') >= 0 || address.indexOf(']') >= 0) {
+            return false;
+        }
+        if (!address.contains(":") || address.indexOf('%') >= 0) return false;
+        try {
+            return java.net.InetAddress.getByName(address) instanceof java.net.Inet6Address;
+        } catch (java.net.UnknownHostException ex) {
+            return false;
+        }
+    }
+
     private static final Pattern DOT_WORD = Pattern.compile(
-            "(?<=[a-z0-9])\\s+(?:dot|punto)\\s+(?=[a-z]{2,12}\\b)");
+            "(?<=[a-z0-9])\\s+(?:dot|punto)\\s+(?=[a-z]{2,24}\\b)");
     /** Espacios a ambos lados del punto, o solo antes ("a . com", "a .com"); nunca solo después (frases normales). */
     private static final Pattern DOT_SPACES = Pattern.compile("\\s+\\.\\s+|\\s+\\.(?=\\S)");
 
     /** Vista para publicidad: sin acentos/ceros anchos, "(dot)" -> ".", espacios alrededor de puntos eliminados. */
     static String ads(String s) {
-        StringBuilder sb = new StringBuilder(s.length());
-        for (int i = 0; i < s.length(); i++) {
-            char c = fold1(s.charAt(i), false);
-            if (c != '\u0000') sb.append(c);
-        }
-        String t = DOT_BRACKET.matcher(sb).replaceAll(".");
+        String t = DOT_BRACKET.matcher(fold(s, false)).replaceAll(".");
+        t = DOT_SYMBOL_BRACKET.matcher(t).replaceAll(".");
         t = DOT_WORD.matcher(t).replaceAll(".");
         return DOT_SPACES.matcher(t).replaceAll(".");
     }
 
-    private static String view(String s, View v) {
-        return switch (v) {
+    private static String view(String s, View view) {
+        return switch (view) {
             case RAW -> s;
             case FOLD -> fold(s, false);
             case LEET -> fold(s, true);
             case ADS -> ads(s);
         };
+    }
+
+    static NormalizedView viewWithOffsets(String s, View view) {
+        return switch (view) {
+            case RAW -> {
+                int[] starts = new int[s.length()];
+                int[] ends = new int[s.length()];
+                for (int offset = 0; offset < s.length();) {
+                    int sourceStart = offset;
+                    offset += Character.charCount(s.codePointAt(offset));
+                    for (int index = sourceStart; index < offset; index++) {
+                        starts[index] = sourceStart;
+                        ends[index] = offset;
+                    }
+                }
+                yield new NormalizedView(s, starts, ends);
+            }
+            case FOLD -> foldWithOffsets(s, false);
+            case LEET -> foldWithOffsets(s, true);
+            // ADS rules are blocking rules; no source offsets are needed for replacement.
+            case ADS -> new NormalizedView(ads(s), NO_OFFSETS, NO_OFFSETS);
+        };
+    }
+
+    static List<int[]> sourceSpans(NormalizedView normalized, List<int[]> spans) {
+        List<int[]> mapped = new ArrayList<>(spans.size());
+        int[] starts = normalized.sourceStarts();
+        int[] ends = normalized.sourceEnds();
+        for (int[] span : spans) {
+            if (span[0] < 0 || span[1] <= span[0] || span[1] > starts.length || span[1] > ends.length) continue;
+            int start = starts[span[0]];
+            int end = ends[span[1] - 1];
+            if (end <= start) continue;
+            if (!mapped.isEmpty() && start < mapped.get(mapped.size() - 1)[1]) {
+                int[] previous = mapped.get(mapped.size() - 1);
+                previous[1] = Math.max(previous[1], end);
+            } else {
+                mapped.add(new int[]{start, end});
+            }
+        }
+        return mapped;
     }
 
     // ------------------------------------------------------------ regex seguras
@@ -743,16 +1231,32 @@ final class Filters {
 
     private List<int[]> find(Rule r, String text, int[] budget) {
         List<int[]> out = new ArrayList<>();
+        boolean replaceAll = r.act() == Act.REPLACE && r.view() != View.ADS;
         try {
             Matcher m = r.pattern().matcher(new Guard(text, budget));
-            while (m.find() && out.size() < 16) {
-                if (m.end() > m.start()) out.add(new int[]{m.start(), m.end()});
+            while (m.find()) {
+                if (m.end() <= m.start()) continue;
+                String matched = text.substring(m.start(), m.end());
+                boolean invalidAddress = (r.module().equals("advertisement") && r.id().equals("ip") && !validIpv4Endpoint(matched))
+                        || (r.module().equals("advertisement") && r.id().equals("ipv6") && !validIpv6Endpoint(matched));
+                if (allowed(r, matched) || invalidAddress) continue;
+                if (out.size() >= MAX_RULE_MATCHES) {
+                    if (warned.add(r.module() + "/" + r.id() + "/matches")) {
+                        plugin.getLogger().warning("La regla " + r.module() + "/" + r.id()
+                                + " superó el límite de " + MAX_RULE_MATCHES
+                                + " coincidencias no permitidas; el mensaje se bloqueó por seguridad.");
+                    }
+                    return null;
+                }
+                out.add(new int[]{m.start(), m.end()});
+                // BLOCK/WARN need only the first disallowed match; replacement rules must sanitize all.
+                if (!replaceAll) break;
             }
         } catch (IllegalStateException | StackOverflowError ex) {
             if (warned.add(r.module() + "/" + r.id())) {
                 plugin.getLogger().warning("La regla " + r.module() + "/" + r.id() + " agotó el límite de accesos a caracteres; el mensaje se bloqueó por seguridad.");
             }
-            return null; // A rule that exceeds its CPU budget must fail closed, never silently allow the input.
+            return null; // A rule that exceeds its analysis budget must fail closed, never silently allow the input.
         }
         return out;
     }
@@ -788,29 +1292,103 @@ final class Filters {
         if (r.allow().isEmpty()) return false;
         String m = matched.toLowerCase(Locale.ROOT).replaceAll("\\s+", "");
         if (r.host()) return hostAllowed(m, r.allow());
+        if (r.module().equals("offense") && (r.id().equals("word") || r.id().startsWith("word-"))) return wordAllowed(matched, r.allow());
         for (String w : r.allow()) if (m.contains(w)) return true;
         return false;
     }
 
+    static boolean wordAllowed(String matched, Collection<String> allow) {
+        if (matched == null || matched.isBlank() || allow == null || allow.isEmpty()) return false;
+        String candidate = fold(matched, true);
+        if (candidate.isBlank()) return false;
+        for (String entry : allow) {
+            Pattern pattern = wordWhitelistPattern(entry);
+            if (pattern != null && pattern.matcher(candidate).matches()) return true;
+        }
+        return false;
+    }
+
+    private static Pattern wordWhitelistPattern(String entry) {
+        if (entry == null || entry.isBlank()) return null;
+        Pattern cached = WORD_WHITELIST_PATTERNS.get(entry);
+        if (cached != null) return cached;
+        String term = FilterLexicon.validateTerm(entry);
+        if (term == null) return null;
+        String expression = wordRegex(term);
+        if (expression == null) return null;
+        Pattern compiled = Pattern.compile("^(?:" + expression + ")$",
+                Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+        // A whitelist is capped at 500 entries; this secondary cache stays bounded across reloads.
+        if (WORD_WHITELIST_PATTERNS.size() < 1000) {
+            Pattern previous = WORD_WHITELIST_PATTERNS.putIfAbsent(entry, compiled);
+            return previous == null ? compiled : previous;
+        }
+        return compiled;
+    }
+
     static boolean hostAllowed(String matched, Collection<String> allow) {
         if (matched == null || allow == null || allow.isEmpty()) return false;
-        String full = matched.toLowerCase(Locale.ROOT).replaceAll("\\s+", "")
-                .replaceFirst("^[a-z]+://", "").replaceFirst("^www\\.", "");
-        while (!full.isEmpty() && ".,!;:)]}".indexOf(full.charAt(full.length() - 1)) >= 0) {
-            full = full.substring(0, full.length() - 1);
+        String full = normalizeAllowedUrl(matched);
+        if (full.isEmpty()) return false;
+        int endHost = full.length();
+        for (char separator : new char[]{'/', '?', '#'}) {
+            int at = full.indexOf(separator);
+            if (at >= 0) endHost = Math.min(endHost, at);
         }
-        int slash = full.indexOf('/');
-        String host = slash >= 0 ? full.substring(0, slash) : full;
+        String hostPort = full.substring(0, endHost);
+        // Reject URL user-info: it makes visual host parsing ambiguous in a chat whitelist.
+        if (hostPort.indexOf('@') >= 0) return false;
+        String host = hostPort;
+        int candidatePort = -1;
+        int colon = hostPort.lastIndexOf(':');
+        if (colon > 0 && hostPort.indexOf(':') == colon) {
+            String rawPort = hostPort.substring(colon + 1);
+            if (!rawPort.matches("\\d{1,5}")) return false;
+            try {
+                candidatePort = Integer.parseInt(rawPort);
+            } catch (NumberFormatException ex) {
+                return false;
+            }
+            if (candidatePort < 1 || candidatePort > 65535) return false;
+            host = hostPort.substring(0, colon);
+        }
         for (String raw : allow) {
-            String whitelist = raw.toLowerCase(Locale.ROOT).replaceFirst("^[a-z]+://", "").replaceFirst("^www\\.", "");
+            if (raw == null || raw.isBlank()) continue;
+            String whitelist = normalizeAllowedUrl(raw);
+            if (whitelist.isEmpty()) continue;
             if (whitelist.contains("/")) {
                 if (full.equals(whitelist) || full.startsWith(whitelist + "/")
                         || full.startsWith(whitelist + "?") || full.startsWith(whitelist + "#")) return true;
-            } else if (host.equals(whitelist) || host.endsWith("." + whitelist)) {
-                return true;
+            } else {
+                int suffix = whitelist.indexOf('?');
+                if (suffix >= 0) whitelist = whitelist.substring(0, suffix);
+                int allowedPort = -1;
+                int allowedColon = whitelist.lastIndexOf(':');
+                if (allowedColon > 0 && whitelist.indexOf(':') == allowedColon) {
+                    String rawPort = whitelist.substring(allowedColon + 1);
+                    if (!rawPort.matches("\\d{1,5}")) continue;
+                    try {
+                        allowedPort = Integer.parseInt(rawPort);
+                    } catch (NumberFormatException ex) {
+                        continue;
+                    }
+                    if (allowedPort < 1 || allowedPort > 65535) continue;
+                    whitelist = whitelist.substring(0, allowedColon);
+                }
+                if (allowedPort >= 0 && candidatePort != allowedPort) continue;
+                if (host.equals(whitelist) || host.endsWith("." + whitelist)) return true;
             }
         }
         return false;
+    }
+
+    private static String normalizeAllowedUrl(String value) {
+        String normalized = value.toLowerCase(Locale.ROOT).replaceAll("\\s+", "")
+                .replaceFirst("^[a-z][a-z0-9+.-]*://", "").replaceFirst("^www\\.", "");
+        while (!normalized.isEmpty() && ".,!;:)]}".indexOf(normalized.charAt(normalized.length() - 1)) >= 0) {
+            normalized = normalized.substring(0, normalized.length() - 1);
+        }
+        return normalized;
     }
 
     // ------------------------------------------------------------ API pública
@@ -828,7 +1406,7 @@ final class Filters {
         if (contentSpyEnabled && (contentSpyIgnorePermission.isBlank()
                 || !source.hasPermission(contentSpyIgnorePermission))) return true;
         if (source.hasPermission("sourcechat.bypass.filter")) return false;
-        for (String module : List.of("security", "client", "advertisement", "offense")) {
+        for (String module : List.of("security", "client", "advertisement", "offense", "toxicity")) {
             if (enabled(module) && !source.hasPermission("sourcechat.bypass.filter." + module)) return true;
         }
         return false;
@@ -843,15 +1421,159 @@ final class Filters {
         return evaluate(p, text, MODULES, false, null);
     }
 
-    /** Textos que no son chat (carteles, libros, yunque, apodos): sin el módulo "user". */
+    /** Analiza chat privado con las mismas reglas y spam, pero redacta el contenido en historial y alertas. */
+    Verdict checkPrivateChat(Player p, String text) {
+        return evaluate(p, text, MODULES, false, null, true);
+    }
+
+    /**
+     * Analiza mensajes de un origen externo (p. ej. Discord) sin inventar un jugador.
+     * Solo permite reglas globales: si una regla activa depende de mundo o permiso,
+     * el mensaje se bloquea porque el origen externo no tiene ese contexto.
+     * No aplica rate-limit de jugador ni registra sanciones/alertas/comandos.
+     */
+    Verdict checkExternalContent(String text) {
+        requireMainThread("External content filter evaluation");
+        return evaluateExternalContent(text, rules, enabledExternalModules(), regexBudgetBase, regexBudgetPerChar);
+    }
+
+    /**
+     * Reports an external moderation match without attributing it to a Minecraft player or
+     * retaining the external message body. Must be called from the server thread.
+     */
+    void alertExternalContent(String author, String channel, Verdict verdict) {
+        requireMainThread("External moderation alert");
+        if (verdict == null || !verdict.alert()) return;
+
+        String safeAuthor = boundedText(author, 32);
+        String safeChannel = boundedText(channel, 64);
+        String module = boundedText(verdict.module(), 32);
+        String rule = boundedText(verdict.rule(), 64);
+        String action = boundedText(verdict.action(), 24);
+        String source = "Discord:" + (safeAuthor.isBlank() ? "unknown" : safeAuthor);
+        String target = "#" + (safeChannel.isBlank() ? "unknown" : safeChannel);
+        String detail = module + "/" + rule + " · " + action + " · blocked";
+        ModLog log = plugin.modlog();
+        if (log != null) log.record(source, "external-filter", target, detail);
+
+        MessageRequest notice = MessageRequest.of("filter-alert")
+                .with(MessageRequest.Argument.untrustedText("player", source))
+                .with(MessageRequest.Argument.untrustedText("module", module))
+                .with(MessageRequest.Argument.untrustedText("rule", rule))
+                .with(MessageRequest.Argument.untrustedText("file", "Discord/Gateway"))
+                .with(MessageRequest.Argument.untrustedText("content", "***"))
+                .with(MessageRequest.Argument.untrustedText("action", action));
+        for (Player staff : Bukkit.getOnlinePlayers()) {
+            if (staff.hasPermission("sourcechat.alerts")) plugin.messageService().send(staff, notice);
+        }
+
+        plugin.getLogger().warning("[Filtro externo] " + source + " · " + target + " · " + detail);
+        Discord discord = plugin.discord();
+        if (discord != null) {
+            discord.alert("Filtro externo · " + module,
+                    "**" + Discord.escape(source) + "** · #" + Discord.escape(safeChannel)
+                            + " · `" + Discord.escape(rule) + "` → " + Discord.escape(action)
+                            + " (contenido omitido)");
+        }
+    }
+
+    /** Pure external-content pipeline: identical rule semantics, without Bukkit/player side effects. */
+    static Verdict evaluateExternalContent(String text, Map<String, List<Rule>> rules,
+                                           Set<String> enabledModules, int regexBudgetBase,
+                                           int regexBudgetPerChar) {
+        if (text == null) return null;
+        String cur = text;
+        EnumMap<View, String> normalizedViews = new EnumMap<>(View.class);
+        EnumMap<View, NormalizedView> mappedViews = new EnumMap<>(View.class);
+        int[] regexBudget = {Math.max(0, regexBudgetBase) + Math.min(text.length(), 512) * Math.max(0, regexBudgetPerChar)};
+        for (String mod : List.of("security", "client", "advertisement", "offense", "toxicity")) {
+            if (!enabledModules.contains(mod)) continue;
+            for (Rule r : rules.getOrDefault(mod, List.of())) {
+                if (!externalRuleScopeSupported(r)) {
+                    return new Verdict(true, cur, null, r.module(), r.id(), "scope-block", r.alert());
+                }
+                String currentText = cur;
+                String normalized = normalizedViews.computeIfAbsent(r.view(), key -> view(currentText, key));
+                List<int[]> spans = findExternal(r, normalized, regexBudget);
+                if (spans == null) {
+                    return new Verdict(true, cur, null, r.module(), r.id(), "regex-budget", true);
+                }
+                if (spans.isEmpty()) continue;
+                Act act = r.act() == Act.REPLACE && r.view() == View.ADS ? Act.BLOCK : r.act();
+                if (act == Act.BLOCK || act == Act.WARN) {
+                    return new Verdict(true, cur, null, r.module(), r.id(),
+                            act == Act.WARN ? "warn" : "block", r.alert());
+                }
+                NormalizedView mapped = mappedViews.computeIfAbsent(r.view(), key -> viewWithOffsets(currentText, key));
+                List<int[]> originalSpans = sourceSpans(mapped, spans);
+                if (originalSpans.isEmpty()) continue;
+                StringBuilder sb = new StringBuilder(cur);
+                for (int i = originalSpans.size() - 1; i >= 0; i--) {
+                    int[] span = originalSpans.get(i);
+                    String replacement = r.replace().isEmpty() && !r.module().equals("security")
+                            ? "*".repeat(cur.codePointCount(span[0], span[1])) : r.replace();
+                    sb.replace(span[0], span[1], replacement);
+                }
+                cur = sb.toString();
+                normalizedViews.clear();
+                mappedViews.clear();
+            }
+        }
+        return new Verdict(false, cur, null);
+    }
+
+    private Set<String> enabledExternalModules() {
+        return externalEnabledModules(on);
+    }
+
+    static Set<String> externalEnabledModules(Map<String, Boolean> moduleStates) {
+        java.util.Set<String> active = new java.util.HashSet<>();
+        for (String module : List.of("security", "client", "advertisement", "offense", "toxicity")) {
+            if (Boolean.TRUE.equals(moduleStates.get(module))) active.add(module);
+        }
+        return Set.copyOf(active);
+    }
+
+    /** Same bounded matcher used by player filters, but isolated from Bukkit logging/state for deterministic tests. */
+    private static List<int[]> findExternal(Rule rule, String text, int[] budget) {
+        List<int[]> out = new ArrayList<>();
+        boolean replaceAll = rule.act() == Act.REPLACE && rule.view() != View.ADS;
+        try {
+            Matcher matcher = rule.pattern().matcher(new Guard(text, budget));
+            while (matcher.find()) {
+                if (matcher.end() <= matcher.start()) continue;
+                String matched = text.substring(matcher.start(), matcher.end());
+                boolean invalidAddress = (rule.module().equals("advertisement") && rule.id().equals("ip") && !validIpv4Endpoint(matched))
+                        || (rule.module().equals("advertisement") && rule.id().equals("ipv6") && !validIpv6Endpoint(matched));
+                if (allowed(rule, matched) || invalidAddress) continue;
+                if (out.size() >= MAX_RULE_MATCHES) return null;
+                out.add(new int[]{matcher.start(), matcher.end()});
+                if (!replaceAll) break;
+            }
+        } catch (IllegalStateException | StackOverflowError ex) {
+            return null;
+        }
+        return out;
+    }
+
+    static boolean externalRuleScopeSupported(Rule rule) {
+        return rule != null && rule.worlds().isEmpty() && rule.exceptPerm().isBlank();
+    }
+
+    /** Textos no chat (carteles, libros, yunque, apodos): sin el módulo "user". */
     Verdict checkContent(Player p, String text) {
-        return evaluate(p, text, List.of("security", "client", "advertisement", "offense"), false, null);
+        return evaluate(p, text, List.of("security", "client", "advertisement", "offense", "toxicity"), false, null);
+    }
+
+    /** Contenido privado sin rate-limit de chat; el historial conserva solo el tipo de infracción. */
+    Verdict checkPrivateContent(Player p, String text) {
+        return evaluate(p, text, List.of("security", "client", "advertisement", "offense", "toxicity"), false, null, true);
     }
 
     /** true si el texto (p. ej. un apodo) no activa ninguna regla. Sin efectos secundarios. */
     boolean clean(Player p, String text) {
         List<String> trace = new ArrayList<>();
-        Verdict v = evaluate(p, text, List.of("security", "advertisement", "offense"), true, trace);
+        Verdict v = evaluate(p, text, List.of("security", "advertisement", "offense", "toxicity"), true, trace);
         return !v.blocked() && v.text().equals(text) && trace.isEmpty();
     }
 
@@ -870,72 +1592,266 @@ final class Filters {
     }
 
     private Verdict evaluate(Player p, String text, List<String> mods, boolean dry, List<String> trace) {
-        requireMainThread("Filter evaluation");
-        if (text == null) return null;
-        boolean userBypassed = !dry && p.hasPermission("sourcechat.bypass.filter.user");
-        if (mods.contains("user") && enabled("user") && !userBypassed && text.length() > maxLen) {
-            return user(p, text, dry, trace);
-        }
-        String cur = text;
-        EnumMap<View, String> normalizedViews = new EnumMap<>(View.class);
-        int[] regexBudget = {regexBudgetBase + Math.min(text.length(), 512) * regexBudgetPerChar};
-        for (String mod : mods) {
-            if (!enabled(mod)) continue;
-            if (!dry && p.hasPermission("sourcechat.bypass.filter." + mod)) continue;
-            if (mod.equals("user")) {
-                Verdict v = user(p, cur, dry, trace);
-                if (v != null) return v;
-                continue;
-            }
-            for (Rule r : rules.getOrDefault(mod, List.of())) {
-                if (!r.worlds().isEmpty() && !r.worlds().contains(p.getWorld().getName())) continue;
-                if (!r.exceptPerm().isEmpty() && !dry && p.hasPermission(r.exceptPerm())) continue;
-                String currentText = cur;
-                String v = normalizedViews.computeIfAbsent(r.view(), key -> view(currentText, key));
-                List<int[]> spans = find(r, v, regexBudget);
-                if (spans == null) {
-                    Rule budgetRule = synthetic(mod, "regex-budget-" + r.id(), 10, true);
-                    hit(p, budgetRule, cur, "block", dry, trace);
-                    if (dry && trace != null) trace.add("Regla omitida por límite de accesos: " + r.id());
-                    return new Verdict(true, cur, plugin.settings().msg(p, "filter-regex-budget"));
-                }
-                spans.removeIf(sp -> {
-                    String matched = v.substring(sp[0], sp[1]);
-                    return allowed(r, matched)
-                            || (r.module().equals("advertisement") && r.id().equals("ip") && !validIpv4Endpoint(matched));
-                });
-                if (spans.isEmpty()) continue;
-                String content = v.substring(spans.get(0)[0], spans.get(0)[1]);
-                Act act = r.act() == Act.REPLACE && r.view() == View.ADS ? Act.BLOCK : r.act();
-                switch (act) {
-                    case WARN -> hit(p, r, content, "warn", dry, trace);
-                    case BLOCK -> {
-                        hit(p, r, content, "block", dry, trace);
-                        return new Verdict(true, cur, blockMessage(p, r));
-                    }
-                    case REPLACE -> {
-                        StringBuilder sb = new StringBuilder(cur);
-                        for (int i = spans.size() - 1; i >= 0; i--) {
-                            int[] sp = spans.get(i);
-                            String rep = r.replace().isEmpty() && !r.module().equals("security") ? "*".repeat(sp[1] - sp[0]) : r.replace();
-                            sb.replace(sp[0], sp[1], rep);
-                        }
-                        cur = sb.toString();
-                        normalizedViews.clear();
-                        hit(p, r, content, "replace", dry, trace);
-                        if (notifyReplace && !dry && r.module().equals("offense")) {
-                            p.sendActionBar(plugin.settings().fmt(p, "filter-censored"));
-                        }
-                    }
-                }
-            }
-        }
-        return new Verdict(false, cur, null);
+        return evaluate(p, text, mods, dry, trace, false);
     }
 
-    private Component blockMessage(Player p, Rule r) {
-        if (!r.message().isEmpty()) return Text.MM.deserialize(r.message());
-        return plugin.settings().msg(p, "filter-" + r.module());
+    private Verdict evaluate(Player p, String text, List<String> mods, boolean dry, List<String> trace, boolean privateContent) {
+        RulePreparation preparation = prepareRuleEvaluation(p, text, mods, dry, trace, privateContent);
+        if (!preparation.evaluateRules()) return preparation.immediateVerdict();
+
+        RuleEvaluation evaluation = evaluatePreparedRules(text, preparation.snapshot());
+        return completeRuleEvaluation(p, preparation, evaluation, trace, privateContent);
+    }
+
+    /**
+     * Pure rule evaluation over an immutable snapshot. Safe to invoke from a bounded worker:
+     * it reads no Bukkit state and performs no logging, persistence, permission check or effect.
+     */
+    RuleEvaluation evaluatePreparedRules(String text, RuleSnapshot snapshot) {
+        long evaluationStarted = System.nanoTime();
+        try {
+            return evaluateRules(text, snapshot);
+        } finally {
+            plugin.chatPipelineMetrics().record(ChatPipelineMetrics.Stage.RULE_EVALUATION,
+                    System.nanoTime() - evaluationStarted);
+        }
+    }
+
+    /**
+     * Main-thread preflight for the worker-safe rule engine. It handles the mutable
+     * player antispam length gate first, then captures a deeply immutable rule snapshot.
+     * No worker should receive the Player or Profile used here.
+     */
+    RulePreparation prepareRuleEvaluation(Player player, String text, List<String> modules,
+                                          boolean dry, List<String> trace, boolean privateContent) {
+        requireMainThread("Rule evaluation preparation");
+        if (text == null) return new RulePreparation(false, modules, null, null, false, dry);
+
+        boolean userBypassed = !dry && player.hasPermission("sourcechat.bypass.filter.user");
+        if (modules.contains("user") && enabled("user") && !userBypassed && text.length() > maxLen) {
+            long userStarted = System.nanoTime();
+            try {
+                return new RulePreparation(false, modules, null,
+                        user(player, text, dry, trace, privateContent), userBypassed, dry);
+            } finally {
+                plugin.chatPipelineMetrics().record(ChatPipelineMetrics.Stage.USER_SPAM,
+                        System.nanoTime() - userStarted);
+            }
+        }
+
+        long snapshotStarted = System.nanoTime();
+        RuleSnapshot snapshot = snapshotRuleState(player, modules, dry);
+        plugin.chatPipelineMetrics().record(ChatPipelineMetrics.Stage.RULE_SNAPSHOT,
+                System.nanoTime() - snapshotStarted);
+        return new RulePreparation(true, modules, snapshot, null, userBypassed, dry);
+    }
+
+    /**
+     * Main-thread completion for a prepared evaluation. The supplied evaluation may have
+     * been calculated by a bounded worker; its revision is checked before any side effect.
+     */
+    Verdict completeRuleEvaluation(Player player, RulePreparation preparation,
+                                   RuleEvaluation evaluation, List<String> trace,
+                                   boolean privateContent) {
+        requireMainThread("Rule evaluation completion");
+        if (preparation == null || !preparation.evaluateRules()) {
+            return preparation == null ? null : preparation.immediateVerdict();
+        }
+
+        RuleCommitResult committed = commitRuleEvaluation(player, preparation.snapshot(),
+                evaluation, preparation.dry(), trace, privateContent);
+        Verdict ruleVerdict = committed.verdict();
+        if (ruleVerdict.blocked()) return ruleVerdict;
+
+        if (preparation.modules().contains("user")
+                && preparation.snapshot().enabledModules().contains("user")
+                && !preparation.userBypassed()) {
+            long userStarted = System.nanoTime();
+            try {
+                Verdict userVerdict = user(player, ruleVerdict.text(), preparation.dry(), trace, privateContent);
+                if (userVerdict != null) return userVerdict;
+            } finally {
+                plugin.chatPipelineMetrics().record(ChatPipelineMetrics.Stage.USER_SPAM,
+                        System.nanoTime() - userStarted);
+            }
+        }
+        return new Verdict(false, ruleVerdict.text(), null);
+    }
+
+    /**
+     * Applies effects from a pure evaluation on the server thread. A result from an
+     * obsolete configuration revision is rejected before any infraction, points, alert,
+     * command or notification can be committed.
+     */
+    RuleCommitResult commitRuleEvaluation(Player player, RuleSnapshot snapshot, RuleEvaluation evaluation,
+                                          boolean dry, List<String> trace, boolean privateContent) {
+        requireMainThread("Rule evaluation commit");
+        if (!isCurrentRuleSnapshot(snapshot)
+                || !ruleEvaluationMatchesSnapshot(snapshot, evaluation)) {
+            String text = evaluation == null ? "" : evaluation.text();
+            return new RuleCommitResult(false, new Verdict(true, text,
+                    toMessageDocument(plugin.messages().msg(player, "filter-reload-retry"))));
+        }
+
+        long effectsStarted = System.nanoTime();
+        try {
+            for (RuleEffect effect : evaluation.effects()) {
+                hit(player, effect.rule(), effect.content(), effect.action(), dry, trace, privateContent);
+                if ("replace".equals(effect.action()) && notifyReplace && !dry
+                        && effect.rule().module().equals("offense")) {
+                    player.sendActionBar(plugin.messages().fmt(player, "filter-censored"));
+                }
+            }
+        } finally {
+            plugin.chatPipelineMetrics().record(ChatPipelineMetrics.Stage.RULE_EFFECTS,
+                    System.nanoTime() - effectsStarted);
+        }
+
+        if (evaluation.regexBudgetExceeded() && dry && trace != null) {
+            trace.add("Regla omitida por límite de accesos/coincidencias: "
+                    + evaluation.blockedRule().id());
+        }
+        if (!evaluation.blocked()) {
+            return new RuleCommitResult(true, new Verdict(false, evaluation.text(), null));
+        }
+        if (evaluation.regexBudgetExceeded()) {
+            Rule failedRule = evaluation.blockedRule();
+            if (warned.add(failedRule.module() + "/" + failedRule.id())) {
+                plugin.getLogger().warning("La regla " + failedRule.module() + "/" + failedRule.id()
+                        + " agotó el presupuesto de análisis; el mensaje se bloqueó por seguridad.");
+            }
+            return new RuleCommitResult(true, new Verdict(true, evaluation.text(),
+                    toMessageDocument(plugin.messages().msg(player, "filter-regex-budget"))));
+        }
+        return new RuleCommitResult(true,
+                new Verdict(true, evaluation.text(), blockMessage(player, evaluation.blockedRule())));
+    }
+
+    /**
+     * Capture the platform-dependent inputs once on the server thread. The returned value
+     * is safe to hand to a worker because it contains only immutable data and compiled rules.
+     */
+    RuleSnapshot snapshotRuleState(Player player, List<String> modules, boolean dry) {
+        requireMainThread("Filter rule snapshot");
+        Map<String, List<Rule>> rulesSnapshot = rules;
+        Map<String, Boolean> enabledSnapshot = on;
+        Set<String> active = new HashSet<>();
+        Set<String> bypassed = new HashSet<>();
+        Set<String> permissionExceptions = new HashSet<>();
+        String world = player.getWorld().getName();
+
+        for (String module : modules) {
+            if (!Boolean.TRUE.equals(enabledSnapshot.get(module))) continue;
+            active.add(module);
+            if (!dry && player.hasPermission("sourcechat.bypass.filter." + module)) {
+                bypassed.add(module);
+            }
+            for (Rule rule : rulesSnapshot.getOrDefault(module, List.of())) {
+                String exception = rule.exceptPerm();
+                if (!dry && exception != null && !exception.isBlank()
+                        && player.hasPermission(exception)) {
+                    permissionExceptions.add(exception);
+                }
+            }
+        }
+        return new RuleSnapshot(rulesRevision, modules, rulesSnapshot, active, world, bypassed,
+                permissionExceptions, regexBudgetBase, regexBudgetPerChar);
+    }
+
+    /** Must be checked on the server thread immediately before an asynchronous result is committed. */
+    boolean isCurrentRuleSnapshot(RuleSnapshot snapshot) {
+        requireMainThread("Rule snapshot revision check");
+        return ruleSnapshotRevisionMatches(rulesRevision, snapshot);
+    }
+
+    static boolean ruleSnapshotRevisionMatches(long currentRevision, RuleSnapshot snapshot) {
+        return snapshot != null && snapshot.revision() == currentRevision;
+    }
+
+    static boolean ruleEvaluationMatchesSnapshot(RuleSnapshot snapshot, RuleEvaluation evaluation) {
+        return snapshot != null && evaluation != null
+                && snapshot.revision() == evaluation.revision();
+    }
+
+    /**
+     * Pure player-rule evaluation. No Bukkit calls, player state, logging, persistence,
+     * or moderation side effects are allowed here. This is the unit that can later move
+     * to a bounded worker executor without changing moderation policy.
+     */
+    static RuleEvaluation evaluateRules(String text, RuleSnapshot snapshot) {
+        if (text == null) return new RuleEvaluation(snapshot == null ? 0L : snapshot.revision(), "", false, null, false, List.of());
+        if (snapshot == null) throw new IllegalArgumentException("snapshot must not be null");
+
+        String current = text;
+        EnumMap<View, String> normalizedViews = new EnumMap<>(View.class);
+        EnumMap<View, NormalizedView> mappedViews = new EnumMap<>(View.class);
+        int[] budget = {snapshot.regexBudgetBase()
+                + Math.min(text.length(), 512) * snapshot.regexBudgetPerChar()};
+        List<RuleEffect> effects = new ArrayList<>();
+
+        for (String module : snapshot.modules()) {
+            if (module.equals("user") || !snapshot.enabledModules().contains(module)
+                    || snapshot.bypassedModules().contains(module)) continue;
+
+            for (Rule rule : snapshot.rules().getOrDefault(module, List.of())) {
+                if (!rule.worlds().isEmpty() && !rule.worlds().contains(snapshot.world())) continue;
+                if (!rule.exceptPerm().isEmpty()
+                        && snapshot.exceptPermissions().contains(rule.exceptPerm())) continue;
+
+                String currentText = current;
+                String normalized = normalizedViews.computeIfAbsent(rule.view(),
+                        key -> view(currentText, key));
+                List<int[]> spans = findExternal(rule, normalized, budget);
+                if (spans == null) {
+                    Rule budgetRule = synthetic(module, "regex-budget-" + rule.id(), 10, true);
+                    effects.add(new RuleEffect(budgetRule, current, "block"));
+                    return new RuleEvaluation(snapshot.revision(), current, true, budgetRule, true, effects);
+                }
+                if (spans.isEmpty()) continue;
+
+                String matchedContent = normalized.substring(spans.get(0)[0], spans.get(0)[1]);
+                Act action = rule.act() == Act.REPLACE && rule.view() == View.ADS
+                        ? Act.BLOCK : rule.act();
+                switch (action) {
+                    case WARN -> effects.add(new RuleEffect(rule, matchedContent, "warn"));
+                    case BLOCK -> {
+                        effects.add(new RuleEffect(rule, matchedContent, "block"));
+                        return new RuleEvaluation(snapshot.revision(), current, true, rule, false, effects);
+                    }
+                    case REPLACE -> {
+                        NormalizedView mapped = mappedViews.computeIfAbsent(rule.view(),
+                                key -> viewWithOffsets(currentText, key));
+                        List<int[]> originalSpans = sourceSpans(mapped, spans);
+                        if (originalSpans.isEmpty()) continue;
+                        StringBuilder sanitized = new StringBuilder(current);
+                        for (int index = originalSpans.size() - 1; index >= 0; index--) {
+                            int[] span = originalSpans.get(index);
+                            String replacement = rule.replace().isEmpty() && !rule.module().equals("security")
+                                    ? "*".repeat(current.codePointCount(span[0], span[1])) : rule.replace();
+                            sanitized.replace(span[0], span[1], replacement);
+                        }
+                        current = sanitized.toString();
+                        normalizedViews.clear();
+                        mappedViews.clear();
+                        effects.add(new RuleEffect(rule, matchedContent, "replace"));
+                    }
+                }
+            }
+        }
+        return new RuleEvaluation(snapshot.revision(), current, false, null, false, effects);
+    }
+
+    private MessageDocument toMessageDocument(Component component) {
+        return MessageDocument.of(new MessageSegment.Placeholder(
+                MessageRequest.Argument.trustedMarkup("message", Text.MM.serialize(component))));
+    }
+
+    private MessageDocument blockMessage(Player p, Rule r) {
+        if (!r.message().isEmpty()) {
+            return MessageDocument.of(new MessageSegment.Placeholder(
+                    MessageRequest.Argument.trustedMarkup("message", r.message())));
+        }
+        return toMessageDocument(plugin.messages().msg(p, "filter-" + r.module()));
     }
 
     // ------------------------------------------------------------ módulo user (comportamiento)
@@ -962,13 +1878,17 @@ final class Filters {
     }
 
     private Verdict user(Player p, String text, boolean dry, List<String> trace) {
+        return user(p, text, dry, trace, false);
+    }
+
+    private Verdict user(Player p, String text, boolean dry, List<String> trace, boolean privateContent) {
         long now = rateClockMillis();
         long pointNow = System.currentTimeMillis();
         String rule;
         if (text.length() > maxLen) {
             rule = "length";
         } else {
-            String norm = fold(text, false).replaceAll("[^\\p{L}\\p{N}]", "");
+            String norm = normalizeSpamText(text);
             UUID playerId = p.getUniqueId();
             AtomicReference<String> violation = new AtomicReference<>();
             if (dry) {
@@ -991,8 +1911,35 @@ final class Filters {
         if (rule == null) return null;
         Rule r = new Rule("user", "filters/user.yml", rule, null, View.RAW, Act.BLOCK, "", userPoints(rule), "", userAlerts,
                 List.of(), Set.of(), "", List.of(), 0, false);
-        hit(p, r, text, "block", dry, trace);
-        return new Verdict(true, text, plugin.settings().msg(p, "filter-user-" + rule));
+        hit(p, r, text, "block", dry, trace, privateContent);
+        return new Verdict(true, text, toMessageDocument(plugin.messages().msg(p, "filter-user-" + rule)));
+    }
+
+    /**
+     * Canonical form used only for spam similarity. It folds common leetspeak and
+     * mixed-script lookalikes, removes separators/format controls, and caps long
+     * repeated runs at two characters so "heyyyy" and "heyy" compare similarly.
+     */
+    static String normalizeSpamText(String text) {
+        if (text == null || text.isEmpty()) return "";
+        String folded = fold(text, true);
+        StringBuilder normalized = new StringBuilder(folded.length());
+        int previous = -1;
+        int run = 0;
+        for (int i = 0; i < folded.length();) {
+            int cp = folded.codePointAt(i);
+            i += Character.charCount(cp);
+            if (!Character.isLetterOrDigit(cp)) continue;
+            if (cp == previous) {
+                run++;
+                if (run > 2) continue;
+            } else {
+                previous = cp;
+                run = 1;
+            }
+            normalized.appendCodePoint(cp);
+        }
+        return normalized.toString();
     }
 
     private String userViolation(Rate state, long now, long pointNow, UUID playerId, String text, String norm, boolean record) {
@@ -1061,36 +2008,78 @@ final class Filters {
     }
 
     private static int symbolPercent(String s) {
-        int sym = 0;
-        for (int i = 0; i < s.length(); i++) {
-            char c = s.charAt(i);
-            if (!Character.isLetterOrDigit(c) && !Character.isWhitespace(c)) sym++;
+        if (s == null || s.isEmpty()) return 0;
+        int symbols = 0;
+        int total = 0;
+        for (int i = 0; i < s.length();) {
+            int cp = s.codePointAt(i);
+            i += Character.charCount(cp);
+            total++;
+            if (!Character.isLetterOrDigit(cp) && !Character.isWhitespace(cp)) symbols++;
         }
-        return s.isEmpty() ? 0 : sym * 100 / s.length();
+        return total == 0 ? 0 : (int) ((long) symbols * 100L / total);
     }
 
     /** Coeficiente de Dice sobre bigramas (0..1). */
     static double similarity(String a, String b) {
+        if (a == null || b == null) return 0;
         if (a.equals(b)) return 1;
-        if (a.length() < 2 || b.length() < 2) return 0;
-        Map<String, Integer> m = new HashMap<>();
-        for (int i = 0; i < a.length() - 1; i++) m.merge(a.substring(i, i + 2), 1, Integer::sum);
-        int inter = 0;
-        for (int i = 0; i < b.length() - 1; i++) {
-            String g = b.substring(i, i + 2);
-            Integer c = m.get(g);
-            if (c != null && c > 0) {
-                inter++;
-                m.put(g, c - 1);
+        int[] left = a.codePoints().toArray();
+        int[] right = b.codePoints().toArray();
+        if (left.length < 2 || right.length < 2) return 0;
+        Map<Long, Integer> bigrams = new HashMap<>();
+        for (int i = 0; i < left.length - 1; i++) {
+            long key = ((long) left[i] << 21) | rightShiftSafe(left[i + 1]);
+            bigrams.merge(key, 1, Integer::sum);
+        }
+        int intersection = 0;
+        for (int i = 0; i < right.length - 1; i++) {
+            long key = ((long) right[i] << 21) | rightShiftSafe(right[i + 1]);
+            Integer count = bigrams.get(key);
+            if (count != null && count > 0) {
+                intersection++;
+                bigrams.put(key, count - 1);
             }
         }
-        return 2.0 * inter / (a.length() + b.length() - 2);
+        return 2.0 * intersection / (left.length + right.length - 2);
+    }
+
+    private static long rightShiftSafe(int codePoint) {
+        return codePoint & 0x1FFFFF;
     }
 
     // ------------------------------------------------------------ comandos (spam, restringidos)
 
+    static boolean canViewLexiconStats(boolean hasStatsPermission, boolean hasAdminPermission) {
+        return hasStatsPermission || hasAdminPermission;
+    }
+
+    private void sendLexiconStats(CommandSender sender) {
+        Settings st = plugin.settings();
+        if (!canViewLexiconStats(sender.hasPermission("sourcechat.filter.stats"),
+                sender.hasPermission("sourcechat.admin"))) {
+            plugin.messageService().send(sender, MessageRequest.prefixed("no-permission"));
+            return;
+        }
+        String bySource = offenseSourceCounts.entrySet().stream()
+                .sorted(Map.Entry.comparingByKey())
+                .map(entry -> entry.getKey() + "=" + entry.getValue())
+                .collect(java.util.stream.Collectors.joining(", "));
+        plugin.messageService().send(sender, MessageRequest.prefixed("filter-stats-header"));
+        plugin.messageService().send(sender, MessageRequest.prefixed("filter-stats-terms")
+                .with(MessageRequest.Argument.untrustedText("terms", String.valueOf(offenseTermCount)))
+                .with(MessageRequest.Argument.untrustedText("patterns", String.valueOf(offensePatternCount))));
+        plugin.messageService().send(sender, MessageRequest.prefixed("filter-stats-sources")
+                .with(MessageRequest.Argument.untrustedText("sources", bySource.isBlank() ? "-" : bySource)));
+        plugin.messageService().send(sender, MessageRequest.prefixed("filter-stats-quality")
+                .with(MessageRequest.Argument.untrustedText("duplicates", String.valueOf(offenseDuplicates)))
+                .with(MessageRequest.Argument.untrustedText("rejected", String.valueOf(offenseRejected)))
+                .with(MessageRequest.Argument.untrustedText("truncated", String.valueOf(offenseTruncated))));
+        plugin.messageService().send(sender, MessageRequest.prefixed("filter-stats-note"));
+    }
+
     /** @return null si el comando puede ejecutarse; si no, el mensaje a mostrar. */
-    Component checkCommand(Player p, String message) {
+    MessageDocument checkCommand(Player p, String message) {
         requireMainThread("Command filtering");
         if (message == null) return null;
         if ((enabled("security") || enabled("user")) && message.length() > maxCommandLength
@@ -1098,19 +2087,23 @@ final class Filters {
             Rule oversized = new Rule("security", "filters/security.yml", "command-length", null, View.RAW,
                     Act.BLOCK, "", 1.0, "", false, List.of(), Set.of(), "", List.of(), 0, false);
             hit(p, oversized, message, "block", false, null);
-            return plugin.settings().msg(p, "filter-cmd-blocked");
+            return toMessageDocument(plugin.messages().msg(p, "filter-cmd-blocked"));
         }
-        String bare = commandRoot(message);
+        String bare = resolveCommandRoot(message);
+        String subcommandPath = commandSubcommandPath(message);
         if (enabled("security")) {
             CommandPolicy policy = commandPolicy(p);
-            if (commandDenied(policy, bare) && !p.hasPermission("sourcechat.bypass.commands")) {
+            if (commandDenied(policy, bare, subcommandPath) && !p.hasPermission("sourcechat.bypass.commands")) {
                 Rule r = new Rule("security", "filters/security.yml", "blocked-command", null, View.RAW,
                         Act.BLOCK, "", policy.points(), policy.message(), policy.alert(), policy.commands(),
                         Set.of(), "", List.of(), 0, false);
-                hit(p, r, "/" + bare, "block", false, null);
-                commandFeedback(p, policy, bare);
-                return policy.message().isBlank() ? plugin.settings().msg(p, "filter-cmd-blocked")
-                        : Text.MM.deserialize(policy.message(), Placeholder.unparsed("player", p.getName()), Placeholder.unparsed("command", bare));
+                String blockedPath = subcommandPath.isBlank() ? bare : subcommandPath;
+                hit(p, r, "/" + blockedPath, "block", false, null);
+                commandFeedback(p, policy, blockedPath);
+                return policy.message().isBlank()
+                        ? toMessageDocument(plugin.messages().msg(p, "filter-cmd-blocked"))
+                        : toMessageDocument(Text.MM.deserialize(policy.message(),
+                                Placeholder.unparsed("player", p.getName()), Placeholder.unparsed("command", bare)));
             }
             if (!p.hasPermission("sourcechat.bypass.filter")) {
                 Verdict v = evaluate(p, message, List.of("security"), false, null);
@@ -1137,7 +2130,7 @@ final class Filters {
             });
             if (spamResult.get()) {
                 hit(p, synthetic("user", "command-spam", userPoints("command-spam"), userAlerts), "/" + bare, "block", false, null);
-                return plugin.settings().msg(p, "filter-user-command");
+                return toMessageDocument(plugin.messages().msg(p, "filter-user-command"));
             }
         }
         return null;
@@ -1147,14 +2140,22 @@ final class Filters {
         return commandBypass || userFilterBypass || globalFilterBypass;
     }
 
+    static int anvilPermissionMask(boolean security, boolean client, boolean advertisement,
+                                   boolean offense, boolean toxicity) {
+        return (security ? 1 : 0) | (client ? 2 : 0) | (advertisement ? 4 : 0)
+                | (offense ? 8 : 0) | (toxicity ? 16 : 0);
+    }
+
     Verdict checkAnvilContent(Player player, String text) {
         requireMainThread("Anvil content filtering");
         UUID id = player.getUniqueId();
         String world = player.getWorld().getName();
-        int permissionMask = (player.hasPermission("sourcechat.bypass.filter.security") ? 1 : 0)
-                | (player.hasPermission("sourcechat.bypass.filter.client") ? 2 : 0)
-                | (player.hasPermission("sourcechat.bypass.filter.advertisement") ? 4 : 0)
-                | (player.hasPermission("sourcechat.bypass.filter.offense") ? 8 : 0);
+        int permissionMask = anvilPermissionMask(
+                player.hasPermission("sourcechat.bypass.filter.security"),
+                player.hasPermission("sourcechat.bypass.filter.client"),
+                player.hasPermission("sourcechat.bypass.filter.advertisement"),
+                player.hasPermission("sourcechat.bypass.filter.offense"),
+                player.hasPermission("sourcechat.bypass.filter.toxicity"));
         AnvilCache cached = anvilChecks.get(id);
         if (cached != null && cached.text().equals(text) && cached.world().equals(world)
                 && cached.permissionMask() == permissionMask) {
@@ -1179,7 +2180,7 @@ final class Filters {
         if (!contentSpyEnabled || source == null || !plugin.isEnabled()) return;
         if (!contentSpyIgnorePermission.isBlank() && source.hasPermission(contentSpyIgnorePermission)) return;
         String safe = content == null ? "" : content.replaceAll("[\\r\\n]+", " ");
-        if (safe.length() > 120) safe = safe.substring(0, 120) + "…";
+        if (safe.length() > 120) safe = truncateUtf16(safe, 120) + "…";
         List<Player> recipients = new ArrayList<>();
         for (UUID id : plugin.state().contentSpies) {
             Player staff = Bukkit.getPlayer(id);
@@ -1193,10 +2194,11 @@ final class Filters {
         }
         Settings settings = plugin.settings();
         for (Player staff : recipients) {
-            staff.sendMessage(settings.fmt(staff, "spy-content",
-                    Placeholder.unparsed("type", type),
-                    Placeholder.unparsed("player", source.getName()),
-                    Placeholder.unparsed("content", safe)));
+            MessageRequest notice = MessageRequest.of("spy-content")
+                    .with(MessageRequest.Argument.untrustedText("type", type))
+                    .with(MessageRequest.Argument.untrustedText("player", source.getName()))
+                    .with(MessageRequest.Argument.untrustedText("content", safe));
+            plugin.messageService().send(staff, notice);
         }
     }
 
@@ -1221,11 +2223,19 @@ final class Filters {
     }
 
     boolean spyIgnored(String message) {
-        return isCommandSpyIgnored(spyIgnore, message);
+        String root = resolveCommandRoot(message);
+        return isCommandSpyPrivateRoot(root)
+                || (!root.isBlank() && spyIgnore != null && spyIgnore.contains(root));
     }
 
     static boolean isCommandSpyIgnored(Set<String> ignoredCommands, String message) {
-        return ignoredCommands != null && ignoredCommands.contains(commandRoot(message));
+        String root = commandRoot(message);
+        return isCommandSpyPrivateRoot(root)
+                || (!root.isBlank() && ignoredCommands != null && ignoredCommands.contains(root));
+    }
+
+    private static boolean isCommandSpyPrivateRoot(String root) {
+        return root != null && COMMAND_SPY_PRIVATE_ROOTS.contains(root);
     }
 
     static String commandRoot(String message) {
@@ -1236,7 +2246,8 @@ final class Filters {
         while (end < command.length() && !Character.isWhitespace(command.charAt(end))) end++;
         String root = command.substring(0, end).toLowerCase(Locale.ROOT);
         int namespace = root.lastIndexOf(':');
-        return namespace >= 0 ? root.substring(namespace + 1) : root;
+        if (namespace >= 0) root = root.substring(namespace + 1);
+        return root;
     }
 
     boolean dangerousBuffer(String buffer) {
@@ -1249,16 +2260,43 @@ final class Filters {
         if (player == null || commands == null || commands.isEmpty()) return;
         CommandPolicy policy = commandPolicy(player);
         commands.removeIf(command -> {
-            String root = commandRoot(command);
+            String root = resolveCommandRoot(command);
             return shouldHideTab(policy.hideBlocked(), commandDenied(policy, root), policy.hidden(), root);
         });
     }
 
     boolean hideTabCommandName(Player player, String buffer) {
         requireMainThread("Tab completion filtering");
-        String bare = commandRoot(buffer);
+        String bare = resolveCommandRoot(buffer);
+        String path = commandSubcommandPath(buffer);
         CommandPolicy policy = commandPolicy(player);
-        return shouldHideTab(policy.hideBlocked(), commandDenied(policy, bare), policy.hidden(), bare);
+        return shouldHideTab(policy.hideBlocked(), commandDenied(policy, bare), policy.hidden(), bare)
+                || (policy.hideBlocked() && subcommandDenied(policy, bare, path))
+                || subcommandHidden(policy, path);
+    }
+
+    void filterTabCompletions(Player player, String buffer, List<String> completions) {
+        requireMainThread("Subcommand tab filtering");
+        if (player == null || buffer == null || completions == null || completions.isEmpty()) return;
+        CommandPolicy policy = commandPolicy(player);
+        String root = resolveCommandRoot(buffer);
+        if (root.isBlank()) return;
+        if (shouldHideTab(policy.hideBlocked(), commandDenied(policy, root), policy.hidden(), root)) {
+            completions.clear();
+            return;
+        }
+        String path = commandSubcommandPath(buffer);
+        if (!path.isBlank()) {
+            if ((policy.hideBlocked() && subcommandDenied(policy, root, path)) || subcommandHidden(policy, path)) completions.clear();
+            return;
+        }
+        completions.removeIf(completion -> {
+            if (completion == null || completion.isBlank()) return false;
+            String candidate = normalizeCommandPath(root + " " + completion.strip().split("\\s+", 2)[0]);
+            return !candidate.isBlank()
+                    && ((policy.hideBlocked() && subcommandDenied(policy, root, candidate))
+                    || subcommandHidden(policy, candidate));
+        });
     }
 
     private CommandPolicy commandPolicy(Player player) {
@@ -1266,6 +2304,9 @@ final class Filters {
         Set<String> blocked = new HashSet<>(blockedCommands);
         Set<String> allowed = new HashSet<>(allowedCommands);
         Set<String> hidden = new HashSet<>(hiddenTabCommands);
+        Set<String> blockedSubs = new HashSet<>(blockedSubcommands);
+        Set<String> allowedSubs = new HashSet<>(allowedSubcommands);
+        Set<String> hiddenSubs = new HashSet<>(hiddenTabSubcommands);
         String mode = commandMode;
         boolean hide = hideBlockedTab;
         String message = "";
@@ -1290,18 +2331,39 @@ final class Filters {
                 plugin.getLogger().warning("filters/security.yml · herencia de command-groups inválida; se usa la política global.");
             }
             return new CommandPolicy(commandMode, Set.copyOf(blockedCommands), Set.copyOf(allowedCommands),
-                    Set.copyOf(hiddenTabCommands), hideBlockedTab, "", 5.0, List.of(), true, null, "", "");
+                    Set.copyOf(hiddenTabCommands), Set.copyOf(blockedSubcommands), Set.copyOf(allowedSubcommands),
+                    Set.copyOf(hiddenTabSubcommands), hideBlockedTab, "", 5.0, List.of(), true, null, "", "");
         }
 
         for (int i = chain.size() - 1; i >= 0; i--) {
             CommandGroup group = chain.get(i);
             if (!group.mode().isBlank()) mode = group.mode();
-            blocked.addAll(group.blocked());
-            blocked.removeAll(group.unblocked());
-            allowed.addAll(group.allowed());
-            allowed.removeAll(group.denied());
+            if ("allowlist".equals(mode)) {
+                allowed.addAll(group.allowed());
+                allowed.addAll(group.unblocked());
+                allowed.removeAll(group.denied());
+                allowed.removeAll(group.blocked());
+            } else {
+                blocked.addAll(group.blocked());
+                blocked.addAll(group.denied());
+                blocked.removeAll(group.unblocked());
+                blocked.removeAll(group.allowed());
+            }
             hidden.addAll(group.hidden());
             hidden.removeAll(group.unhidden());
+            if ("allowlist".equals(mode)) {
+                allowedSubs.addAll(group.allowedSubcommands());
+                allowedSubs.addAll(group.unblockedSubcommands());
+                allowedSubs.removeAll(group.deniedSubcommands());
+                allowedSubs.removeAll(group.blockedSubcommands());
+            } else {
+                blockedSubs.addAll(group.blockedSubcommands());
+                blockedSubs.addAll(group.deniedSubcommands());
+                blockedSubs.removeAll(group.unblockedSubcommands());
+                blockedSubs.removeAll(group.allowedSubcommands());
+            }
+            hiddenSubs.addAll(group.hiddenSubcommands());
+            hiddenSubs.removeAll(group.unhiddenSubcommands());
             if (group.hideBlocked() != null) hide = group.hideBlocked();
             if (!group.message().isBlank()) message = group.message();
             if (group.points() >= 0.0) pointsValue = group.points();
@@ -1312,6 +2374,7 @@ final class Filters {
             if (!group.subtitle().isBlank()) subtitle = group.subtitle();
         }
         return new CommandPolicy(mode, Set.copyOf(blocked), Set.copyOf(allowed), Set.copyOf(hidden),
+                Set.copyOf(blockedSubs), Set.copyOf(allowedSubs), Set.copyOf(hiddenSubs),
                 hide, message, pointsValue, commands, alert, sound, title, subtitle);
     }
 
@@ -1353,6 +2416,44 @@ final class Filters {
         return isCommandDenied(policy.mode(), policy.blocked(), policy.allowed(), root);
     }
 
+    private boolean commandDenied(CommandPolicy policy, String root, String path) {
+        if (commandDenied(policy, root)) return true;
+        if (path == null || path.isBlank()) return false;
+        if ("allowlist".equals(policy.mode())) {
+            boolean rootHasSubcommandAllowlist = policy.allowedSubcommands().stream()
+                    .anyMatch(entry -> entry.startsWith(root + " "));
+            return rootHasSubcommandAllowlist && !pathAllowed(policy.allowedSubcommands(), path);
+        }
+        return pathMatches(policy.blockedSubcommands(), path);
+    }
+
+    private boolean subcommandDenied(CommandPolicy policy, String root, String path) {
+        return path != null && !path.isBlank() && !commandDenied(policy, root)
+                && commandDenied(policy, root, path);
+    }
+
+    private static boolean subcommandHidden(CommandPolicy policy, String path) {
+        return path != null && !path.isBlank() && pathMatches(policy.hiddenSubcommands(), path);
+    }
+
+    private static boolean pathMatches(Set<String> patterns, String path) {
+        if (patterns == null || patterns.isEmpty() || path == null || path.isBlank()) return false;
+        for (String pattern : patterns) {
+            if (pattern.equals("*") || pattern.equals(path) || path.startsWith(pattern + " ")) return true;
+            if (pattern.endsWith("*") && pattern.length() > 1
+                    && path.startsWith(pattern.substring(0, pattern.length() - 1))) return true;
+        }
+        return false;
+    }
+
+    private static boolean pathAllowed(Set<String> allowed, String path) {
+        if (allowed == null || allowed.isEmpty() || path == null || path.isBlank()) return false;
+        for (String pattern : allowed) {
+            if (pattern.equals(path) || path.startsWith(pattern + " ") || pattern.startsWith(path + " ")) return true;
+        }
+        return false;
+    }
+
     static boolean isCommandDenied(String mode, Set<String> blocked, Set<String> allowed, String root) {
         if (root == null || root.isBlank()) return false;
         String name = root.toLowerCase(Locale.ROOT);
@@ -1383,12 +2484,17 @@ final class Filters {
     // ------------------------------------------------------------ infracciones
 
     private void hit(Player p, Rule r, String content, String action, boolean dry, List<String> trace) {
+        hit(p, r, content, action, dry, trace, false);
+    }
+
+    private void hit(Player p, Rule r, String content, String action, boolean dry, List<String> trace, boolean privateContent) {
+        String recordedContent = privateContent ? "[private content redacted]" : content;
         if (dry) {
-            if (trace != null) trace.add(r.module() + "/" + r.id() + " → " + action + " (" + Styler.plain(content, 40) + ")");
+            if (trace != null) trace.add(r.module() + "/" + r.id() + " → " + action + " (" + Styler.plain(recordedContent, 40) + ")");
             return;
         }
         Inf inf = new Inf(System.currentTimeMillis(), p.getUniqueId(), p.getName(), r.module(), r.id(), r.file(),
-                content.length() > 120 ? content.substring(0, 120) : content, action, r.points());
+                truncateUtf16(recordedContent, 120), action, r.points());
         record(inf);
         List<String> acts = r.points() > 0 ? addPoints(p.getUniqueId(), r.points()) : null;
         if (!plugin.isEnabled()) return;
@@ -1502,10 +2608,19 @@ final class Filters {
         try {
             synchronized (filterLogWriteLock) {
                 Files.createDirectories(logFile.toPath().getParent());
+                if (logFile.isFile() && logFile.length() > filterLogMaxBytes) {
+                    File rotated = new File(logFile.getParentFile(), "filters.old.log");
+                    try {
+                        Files.move(logFile.toPath(), rotated.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                                java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+                    } catch (java.nio.file.AtomicMoveNotSupportedException ignored) {
+                        Files.move(logFile.toPath(), rotated.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                    }
+                }
                 Files.writeString(logFile.toPath(), content, StandardCharsets.UTF_8,
                         StandardOpenOption.CREATE, StandardOpenOption.APPEND);
             }
-        } catch (IOException ex) {
+        } catch (IOException | SecurityException ex) {
             filterLogDropped.addAndGet(batch.size());
             if (warned.add("filter-log")) {
                 plugin.getLogger().warning("No se pudo escribir logs/filters.log: " + ex.getMessage());
@@ -1561,7 +2676,8 @@ final class Filters {
         for (String a : acts) {
             String low = a.toLowerCase(Locale.ROOT);
             if (low.equals("warn")) {
-                p.sendMessage(st.msg(p, "filter-points-warn", Placeholder.unparsed("points", pts)));
+                plugin.messageService().send(p, MessageRequest.prefixed("filter-points-warn")
+                        .with(MessageRequest.Argument.untrustedText("points", pts)));
                 plugin.sounds().play(p, "warn");
             } else if (low.startsWith("mute:")) {
                 long ms = Durations.parse(a.substring(5).trim());
@@ -1569,9 +2685,12 @@ final class Filters {
                 Profile pr = plugin.profiles().of(p);
                 pr.muteUntil = ms == 0 ? Long.MAX_VALUE : System.currentTimeMillis() + ms;
                 pr.muteReason = st.raw(p, "filter-mute-reason");
-                p.sendMessage(st.muted(p, pr));
+                String muteTime = pr.muteUntil == Long.MAX_VALUE
+                        ? st.raw(p, "time-permanent")
+                        : Durations.format(pr.muteUntil - System.currentTimeMillis());
+                plugin.messageService().send(p, MessageRequests.muted(muteTime, pr.muteReason));
             } else if (low.equals("kick")) {
-                p.kick(st.msg(p, "filter-kick"));
+                p.kick(plugin.messages().msg(p, "filter-kick"));
             } else if (low.startsWith("command:")) {
                 runCommand(p, a.substring(8).trim());
             }
@@ -1589,14 +2708,18 @@ final class Filters {
         Settings st = plugin.settings();
         for (Player s : Bukkit.getOnlinePlayers()) {
             if (!s.hasPermission("sourcechat.alerts")) continue;
-            s.sendMessage(st.fmt(s, "filter-alert", Placeholder.unparsed("player", i.player()),
-                    Placeholder.unparsed("module", i.module()), Placeholder.unparsed("rule", i.rule()),
-                    Placeholder.unparsed("file", i.file()), Placeholder.unparsed("content", i.content()),
-                    Placeholder.unparsed("action", i.action())));
+            MessageRequest notice = MessageRequest.of("filter-alert")
+                    .with(MessageRequest.Argument.untrustedText("player", i.player()))
+                    .with(MessageRequest.Argument.untrustedText("module", i.module()))
+                    .with(MessageRequest.Argument.untrustedText("rule", i.rule()))
+                    .with(MessageRequest.Argument.untrustedText("file", i.file()))
+                    .with(MessageRequest.Argument.untrustedText("content", i.content()))
+                    .with(MessageRequest.Argument.untrustedText("action", i.action()));
+            plugin.messageService().send(s, notice);
         }
         plugin.getLogger().info("[Filtro] " + i.player() + " · " + i.module() + "/" + i.rule() + " (" + i.file() + ") → " + i.action());
         Discord d = plugin.discord();
-        if (d != null) d.alert("Filtro · " + i.module(), "**" + i.player() + "** · `" + i.rule() + "` → " + i.action() + "\n`" + i.content().replace('`', '\'') + "`");
+        if (d != null) d.alert("Filtro · " + i.module(), "**" + Discord.escape(i.player()) + "** · `" + Discord.escape(i.rule()) + "` → " + Discord.escape(i.action()) + "\n`" + Discord.escape(i.content()) + "`");
     }
 
     // ------------------------------------------------------------ persistencia del historial
@@ -1609,6 +2732,11 @@ final class Filters {
 
     private void loadHistory() {
         if (!histFile.exists()) return;
+        if (histFile.length() > 50L * 1024L * 1024L) {
+            historyStorageHealthy = false;
+            plugin.getLogger().severe("infractions.yml supera 50 MiB; se conserva sin sobrescribir y se desactiva su persistencia.");
+            return;
+        }
         YamlConfiguration y;
         try {
             y = loadHistoryYaml(histFile);
@@ -1616,6 +2744,13 @@ final class Filters {
             historyStorageHealthy = false;
             plugin.getLogger().severe("infractions.yml está dañado o no se puede leer; se conserva sin sobrescribir y se desactiva su persistencia: " + ex.getMessage());
             return;
+        }
+        for (String key : y.getKeys(false)) {
+            if (!key.equals("players") && !key.equals("points")) {
+                historyStorageHealthy = false;
+                plugin.getLogger().severe("infractions.yml contiene una sección desconocida; se conserva intacto y se desactiva su persistencia.");
+                break;
+            }
         }
         Object playersNode = y.get("players");
         Object pointsNode = y.get("points");
@@ -1627,54 +2762,104 @@ final class Filters {
             return;
         }
         ConfigurationSection s = y.getConfigurationSection("players");
-        if (s != null) for (String k : s.getKeys(false)) {
-            UUID id;
-            try {
-                id = UUID.fromString(k);
-            } catch (IllegalArgumentException ex) {
-                continue;
+        if (s != null) {
+            if (s.getKeys(false).size() > 50_000) {
+                historyStorageHealthy = false;
+                plugin.getLogger().severe("infractions.yml contiene demasiados perfiles; se conserva intacto y se desactiva su persistencia.");
+                return;
             }
-            Deque<Inf> d = new ConcurrentLinkedDeque<>();
-            for (Map<?, ?> m : s.getMapList(k)) {
+            for (String key : s.getKeys(false)) {
+                UUID id;
                 try {
-                    long time = ((Number) m.get("t")).longValue();
-                    double infractionPoints = ((Number) m.get("x")).doubleValue();
-                    if (time <= 0 || !Double.isFinite(infractionPoints) || infractionPoints < 0.0) continue;
-                    d.addLast(new Inf(time, id, String.valueOf(m.get("p")), String.valueOf(m.get("m")), String.valueOf(m.get("r")),
-                            String.valueOf(m.get("f")), String.valueOf(m.get("c")), String.valueOf(m.get("a")), infractionPoints));
-                } catch (RuntimeException ignored) {
-                    // entrada corrupta: se omite
+                    id = UUID.fromString(key);
+                } catch (IllegalArgumentException ex) {
+                    historyStorageHealthy = false;
+                    continue;
                 }
+                Object rawEntries = s.get(key);
+                if (!(rawEntries instanceof List<?> entries)) {
+                    historyStorageHealthy = false;
+                    continue;
+                }
+                Deque<Inf> playerEntries = new ConcurrentLinkedDeque<>();
+                int first = Math.max(0, entries.size() - historyMax);
+                for (int index = first; index < entries.size(); index++) {
+                    Object raw = entries.get(index);
+                    if (!(raw instanceof Map<?, ?> entry)) {
+                        historyStorageHealthy = false;
+                        continue;
+                    }
+                    Object rawTime = entry.get("t");
+                    Object rawPoints = entry.get("x");
+                    Object rawPlayer = entry.get("p");
+                    Object rawModule = entry.get("m");
+                    Object rawRule = entry.get("r");
+                    Object rawFile = entry.get("f");
+                    Object rawContent = entry.get("c");
+                    Object rawAction = entry.get("a");
+                    if (!(rawTime instanceof Number timeValue) || !(rawPoints instanceof Number pointsValue)
+                            || !(rawPlayer instanceof String playerName) || !(rawModule instanceof String moduleName)
+                            || !(rawRule instanceof String ruleName) || !(rawFile instanceof String fileName)
+                            || !(rawContent instanceof String content) || !(rawAction instanceof String action)) {
+                        historyStorageHealthy = false;
+                        continue;
+                    }
+                    long time = timeValue.longValue();
+                    double infractionPoints = pointsValue.doubleValue();
+                    if (time <= 0L || !Double.isFinite(infractionPoints) || infractionPoints < 0.0
+                            || time > System.currentTimeMillis() + 300_000L) {
+                        historyStorageHealthy = false;
+                        continue;
+                    }
+                    playerEntries.addLast(new Inf(time, id, boundedText(playerName, 64), boundedText(moduleName, 64),
+                            boundedText(ruleName, 128), boundedText(fileName, 128), boundedText(content, 512),
+                            boundedText(action, 64), infractionPoints));
+                }
+                while (playerEntries.size() > historyMax) playerEntries.pollFirst();
+                if (!playerEntries.isEmpty()) history.put(id, playerEntries);
             }
-            while (d.size() > historyMax) d.pollFirst();
-            if (!d.isEmpty()) history.put(id, d);
         }
         long now = System.currentTimeMillis();
         pruneHistory(now);
         Set<UUID> snapshotIds = new HashSet<>();
         ConfigurationSection pointSnapshots = y.getConfigurationSection("points");
         if (pointSnapshots != null) {
+            if (pointSnapshots.getKeys(false).size() > 50_000) {
+                historyStorageHealthy = false;
+                plugin.getLogger().severe("infractions.yml contiene demasiados snapshots; se conserva intacto y se desactiva su persistencia.");
+                return;
+            }
             for (String key : pointSnapshots.getKeys(false)) {
+                UUID id;
                 try {
-                    UUID id = UUID.fromString(key);
-                    ConfigurationSection snapshot = pointSnapshots.getConfigurationSection(key);
-                    if (snapshot == null) continue;
-                    double savedPoints = snapshot.getDouble("value", Double.NaN);
-                    long savedAt = snapshot.getLong("time", 0L);
-                    if (!Double.isFinite(savedPoints) || savedPoints < 0.0 || savedPoints > 1_000_000.0 || savedAt <= 0L) continue;
-                    snapshotIds.add(id);
-                    double restored = restorePointSnapshot(savedPoints, savedAt, now, decay);
-                    if (restored <= 0.01) {
-                        points.remove(id);
-                        continue;
-                    }
-                    PState state = new PState();
-                    state.points = restored;
-                    state.last = now;
-                    points.put(id, state);
-                } catch (RuntimeException ignored) {
-                    // snapshot corrupto: se usa la reconstrucción del historial
+                    id = UUID.fromString(key);
+                } catch (IllegalArgumentException ex) {
+                    historyStorageHealthy = false;
+                    continue;
                 }
+                ConfigurationSection snapshot = pointSnapshots.getConfigurationSection(key);
+                if (snapshot == null || !(snapshot.get("value") instanceof Number savedValue)
+                        || !(snapshot.get("time") instanceof Number savedTime)) {
+                    historyStorageHealthy = false;
+                    continue;
+                }
+                double savedPoints = savedValue.doubleValue();
+                long savedAt = savedTime.longValue();
+                if (!Double.isFinite(savedPoints) || savedPoints < 0.0 || savedPoints > 1_000_000.0
+                        || savedAt <= 0L || savedAt > now + 300_000L) {
+                    historyStorageHealthy = false;
+                    continue;
+                }
+                snapshotIds.add(id);
+                double restored = restorePointSnapshot(savedPoints, savedAt, now, decay);
+                if (restored <= 0.01) {
+                    points.remove(id);
+                    continue;
+                }
+                PState state = new PState();
+                state.points = restored;
+                state.last = now;
+                points.put(id, state);
             }
         }
         for (Map.Entry<UUID, Deque<Inf>> entry : history.entrySet()) {
@@ -1693,6 +2878,9 @@ final class Filters {
             state.points = total;
             state.last = now;
             points.put(entry.getKey(), state);
+        }
+        if (!historyStorageHealthy) {
+            plugin.getLogger().severe("infractions.yml contiene registros incompletos o inválidos; se conserva intacto y no se volverá a guardar hasta el próximo arranque.");
         }
     }
 
@@ -1780,21 +2968,20 @@ final class Filters {
             }
             if (!l.isEmpty()) y.set("players." + e.getKey(), l);
         }
-        Runnable w = () -> {
+        File tmp = new File(histFile.getParentFile(), "infractions.yml.tmp");
+        try {
+            y.save(tmp);
             try {
-                File tmp = new File(histFile.getParentFile(), "infractions.yml.tmp");
-                y.save(tmp);
-                try {
-                    Files.move(tmp.toPath(), histFile.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING,
-                            java.nio.file.StandardCopyOption.ATOMIC_MOVE);
-                } catch (java.nio.file.AtomicMoveNotSupportedException ignored) {
-                    Files.move(tmp.toPath(), histFile.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-                }
-            } catch (IOException ex) {
-                plugin.getLogger().warning("No se pudo guardar infractions.yml: " + ex.getMessage());
+                Files.move(tmp.toPath(), histFile.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                        java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+            } catch (java.nio.file.AtomicMoveNotSupportedException ignored) {
+                Files.move(tmp.toPath(), histFile.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
             }
-        };
-        w.run();
+        } catch (IOException | SecurityException ex) {
+            historyStorageHealthy = false;
+            try { Files.deleteIfExists(tmp.toPath()); } catch (IOException | SecurityException ignored) { }
+            plugin.getLogger().severe("No se pudo guardar infractions.yml; se conserva el archivo anterior y se desactiva la persistencia hasta el próximo arranque: " + ex.getMessage());
+        }
         }
     }
 
@@ -1808,7 +2995,18 @@ final class Filters {
         File target = new File(plugin.getDataFolder(), "filters/" + module + ".yml");
         File temp = new File(target.getParentFile(), target.getName() + ".tmp");
         try {
-            ymls.get(module).save(temp);
+            if (target.isFile()) {
+                YamlConfiguration existing = new YamlConfiguration();
+                try {
+                    existing.load(target);
+                } catch (IOException | InvalidConfigurationException damaged) {
+                    plugin.getLogger().severe("No se sobrescribe filters/" + module + ".yml porque el archivo existente está dañado; se conserva intacto.");
+                    return false;
+                }
+            }
+            YamlConfiguration current = ymls.get(module);
+            if (current == null) return false;
+            current.save(temp);
             try {
                 Files.move(temp.toPath(), target.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING,
                         java.nio.file.StandardCopyOption.ATOMIC_MOVE);
@@ -1817,32 +3015,34 @@ final class Filters {
             }
             load();
             return true;
-        } catch (IOException ex) {
-            try { Files.deleteIfExists(temp.toPath()); } catch (IOException ignored) { }
+        } catch (IOException | SecurityException ex) {
+            try { Files.deleteIfExists(temp.toPath()); } catch (IOException | SecurityException ignored) { }
             plugin.getLogger().warning("No se pudo guardar filters/" + module + ".yml: " + ex.getMessage());
             return false;
         }
     }
 
     void openAdminGui(Player player) {
-        if (!player.hasPermission("sourcechat.filter.list") && !player.hasPermission("sourcechat.admin")) {
-            player.sendMessage(plugin.settings().msg(player, "no-permission"));
+        if (!player.hasPermission("sourcechat.filter.list")
+                && !player.hasPermission("sourcechat.filter.lexicon")
+                && !player.hasPermission("sourcechat.admin")) {
+            plugin.messageService().send(player, MessageRequest.prefixed("no-permission"));
             return;
         }
         Gui gui = new Gui(player, Text.MM.deserialize(plugin.settings().raw(player, "filter-gui-title")), 3, g -> {
             g.set(4, Items.of(Material.SHIELD, Text.MM.deserialize(plugin.settings().raw(player, "filter-gui-title")),
-                    plugin.settings().lines(player, "filter-gui-module-help")), null);
+                    plugin.messages().lines(player, "filter-gui-module-help")), null);
             for (int i = 0; i < MODULES.size(); i++) {
                 String module = MODULES.get(i);
                 boolean active = enabled(module);
                 Material material = active ? Material.LIME_DYE : Material.GRAY_DYE;
-                List<Component> lore = plugin.settings().lines(player, active ? "filter-gui-module-active" : "filter-gui-module-inactive");
+                List<Component> lore = plugin.messages().lines(player, active ? "filter-gui-module-active" : "filter-gui-module-inactive");
                 lore = new ArrayList<>(lore);
-                lore.addAll(plugin.settings().lines(player, "filter-gui-module-help"));
+                lore.addAll(plugin.messages().lines(player, "filter-gui-module-help"));
                 g.set(10 + i, Items.of(material, Component.text(module), lore), click -> {
                     if (click == ClickType.RIGHT || click == ClickType.SHIFT_RIGHT) {
                         if (!canToggleFilters(player)) {
-                            player.sendMessage(plugin.settings().msg(player, "no-permission"));
+                            plugin.messageService().send(player, MessageRequest.prefixed("no-permission"));
                             return;
                         }
                         YamlConfiguration yaml = ymls.get(module);
@@ -1850,23 +3050,328 @@ final class Filters {
                         yaml.set("enabled", !previous);
                         if (!saveFilterFile(module)) {
                             yaml.set("enabled", previous);
-                            player.sendMessage(plugin.settings().msg(player, "filter-gui-save-failed"));
+                            plugin.messageService().send(player, MessageRequest.prefixed("filter-gui-save-failed"));
                             return;
                         }
-                        player.sendMessage(plugin.settings().msg(player, "filter-gui-module-toggled",
-                                Placeholder.unparsed("module", module),
-                                Placeholder.parsed("state", plugin.settings().raw(player, enabled(module) ? "state-on" : "state-off"))));
+                        plugin.messageService().send(player, MessageRequest.prefixed("filter-gui-module-toggled")
+                                .with(MessageRequest.Argument.untrustedText("module", module))
+                                .with(MessageRequest.Argument.trustedMarkup("state",
+                                        plugin.settings().raw(player, enabled(module) ? "state-on" : "state-off"))));
                         g.render();
                     } else {
                         openRulesGui(player, module, 0);
                     }
                 });
             }
+            List<Component> lexiconLore = new ArrayList<>(plugin.messages().lines(player, "filter-gui-lexicon-lore"));
+            lexiconLore.add(Component.text(offenseTermCount + " términos · " + offensePatternCount + " bloques Regex",
+                    net.kyori.adventure.text.format.NamedTextColor.GRAY));
+            g.set(20, Items.of(Material.BOOK,
+                    Text.MM.deserialize(plugin.settings().raw(player, "filter-gui-lexicon-title")), lexiconLore),
+                    click -> openLexiconGui(player));
             g.set(22, Items.of(Material.BARRIER, Text.MM.deserialize(plugin.settings().raw(player, "filter-gui-close")), List.of()),
                     click -> player.closeInventory());
         }).background(Material.BLACK_STAINED_GLASS_PANE).border(Material.PURPLE_STAINED_GLASS_PANE)
                 .openSound("ui.button.click 0.7 1.0");
         gui.open();
+    }
+
+    private static final List<String> LEXICON_LANGUAGES = List.of("es", "en", "de", "fr", "pt", "ru", "it", "nl", "pl", "tr");
+
+    private void openLexiconGui(Player player) {
+        Gui gui = new Gui(player, Text.MM.deserialize(plugin.settings().raw(player, "filter-gui-lexicon-title")), 4, g -> {
+            YamlConfiguration offense = ymls.get("offense");
+            Set<String> activeLanguages = new HashSet<>();
+            if (offense != null) {
+                for (String language : boundedStrings(offense, "languages", 20, "filters/offense.yml")) {
+                    if (language != null) activeLanguages.add(language.toLowerCase(Locale.ROOT));
+                }
+            }
+            for (int i = 0; i < LEXICON_LANGUAGES.size(); i++) {
+                String language = LEXICON_LANGUAGES.get(i);
+                boolean active = activeLanguages.contains(language);
+                int slot = i < 7 ? 10 + i : 12 + i;
+                List<Component> lore = new ArrayList<>(plugin.messages().lines(player,
+                        active ? "filter-gui-lexicon-language-active" : "filter-gui-lexicon-language-inactive"));
+                int loadedTerms = offenseSourceCounts.getOrDefault(language, 0);
+                lore.add(Component.text(loadedTerms + " términos cargados",
+                        net.kyori.adventure.text.format.NamedTextColor.GRAY));
+                g.set(slot, Items.of(active ? Material.LIME_DYE : Material.GRAY_DYE,
+                        Component.text(language.toUpperCase(Locale.ROOT)), lore), click -> {
+                    if (!canEditLexicon(player)) {
+                        plugin.messageService().send(player, MessageRequest.prefixed("no-permission"));
+                        return;
+                    }
+                    YamlConfiguration current = ymls.get("offense");
+                    if (current == null) return;
+                    if (exceedsListLimit(current, "languages", 20)) {
+                        plugin.messageService().send(player, MessageRequest.prefixed("filter-gui-lexicon-save-failed"));
+                        openLexiconGui(player);
+                        return;
+                    }
+                    List<String> previous = new ArrayList<>(boundedStrings(current, "languages", 20, "filters/offense.yml"));
+                    List<String> updated = new ArrayList<>(previous);
+                    boolean enable = updated.stream().noneMatch(value -> value.equalsIgnoreCase(language));
+                    if (enable) updated.add(language);
+                    else updated.removeIf(value -> value.equalsIgnoreCase(language));
+                    current.set("languages", updated);
+                    if (!saveFilterFile("offense")) {
+                        current.set("languages", previous);
+                        plugin.messageService().send(player, MessageRequest.prefixed("filter-gui-save-failed"));
+                        return;
+                    }
+                    plugin.messageService().send(player, MessageRequest.prefixed("filter-gui-lexicon-language-toggled")
+                            .with(MessageRequest.Argument.untrustedText("language", language))
+                            .with(MessageRequest.Argument.trustedMarkup("state",
+                                    plugin.settings().raw(player, enable ? "state-on" : "state-off"))));
+                    openLexiconGui(player);
+                });
+            }
+            g.set(22, Items.of(Material.SHIELD, Text.MM.deserialize(plugin.settings().raw(player, "filter-gui-lexicon-whitelist")),
+                    plugin.messages().lines(player, "filter-gui-lexicon-whitelist-lore")), click -> {
+                if (!canEditLexicon(player)) {
+                    plugin.messageService().send(player, MessageRequest.prefixed("no-permission"));
+                    return;
+                }
+                plugin.prompts().ask(player, "filter-gui-lexicon-whitelist-prompt",
+                        input -> editWordWhitelist(player, input));
+            });
+            g.set(29, Items.of(Material.BOOK, Text.MM.deserialize(plugin.settings().raw(player, "filter-gui-lexicon-stats")),
+                    plugin.messages().lines(player, "filter-gui-lexicon-lore")), click -> sendLexiconStats(player));
+            g.set(31, Items.of(Material.WRITABLE_BOOK, Text.MM.deserialize(plugin.settings().raw(player, "filter-gui-lexicon-add")),
+                    plugin.messages().lines(player, "filter-gui-lexicon-add-lore")), click -> {
+                if (!canEditLexicon(player)) {
+                    plugin.messageService().send(player, MessageRequest.prefixed("no-permission"));
+                    return;
+                }
+                plugin.prompts().ask(player, "filter-gui-lexicon-add-prompt",
+                        input -> editLexicon(player, input, true));
+            });
+            g.set(33, Items.of(Material.SHEARS, Text.MM.deserialize(plugin.settings().raw(player, "filter-gui-lexicon-remove")),
+                    plugin.messages().lines(player, "filter-gui-lexicon-remove-lore")), click -> {
+                if (!canEditLexicon(player)) {
+                    plugin.messageService().send(player, MessageRequest.prefixed("no-permission"));
+                    return;
+                }
+                plugin.prompts().ask(player, "filter-gui-lexicon-remove-prompt",
+                        input -> editLexicon(player, input, false));
+            });
+            g.set(28, Items.of(Material.ARROW, Text.MM.deserialize(plugin.settings().raw(player, "filter-gui-back")), List.of()),
+                    click -> openAdminGui(player));
+            g.set(34, Items.of(Material.BARRIER, Text.MM.deserialize(plugin.settings().raw(player, "filter-gui-close")), List.of()),
+                    click -> player.closeInventory());
+        }).background(Material.BLACK_STAINED_GLASS_PANE).border(Material.PURPLE_STAINED_GLASS_PANE)
+                .openSound("ui.button.click 0.7 1.0");
+        gui.open();
+    }
+
+    static boolean lexiconCapacityAllows(int currentTerms, int maxTerms, boolean alreadyLoaded) {
+        return alreadyLoaded || currentTerms < maxTerms;
+    }
+
+    private boolean canEditLexicon(CommandSender sender) {
+        return sender.hasPermission("sourcechat.filter.lexicon") || sender.hasPermission("sourcechat.admin");
+    }
+
+    private void editLexicon(Player player, String input, boolean add) {
+        if (player == null || !player.isOnline() || !canEditLexicon(player)) return;
+        int separator = input == null ? -1 : input.indexOf(':');
+        if (separator < 1 || separator == input.length() - 1) {
+            plugin.messageService().send(player, MessageRequest.prefixed("filter-gui-lexicon-invalid"));
+            openLexiconGui(player);
+            return;
+        }
+        String language = input.substring(0, separator).trim().toLowerCase(Locale.ROOT);
+        String rawTerm = input.substring(separator + 1).trim();
+        if (!language.matches("[a-z]{2}")) {
+            plugin.messageService().send(player, MessageRequest.prefixed("filter-gui-lexicon-invalid"));
+            openLexiconGui(player);
+            return;
+        }
+        String term = FilterLexicon.validateTerm(rawTerm);
+        if (term == null) {
+            plugin.messageService().send(player, MessageRequest.prefixed("filter-gui-lexicon-invalid"));
+            openLexiconGui(player);
+            return;
+        }
+        String relative = "filters/languages/" + language + ".yml";
+        File target = new File(plugin.getDataFolder(), relative);
+        if (!target.isFile()) {
+            try (InputStream resource = plugin.getResource(relative)) {
+                if (resource == null) {
+                    plugin.messageService().send(player, MessageRequest.prefixed("filter-gui-lexicon-invalid"));
+                    openLexiconGui(player);
+                    return;
+                }
+            } catch (IOException ex) {
+                plugin.messageService().send(player, MessageRequest.prefixed("filter-gui-lexicon-save-failed"));
+                openLexiconGui(player);
+                return;
+            }
+            try {
+                plugin.saveResource(relative, false);
+            } catch (IllegalArgumentException | SecurityException ex) {
+                plugin.messageService().send(player, MessageRequest.prefixed("filter-gui-lexicon-save-failed"));
+                openLexiconGui(player);
+                return;
+            }
+        }
+        if (!target.isFile() || target.length() > 2L * 1024L * 1024L) {
+            plugin.messageService().send(player, MessageRequest.prefixed("filter-gui-lexicon-save-failed"));
+            openLexiconGui(player);
+            return;
+        }
+        YamlConfiguration pack = new YamlConfiguration();
+        try {
+            pack.load(target);
+        } catch (IOException | InvalidConfigurationException ex) {
+            plugin.getLogger().warning("No se modifica " + relative + " porque el paquete está dañado.");
+            plugin.messageService().send(player, MessageRequest.prefixed("filter-gui-lexicon-save-failed"));
+            openLexiconGui(player);
+            return;
+        }
+        if (!pack.isList("words") || exceedsListLimit(pack, "words", 12_000)) {
+            plugin.messageService().send(player, MessageRequest.prefixed("filter-gui-lexicon-save-failed"));
+            openLexiconGui(player);
+            return;
+        }
+        List<String> words = new ArrayList<>(boundedStrings(pack, "words", 12_000, "filters/languages/" + language + ".yml"));
+        String key = FilterLexicon.canonicalKey(term);
+        int existing = -1;
+        for (int i = 0; i < words.size(); i++) {
+            String candidate = FilterLexicon.validateTerm(words.get(i));
+            if (candidate != null && FilterLexicon.canonicalKey(candidate).equals(key)) {
+                existing = i;
+                break;
+            }
+        }
+        if (add) {
+            YamlConfiguration offense = ymls.get("offense");
+            boolean languageEnabled = offense != null && boundedStrings(offense, "languages", 20, "filters/offense.yml").stream()
+                    .anyMatch(value -> value.equalsIgnoreCase(language));
+            if (!languageEnabled) {
+                plugin.messageService().send(player, MessageRequest.prefixed("filter-gui-lexicon-language-disabled"));
+                openLexiconGui(player);
+                return;
+            }
+            if (existing >= 0) {
+                plugin.messageService().send(player, MessageRequest.prefixed("filter-gui-lexicon-duplicate"));
+                openLexiconGui(player);
+                return;
+            }
+            int max = offense == null ? 6000 : boundedInt(offense.getInt("max-words", 6000), 500, 6000);
+            if (!lexiconCapacityAllows(offenseTermCount, max, offenseCanonicalTerms.contains(key))) {
+                plugin.messageService().send(player, MessageRequest.prefixed("filter-gui-lexicon-save-failed"));
+                openLexiconGui(player);
+                return;
+            }
+            words.add(term);
+        } else {
+            if (existing < 0) {
+                plugin.messageService().send(player, MessageRequest.prefixed("filter-gui-lexicon-not-found"));
+                openLexiconGui(player);
+                return;
+            }
+            words.remove(existing);
+        }
+        pack.set("words", words);
+        if (!saveLanguagePack(relative, target, pack)) {
+            plugin.messageService().send(player, MessageRequest.prefixed("filter-gui-lexicon-save-failed"));
+            openLexiconGui(player);
+            return;
+        }
+        load();
+        plugin.messageService().send(player, MessageRequest.prefixed(add ? "filter-gui-lexicon-added" : "filter-gui-lexicon-removed")
+                .with(MessageRequest.Argument.untrustedText("term", term))
+                .with(MessageRequest.Argument.untrustedText("language", language)));
+        openLexiconGui(player);
+    }
+
+    private void editWordWhitelist(Player player, String input) {
+        if (player == null || !player.isOnline() || !canEditLexicon(player)) return;
+        int separator = input == null ? -1 : input.indexOf(':');
+        if (separator < 1 || separator == input.length() - 1) {
+            plugin.messageService().send(player, MessageRequest.prefixed("filter-gui-lexicon-invalid"));
+            openLexiconGui(player);
+            return;
+        }
+        String action = input.substring(0, separator).trim().toLowerCase(Locale.ROOT);
+        String term = FilterLexicon.validateTerm(input.substring(separator + 1));
+        if ((!action.equals("add") && !action.equals("remove")) || term == null) {
+            plugin.messageService().send(player, MessageRequest.prefixed("filter-gui-lexicon-invalid"));
+            openLexiconGui(player);
+            return;
+        }
+        YamlConfiguration offense = ymls.get("offense");
+        if (offense == null) return;
+        if (exceedsListLimit(offense, "word-whitelist", 500)) {
+            plugin.messageService().send(player, MessageRequest.prefixed("filter-gui-lexicon-save-failed"));
+            openLexiconGui(player);
+            return;
+        }
+        List<String> previous = new ArrayList<>(boundedStrings(offense, "word-whitelist", 500, "filters/offense.yml"));
+        List<String> updated = new ArrayList<>(previous);
+        String key = FilterLexicon.canonicalKey(term);
+        int existing = -1;
+        for (int i = 0; i < updated.size(); i++) {
+            String candidate = FilterLexicon.validateTerm(updated.get(i));
+            if (candidate != null && FilterLexicon.canonicalKey(candidate).equals(key)) {
+                existing = i;
+                break;
+            }
+        }
+        if (action.equals("add")) {
+            if (existing >= 0) {
+                plugin.messageService().send(player, MessageRequest.prefixed("filter-gui-lexicon-duplicate"));
+                openLexiconGui(player);
+                return;
+            }
+            if (updated.size() >= 500) {
+                plugin.messageService().send(player, MessageRequest.prefixed("filter-gui-lexicon-save-failed"));
+                openLexiconGui(player);
+                return;
+            }
+            updated.add(term);
+        } else {
+            if (existing < 0) {
+                plugin.messageService().send(player, MessageRequest.prefixed("filter-gui-lexicon-not-found"));
+                openLexiconGui(player);
+                return;
+            }
+            updated.remove(existing);
+        }
+        offense.set("word-whitelist", updated);
+        if (!saveFilterFile("offense")) {
+            offense.set("word-whitelist", previous);
+            plugin.messageService().send(player, MessageRequest.prefixed("filter-gui-lexicon-save-failed"));
+            openLexiconGui(player);
+            return;
+        }
+        plugin.messageService().send(player, MessageRequest.prefixed(
+                        action.equals("add") ? "filter-gui-lexicon-whitelist-added" : "filter-gui-lexicon-whitelist-removed")
+                .with(MessageRequest.Argument.untrustedText("term", term)));
+        openLexiconGui(player);
+    }
+
+    private boolean saveLanguagePack(String relative, File target, YamlConfiguration pack) {
+        File temp = new File(target.getParentFile(), target.getName() + ".tmp");
+        try {
+            YamlConfiguration existing = new YamlConfiguration();
+            existing.load(target); // Refuse to replace a file that became malformed while editing.
+            Files.writeString(temp.toPath(), pack.saveToString(), StandardCharsets.UTF_8,
+                    StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE);
+            try {
+                Files.move(temp.toPath(), target.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                        java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+            } catch (java.nio.file.AtomicMoveNotSupportedException ex) {
+                Files.move(temp.toPath(), target.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            }
+            return true;
+        } catch (IOException | InvalidConfigurationException | SecurityException ex) {
+            try { Files.deleteIfExists(temp.toPath()); } catch (IOException | SecurityException ignored) { }
+            plugin.getLogger().warning("No se pudo guardar " + relative + ": " + ex.getMessage());
+            return false;
+        }
     }
 
     private void openRulesGui(Player player, String module, int page) {
@@ -1887,23 +3392,24 @@ final class Filters {
                 String path = paths.get(start + slot);
                 boolean active = yaml.getBoolean(path + ".enabled", true);
                 String id = path.substring(path.indexOf('.') + 1);
-                List<Component> lore = plugin.settings().lines(player, active ? "filter-gui-rule-enabled" : "filter-gui-rule-disabled");
+                List<Component> lore = plugin.messages().lines(player, active ? "filter-gui-rule-enabled" : "filter-gui-rule-disabled");
                 lore = new ArrayList<>(lore);
-                lore.addAll(plugin.settings().lines(player, "filter-gui-rule-click"));
+                lore.addAll(plugin.messages().lines(player, "filter-gui-rule-click"));
                 g.set(slot, Items.of(active ? Material.LIME_DYE : Material.GRAY_DYE, Component.text(id), lore), click -> {
                     if (!canToggleFilters(player)) {
-                        player.sendMessage(plugin.settings().msg(player, "no-permission"));
+                        plugin.messageService().send(player, MessageRequest.prefixed("no-permission"));
                         return;
                     }
                     yaml.set(path + ".enabled", !active);
                     if (!saveFilterFile(module)) {
                         yaml.set(path + ".enabled", active);
-                        player.sendMessage(plugin.settings().msg(player, "filter-gui-save-failed"));
+                        plugin.messageService().send(player, MessageRequest.prefixed("filter-gui-save-failed"));
                         return;
                     }
-                    player.sendMessage(plugin.settings().msg(player, "filter-gui-rule-toggled",
-                            Placeholder.unparsed("rule", id),
-                            Placeholder.parsed("state", plugin.settings().raw(player, !active ? "state-on" : "state-off"))));
+                    plugin.messageService().send(player, MessageRequest.prefixed("filter-gui-rule-toggled")
+                            .with(MessageRequest.Argument.untrustedText("rule", id))
+                            .with(MessageRequest.Argument.trustedMarkup("state",
+                                    plugin.settings().raw(player, !active ? "state-on" : "state-off"))));
                     openRulesGui(player, module, current);
                 });
             }
@@ -1929,17 +3435,17 @@ final class Filters {
         Settings st = plugin.settings();
         String sub = a.length == 0 ? "list" : a[0].toLowerCase(Locale.ROOT);
         String perm = "sourcechat.filter." + switch (sub) {
-            case "log", "points", "clear", "test", "toggle", "reload" -> sub;
+            case "log", "points", "clear", "test", "toggle", "reload", "stats" -> sub;
             default -> "list";
         };
         if (!s.hasPermission(perm) && !s.hasPermission("sourcechat.admin")) {
-            s.sendMessage(st.msg(s, "no-permission"));
+            plugin.messageService().send(s, MessageRequest.prefixed("no-permission"));
             return;
         }
         switch (sub) {
             case "toggle" -> {
                 if (a.length < 2 || !MODULES.contains(a[1].toLowerCase(Locale.ROOT))) {
-                    s.sendMessage(st.fmt(s, "filter-usage"));
+                    plugin.messageService().send(s, MessageRequest.of("filter-usage"));
                     return;
                 }
                 String m = a[1].toLowerCase(Locale.ROOT);
@@ -1949,16 +3455,18 @@ final class Filters {
                 y.set("enabled", now);
                 if (!saveFilterFile(m)) {
                     y.set("enabled", previous);
-                    s.sendMessage(st.msg(s, "filter-gui-save-failed"));
+                    plugin.messageService().send(s, MessageRequest.prefixed("filter-gui-save-failed"));
                     return;
                 }
-                s.sendMessage(st.msg(s, "filter-toggled", Placeholder.unparsed("module", m),
-                        Placeholder.parsed("state", st.raw(s, now ? "state-on" : "state-off"))));
+                plugin.messageService().send(s, MessageRequest.prefixed("filter-toggled")
+                        .with(MessageRequest.Argument.untrustedText("module", m))
+                        .with(MessageRequest.Argument.trustedMarkup("state", st.raw(s, now ? "state-on" : "state-off"))));
             }
             case "reload" -> {
                 load();
-                s.sendMessage(st.msg(s, "filter-reloaded"));
+                plugin.messageService().send(s, MessageRequest.prefixed("filter-reloaded"));
             }
+            case "stats" -> sendLexiconStats(s);
             case "log" -> {
                 List<Inf> list = new ArrayList<>();
                 if (a.length > 1) {
@@ -1971,53 +3479,61 @@ final class Filters {
                     list.addAll(recent);
                 }
                 if (list.isEmpty()) {
-                    s.sendMessage(st.msg(s, "filter-history-empty"));
+                    plugin.messageService().send(s, MessageRequest.prefixed("filter-history-empty"));
                     return;
                 }
-                s.sendMessage(st.fmt(s, "filter-log-header", Placeholder.unparsed("count", String.valueOf(list.size()))));
+                plugin.messageService().send(s, MessageRequest.of("filter-log-header")
+                        .with(MessageRequest.Argument.untrustedText("count", String.valueOf(list.size()))));
                 for (int i = Math.max(0, list.size() - 10); i < list.size(); i++) {
                     Inf n = list.get(i);
-                    s.sendMessage(st.fmt(s, "filter-log-line",
-                            Placeholder.unparsed("time", String.format(Locale.ROOT, "%tF %<tR", n.time())),
-                            Placeholder.unparsed("player", n.player()), Placeholder.unparsed("module", n.module()),
-                            Placeholder.unparsed("rule", n.rule()), Placeholder.unparsed("action", n.action()),
-                            Placeholder.unparsed("content", n.content())));
+                    MessageRequest line = MessageRequest.of("filter-log-line")
+                            .with(MessageRequest.Argument.untrustedText("time", String.format(Locale.ROOT, "%tF %<tR", n.time())))
+                            .with(MessageRequest.Argument.untrustedText("player", n.player()))
+                            .with(MessageRequest.Argument.untrustedText("module", n.module()))
+                            .with(MessageRequest.Argument.untrustedText("rule", n.rule()))
+                            .with(MessageRequest.Argument.untrustedText("action", n.action()))
+                            .with(MessageRequest.Argument.untrustedText("content", n.content()));
+                    plugin.messageService().send(s, line);
                 }
             }
             case "points" -> {
                 var t = a.length > 1 ? plugin.profiles().target(a[1]) : null;
                 if (t == null) {
-                    s.sendMessage(st.msg(s, "player-not-found"));
+                    plugin.messageService().send(s, MessageRequest.prefixed("player-not-found"));
                     return;
                 }
                 PState ps = points.get(t.id());
                 double v = ps == null ? 0 : current(ps, System.currentTimeMillis());
-                s.sendMessage(st.msg(s, "filter-points", Placeholder.unparsed("player", t.name()),
-                        Placeholder.unparsed("points", String.format(Locale.ROOT, "%.1f", v))));
+                plugin.messageService().send(s, MessageRequest.prefixed("filter-points")
+                        .with(MessageRequest.Argument.untrustedText("player", t.name()))
+                        .with(MessageRequest.Argument.untrustedText("points", String.format(Locale.ROOT, "%.1f", v))));
             }
             case "clear" -> {
                 var t = a.length > 1 ? plugin.profiles().target(a[1]) : null;
                 if (t == null) {
-                    s.sendMessage(st.msg(s, "player-not-found"));
+                    plugin.messageService().send(s, MessageRequest.prefixed("player-not-found"));
                     return;
                 }
                 clearPlayerRecords(t.id(), points, history, recent);
                 queueHistorySave();
-                s.sendMessage(st.msg(s, "filter-cleared", Placeholder.unparsed("player", t.name())));
+                plugin.messageService().send(s, MessageRequest.prefixed("filter-cleared")
+                        .with(MessageRequest.Argument.untrustedText("player", t.name())));
             }
             case "test" -> {
                 if (!(s instanceof Player p) || a.length < 2) {
-                    s.sendMessage(st.fmt(s, "filter-usage"));
+                    plugin.messageService().send(s, MessageRequest.of("filter-usage"));
                     return;
                 }
                 String text = String.join(" ", java.util.Arrays.copyOfRange(a, 1, a.length));
                 for (String line : test(p, text)) s.sendMessage(Component.text("  " + line, net.kyori.adventure.text.format.NamedTextColor.GRAY));
             }
             default -> {
-                s.sendMessage(st.fmt(s, "filter-usage"));
+                plugin.messageService().send(s, MessageRequest.of("filter-usage"));
                 for (String m : MODULES) {
-                    s.sendMessage(st.msg(s, "module-line", Placeholder.unparsed("module", m),
-                            Placeholder.parsed("state", st.raw(s, enabled(m) ? "state-on" : "state-off"))));
+                    plugin.messageService().send(s, MessageRequest.prefixed("module-line")
+                            .with(MessageRequest.Argument.untrustedText("module", m))
+                            .with(MessageRequest.Argument.trustedMarkup("state",
+                                    st.raw(s, enabled(m) ? "state-on" : "state-off"))));
                 }
             }
         }
@@ -2025,7 +3541,7 @@ final class Filters {
 
     List<String> tab(CommandSender s, String[] a) {
         List<String> out = new ArrayList<>();
-        if (a.length == 1) out.addAll(List.of("gui", "list", "toggle", "reload", "log", "points", "clear", "test"));
+        if (a.length == 1) out.addAll(List.of("gui", "list", "stats", "toggle", "reload", "log", "points", "clear", "test"));
         else if (a.length == 2 && a[0].equalsIgnoreCase("toggle")) out.addAll(MODULES);
         else if (a.length == 2 && List.of("log", "points", "clear").contains(a[0].toLowerCase(Locale.ROOT))) {
             for (Player p : Bukkit.getOnlinePlayers()) out.add(p.getName());
