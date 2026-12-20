@@ -118,6 +118,8 @@ final class ChatRuleExecutor implements AutoCloseable {
     @Override
     public void close() {
         if (!closed.compareAndSet(false, true)) return;
-        executor.shutdownNow();
+        for (Runnable pending : executor.shutdownNow()) {
+            if (pending instanceof Future<?> future) future.cancel(false);
+        }
     }
 }
