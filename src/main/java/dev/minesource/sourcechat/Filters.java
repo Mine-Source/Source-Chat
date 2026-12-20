@@ -115,7 +115,7 @@ final class Filters {
             module = java.util.Objects.requireNonNull(module, "module");
             file = java.util.Objects.requireNonNullElse(file, "");
             id = java.util.Objects.requireNonNullElse(id, "");
-            java.util.Objects.requireNonNull(pattern, "pattern");
+            // Synthetic moderation rules intentionally have no regex pattern.
             java.util.Objects.requireNonNull(view, "view");
             java.util.Objects.requireNonNull(act, "act");
             replace = java.util.Objects.requireNonNullElse(replace, "");
