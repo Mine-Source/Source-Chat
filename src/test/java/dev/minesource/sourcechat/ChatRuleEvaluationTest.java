@@ -125,6 +125,25 @@ class ChatRuleEvaluationTest {
     }
 
     @Test
+    void rulePreparationDefensivelyCopiesModuleListAndCarriesItsSnapshot() {
+        List<String> modules = new ArrayList<>(List.of("security", "offense"));
+        Filters.RuleSnapshot snapshot = snapshot(
+                modules, Map.of(), Set.of("security", "offense"),
+                Set.of(), Set.of(), 10_000, 100);
+
+        Filters.RulePreparation preparation = new Filters.RulePreparation(
+                true, modules, snapshot, null, false, false);
+        modules.clear();
+
+        assertTrue(preparation.evaluateRules());
+        assertEquals(List.of("security", "offense"), preparation.modules());
+        assertEquals(snapshot, preparation.snapshot());
+        assertNull(preparation.immediateVerdict());
+        assertThrows(UnsupportedOperationException.class,
+                () -> preparation.modules().add("user"));
+    }
+
+    @Test
     void compiledRuleDefensivelyCopiesAllCollectionInputs() {
         List<String> commands = new ArrayList<>(List.of("say %player%"));
         Set<String> worlds = new HashSet<>(Set.of("world"));

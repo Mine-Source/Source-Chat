@@ -44,6 +44,9 @@ Cada etapa informa cantidad de muestras, p50, p95, p99 y máximo en milisegundos
 ## Límite de arquitectura ya separado
 
 - `Filters.RuleSnapshot` copia reglas compiladas, módulos habilitados, mundo, bypasses y excepciones de permiso. No contiene `Player`, perfiles, mundos Bukkit ni configuración mutable.
+- `prepareRuleEvaluation(player, text, modules, ...)` es la fase principal de captura: procesa el control temprano de longitud del módulo `user`, toma el snapshot y devuelve `RulePreparation`. El listener conserva esta preparación mientras se evalúa el texto.
+- `evaluatePreparedRules(text, snapshot)` es el límite puro y worker-safe; solo recibe texto, snapshot y contadores atómicos para métricas.
+- `completeRuleEvaluation(player, preparation, result, ...)` es el commit principal: revalida la revisión, aplica efectos y procesa el antispam posterior.
 - `Filters.Rule` hace inmutables sus listas y conjuntos internos. Las reglas sintéticas de infracción pueden conservar `pattern == null` porque no pasan por el evaluador regex.
 - Cada snapshot incluye `rulesRevision`. El contador aumenta cuando se publica una nueva configuración de reglas; `isCurrentRuleSnapshot()` permite comprobar, en el hilo principal, que una evaluación de worker no quedó obsoleta por un reload.
 - `Filters.evaluateRules(text, snapshot)` es pura: no recibe `Player`, no llama Bukkit ni persiste datos; devuelve el texto transformado, el bloqueo, la regla causante y los efectos ordenados.
