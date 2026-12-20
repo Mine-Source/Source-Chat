@@ -55,48 +55,105 @@ final class PaperChatListener implements Listener {
         this.plugin = plugin;
     }
 
+    private static final long CHAT_MAIN_STAGE_TIMEOUT_SECONDS = 5L;
+    private static final long CHAT_RULE_EVALUATION_TIMEOUT_SECONDS = 2L;
+
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onChat(AsyncChatEvent e) {
         if (Bukkit.isPrimaryThread()) {
             handleChat(e);
             return;
         }
+        handleAsyncChat(e);
+    }
 
-        // AsyncChatEvent suele dispararse fuera del hilo principal. Este listener usa permisos,
-        // perfiles, mundos, destinatarios y otros servicios Bukkit; procesarlo en main evita
-        // accesos inseguros y mantiene la modificación del evento antes de que continúe el pipeline.
-        long queuedAt = System.nanoTime();
-        java.util.concurrent.Future<?> task;
+    /**
+     * The event remains inside this listener until preparation, worker evaluation and
+     * the main-thread event commit have all completed. The gate serializes timeouts with
+     * event mutations so a queued main-thread task can never mutate a returned event.
+     */
+    private void handleAsyncChat(AsyncChatEvent event) {
+        long handlerStarted = System.nanoTime();
+        long waitStarted = handlerStarted;
+        ChatEventGate gate = new ChatEventGate();
+        java.util.concurrent.Future<PreparedChat> preparationTask = null;
+        java.util.concurrent.Future<Filters.RuleEvaluation> evaluationTask = null;
+        java.util.concurrent.Future<Void> completionTask = null;
+
         try {
-            task = Bukkit.getScheduler().callSyncMethod(plugin, () -> {
-                plugin.chatPipelineMetrics().record(ChatPipelineMetrics.Stage.SCHEDULER_QUEUE,
-                        System.nanoTime() - queuedAt);
-                if (!e.isCancelled()) handleChat(e);
+            preparationTask = scheduleMain(gate, () -> prepareChat(event), false);
+            PreparedChat prepared = preparationTask.get(
+                    CHAT_MAIN_STAGE_TIMEOUT_SECONDS, java.util.concurrent.TimeUnit.SECONDS);
+            if (prepared == null) {
+                gate.close();
+                return;
+            }
+
+            Filters.RuleEvaluation evaluation = null;
+            if (prepared.filterWork()
+                    && prepared.rulePreparation() != null
+                    && prepared.rulePreparation().evaluateRules()) {
+                ChatRuleExecutor executor = plugin.chatRuleExecutor();
+                if (executor == null || !plugin.isChatRuleExecutorAvailable()) {
+                    throw new java.util.concurrent.RejectedExecutionException(
+                            "Chat rule executor is unavailable");
+                }
+                // The worker receives only immutable text and the immutable snapshot.
+                // Never capture PreparedChat, Player, AsyncChatEvent, or Bukkit services here.
+                evaluationTask = executor.submit(prepared.plain(), prepared.rulePreparation().snapshot());
+                evaluation = evaluationTask.get(CHAT_RULE_EVALUATION_TIMEOUT_SECONDS,
+                        java.util.concurrent.TimeUnit.SECONDS);
+            }
+
+            Filters.RuleEvaluation completedEvaluation = evaluation;
+            completionTask = scheduleMain(gate, () -> {
+                finishChatPipeline(event, prepared, completedEvaluation);
                 return null;
-            });
-        } catch (RuntimeException ex) {
-            e.setCancelled(true);
-            plugin.getLogger().warning("No se pudo programar el procesamiento del chat: " + ex.getMessage());
-            return;
-        }
-        long waitStarted = System.nanoTime();
-        try {
-            task.get(5, java.util.concurrent.TimeUnit.SECONDS);
+            }, true);
+            completionTask.get(CHAT_MAIN_STAGE_TIMEOUT_SECONDS, java.util.concurrent.TimeUnit.SECONDS);
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
-            task.cancel(false);
-            e.setCancelled(true);
-            plugin.getLogger().warning("Se interrumpió el procesamiento del chat de " + e.getPlayer().getName() + ".");
+            cancelEventAndLog(gate, event, "Se interrumpió el procesamiento asíncrono del chat.", ex);
         } catch (java.util.concurrent.TimeoutException ex) {
-            task.cancel(false);
-            e.setCancelled(true);
-            plugin.getLogger().warning("Se agotó el tiempo para procesar el chat de " + e.getPlayer().getName() + "; mensaje cancelado por seguridad.");
-        } catch (java.util.concurrent.ExecutionException | java.util.concurrent.CancellationException ex) {
-            e.setCancelled(true);
-            plugin.getLogger().log(java.util.logging.Level.SEVERE, "Error procesando el chat de " + e.getPlayer().getName(), ex);
+            cancelEventAndLog(gate, event, "Se agotó el tiempo para verificar el chat; mensaje cancelado por seguridad.", ex);
+        } catch (java.util.concurrent.ExecutionException ex) {
+            cancelEventAndLog(gate, event, "Falló una fase del procesamiento asíncrono; mensaje cancelado por seguridad.", ex.getCause());
+        } catch (java.util.concurrent.RejectedExecutionException | java.util.concurrent.CancellationException ex) {
+            cancelEventAndLog(gate, event, "El procesamiento del chat fue rechazado o cancelado; mensaje bloqueado por seguridad.", ex);
+        } catch (RuntimeException ex) {
+            cancelEventAndLog(gate, event, "Error inesperado al procesar el chat; mensaje bloqueado por seguridad.", ex);
         } finally {
+            if (!gate.isClosed()) {
+                gate.cancel(() -> event.setCancelled(true));
+            }
+            if (preparationTask != null && !preparationTask.isDone()) preparationTask.cancel(false);
+            if (evaluationTask != null && !evaluationTask.isDone()) evaluationTask.cancel(true);
+            if (completionTask != null && !completionTask.isDone()) completionTask.cancel(false);
             plugin.chatPipelineMetrics().record(ChatPipelineMetrics.Stage.ASYNC_WAIT,
                     System.nanoTime() - waitStarted);
+            plugin.chatPipelineMetrics().record(ChatPipelineMetrics.Stage.HANDLER_TOTAL,
+                    System.nanoTime() - handlerStarted);
+        }
+    }
+
+    private <T> java.util.concurrent.Future<T> scheduleMain(
+            ChatEventGate gate, java.util.concurrent.Callable<T> action, boolean closeAfter) {
+        long queuedAt = System.nanoTime();
+        return Bukkit.getScheduler().callSyncMethod(plugin, () ->
+                gate.run(() -> {
+                    plugin.chatPipelineMetrics().record(ChatPipelineMetrics.Stage.SCHEDULER_QUEUE,
+                            System.nanoTime() - queuedAt);
+                    return action.call();
+                }, closeAfter));
+    }
+
+    private void cancelEventAndLog(ChatEventGate gate, AsyncChatEvent event, String message, Throwable cause) {
+        boolean cancelled = gate.cancel(() -> event.setCancelled(true));
+        if (!cancelled) return; // The main-thread commit already completed before the timeout observed the gate.
+        if (cause == null) {
+            plugin.getLogger().warning(message);
+        } else {
+            plugin.getLogger().log(java.util.logging.Level.WARNING, message, cause);
         }
     }
 
