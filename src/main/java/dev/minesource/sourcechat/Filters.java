@@ -1587,20 +1587,44 @@ final class Filters {
         requireMainThread("Filter evaluation");
         if (text == null) return null;
 
+        long snapshotStarted = System.nanoTime();
         RuleSnapshot snapshot = snapshotRuleState(p, mods, dry);
+        plugin.chatPipelineMetrics().record(ChatPipelineMetrics.Stage.RULE_SNAPSHOT,
+                System.nanoTime() - snapshotStarted);
+
         boolean userBypassed = !dry && snapshot.bypassedModules().contains("user");
         if (mods.contains("user") && snapshot.enabledModules().contains("user")
                 && !userBypassed && text.length() > maxLen) {
-            return user(p, text, dry, trace, privateContent);
+            long userStarted = System.nanoTime();
+            try {
+                return user(p, text, dry, trace, privateContent);
+            } finally {
+                plugin.chatPipelineMetrics().record(ChatPipelineMetrics.Stage.USER_SPAM,
+                        System.nanoTime() - userStarted);
+            }
         }
 
-        RuleEvaluation evaluation = evaluateRules(text, snapshot);
-        for (RuleEffect effect : evaluation.effects()) {
-            hit(p, effect.rule(), effect.content(), effect.action(), dry, trace, privateContent);
-            if ("replace".equals(effect.action()) && notifyReplace && !dry
-                    && effect.rule().module().equals("offense")) {
-                p.sendActionBar(plugin.messages().fmt(p, "filter-censored"));
+        long evaluationStarted = System.nanoTime();
+        RuleEvaluation evaluation;
+        try {
+            evaluation = evaluateRules(text, snapshot);
+        } finally {
+            plugin.chatPipelineMetrics().record(ChatPipelineMetrics.Stage.RULE_EVALUATION,
+                    System.nanoTime() - evaluationStarted);
+        }
+
+        long effectsStarted = System.nanoTime();
+        try {
+            for (RuleEffect effect : evaluation.effects()) {
+                hit(p, effect.rule(), effect.content(), effect.action(), dry, trace, privateContent);
+                if ("replace".equals(effect.action()) && notifyReplace && !dry
+                        && effect.rule().module().equals("offense")) {
+                    p.sendActionBar(plugin.messages().fmt(p, "filter-censored"));
+                }
             }
+        } finally {
+            plugin.chatPipelineMetrics().record(ChatPipelineMetrics.Stage.RULE_EFFECTS,
+                    System.nanoTime() - effectsStarted);
         }
 
         if (evaluation.regexBudgetExceeded() && dry && trace != null) {
@@ -1620,8 +1644,14 @@ final class Filters {
         }
 
         if (mods.contains("user") && snapshot.enabledModules().contains("user") && !userBypassed) {
-            Verdict userVerdict = user(p, evaluation.text(), dry, trace, privateContent);
-            if (userVerdict != null) return userVerdict;
+            long userStarted = System.nanoTime();
+            try {
+                Verdict userVerdict = user(p, evaluation.text(), dry, trace, privateContent);
+                if (userVerdict != null) return userVerdict;
+            } finally {
+                plugin.chatPipelineMetrics().record(ChatPipelineMetrics.Stage.USER_SPAM,
+                        System.nanoTime() - userStarted);
+            }
         }
         return new Verdict(false, evaluation.text(), null);
     }
