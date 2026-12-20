@@ -106,7 +106,7 @@ class ChatRuleExecutorTest {
             assertTrue(executor.isShutdown());
             assertThrows(java.util.concurrent.CancellationException.class,
                     () -> queued.get(1, TimeUnit.SECONDS));
-            assertTrue(active.isDone() || active.isCancelled());
+            assertThrows(ExecutionException.class, () -> active.get(1, TimeUnit.SECONDS));
         } finally {
             neverReleased.countDown();
             executor.close();
