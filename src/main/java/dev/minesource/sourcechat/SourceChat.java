@@ -59,6 +59,7 @@ public final class SourceChat extends JavaPlugin {
     private ChatBots chatBots;
     private Doctor doctor;
     private final ChatPipelineMetrics chatPipelineMetrics = new ChatPipelineMetrics();
+    private ChatRuleExecutor chatRuleExecutor;
 
     @Override
     public void onEnable() {
@@ -73,6 +74,7 @@ public final class SourceChat extends JavaPlugin {
             return;
         }
 
+        chatRuleExecutor = new ChatRuleExecutor(chatPipelineMetrics);
         saveDefaultConfig();
         Cfg.migrate(this);
         defaultImages();
@@ -228,6 +230,11 @@ public final class SourceChat extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        // Rechaza trabajo nuevo y detiene workers antes de desmontar filtros/servicios.
+        if (chatRuleExecutor != null) {
+            chatRuleExecutor.close();
+            chatRuleExecutor = null;
+        }
         // Las expansiones internas persisten a /papi reload; hay que liberarlas al descargar SourceChat
         // para que un /reload del servidor no retenga esta instancia ni su classloader.
         if (sourceExpansion != null && getServer().getPluginManager().isPluginEnabled("PlaceholderAPI")) {
@@ -411,6 +418,7 @@ public final class SourceChat extends JavaPlugin {
     ChatBots chatBots() { return chatBots; }
     Doctor doctor() { return doctor; }
     ChatPipelineMetrics chatPipelineMetrics() { return chatPipelineMetrics; }
+    ChatRuleExecutor chatRuleExecutor() { return chatRuleExecutor; }
     Extras extras() { return extras; }
     Lang lang() { return lang; }
     Settings settings() { return settings; }
