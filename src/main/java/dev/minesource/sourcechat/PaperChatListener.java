@@ -36,6 +36,15 @@ final class PaperChatListener implements Listener {
     /** Acepta cualquier nombre (premium, no premium, Bedrock con "." delante, apodos). Se resuelve contra los destinatarios. */
     private static final Pattern MENTION = Pattern.compile("@([\\p{L}\\p{N}_.*\\-]{2,32})");
 
+    private record PreparedChat(Settings settings, Player player, UUID id, Profile profile,
+                                String plain, boolean bypassFilter, Channel channel, boolean restricted,
+                                Filters filters, boolean filterWork,
+                                Filters.RulePreparation rulePreparation, long moderationStarted) {
+        boolean filtersChanged(Filters current) {
+            return filters != current;
+        }
+    }
+
     private final SourceChat plugin;
     private final Map<UUID, Long> lastTime = new ConcurrentHashMap<>();
     private final Map<UUID, String> lastText = new ConcurrentHashMap<>();
@@ -101,9 +110,9 @@ final class PaperChatListener implements Listener {
         }
     }
 
-    private void handleChatPipeline(AsyncChatEvent e) {
+    private PreparedChat prepareChat(AsyncChatEvent e) {
         Settings s = plugin.settings();
-        if (!s.chatEnabled()) return;
+        if (!s.chatEnabled()) return null;
 
         final Player p = e.getPlayer();
         final UUID id = plugin.profiles().id(p);
@@ -113,7 +122,7 @@ final class PaperChatListener implements Listener {
         // 0) ¿Está respondiendo a un menú (apodo, lista rápida...)?
         if (plugin.prompts().handle(p, plain)) {
             e.setCancelled(true);
-            return;
+            return null;
         }
 
         // 1) Silencio, chat oculto y chat bloqueado.
@@ -123,18 +132,18 @@ final class PaperChatListener implements Listener {
                     ? plugin.settings().raw(p, "time-permanent")
                     : Durations.format(me.muteUntil - System.currentTimeMillis());
             plugin.messageService().send(p, MessageRequests.muted(muteTime, me.muteReason));
-            return;
+            return null;
         }
         if (!me.chat) {
             e.setCancelled(true);
             plugin.messageService().send(p, MessageRequest.prefixed("chat-hidden-self"));
-            return;
+            return null;
         }
         boolean bypassFilter = p.hasPermission("sourcechat.bypass.filter");
         if (plugin.state().locked && !p.hasPermission("sourcechat.bypass.lock")) {
             e.setCancelled(true);
             plugin.messageService().send(p, MessageRequest.prefixed("chat-locked"));
-            return;
+            return null;
         }
 
         Extras xt = plugin.extras();
@@ -142,14 +151,14 @@ final class PaperChatListener implements Listener {
             if (xt.antibotBlocked(p)) {
                 e.setCancelled(true);
                 plugin.messageService().send(p, MessageRequest.prefixed("antibot-chat"));
-                return;
+                return null;
             }
             long left = xt.newbieChatLeft(p);
             if (left > 0) {
                 e.setCancelled(true);
                 plugin.messageService().send(p, MessageRequest.prefixed("newbie-chat")
                         .with(MessageRequest.Argument.untrustedText("time", Durations.format(left * 1000L))));
-                return;
+                return null;
             }
         }
 
@@ -179,7 +188,7 @@ final class PaperChatListener implements Listener {
                     plugin.commands().whisper(p, partner, pm);
                 }
             });
-            return;
+            return null;
         }
         if (picked == null) {
             picked = s.channel(me.channel);
@@ -198,7 +207,7 @@ final class PaperChatListener implements Listener {
                     .with(MessageRequest.Argument.untrustedText("channel", ch.id()))
                     .with(MessageRequest.Argument.trustedMarkup("time", left));
             plugin.messageService().send(p, mutedChannelNotice);
-            return;
+            return null;
         }
         if (ch.cooldown() > 0 && !p.hasPermission("sourcechat.bypass.filter")) {
             long nowC = System.currentTimeMillis();
@@ -208,37 +217,85 @@ final class PaperChatListener implements Listener {
                 plugin.messageService().send(p, MessageRequest.prefixed("cooldown")
                         .with(MessageRequest.Argument.untrustedText("seconds",
                                 String.valueOf((ch.cooldown() * 1000L - (nowC - lc)) / 1000 + 1))));
-                return;
+                return null;
             }
             channelLast.put(id + "|" + ch.id(), nowC);
         }
 
-        // 3) Filtros.
+        Filters filters = null;
+        boolean filterWork = false;
+        Filters.RulePreparation rulePreparation = null;
+        long moderationStarted = 0L;
         if (!bypassFilter) {
-            long moderationStarted = System.nanoTime();
-            try {
-                Filters fl = plugin.filters();
-                if (fl != null && fl.hasChatWork(p)) {
-                    Filters.Verdict fv = null;
+            moderationStarted = System.nanoTime();
+            filters = plugin.filters();
+            filterWork = filters != null && filters.hasChatWork(p);
+            if (filterWork) {
+                try {
+                    rulePreparation = filters.prepareRuleEvaluation(
+                            p, plain, Filters.MODULES, false, null, restricted);
+                } catch (RuntimeException ex) {
+                    plugin.failModule("filters", ex);
+                    e.setCancelled(true);
                     try {
-                        Filters.RulePreparation preparation = fl.prepareRuleEvaluation(
-                                p, plain, Filters.MODULES, false, null, restricted);
-                        if (preparation.evaluateRules()) {
-                            Filters.RuleEvaluation evaluation = fl.evaluatePreparedRules(
-                                    plain, preparation.snapshot());
-                            fv = fl.completeRuleEvaluation(p, preparation, evaluation, null, restricted);
-                        } else {
-                            fv = preparation.immediateVerdict();
+                        plugin.messageService().send(p, MessageRequest.prefixed("blocked"));
+                    } catch (RuntimeException ignored) {
+                        p.sendMessage(Component.text("Este mensaje no se pudo verificar y fue bloqueado por seguridad."));
+                    }
+                    plugin.chatPipelineMetrics().record(ChatPipelineMetrics.Stage.MODERATION,
+                            System.nanoTime() - moderationStarted);
+                    return null;
+                }
+            }
+        }
+        return new PreparedChat(s, p, id, me, plain, bypassFilter, ch, restricted,
+                filters, filterWork, rulePreparation, moderationStarted);
+    }
+
+    private void handleChatPipeline(AsyncChatEvent e) {
+        PreparedChat prepared = prepareChat(e);
+        if (prepared == null) return;
+        Filters.RuleEvaluation evaluation = null;
+        if (prepared.filterWork() && prepared.rulePreparation() != null
+                && prepared.rulePreparation().evaluateRules()) {
+            evaluation = prepared.filters().evaluatePreparedRules(
+                    prepared.plain(), prepared.rulePreparation().snapshot());
+        }
+        finishChatPipeline(e, prepared, evaluation);
+    }
+
+    private void finishChatPipeline(AsyncChatEvent e, PreparedChat prepared,
+                                    Filters.RuleEvaluation evaluation) {
+        Settings s = prepared.settings();
+        Player p = prepared.player();
+        UUID id = prepared.id();
+        Profile me = prepared.profile();
+        String plain = prepared.plain();
+        boolean bypassFilter = prepared.bypassFilter();
+        Channel ch = prepared.channel();
+        boolean restricted = prepared.restricted();
+        // 3) Filtros: el snapshot se preparó antes; solo la evaluación pura puede ir a un worker.
+        if (!bypassFilter) {
+            try {
+                if (prepared.filtersChanged(plugin.filters())) {
+                    e.setCancelled(true);
+                    plugin.messageService().send(p, MessageRequest.prefixed("filter-reload-retry"));
+                    return;
+                }
+                if (prepared.filterWork()) {
+                    Filters fl = prepared.filters();
+                    Filters.RulePreparation preparation = prepared.rulePreparation();
+                    Filters.Verdict fv;
+                    if (preparation == null) {
+                        throw new IllegalStateException("Missing prepared filter context");
+                    }
+                    if (preparation.evaluateRules()) {
+                        if (evaluation == null) {
+                            throw new IllegalStateException("Missing pure rule evaluation result");
                         }
-                    } catch (RuntimeException ex) {
-                        plugin.failModule("filters", ex);
-                        e.setCancelled(true);
-                        try {
-                            plugin.messageService().send(p, MessageRequest.prefixed("blocked"));
-                        } catch (RuntimeException ignored) {
-                            p.sendMessage(Component.text("Este mensaje no se pudo verificar y fue bloqueado por seguridad."));
-                        }
-                        return;
+                        fv = fl.completeRuleEvaluation(p, preparation, evaluation, null, restricted);
+                    } else {
+                        fv = preparation.immediateVerdict();
                     }
                     if (fv != null) {
                         if (fv.blocked()) {
@@ -249,6 +306,12 @@ final class PaperChatListener implements Listener {
                         }
                         plain = fv.text();
                         if (plain.isBlank()) {
+                            e.setCancelled(true);
+                            return;
+                        }
+                    }
+                }
+        if (plain.isBlank()) {
                             e.setCancelled(true);
                             return;
                         }
@@ -327,9 +390,9 @@ final class PaperChatListener implements Listener {
                     }
                     plain = sb.toString();
                 }
-            } finally {
+                } finally {
                 plugin.chatPipelineMetrics().record(ChatPipelineMetrics.Stage.MODERATION,
-                        System.nanoTime() - moderationStarted);
+                        prepared.moderationStarted() == 0L ? 0L : System.nanoTime() - prepared.moderationStarted());
             }
         }
         if (plain.isBlank()) {
