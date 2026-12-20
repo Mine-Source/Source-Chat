@@ -138,7 +138,7 @@ final class Filters {
      * Immutable input for the rule-only moderation stage. It contains no Bukkit objects,
      * live Player references, profile references, or mutable configuration sections.
      */
-    record RuleSnapshot(List<String> modules, Map<String, List<Rule>> rules,
+    record RuleSnapshot(long revision, List<String> modules, Map<String, List<Rule>> rules,
                         Set<String> enabledModules, String world,
                         Set<String> bypassedModules, Set<String> exceptPermissions,
                         int regexBudgetBase, int regexBudgetPerChar) {
@@ -222,6 +222,7 @@ final class Filters {
     private final Map<String, YamlConfiguration> ymls = new ConcurrentHashMap<>();
     private volatile Map<String, Boolean> on = Map.of();
     private volatile Map<String, List<Rule>> rules = Map.of();
+    private volatile long rulesRevision;
     private volatile List<Threshold> thresholds = List.of();
     private volatile Set<String> blockedCommands = Set.of();
     private volatile Set<String> allowedCommands = Set.of();
@@ -495,6 +496,7 @@ final class Filters {
         thresholds = List.copyOf(th);
         on = Map.copyOf(en);
         rules = Map.copyOf(rl);
+        rulesRevision++;
         warned.clear();
         lastAnvilSpy.clear();
         anvilChecks.clear();
@@ -1683,8 +1685,14 @@ final class Filters {
                 }
             }
         }
-        return new RuleSnapshot(modules, rulesSnapshot, active, world, bypassed,
+        return new RuleSnapshot(rulesRevision, modules, rulesSnapshot, active, world, bypassed,
                 permissionExceptions, regexBudgetBase, regexBudgetPerChar);
+    }
+
+    /** Must be checked on the server thread immediately before an asynchronous result is committed. */
+    boolean isCurrentRuleSnapshot(RuleSnapshot snapshot) {
+        requireMainThread("Rule snapshot revision check");
+        return snapshot != null && snapshot.revision() == rulesRevision;
     }
 
     /**
