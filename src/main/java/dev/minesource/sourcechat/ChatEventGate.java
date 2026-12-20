@@ -17,11 +17,9 @@ final class ChatEventGate {
 
     synchronized <T> T run(Callable<T> action, boolean closeAfter) throws Exception {
         if (closed) return null;
-        try {
-            return action.call();
-        } finally {
-            if (closeAfter) closed = true;
-        }
+        T result = action.call();
+        if (closeAfter) closed = true;
+        return result;
     }
 
     synchronized boolean cancel(Runnable cancelEvent) {
