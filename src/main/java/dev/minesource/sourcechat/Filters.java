@@ -111,6 +111,20 @@ final class Filters {
     record Rule(String module, String file, String id, Pattern pattern, View view, Act act, String replace,
                 double points, String message, boolean alert, List<String> commands, Set<String> worlds,
                 String exceptPerm, List<String> allow, int priority, boolean host) {
+        Rule {
+            module = java.util.Objects.requireNonNull(module, "module");
+            file = java.util.Objects.requireNonNullElse(file, "");
+            id = java.util.Objects.requireNonNullElse(id, "");
+            java.util.Objects.requireNonNull(pattern, "pattern");
+            java.util.Objects.requireNonNull(view, "view");
+            java.util.Objects.requireNonNull(act, "act");
+            replace = java.util.Objects.requireNonNullElse(replace, "");
+            message = java.util.Objects.requireNonNullElse(message, "");
+            commands = List.copyOf(commands == null ? List.of() : commands);
+            worlds = Set.copyOf(worlds == null ? Set.of() : worlds);
+            exceptPerm = java.util.Objects.requireNonNullElse(exceptPerm, "");
+            allow = List.copyOf(allow == null ? List.of() : allow);
+        }
     }
 
     record Verdict(boolean blocked, String text, MessageDocument message,
