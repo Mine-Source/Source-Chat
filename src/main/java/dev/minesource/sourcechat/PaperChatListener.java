@@ -286,16 +286,27 @@ final class PaperChatListener implements Listener {
                     Filters fl = prepared.filters();
                     Filters.RulePreparation preparation = prepared.rulePreparation();
                     Filters.Verdict fv;
-                    if (preparation == null) {
-                        throw new IllegalStateException("Missing prepared filter context");
-                    }
-                    if (preparation.evaluateRules()) {
-                        if (evaluation == null) {
-                            throw new IllegalStateException("Missing pure rule evaluation result");
+                    try {
+                        if (preparation == null) {
+                            throw new IllegalStateException("Missing prepared filter context");
                         }
-                        fv = fl.completeRuleEvaluation(p, preparation, evaluation, null, restricted);
-                    } else {
-                        fv = preparation.immediateVerdict();
+                        if (preparation.evaluateRules()) {
+                            if (evaluation == null) {
+                                throw new IllegalStateException("Missing pure rule evaluation result");
+                            }
+                            fv = fl.completeRuleEvaluation(p, preparation, evaluation, null, restricted);
+                        } else {
+                            fv = preparation.immediateVerdict();
+                        }
+                    } catch (RuntimeException ex) {
+                        plugin.failModule("filters", ex);
+                        e.setCancelled(true);
+                        try {
+                            plugin.messageService().send(p, MessageRequest.prefixed("blocked"));
+                        } catch (RuntimeException ignored) {
+                            p.sendMessage(Component.text("Este mensaje no se pudo verificar y fue bloqueado por seguridad."));
+                        }
+                        return;
                     }
                     if (fv != null) {
                         if (fv.blocked()) {
@@ -306,12 +317,6 @@ final class PaperChatListener implements Listener {
                         }
                         plain = fv.text();
                         if (plain.isBlank()) {
-                            e.setCancelled(true);
-                            return;
-                        }
-                    }
-                }
-        if (plain.isBlank()) {
                             e.setCancelled(true);
                             return;
                         }
@@ -390,9 +395,11 @@ final class PaperChatListener implements Listener {
                     }
                     plain = sb.toString();
                 }
-                } finally {
-                plugin.chatPipelineMetrics().record(ChatPipelineMetrics.Stage.MODERATION,
-                        prepared.moderationStarted() == 0L ? 0L : System.nanoTime() - prepared.moderationStarted());
+            } finally {
+                if (prepared.moderationStarted() > 0L) {
+                    plugin.chatPipelineMetrics().record(ChatPipelineMetrics.Stage.MODERATION,
+                            System.nanoTime() - prepared.moderationStarted());
+                }
             }
         }
         if (plain.isBlank()) {
