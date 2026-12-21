@@ -654,13 +654,14 @@ final class GameManager {
             p.sendMessage(plugin.settings().msg(p, "challenge-payout-failed"));
             return false;
         }
-        // Los comandos adicionales se ejecutan solo después de aceptar el pago principal.
-        runRewards(p, gc.getStringList("challenges." + challengeType + ".commands"),
-                c.coins(), reason, "challenge-" + challengeType, "none");
         if (weekly) pr.weeklyClaimed = true;
         else pr.dailyClaimed = true;
-        long pts = Math.max(0, gc.getLong("challenges." + (weekly ? "weekly" : "daily") + ".points", 0));
+        long pts = Math.max(0, gc.getLong("challenges." + challengeType + ".points", 0));
         pr.points += pts;
+        // Los comandos adicionales se ejecutan solo después de aceptar el pago principal
+        // y de actualizar el progreso, para que %points% refleje el nuevo total.
+        runRewards(p, gc.getStringList("challenges." + challengeType + ".commands"),
+                c.coins(), reason, "challenge-" + challengeType, "none");
         p.sendMessage(plugin.settings().fmt(p, "challenge-done",
                 Placeholder.parsed("challenge", plugin.settings().raw(p, weekly ? "challenge-weekly" : "challenge-daily")),
                 Placeholder.unparsed("coins", plugin.eco().fmt(c.coins()))));
