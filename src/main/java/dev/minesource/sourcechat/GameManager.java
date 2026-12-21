@@ -568,14 +568,14 @@ final class GameManager {
     }
 
     /** Pago de juegos sociales de grupo: usa el comando universal y conserva los puntos internos de SourceChat. */
-    long reward(Player p, long amount, int points, String reason) {
+    private boolean reward(Player p, long amount, int points, String reason) {
         boolean paid = amount <= 0 || dispatchPayout(p, amount, reason);
         if (paid && points > 0) {
             Profile pr = plugin.profiles().of(p);
             pr.points += points;
             plugin.profiles().touch();
         }
-        return paid ? Math.max(0, amount) : 0;
+        return paid;
     }
 
     /**
@@ -596,13 +596,13 @@ final class GameManager {
     long payout(Player p, String diff, long base, int points, String partyKind) {
         Profile pr = plugin.profiles().of(p);
         long coins = Math.round(Math.max(0, base) * diffMult(diff) * boosterMult(pr));
-        long paid = reward(p, coins, points, "party-game");
-        if (paid > 0) {
-            runRewards(p, gc.getStringList("party.commands"), coins, "party-game", "party", diff);
+        boolean paid = reward(p, coins, points, "party-game:" + partyKind);
+        if (paid) {
+            runRewards(p, gc.getStringList("party.commands"), coins, "party-game:" + partyKind, "party", diff);
             runRewards(p, gc.getStringList("party.kinds." + partyKind + ".commands"),
                     coins, "party-game:" + partyKind, "party-" + partyKind, diff);
         }
-        return paid;
+        return paid ? coins : 0;
     }
 
     // ------------------------------------------------------------ progresión
