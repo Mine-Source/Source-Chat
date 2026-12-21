@@ -48,7 +48,11 @@ difficulties:
 # No necesitan Vault ni el monedero interno de SourceChat.
 # Source-Economy: "eco give %player% %amount% coins" (id de moneda de fábrica). Si cambias el id, actualiza este comando.
 # Para otra economía, cambia el comando por el equivalente de tu plugin.
-# Placeholders: %player%, %amount%, %reason%.
+# Placeholders disponibles en payout-command y comandos adicionales:
+# %player%, %amount%, %reason%, %game%, %difficulty%, %wins%, %points%.
+# payout-command entrega el dinero. Las listas commands son premios ADICIONALES (objetos, rangos, etc.).
+# Ejemplo Source-Economy: "eco give %player% %amount% coins".
+# No uses /pay para premios: /pay transfiere dinero desde quien ejecuta el comando.
 # monedas finales = coins × dificultad × racha × booster × (reward-multiplier del juego)
 rewards:
   coins: 25                  # Cantidad base por victoria. 0 = no dar recompensa monetaria.
@@ -74,8 +78,16 @@ streak:
 # ── Desafíos diarios y semanales ──────────────────────────────────────────────
 # Se completan solos al ganar suficientes juegos y se cobran automáticamente.
 challenges:
-  daily:  { wins: 3,  coins: 100, points: 5 }
-  weekly: { wins: 15, coins: 600, points: 25 }
+  daily:
+    wins: 3
+    coins: 100
+    points: 5
+    commands: []              # Comandos extra al completar el desafío diario.
+  weekly:
+    wins: 15
+    coins: 600
+    points: 25
+    commands: []              # Comandos extra al completar el desafío semanal.
 
 # ── Juegos de grupo (/chatgame party hotpotato | chairs) ──────────────────────
 party:
@@ -84,6 +96,12 @@ party:
   pass-seconds: 6            # Patata caliente: segundos entre cada explosión.
   sit-seconds: 4             # Sillas musicales: segundos para sentarse al parar la música.
   reward: 150                # Monedas para el ganador.
+  commands: []               # Comandos extra para cualquier ganador de juego de grupo.
+  kinds:
+    hotpotato:
+      commands: []            # Comandos extra solo para el ganador de patata caliente.
+    chairs:
+      commands: []            # Comandos extra solo para el ganador de sillas musicales.
 
 # ═══════════════════════════════════════════════════════════════════════════════
 #  JUEGOS (uno por uno)
@@ -96,6 +114,7 @@ party:
 #    coins: 50                    Monedas base propias de este juego (si no se pone, manda rewards.coins).
 #    reward-multiplier: 1.0       Multiplica la recompensa de este juego (2.0 = el doble).
 #    commands: ["give ..."]       Comandos extra de consola solo para este juego.
+# Los comandos extra también están disponibles en challenges.daily/weekly y party/party.kinds.
 #
 #  AJUSTES POR DIFICULTAD: casi todos los números de abajo se pueden poner distintos para cada dificultad.
 #  Ejemplo para "math":
