@@ -95,7 +95,7 @@ final class ChatListener implements Listener {
             return;
         }
 
-        // 1) Silencio, chat oculto y chat bloqueado.
+        // 1) Silencio local, chat oculto y chat bloqueado.
         if (me.muted()) {
             e.setCancelled(true);
             p.sendMessage(s.muted(p, me));

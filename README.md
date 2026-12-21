@@ -7,7 +7,7 @@ Una solución modular de Mine Source, diseñada para administradores que quieren
 |---|---|
 | Servidor | Paper **1.21.11** |
 | Java | **21** |
-| Versión documentada | **4.1.1** |
+| Versión documentada | **4.2.0-rc.1** |
 | Idiomas incluidos | Español e inglés |
 | Integraciones opcionales | Vault, PlaceholderAPI, LuckPerms y Discord |
 
@@ -15,7 +15,7 @@ Una solución modular de Mine Source, diseñada para administradores que quieren
 
 ## Descargar
 
-- **[Descargar SourceChat 4.1.1 (.jar)](https://github.com/Mine-Source/Source-Chat/releases/download/build-1172/SourceChat-4.1.1.jar)**
+- **[Consultar compilaciones verificadas en GitHub Actions](https://github.com/Mine-Source/Source-Chat/actions/workflows/build.yml)**
 - [Ver todas las versiones y notas de lanzamiento](https://github.com/Mine-Source/Source-Chat/releases)
 - [Consultar la lista de verificación antes de producción](PREPRODUCTION_CHECKLIST.md)
 
@@ -36,7 +36,7 @@ La documentación está organizada por tareas. Si es tu primera instalación, si
 
 - Formatos de chat configurables y mensajes interactivos.
 - Canales y mensajería privada.
-- Moderación, filtros y protección contra spam.
+- Moderación local del sistema de chat, filtros y protección contra spam.
 - Anuncios programados y mensajes de entrada/salida.
 - Minijuegos y funciones sociales en el chat.
 - Menciones, emojis y respuestas automáticas.
@@ -46,13 +46,15 @@ La documentación está organizada por tareas. Si es tu primera instalación, si
 - Menús configurables y mensajes en español e inglés.
 - Integración opcional con Vault y PlaceholderAPI.
 
+**Límite con SourceAdmin:** HelpOP, reportes y chat privado del staff son herramientas administrativas que se trasladaron a SourceAdmin. SourceChat no depende de SourceAdmin: sus funciones de chat, canales, mensajes privados, SourceMail, filtros y moderación local siguen funcionando si SourceAdmin no está instalado. SourceChat no registra `/helpop`, `/staffchat`, `/mute` ni `/unmute`. Las sanciones globales pertenecen al plugin especializado que el administrador elija; todavía no existe un adaptador universal que sincronice el estado de esos proveedores con los mensajes privados o SourceMail. `/chatmute` y `/chatunmute` solo controlan las comunicaciones locales de SourceChat.
+
 Los cosméticos y la economía no se gestionan como sistemas propios de SourceChat: los cosméticos corresponden a **SourceCosmetics** y la economía se integra mediante Vault con el proveedor instalado.
 
 ## Instalación rápida
 
-1. Descarga el JAR desde [Releases](https://github.com/Mine-Source/Source-Chat/releases).
-2. Comprueba que el servidor utiliza Paper 1.21.11 y Java 21.
-3. Detén el servidor y copia `SourceChat-4.1.1.jar` en la carpeta `plugins/`.
+1. Descarga el artefacto `SourceChat` de una ejecución exitosa de [GitHub Actions](https://github.com/Mine-Source/Source-Chat/actions/workflows/build.yml). Para una versión estable, usa [Releases](https://github.com/Mine-Source/Source-Chat/releases).
+2. Comprueba que el servidor utiliza Paper 1.21.11 y Java 21. Para compilar desde código fuente necesitas JDK 21 o superior y Maven 3.9.6 o superior.
+3. Copia `SourceChat-4.2.0-rc.1.jar` en `plugins/`.
 4. Inicia el servidor y espera a que SourceChat genere `plugins/SourceChat/`.
 5. Revisa los archivos de configuración y cambia los textos, enlaces, reglas, recompensas y datos de demostración.
 6. Concede los permisos administrativos adecuados y prueba las funciones en un servidor de staging.
@@ -91,7 +93,7 @@ La disponibilidad de subcomandos depende de los permisos asignados. Consulta [Me
 - No uses `/reload` de Bukkit para actualizar plugins; reemplaza el JAR con el servidor detenido y vuelve a iniciarlo.
 - La comprobación automatizada de CI no sustituye las pruebas con jugadores reales ni la validación de tus integraciones.
 
-Consulta la [lista de preproducción](PREPRODUCTION_CHECKLIST.md) para conocer las pruebas que siguen requiriendo un servidor real.
+Consulta la [guía de migración a SourceAdmin](docs/MIGRACION-SOURCEADMIN.md) para conocer los comandos y permisos que cambiaron. Revisa también la [lista de preproducción](PREPRODUCTION_CHECKLIST.md) para las pruebas que siguen requiriendo un servidor real.
 
 ## Desarrollo y contribuciones
 
@@ -103,5 +105,13 @@ Al reportar un fallo, incluye la versión de SourceChat, versión de Paper, vers
 
 ---
 
-**Mine Source · SourceChat 4.1.1**  
+**Mine Source · SourceChat 4.2.0-rc.1 (preproducción)**  
 La documentación describe la versión indicada en esta página. Si tu JAR pertenece a otra versión, utiliza la documentación y notas de esa versión.
+
+
+El puente Vault revalida el proveedor y el classloader de Vault antes de cada operación. Si Source-Economy u otro proveedor se recarga o se sustituye, SourceChat deja de usar la referencia anterior y vuelve a resolver el servicio; si Vault no está disponible, las recompensas monetarias se degradan sin bloquear el chat.
+
+
+### Comandos y economía del ecosistema
+
+SourceChat no registra /coins, /pay, /mailbox, /ping ni /rules. SourceEconomy posee los comandos de saldo/pago/buzón; SourceCore posee ping y reglas. SourceChat mantiene únicamente un consumidor Vault opcional para recompensas de chatgames, sin saldo local ni dependencia de esos plugins.

@@ -2,6 +2,7 @@ package dev.minesource.sourcechat;
 
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
+import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.RegisteredServiceProvider;
 
 import java.lang.reflect.Method;
@@ -49,22 +50,47 @@ final class Eco {
         has = balance = withdraw = deposit = null;
     }
 
+    private void clearApiClass() {
+        clearProvider();
+        economyClass = null;
+    }
+
+    static boolean isSameClassLoader(Class<?> cachedClass, ClassLoader activeLoader) {
+        return cachedClass != null && cachedClass.getClassLoader() == activeLoader;
+    }
+
     /** Revalida el servicio registrado para no conservar proveedores Vault descargados o sustituidos. */
     private boolean vault() {
         String configured = provider();
-        if (configured.equals("disabled") || configured.equals("invalid")) return false;
-        if (!Bukkit.getPluginManager().isPluginEnabled("Vault")) {
+        if (configured.equals("disabled") || configured.equals("invalid")) {
             clearProvider();
             return false;
         }
+        if (!Bukkit.getPluginManager().isPluginEnabled("Vault")) {
+            clearApiClass();
+            return false;
+        }
         try {
-            if (economyClass == null) economyClass = Class.forName("net.milkbowl.vault.economy.Economy");
+            Plugin vaultPlugin = Bukkit.getPluginManager().getPlugin("Vault");
+            if (vaultPlugin == null) {
+                clearApiClass();
+                return false;
+            }
+            ClassLoader activeLoader = vaultPlugin.getClass().getClassLoader();
+            if (!isSameClassLoader(economyClass, activeLoader)) {
+                clearProvider();
+                economyClass = Class.forName("net.milkbowl.vault.economy.Economy", true, activeLoader);
+            }
             RegisteredServiceProvider<?> rsp = Bukkit.getServicesManager().getRegistration(economyClass);
             if (rsp == null) {
                 clearProvider();
                 return false;
             }
             Object registered = rsp.getProvider();
+            if (registered == null) {
+                clearProvider();
+                return false;
+            }
             if (isCurrentProvider(vault, registered)) return true;
             Method nextHas = economyClass.getMethod("has", OfflinePlayer.class, double.class);
             Method nextBalance = economyClass.getMethod("getBalance", OfflinePlayer.class);
@@ -76,7 +102,7 @@ final class Eco {
             withdraw = nextWithdraw;
             deposit = nextDeposit;
             return true;
-        } catch (Throwable ex) {
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError ex) {
             clearProvider();
             return false;
         }
@@ -98,7 +124,7 @@ final class Eco {
         if (vault()) {
             try {
                 return Math.max(0L, ((Number) balance.invoke(vault, p)).longValue());
-            } catch (Throwable ex) {
+            } catch (ReflectiveOperationException | RuntimeException | LinkageError ex) {
                 plugin.getLogger().warning("Vault falló al consultar el saldo: " + ex.getMessage());
                 return 0L;
             }

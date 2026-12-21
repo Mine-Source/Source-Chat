@@ -247,7 +247,7 @@ final class Settings {
         }
     }
 
-    private static final List<String> DEFAULT_CHANNELS = List.of("trade", "help", "admin");
+    private static final List<String> DEFAULT_CHANNELS = List.of("trade", "help");
     private static final List<String> DEFAULT_FORMATS = List.of("vip", "nether");
 
     /** Crea la carpeta con los ejemplos solo si no existe (nunca pisa archivos del administrador). */
@@ -264,6 +264,10 @@ final class Settings {
             }
         }
         return dir;
+    }
+
+    static boolean isValidChannelId(String id) {
+        return id != null && id.toLowerCase(Locale.ROOT).matches("[a-z0-9_-]{1,24}");
     }
 
     private static Channel channelOf(String key, ConfigurationSection x) {
@@ -295,7 +299,7 @@ final class Settings {
             java.util.Arrays.sort(files);
             for (File f : files) {
                 String key = f.getName().substring(0, f.getName().length() - 4).toLowerCase(Locale.ROOT);
-                if (!key.matches("[a-z0-9_-]{1,24}")) {
+                if (!isValidChannelId(key)) {
                     plugin.getLogger().warning("channels/" + f.getName() + ": el id del canal solo puede tener letras, números, - y _.");
                     continue;
                 }
