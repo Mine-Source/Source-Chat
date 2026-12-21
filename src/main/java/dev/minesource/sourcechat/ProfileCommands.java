@@ -128,7 +128,7 @@ final class ProfileCommands implements TabExecutor {
         List<String> out = new ArrayList<>();
         if (name.equals("lang") && a.length == 1) {
             out.addAll(plugin.lang().codes());
-        } else if ((name.equals("pay") || name.equals("coins") || name.equals("realname")) && a.length == 1) {
+        } else if (name.equals("realname") && a.length == 1) {
             for (Player p : Bukkit.getOnlinePlayers()) out.add(p.getName());
         } else if (name.equals("nick") && a.length == 1) {
             out.add("off");
