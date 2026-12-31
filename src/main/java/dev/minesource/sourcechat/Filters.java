@@ -1412,10 +1412,12 @@ final class Filters {
         String full = normalizeAllowedUrl(matched);
         if (full.isEmpty()) return false;
         int endHost = full.length();
-        for (char separator : new char[]{'/', '?', '#'}) {
-            int at = full.indexOf(separator);
-            if (at >= 0) endHost = Math.min(endHost, at);
-        }
+        int slash = full.indexOf('/');
+        int query = full.indexOf('?');
+        int fragment = full.indexOf('#');
+        if (slash >= 0) endHost = Math.min(endHost, slash);
+        if (query >= 0) endHost = Math.min(endHost, query);
+        if (fragment >= 0) endHost = Math.min(endHost, fragment);
         String hostPort = full.substring(0, endHost);
         // Reject URL user-info: it makes visual host parsing ambiguous in a chat whitelist.
         if (hostPort.indexOf('@') >= 0) return false;
