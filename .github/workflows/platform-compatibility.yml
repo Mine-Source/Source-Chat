@@ -126,6 +126,8 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
+          PLUGIN_VERSION="$(sed -n 's/^[[:space:]]*<version>\([^<]*\)<\/version>[[:space:]]*$/\1/p' pom.xml | head -n1)"
+          test -n "${PLUGIN_VERSION}"
           cd smoke
           mkfifo console.pipe
           exec 3<>console.pipe
@@ -148,7 +150,7 @@ jobs:
             disabled_seen=false
             for _ in $(seq 1 30); do
               if grep -q 'Este build de SourceChat requiere Paper o Purpur: falta Adventure en el runtime' server.log; then guard_seen=true; fi
-              if grep -q 'Disabling SourceChat v4[.]1[.]1' server.log; then disabled_seen=true; fi
+              if grep -Fq "Disabling SourceChat v${PLUGIN_VERSION}" server.log; then disabled_seen=true; fi
               if [ "${guard_seen}" = true ] && [ "${disabled_seen}" = true ]; then break; fi
               sleep 1
             done
@@ -177,7 +179,7 @@ jobs:
               exit 1
             fi
           }
-          require_log 'Enabling SourceChat v4[.]1[.]1' "SourceChat was not enabled on ${{ matrix.platform }}."
+          require_log "Enabling SourceChat v${PLUGIN_VERSION}" "SourceChat was not enabled on ${{ matrix.platform }}."
           if grep -E 'Error occurred while enabling SourceChat|Could not load .?SourceChat|NoClassDefFoundError|NoSuchMethodError' server.log; then
             echo "SourceChat reported a class-loading or enable failure on ${{ matrix.platform }}." >&2
             cat server.log
@@ -211,7 +213,7 @@ jobs:
             cat server.log
             exit 1
           fi
-          echo "SourceChat 4.1.1 startup, info and reload passed on ${{ matrix.platform }}."
+          echo "SourceChat ${PLUGIN_VERSION} startup, info and reload passed on ${{ matrix.platform }}."
       - name: Upload platform logs
         if: always()
         uses: actions/upload-artifact@v6

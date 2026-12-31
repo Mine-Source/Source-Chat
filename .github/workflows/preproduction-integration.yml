@@ -105,6 +105,8 @@ jobs:
         run: |
           set -Eeuo pipefail
           cd lab
+          PLUGIN_VERSION="$(sed -n 's/^[[:space:]]*<version>\([^<]*\)<\/version>[[:space:]]*$/\1/p' ../pom.xml | head -n1)"
+          test -n "${PLUGIN_VERSION}"
           mkfifo console.pipe
           exec 3<>console.pipe
           java -Xms1G -Xmx3G -XX:+UseG1GC -XX:NativeMemoryTracking=summary -jar paper.jar --nogui <&3 >server.log 2>&1 &
@@ -129,7 +131,7 @@ jobs:
           grep -q 'Enabling Vault v' server.log
           grep -q 'Enabling Essentials v' server.log
           grep -q 'Enabling PlaceholderAPI v' server.log
-          grep -q 'Enabling SourceChat v4.1.1' server.log
+          grep -Fq "Enabling SourceChat v${PLUGIN_VERSION}" server.log
           grep -q 'PlaceholderAPI detectado: placeholders activados' server.log
 
           HAS_DISCORD_OUTBOUND="${SOURCECHAT_DISCORD_WEBHOOK:-}"
@@ -294,16 +296,14 @@ jobs:
             if(!filterLog.includes('toxicity/explicit-threat-es') || !filterLog.includes('warn'))
               throw new Error('Falso negativo: no se registró la regla de amenaza sintética');
 
-            admin.chat('/coins'); await wait(1200);
-            if(!/100/.test(received.get('LabAdmin').join('\n')))
-              throw new Error('SourceChat no leyó el saldo inicial del proveedor Vault/Economy');
-            admin.chat('/pay LabGuest 10'); await wait(1800);
-            const paymentOutput=received.get('LabAdmin').join('\n');
-            if(!/10/.test(paymentOutput))
-              throw new Error('SourceChat no completó /pay usando el proveedor Vault/Economy');
-            guest.chat('/coins'); await wait(1200);
-            if(!/10/.test(received.get('LabGuest').join('\n')))
-              throw new Error('El destinatario no recibió el saldo mediante Vault/Economy');
+            // Verify the new command-ownership boundary and configurable chat-game payout default.
+            const descriptor=fs.readFileSync('../src/main/resources/plugin.yml','utf8');
+            const commandsBlock=(descriptor.split(/^commands:\s*$/m)[1]||'').split(/^permissions:\s*$/m)[0]||'';
+            if(/^\s{2}(coins|pay|mailbox|ping|rules|helpop|staffchat):/m.test(commandsBlock))
+              throw new Error('SourceChat still declares a command owned by SourceEconomy, SourceCore or SourceAdmin');
+            const gameConfig=fs.readFileSync('plugins/SourceChat/chatgames/games.yml','utf8');
+            if(!gameConfig.includes('payout-command: "eco give %player% %amount% coins"'))
+              throw new Error('Default chat-game payout command is not configured for SourceEconomy');
 
             guest.chat('/sourcechat filter stats'); await wait(1800);
             const guestOutput=received.get('LabGuest').join('\n');
