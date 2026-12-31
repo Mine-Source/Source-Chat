@@ -1,0 +1,83 @@
+name: One-time cleanup of merged SourceChat branches
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/cleanup-merged-sourcechat-branches.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delete branches whose pull requests are already merged
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          branches=(
+            "docs/readme-rework"
+            "docs/production-user-guide"
+            "release/4.1.1-preproduction-hardening"
+            "fix/reload-safe-optional-module-state"
+            "fix/mail-recovery-commit-order"
+            "security/discord-webhook-host-allowlist"
+            "perf/profile-store-short-commit-lock"
+            "fix/placeholderapi-expansion-lifecycle"
+            "fix/tokens-module-lifecycle"
+            "fix/namesync-team-and-nick-regex"
+            "fix/menu-console-action-guards"
+            "fix/vault-provider-refresh"
+            "perf/token-capture-only-needed-data"
+            "fix/token-snapshot-bounds-threading"
+            "perf/images-bounded-worker-queue"
+            "fix/final-command-and-profile-safeguards"
+            "fix/chat-regex-fallbacks"
+            "fix/config-yaml-fail-closed"
+            "perf/profile-default-pruning"
+            "fix/legacy-chat-regex-budget"
+            "fix/persistence-corruption-fail-closed"
+            "fix/custom-command-restore-overrides"
+            "fix/custom-command-protected-roots"
+            "fix/sourcemail-api-thread-contract"
+            "audit/log-writer-shutdown-dec07"
+            "audit/privacy-command-redaction-dec07"
+            "audit/elite-hardening-dec07"
+            "release/sourcechat-4.1.0-versioned-build"
+            "release/sourcechat-4.1-preproduction-hardening"
+            "audit/sourcechat-competitive-hardening"
+            "archive/arcade-source-dec06"
+            "audit/final-poka-yoke-dec06"
+            "audit/production-hardening-dec06"
+            "feature/chat-safety-bots-dec06"
+            "feature/cosmetics-tag-after-name"
+            "production-hardening-dec06"
+            "fix/challenges-menu-routing"
+            "fix/universal-challenge-progress-and-payout"
+            "feat/challenge-gui-and-rewards"
+            "feat/universal-game-rewards-arcade-automation"
+            "chore/motd-image-config-clarity"
+            "refactor/joinquit-motd-config"
+            "refactor/motd-welcome-audit"
+            "audit/sourcechat-paper-1.21.11"
+          )
+          for branch in "${branches[@]}"; do
+            if gh api --method DELETE "repos/${GITHUB_REPOSITORY}/git/refs/heads/${branch}" >/dev/null 2>&1; then
+              echo "Deleted merged branch: ${branch}"
+            else
+              echo "Could not delete merged branch: ${branch}" >&2
+              exit 1
+            fi
+          done
+
+          workflow_path=".github/workflows/cleanup-merged-sourcechat-branches.yml"
+          workflow_sha="$(gh api "repos/${GITHUB_REPOSITORY}/contents/${workflow_path}?ref=main" --jq '.sha')"
+          gh api --method DELETE "repos/${GITHUB_REPOSITORY}/contents/${workflow_path}" \
+            -f message="chore: remove one-time merged-branch cleanup workflow" \
+            -f sha="${workflow_sha}" \
+            -f branch="main"
