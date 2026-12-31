@@ -1900,8 +1900,8 @@ final class Filters {
         if (snapshot == null) throw new IllegalArgumentException("snapshot must not be null");
 
         String current = text;
-        String[] normalizedViews = new String[View.values().length];
-        NormalizedView[] mappedViews = new NormalizedView[View.values().length];
+        String[] normalizedViews = new String[VIEW_COUNT];
+        NormalizedView[] mappedViews = new NormalizedView[VIEW_COUNT];
         int[] budget = {snapshot.regexBudgetBase()
                 + Math.min(text.length(), 512) * snapshot.regexBudgetPerChar()};
         // Most messages pass every rule. Allocate the effects list only on the first
