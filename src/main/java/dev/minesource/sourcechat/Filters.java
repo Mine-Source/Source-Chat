@@ -151,7 +151,7 @@ final class Filters {
         }
 
         @Override
-        public Set<Entry<String, List<Rule>>> entrySet() {
+        public Set<Map.Entry<String, List<Rule>>> entrySet() {
             return delegate.entrySet();
         }
 
