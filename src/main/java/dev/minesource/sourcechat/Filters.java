@@ -1317,11 +1317,33 @@ final class Filters {
 
     private static boolean allowed(Rule r, String matched) {
         if (r.allow().isEmpty()) return false;
-        String m = matched.toLowerCase(Locale.ROOT).replaceAll("\\s+", "");
+        String m = removeRegexWhitespace(matched.toLowerCase(Locale.ROOT));
         if (r.host()) return hostAllowed(m, r.allow());
         if (r.module().equals("offense") && (r.id().equals("word") || r.id().startsWith("word-"))) return wordAllowed(matched, r.allow());
         for (String w : r.allow()) if (m.contains(w)) return true;
         return false;
+    }
+
+    /** Matches the default Java regex \\s class without compiling a Pattern per matched rule. */
+    private static String removeRegexWhitespace(String value) {
+        int firstWhitespace = -1;
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            if (c == ' ' || c == '\\t' || c == '\\n' || c == '\\u000B' || c == '\\f' || c == '\\r') {
+                firstWhitespace = i;
+                break;
+            }
+        }
+        if (firstWhitespace < 0) return value;
+        StringBuilder compact = new StringBuilder(value.length());
+        compact.append(value, 0, firstWhitespace);
+        for (int i = firstWhitespace + 1; i < value.length(); i++) {
+            char c = value.charAt(i);
+            if (c != ' ' && c != '\\t' && c != '\\n' && c != '\\u000B' && c != '\\f' && c != '\\r') {
+                compact.append(c);
+            }
+        }
+        return compact.toString();
     }
 
     static boolean wordAllowed(String matched, Collection<String> allow) {
