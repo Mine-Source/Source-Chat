@@ -1563,7 +1563,7 @@ final class Filters {
 
     /** Same bounded matcher used by player filters, but isolated from Bukkit logging/state for deterministic tests. */
     private static List<int[]> findExternal(Rule rule, String text, int[] budget) {
-        List<int[]> out = new ArrayList<>();
+        List<int[]> out = null;
         boolean replaceAll = rule.act() == Act.REPLACE && rule.view() != View.ADS;
         try {
             Matcher matcher = rule.pattern().matcher(new Guard(text, budget));
@@ -1573,14 +1573,15 @@ final class Filters {
                 boolean invalidAddress = (rule.module().equals("advertisement") && rule.id().equals("ip") && !validIpv4Endpoint(matched))
                         || (rule.module().equals("advertisement") && rule.id().equals("ipv6") && !validIpv6Endpoint(matched));
                 if (allowed(rule, matched) || invalidAddress) continue;
-                if (out.size() >= MAX_RULE_MATCHES) return null;
+                if (out != null && out.size() >= MAX_RULE_MATCHES) return null;
+                if (out == null) out = new ArrayList<>(replaceAll ? 4 : 1);
                 out.add(new int[]{matcher.start(), matcher.end()});
                 if (!replaceAll) break;
             }
         } catch (IllegalStateException | StackOverflowError ex) {
             return null;
         }
-        return out;
+        return out == null ? List.of() : out;
     }
 
     static boolean externalRuleScopeSupported(Rule rule) {
