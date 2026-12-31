@@ -1324,12 +1324,12 @@ final class Filters {
         return false;
     }
 
-    /** Matches the default Java regex \\s class without compiling a Pattern per matched rule. */
+    /** Matches the default Java regex \s class without compiling a Pattern per matched rule. */
     private static String removeRegexWhitespace(String value) {
         int firstWhitespace = -1;
         for (int i = 0; i < value.length(); i++) {
             char c = value.charAt(i);
-            if (c == ' ' || c == '\\t' || c == '\\n' || c == '\\u000B' || c == '\\f' || c == '\\r') {
+            if (c == ' ' || c == '\t' || c == '\n' || c == '\u000B' || c == '\f' || c == '\r') {
                 firstWhitespace = i;
                 break;
             }
@@ -1339,7 +1339,7 @@ final class Filters {
         compact.append(value, 0, firstWhitespace);
         for (int i = firstWhitespace + 1; i < value.length(); i++) {
             char c = value.charAt(i);
-            if (c != ' ' && c != '\\t' && c != '\\n' && c != '\\u000B' && c != '\\f' && c != '\\r') {
+            if (c != ' ' && c != '\t' && c != '\n' && c != '\u000B' && c != '\f' && c != '\r') {
                 compact.append(c);
             }
         }
