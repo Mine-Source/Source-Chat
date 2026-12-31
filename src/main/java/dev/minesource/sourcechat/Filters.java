@@ -217,11 +217,27 @@ final class Filters {
     private record Sequence(long time, String norm) {
     }
 
-    private static final class Rate {
+    static final class Rate {
         final ArrayDeque<Long> times = new ArrayDeque<>();
         final ArrayDeque<Sent> recent = new ArrayDeque<>();
         final ArrayDeque<Sequence> sequence = new ArrayDeque<>();
         final ArrayDeque<Long> cmds = new ArrayDeque<>();
+    }
+
+    /**
+     * Creates an isolated view of a player's anti-spam windows for dry-run evaluation.
+     * Pruning expired entries on the copy must never mutate live moderation state.
+     */
+    static Rate copyRateForDryRun(Rate source) {
+        Rate copy = new Rate();
+        if (source == null) return copy;
+        synchronized (source) {
+            copy.times.addAll(source.times);
+            copy.recent.addAll(source.recent);
+            copy.sequence.addAll(source.sequence);
+            copy.cmds.addAll(source.cmds);
+        }
+        return copy;
     }
 
     // ------------------------------------------------------------ estado
@@ -1892,11 +1908,10 @@ final class Filters {
             UUID playerId = p.getUniqueId();
             AtomicReference<String> violation = new AtomicReference<>();
             if (dry) {
-                Rate state = rates.get(playerId);
-                if (state == null) state = new Rate();
-                synchronized (state) {
-                    violation.set(userViolation(state, now, pointNow, playerId, text, norm, false));
-                }
+                // Expiration pruning happens inside userViolation; use a copy so a
+                // diagnostic / dry-run command cannot mutate live anti-spam windows.
+                Rate state = copyRateForDryRun(rates.get(playerId));
+                violation.set(userViolation(state, now, pointNow, playerId, text, norm, false));
             } else {
                 rates.compute(playerId, (id, existing) -> {
                     Rate state = existing == null ? new Rate() : existing;
