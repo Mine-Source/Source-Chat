@@ -2006,29 +2006,42 @@ final class Filters {
      */
     static boolean alternatingSpam(List<String> previous, String current, int maxPatternLength, int minCycles) {
         if (previous == null || current == null || current.isEmpty()) return false;
+        int combinedSize = previous.size() + 1;
         int maxPeriod = Math.max(2, Math.min(3, maxPatternLength));
         int cycles = Math.max(2, Math.min(4, minCycles));
         for (int period = 2; period <= maxPeriod; period++) {
             int required = period * cycles;
-            if (previous.size() + 1 < required) continue;
-            int start = previous.size() + 1 - required;
-            List<String> sample = new ArrayList<>(required);
-            for (int i = start; i < previous.size(); i++) sample.add(previous.get(i));
-            sample.add(current);
+            if (combinedSize < required) continue;
+            int start = combinedSize - required;
             boolean matches = true;
-            for (int i = period; i < sample.size(); i++) {
-                if (!sample.get(i).equals(sample.get(i % period))) {
+            for (int i = period; i < required; i++) {
+                if (!alternatingSampleValue(previous, current, start + i)
+                        .equals(alternatingSampleValue(previous, current, start + (i % period)))) {
                     matches = false;
                     break;
                 }
             }
-            if (matches) {
-                Set<String> cycle = new HashSet<>();
-                for (int i = 0; i < period; i++) cycle.add(sample.get(i));
-                if (cycle.size() == period) return true;
+            if (!matches) continue;
+
+            // The first cycle must contain distinct messages. Pairwise comparison avoids
+            // allocating a temporary HashSet for every chat message.
+            boolean distinct = true;
+            for (int i = 0; i < period && distinct; i++) {
+                String candidate = alternatingSampleValue(previous, current, start + i);
+                for (int j = 0; j < i; j++) {
+                    if (candidate.equals(alternatingSampleValue(previous, current, start + j))) {
+                        distinct = false;
+                        break;
+                    }
+                }
             }
+            if (distinct) return true;
         }
         return false;
+    }
+
+    private static String alternatingSampleValue(List<String> previous, String current, int index) {
+        return index == previous.size() ? current : previous.get(index);
     }
 
     private static int symbolPercent(String s) {
