@@ -29,10 +29,16 @@ final class Cosmo {
     static final String CHATCOLOR = "chatcolor";
     static final String JOINMSG = "joinmsg";
     static final String QUITMSG = "quitmsg";
+    static final String JOINTITLE = "jointitle";
+    static final String JOINTITLE_SUBTITLE = "jointitle:subtitle";
+    static final String JOINTITLE_AUDIENCE = "jointitle:audience";
 
     private static final String KEY = "sourcecosmetics:";
     private static final int MAX = 600;
-    private static final String[] TYPES = {PREFIX, TAG, NAMECOLOR, CHATCOLOR, JOINMSG, QUITMSG};
+    private static final String[] TYPES = {
+            PREFIX, TAG, NAMECOLOR, CHATCOLOR, JOINMSG, QUITMSG,
+            JOINTITLE, JOINTITLE_SUBTITLE, JOINTITLE_AUDIENCE
+    };
     private static final Map<UUID, Map<String, String>> CACHE = new ConcurrentHashMap<>();
 
     private Cosmo() {
@@ -90,6 +96,15 @@ final class Cosmo {
     static Component slot(Player p, String type) {
         Component c = component(p, type);
         return c == null ? Component.empty() : c.append(Component.space());
+    }
+
+    record JoinTitle(String title, String subtitle, String audience) {}
+
+    static JoinTitle joinTitle(Player p) {
+        String title = value(p, JOINTITLE);
+        if (title == null || title.isBlank()) return null;
+        return new JoinTitle(title, value(p, JOINTITLE_SUBTITLE),
+                java.util.Objects.toString(value(p, JOINTITLE_AUDIENCE), "self"));
     }
 
     static String chatStyle(Player p) {

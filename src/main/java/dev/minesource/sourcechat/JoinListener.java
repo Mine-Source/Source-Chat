@@ -1,6 +1,7 @@
 package dev.minesource.sourcechat;
 
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.title.Title;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
@@ -8,6 +9,8 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+
+import java.time.Duration;
 
 /** Coordina anuncios públicos Join/Quit, MOTD privado, cosméticos y sincronización de nombres. */
 final class JoinListener implements Listener {
@@ -63,7 +66,30 @@ final class JoinListener implements Listener {
                     plugin.failModule("motd", ex);
                 }
             }
+            // A cosmetic title takes precedence over the MOTD title. SourceCosmetics
+            // delegates rendering here whenever SourceChat is installed, so only one
+            // plugin sends the final title packet.
+            showCosmeticJoinTitle(p);
         }, delay);
+    }
+
+    private void showCosmeticJoinTitle(Player player) {
+        Cosmo.JoinTitle cosmetic = Cosmo.joinTitle(player);
+        if (cosmetic == null) return;
+        Component title = Text.SAFE.deserialize(cosmetic.title(),
+                Placeholder.unparsed("player", player.getName()));
+        String rawSubtitle = cosmetic.subtitle();
+        Component subtitle = rawSubtitle == null || rawSubtitle.isBlank()
+                ? Component.empty()
+                : Text.SAFE.deserialize(rawSubtitle, Placeholder.unparsed("player", player.getName()));
+        Title.Times times = Title.Times.times(Duration.ofMillis(500), Duration.ofMillis(3000),
+                Duration.ofMillis(800));
+        Title packet = Title.title(title, subtitle, times);
+        if ("all".equalsIgnoreCase(cosmetic.audience())) {
+            for (Player viewer : Bukkit.getOnlinePlayers()) viewer.showTitle(packet);
+        } else {
+            player.showTitle(packet);
+        }
     }
 
     @EventHandler

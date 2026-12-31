@@ -6,7 +6,7 @@
 |---|---|
 | Servidor | Paper 1.21.11 |
 | Java | Java 21 |
-| Plugin | SourceChat 4.1.1 o versión posterior compatible |
+| Plugin | SourceChat 4.2.0-rc.1 o versión posterior compatible |
 | Gestor de permisos | Recomendado: LuckPerms |
 | Vault | Opcional; solo si quieres enlazar una economía externa |
 | PlaceholderAPI | Opcional; para exponer placeholders a otros plugins |
@@ -25,7 +25,7 @@ Descarga el JAR desde [Releases de SourceChat](https://github.com/Mine-Source/So
 
 ## 3. Instalación limpia
 
-1. Copia `SourceChat-4.1.1.jar` a `plugins/`.
+1. Descarga el artefacto `SourceChat` de una ejecución exitosa del workflow de preproducción y copia el JAR a `plugins/`.
 2. Inicia el servidor. No uses el comando vanilla `/reload`.
 3. Revisa la consola: SourceChat debe habilitarse sin errores.
 4. Comprueba que se creó `plugins/SourceChat/`.
@@ -50,6 +50,12 @@ Antes de permitir que entren jugadores:
 - Desactiva módulos que no necesites.
 
 La configuración de demostración incluye textos, direcciones y datos ficticios. **No abras el servidor al público con los ejemplos sin personalizar.**
+
+## 4.5 Separación con SourceAdmin
+
+HelpOP, reportes, sugerencias y chat privado del staff pertenecen a SourceAdmin. SourceChat no depende de SourceAdmin y conserva su funcionamiento completo cuando se instala solo. SourceAdmin tampoco necesita SourceChat. Instala ambos únicamente si quieres utilizar los dos conjuntos de funciones.
+
+Las sanciones globales pertenecen al plugin especializado elegido por el servidor; SourceAdmin no mantiene un backend nativo de sanciones. SourceChat no sincroniza todavía el estado de esos proveedores con sus mensajes privados o SourceMail. `/chatmute` y `/chatunmute` son silencios locales de SourceChat, separados de las sanciones globales. Los canales antiguos `admin` y `staff` se ignoran, pero sus archivos no se borran. Antes de actualizar, sigue la [guía de migración](MIGRACION-SOURCEADMIN.md).
 
 ## 5. Integraciones opcionales
 

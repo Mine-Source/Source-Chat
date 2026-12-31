@@ -576,6 +576,8 @@ final class MailService implements TabExecutor, Listener {
         if (!enabled() || !storageHealthy) return false;
         if (senderId == null || recipientId == null || senderId.equals(recipientId)
                 || !validPlayerName(senderName) || !validPlayerName(recipientName)) return false;
+        if (plugin.getConfig().getBoolean("mail.block-muted-senders", true)
+                && plugin.profiles().get(senderId).muted()) return false;
         long now = System.nanoTime();
         long cooldown = cooldownNanos();
         long retention = Math.max(cooldown, 60_000_000_000L);
