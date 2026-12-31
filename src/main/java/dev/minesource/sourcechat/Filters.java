@@ -2149,8 +2149,10 @@ final class Filters {
     private static boolean alternatingSpam(Rate state, String current, int maxPatternLength, int minCycles) {
         if (state == null || current == null || current.isEmpty()) return false;
         int size = 0;
+        int skip = Math.max(0, state.sequence.size() - (state.alternatingScratch.length - 1));
+        int seen = 0;
         for (Sequence sent : state.sequence) {
-            if (size == state.alternatingScratch.length - 1) break;
+            if (seen++ < skip) continue;
             state.alternatingScratch[size++] = sent.norm();
         }
         state.alternatingScratch[size] = current;
