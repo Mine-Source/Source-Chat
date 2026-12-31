@@ -125,6 +125,25 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v5
+
+      - name: Detect stable or prerelease version
+        id: release-channel
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          version="$(sed -n 's/^[[:space:]]*<version>\\([^<]*\\)<\\/version>[[:space:]]*$/\\1/p' pom.xml | head -n1)"
+          test -n "${version}"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          case "${version,,}" in
+            *-alpha*|*-beta*|*-rc*|*-snapshot*)
+              echo "prerelease=true" >> "$GITHUB_OUTPUT"
+              ;;
+            *)
+              echo "prerelease=false" >> "$GITHUB_OUTPUT"
+              ;;
+          esac
+
       - name: Download verified JAR
         uses: actions/download-artifact@v4
         with:
@@ -139,3 +158,4 @@ jobs:
           target_commitish: ${{ github.sha }}
           files: dist/SourceChat-*.jar
           generate_release_notes: true
+          prerelease: ${{ steps.release-channel.outputs.prerelease }}
