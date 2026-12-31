@@ -134,10 +134,10 @@ class FiltersRegexTest {
         live.cmds.addAll(java.util.List.of(5L, 15L));
 
         Filters.Rate dry = Filters.copyRateForDryRun(live);
-        assertEquals(live.times, dry.times);
-        assertEquals(live.recent, dry.recent);
-        assertEquals(live.sequence, dry.sequence);
-        assertEquals(live.cmds, dry.cmds);
+        assertEquals(java.util.List.copyOf(live.times), java.util.List.copyOf(dry.times));
+        assertEquals(java.util.List.copyOf(live.recent), java.util.List.copyOf(dry.recent));
+        assertEquals(java.util.List.copyOf(live.sequence), java.util.List.copyOf(dry.sequence));
+        assertEquals(java.util.List.copyOf(live.cmds), java.util.List.copyOf(dry.cmds));
 
         dry.times.clear();
         dry.recent.clear();
