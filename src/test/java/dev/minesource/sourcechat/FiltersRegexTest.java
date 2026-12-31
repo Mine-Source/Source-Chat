@@ -804,4 +804,27 @@ class FiltersRegexTest {
                 () -> snapshot.rules().put("offense", java.util.List.of()));
     }
 
+
+    @Test
+    void cleanRuleEvaluationReturnsAnImmutableEmptyEffectsList() {
+        Filters.RuleSnapshot snapshot = new Filters.RuleSnapshot(
+                8L,
+                java.util.List.of("security"),
+                java.util.Map.of("security", java.util.List.of()),
+                java.util.Set.of("security"),
+                "world",
+                java.util.Set.of(),
+                java.util.Set.of(),
+                100_000,
+                1_000);
+
+        Filters.RuleEvaluation evaluation = Filters.evaluateRules("ordinary chat", snapshot);
+
+        assertFalse(evaluation.blocked());
+        assertEquals("ordinary chat", evaluation.text());
+        assertTrue(evaluation.effects().isEmpty());
+        org.junit.jupiter.api.Assertions.assertThrows(UnsupportedOperationException.class,
+                () -> evaluation.effects().add(null));
+    }
+
 }
