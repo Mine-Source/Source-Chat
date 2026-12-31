@@ -247,6 +247,7 @@ final class Filters {
     private final Map<String, YamlConfiguration> ymls = new ConcurrentHashMap<>();
     private volatile Map<String, Boolean> on = Map.of();
     private volatile Map<String, List<Rule>> rules = Map.of();
+    private volatile Map<String, Set<String>> ruleExceptionPermissions = Map.of();
     private volatile long rulesRevision;
     private volatile List<Threshold> thresholds = List.of();
     private volatile Set<String> blockedCommands = Set.of();
@@ -521,6 +522,17 @@ final class Filters {
         thresholds = List.copyOf(th);
         on = Map.copyOf(en);
         rules = Map.copyOf(rl);
+        Map<String, Set<String>> exceptionPermissions = new HashMap<>();
+        rl.forEach((module, moduleRules) -> {
+            Set<String> permissions = new HashSet<>();
+            for (Rule rule : moduleRules) {
+                if (rule.exceptPerm() != null && !rule.exceptPerm().isBlank()) {
+                    permissions.add(rule.exceptPerm());
+                }
+            }
+            exceptionPermissions.put(module, Set.copyOf(permissions));
+        });
+        ruleExceptionPermissions = Map.copyOf(exceptionPermissions);
         rulesRevision++;
         warned.clear();
         lastAnvilSpy.clear();
@@ -1748,8 +1760,8 @@ final class Filters {
      */
     RuleSnapshot snapshotRuleState(Player player, List<String> modules, boolean dry) {
         requireMainThread("Filter rule snapshot");
-        Map<String, List<Rule>> rulesSnapshot = rules;
         Map<String, Boolean> enabledSnapshot = on;
+        Map<String, Set<String>> exceptionPermissionsSnapshot = ruleExceptionPermissions;
         Set<String> active = new HashSet<>();
         Set<String> bypassed = new HashSet<>();
         Set<String> permissionExceptions = new HashSet<>();
@@ -1761,15 +1773,13 @@ final class Filters {
             if (!dry && player.hasPermission("sourcechat.bypass.filter." + module)) {
                 bypassed.add(module);
             }
-            for (Rule rule : rulesSnapshot.getOrDefault(module, List.of())) {
-                String exception = rule.exceptPerm();
-                if (!dry && exception != null && !exception.isBlank()
-                        && player.hasPermission(exception)) {
-                    permissionExceptions.add(exception);
+            if (!dry) {
+                for (String exception : exceptionPermissionsSnapshot.getOrDefault(module, Set.of())) {
+                    if (player.hasPermission(exception)) permissionExceptions.add(exception);
                 }
             }
         }
-        return new RuleSnapshot(rulesRevision, modules, rulesSnapshot, active, world, bypassed,
+        return new RuleSnapshot(rulesRevision, modules, rules, active, world, bypassed,
                 permissionExceptions, regexBudgetBase, regexBudgetPerChar);
     }
 
