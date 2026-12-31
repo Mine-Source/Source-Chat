@@ -27,7 +27,6 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Deque;
-import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -1589,8 +1588,8 @@ final class Filters {
                                            int regexBudgetPerChar) {
         if (text == null) return null;
         String cur = text;
-        EnumMap<View, String> normalizedViews = new EnumMap<>(View.class);
-        EnumMap<View, NormalizedView> mappedViews = new EnumMap<>(View.class);
+        String[] normalizedViews = new String[View.values().length];
+        NormalizedView[] mappedViews = new NormalizedView[View.values().length];
         int[] regexBudget = {Math.max(0, regexBudgetBase) + Math.min(text.length(), 512) * Math.max(0, regexBudgetPerChar)};
         for (String mod : List.of("security", "client", "advertisement", "offense", "toxicity")) {
             if (!enabledModules.contains(mod)) continue;
@@ -1599,7 +1598,12 @@ final class Filters {
                     return new Verdict(true, cur, null, r.module(), r.id(), "scope-block", r.alert());
                 }
                 String currentText = cur;
-                String normalized = normalizedViews.computeIfAbsent(r.view(), key -> view(currentText, key));
+                int viewIndex = r.view().ordinal();
+                String normalized = normalizedViews[viewIndex];
+                if (normalized == null) {
+                    normalized = view(currentText, r.view());
+                    normalizedViews[viewIndex] = normalized;
+                }
                 List<int[]> spans = findExternal(r, normalized, regexBudget);
                 if (spans == null) {
                     return new Verdict(true, cur, null, r.module(), r.id(), "regex-budget", true);
@@ -1610,7 +1614,11 @@ final class Filters {
                     return new Verdict(true, cur, null, r.module(), r.id(),
                             act == Act.WARN ? "warn" : "block", r.alert());
                 }
-                NormalizedView mapped = mappedViews.computeIfAbsent(r.view(), key -> viewWithOffsets(currentText, key));
+                NormalizedView mapped = mappedViews[viewIndex];
+                if (mapped == null) {
+                    mapped = viewWithOffsets(currentText, r.view());
+                    mappedViews[viewIndex] = mapped;
+                }
                 List<int[]> originalSpans = sourceSpans(mapped, spans);
                 if (originalSpans.isEmpty()) continue;
                 StringBuilder sb = new StringBuilder(cur);
@@ -1621,8 +1629,8 @@ final class Filters {
                     sb.replace(span[0], span[1], replacement);
                 }
                 cur = sb.toString();
-                normalizedViews.clear();
-                mappedViews.clear();
+                java.util.Arrays.fill(normalizedViews, null);
+                java.util.Arrays.fill(mappedViews, null);
             }
         }
         return new Verdict(false, cur, null);
@@ -1888,8 +1896,8 @@ final class Filters {
         if (snapshot == null) throw new IllegalArgumentException("snapshot must not be null");
 
         String current = text;
-        EnumMap<View, String> normalizedViews = new EnumMap<>(View.class);
-        EnumMap<View, NormalizedView> mappedViews = new EnumMap<>(View.class);
+        String[] normalizedViews = new String[View.values().length];
+        NormalizedView[] mappedViews = new NormalizedView[View.values().length];
         int[] budget = {snapshot.regexBudgetBase()
                 + Math.min(text.length(), 512) * snapshot.regexBudgetPerChar()};
         // Most messages pass every rule. Allocate the effects list only on the first
@@ -1906,8 +1914,12 @@ final class Filters {
                         && snapshot.exceptPermissions().contains(rule.exceptPerm())) continue;
 
                 String currentText = current;
-                String normalized = normalizedViews.computeIfAbsent(rule.view(),
-                        key -> view(currentText, key));
+                int viewIndex = rule.view().ordinal();
+                String normalized = normalizedViews[viewIndex];
+                if (normalized == null) {
+                    normalized = view(currentText, rule.view());
+                    normalizedViews[viewIndex] = normalized;
+                }
                 List<int[]> spans = findExternal(rule, normalized, budget);
                 if (spans == null) {
                     Rule budgetRule = synthetic(module, "regex-budget-" + rule.id(), 10, true);
@@ -1931,8 +1943,11 @@ final class Filters {
                         return new RuleEvaluation(snapshot.revision(), current, true, rule, false, effects);
                     }
                     case REPLACE -> {
-                        NormalizedView mapped = mappedViews.computeIfAbsent(rule.view(),
-                                key -> viewWithOffsets(currentText, key));
+                        NormalizedView mapped = mappedViews[viewIndex];
+                        if (mapped == null) {
+                            mapped = viewWithOffsets(currentText, rule.view());
+                            mappedViews[viewIndex] = mapped;
+                        }
                         List<int[]> originalSpans = sourceSpans(mapped, spans);
                         if (originalSpans.isEmpty()) continue;
                         StringBuilder sanitized = new StringBuilder(current);
@@ -1943,8 +1958,8 @@ final class Filters {
                             sanitized.replace(span[0], span[1], replacement);
                         }
                         current = sanitized.toString();
-                        normalizedViews.clear();
-                        mappedViews.clear();
+                        java.util.Arrays.fill(normalizedViews, null);
+                        java.util.Arrays.fill(mappedViews, null);
                         if (effects == null) effects = new ArrayList<>(2);
                         effects.add(new RuleEffect(rule, matchedContent, "replace"));
                     }
