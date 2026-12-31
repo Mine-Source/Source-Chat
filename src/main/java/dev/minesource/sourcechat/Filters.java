@@ -144,12 +144,11 @@ final class Filters {
                         int regexBudgetBase, int regexBudgetPerChar) {
         RuleSnapshot {
             modules = List.copyOf(modules);
-            Map<String, List<Rule>> copiedRules = new HashMap<>();
-            if (rules != null) {
-                rules.forEach((module, moduleRules) ->
-                        copiedRules.put(module, List.copyOf(moduleRules == null ? List.of() : moduleRules)));
-            }
-            rules = Map.copyOf(copiedRules);
+            // The rule map is frozen once during load(): Map.copyOf(rl), with each
+            // module list already returned as List.copyOf by orderRules(). Re-copying
+            // every rule/list for every chat message only creates allocation pressure.
+            // Keep this reference immutable and shared across player snapshots.
+            rules = rules == null ? Map.of() : rules;
             enabledModules = Set.copyOf(enabledModules);
             world = world == null ? "" : world;
             bypassedModules = Set.copyOf(bypassedModules);
