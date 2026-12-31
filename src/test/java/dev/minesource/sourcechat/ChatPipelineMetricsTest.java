@@ -28,10 +28,11 @@ class ChatPipelineMetricsTest {
         for (long sample : samples) {
             metrics.record(ChatPipelineMetrics.Stage.HANDLER_TOTAL, sample);
         }
-        metrics.record(ChatPipelineMetrics.Stage.MODERATION, 750_000L);
+        metrics.record(ChatPipelineMetrics.Stage.PREPARE_CONTEXT, 500_000L);
+        metrics.record(ChatPipelineMetrics.Stage.FILTER_COMMIT, 750_000L);
 
         List<ChatPipelineMetrics.Snapshot> snapshots = metrics.snapshot();
-        assertEquals(2, snapshots.size());
+        assertEquals(3, snapshots.size());
 
         ChatPipelineMetrics.Snapshot handler = snapshots.stream()
                 .filter(s -> s.stage() == ChatPipelineMetrics.Stage.HANDLER_TOTAL)
@@ -44,11 +45,17 @@ class ChatPipelineMetricsTest {
         assertTrue(handler.p99Nanos() >= handler.p95Nanos());
         assertEquals(5_000_000L, handler.maxNanos());
 
-        ChatPipelineMetrics.Snapshot moderation = snapshots.stream()
-                .filter(s -> s.stage() == ChatPipelineMetrics.Stage.MODERATION)
+        ChatPipelineMetrics.Snapshot preparation = snapshots.stream()
+                .filter(s -> s.stage() == ChatPipelineMetrics.Stage.PREPARE_CONTEXT)
                 .findFirst().orElseThrow();
-        assertEquals(1, moderation.count());
-        assertTrue(moderation.maxNanos() >= 750_000L);
+        assertEquals(1, preparation.count());
+        assertTrue(preparation.maxNanos() >= 500_000L);
+
+        ChatPipelineMetrics.Snapshot filterCommit = snapshots.stream()
+                .filter(s -> s.stage() == ChatPipelineMetrics.Stage.FILTER_COMMIT)
+                .findFirst().orElseThrow();
+        assertEquals(1, filterCommit.count());
+        assertTrue(filterCommit.maxNanos() >= 750_000L);
     }
 
     @Test
