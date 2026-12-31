@@ -39,7 +39,7 @@ final class PaperChatListener implements Listener {
     private record PreparedChat(Settings settings, Player player, UUID id, Profile profile,
                                 String plain, boolean bypassFilter, Channel channel, boolean restricted,
                                 Filters filters, boolean filterWork,
-                                Filters.RulePreparation rulePreparation, long moderationStarted) {
+                                Filters.RulePreparation rulePreparation) {
         boolean filtersChanged(Filters current) {
             return filters != current;
         }
@@ -85,7 +85,7 @@ final class PaperChatListener implements Listener {
         boolean waitingForRuleEvaluation = false;
 
         try {
-            preparationTask = scheduleMain(gate, () -> prepareChat(event), false);
+            preparationTask = scheduleMain(gate, () -> prepareChatMeasured(event), false);
             PreparedChat prepared = preparationTask.get(remainingNanos(deadline), java.util.concurrent.TimeUnit.NANOSECONDS);
             if (prepared == null) {
                 gate.close();
@@ -302,9 +302,7 @@ final class PaperChatListener implements Listener {
         Filters filters = null;
         boolean filterWork = false;
         Filters.RulePreparation rulePreparation = null;
-        long moderationStarted = 0L;
         if (!bypassFilter) {
-            moderationStarted = System.nanoTime();
             filters = plugin.filters();
             filterWork = filters != null && filters.hasChatWork(p);
             if (filterWork) {
@@ -319,18 +317,26 @@ final class PaperChatListener implements Listener {
                     } catch (RuntimeException ignored) {
                         p.sendMessage(Component.text("Este mensaje no se pudo verificar y fue bloqueado por seguridad."));
                     }
-                    plugin.chatPipelineMetrics().record(ChatPipelineMetrics.Stage.MODERATION,
-                            System.nanoTime() - moderationStarted);
                     return null;
                 }
             }
         }
         return new PreparedChat(s, p, id, me, plain, bypassFilter, ch, restricted,
-                filters, filterWork, rulePreparation, moderationStarted);
+                filters, filterWork, rulePreparation);
+    }
+
+    private PreparedChat prepareChatMeasured(AsyncChatEvent event) {
+        long started = System.nanoTime();
+        try {
+            return prepareChat(event);
+        } finally {
+            plugin.chatPipelineMetrics().record(ChatPipelineMetrics.Stage.PREPARE_CONTEXT,
+                    System.nanoTime() - started);
+        }
     }
 
     private void handleChatPipeline(AsyncChatEvent e) {
-        PreparedChat prepared = prepareChat(e);
+        PreparedChat prepared = prepareChatMeasured(e);
         if (prepared == null) return;
         Filters.RuleEvaluation evaluation = null;
         if (prepared.filterWork() && prepared.rulePreparation() != null
@@ -353,6 +359,7 @@ final class PaperChatListener implements Listener {
         boolean restricted = prepared.restricted();
         // 3) Filtros: el snapshot se preparó antes; solo la evaluación pura puede ir a un worker.
         if (!bypassFilter) {
+            long filterCommitStarted = System.nanoTime();
             try {
                 if (prepared.filtersChanged(plugin.filters())) {
                     e.setCancelled(true);
@@ -473,10 +480,8 @@ final class PaperChatListener implements Listener {
                     plain = sb.toString();
                 }
             } finally {
-                if (prepared.moderationStarted() > 0L) {
-                    plugin.chatPipelineMetrics().record(ChatPipelineMetrics.Stage.MODERATION,
-                            System.nanoTime() - prepared.moderationStarted());
-                }
+                plugin.chatPipelineMetrics().record(ChatPipelineMetrics.Stage.FILTER_COMMIT,
+                        System.nanoTime() - filterCommitStarted);
             }
         }
         if (plain.isBlank()) {
