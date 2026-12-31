@@ -252,6 +252,8 @@ final class Filters {
         final ArrayDeque<Sent> recent = new ArrayDeque<>();
         final ArrayDeque<Sequence> sequence = new ArrayDeque<>();
         final ArrayDeque<Long> cmds = new ArrayDeque<>();
+        // Reused while the Rate lock is held; avoids a temporary List/array on every message.
+        final String[] alternatingScratch = new String[12];
     }
 
     /**
@@ -2089,12 +2091,9 @@ final class Filters {
                 }
             }
         }
-        if (rule == null && alternatingEnabled && norm.length() >= simMinLen) {
-            List<String> sequence = new ArrayList<>(state.sequence.size());
-            for (Sequence sent : state.sequence) sequence.add(sent.norm());
-            if (alternatingSpam(sequence, norm, alternatingMaxPatternLength, alternatingMinCycles)) {
-                rule = "alternating";
-            }
+        if (rule == null && alternatingEnabled && norm.length() >= simMinLen
+                && alternatingSpam(state, norm, alternatingMaxPatternLength, alternatingMinCycles)) {
+            rule = "alternating";
         }
         if (rule == null && record) {
             state.times.addLast(now);
@@ -2144,6 +2143,48 @@ final class Filters {
             if (distinct) return true;
         }
         return false;
+    }
+
+    /** Reuses per-player scratch storage while userViolation holds the Rate monitor. */
+    private static boolean alternatingSpam(Rate state, String current, int maxPatternLength, int minCycles) {
+        if (state == null || current == null || current.isEmpty()) return false;
+        int size = 0;
+        for (Sequence sent : state.sequence) {
+            if (size == state.alternatingScratch.length - 1) break;
+            state.alternatingScratch[size++] = sent.norm();
+        }
+        state.alternatingScratch[size] = current;
+        int combinedSize = size + 1;
+        int maxPeriod = Math.max(2, Math.min(3, maxPatternLength));
+        int cycles = Math.max(2, Math.min(4, minCycles));
+        boolean detected = false;
+        for (int period = 2; period <= maxPeriod && !detected; period++) {
+            int required = period * cycles;
+            if (combinedSize < required) continue;
+            int start = combinedSize - required;
+            boolean matches = true;
+            for (int i = period; i < required; i++) {
+                if (!state.alternatingScratch[start + i]
+                        .equals(state.alternatingScratch[start + (i % period)])) {
+                    matches = false;
+                    break;
+                }
+            }
+            if (!matches) continue;
+            boolean distinct = true;
+            for (int i = 0; i < period && distinct; i++) {
+                String candidate = state.alternatingScratch[start + i];
+                for (int j = 0; j < i; j++) {
+                    if (candidate.equals(state.alternatingScratch[start + j])) {
+                        distinct = false;
+                        break;
+                    }
+                }
+            }
+            detected = distinct;
+        }
+        java.util.Arrays.fill(state.alternatingScratch, 0, combinedSize, null);
+        return detected;
     }
 
     private static String alternatingSampleValue(List<String> previous, String current, int index) {
