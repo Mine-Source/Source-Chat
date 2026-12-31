@@ -107,6 +107,8 @@ final class Filters {
 
     enum View { RAW, FOLD, LEET, ADS }
 
+    private static final int VIEW_COUNT = View.values().length;
+
     record Rule(String module, String file, String id, Pattern pattern, View view, Act act, String replace,
                 double points, String message, boolean alert, List<String> commands, Set<String> worlds,
                 String exceptPerm, List<String> allow, int priority, boolean host) {
@@ -1588,8 +1590,8 @@ final class Filters {
                                            int regexBudgetPerChar) {
         if (text == null) return null;
         String cur = text;
-        String[] normalizedViews = new String[View.values().length];
-        NormalizedView[] mappedViews = new NormalizedView[View.values().length];
+        String[] normalizedViews = new String[VIEW_COUNT];
+        NormalizedView[] mappedViews = new NormalizedView[VIEW_COUNT];
         int[] regexBudget = {Math.max(0, regexBudgetBase) + Math.min(text.length(), 512) * Math.max(0, regexBudgetPerChar)};
         for (String mod : List.of("security", "client", "advertisement", "offense", "toxicity")) {
             if (!enabledModules.contains(mod)) continue;
