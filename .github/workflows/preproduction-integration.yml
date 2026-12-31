@@ -99,9 +99,6 @@ jobs:
       - name: Run live Paper integrations, eight clients and two-hour stability load
         shell: bash
         env:
-          SOURCECHAT_DISCORD_WEBHOOK: ${{ secrets.SOURCECHAT_DISCORD_WEBHOOK }}
-          SOURCECHAT_DISCORD_TOKEN: ${{ secrets.SOURCECHAT_DISCORD_TOKEN }}
-          SOURCECHAT_DISCORD_CHANNEL_ID: ${{ secrets.SOURCECHAT_DISCORD_CHANNEL_ID }}
         run: |
           set -Eeuo pipefail
           cd lab
@@ -134,7 +131,8 @@ jobs:
           grep -Fq "Enabling SourceChat v${PLUGIN_VERSION}" server.log
           grep -q 'PlaceholderAPI detectado: placeholders activados' server.log
 
-          HAS_DISCORD_OUTBOUND="${SOURCECHAT_DISCORD_WEBHOOK:-}"
+          echo "Live Discord integration disabled during sustained load to prevent test traffic reaching real Discord channels."
+          HAS_DISCORD_OUTBOUND=""
           HAS_DISCORD_INBOUND=""
           if [ -n "${SOURCECHAT_DISCORD_TOKEN:-}" ] && [[ "${SOURCECHAT_DISCORD_CHANNEL_ID:-}" =~ ^[0-9]{15,22}$ ]]; then
             HAS_DISCORD_INBOUND="yes"
