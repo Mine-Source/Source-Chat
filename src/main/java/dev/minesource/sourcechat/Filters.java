@@ -1424,7 +1424,7 @@ final class Filters {
         int colon = hostPort.lastIndexOf(':');
         if (colon > 0 && hostPort.indexOf(':') == colon) {
             String rawPort = hostPort.substring(colon + 1);
-            if (!rawPort.matches("\\d{1,5}")) return false;
+            if (!isPortNumber(rawPort)) return false;
             try {
                 candidatePort = Integer.parseInt(rawPort);
             } catch (NumberFormatException ex) {
@@ -1447,7 +1447,7 @@ final class Filters {
                 int allowedColon = whitelist.lastIndexOf(':');
                 if (allowedColon > 0 && whitelist.indexOf(':') == allowedColon) {
                     String rawPort = whitelist.substring(allowedColon + 1);
-                    if (!rawPort.matches("\\d{1,5}")) continue;
+                    if (!isPortNumber(rawPort)) continue;
                     try {
                         allowedPort = Integer.parseInt(rawPort);
                     } catch (NumberFormatException ex) {
@@ -1461,6 +1461,15 @@ final class Filters {
             }
         }
         return false;
+    }
+
+    private static boolean isPortNumber(String value) {
+        if (value.isEmpty() || value.length() > 5) return false;
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            if (c < '0' || c > '9') return false;
+        }
+        return true;
     }
 
     private static String normalizeAllowedUrl(String value) {
