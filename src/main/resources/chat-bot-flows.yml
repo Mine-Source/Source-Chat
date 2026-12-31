@@ -1,0 +1,77 @@
+# SourceChat · flujos conversacionales de ChatBots
+# Los flujos son independientes de las FAQ de chat-bots.yml.
+# Los pasos capturan respuestas privadas, guardan variables y pueden elegir rutas por permisos/variables.
+# Las acciones disponibles son solo set, unset y clear; no se ejecutan comandos de consola.
+# Para guardar sesiones entre reinicios, marca persistent: true en el flujo.
+
+storage:
+  enabled: true
+  max-age-days: 30
+
+# Allowlist exacta para botones que sugieren comandos. Sugerir NO ejecuta el comando.
+allowed-suggest-commands:
+  - rules
+  - 'mail inbox'
+
+flows:
+  soporte-guiado:
+    enabled: false
+    persistent: true
+    start-mode: exact
+    start-match:
+      - "ayuda guiada"
+      - "iniciar soporte"
+    permission: ""
+    cooldown-seconds: 30
+    initial: categoria
+    steps:
+      categoria:
+        response:
+          - "<gradient:#8B5CF6:#22D3EE><bold>ASISTENTE DE SOPORTE</bold></gradient>"
+          - "<gray>¿Qué necesitas? Escribe el tema: staff, reglas o correo."
+        capture: tema
+        routes:
+          - variable: tema
+            contains: staff
+            next: staff
+          - variable: tema
+            contains: regla
+            next: reglas
+        next: general
+        buttons:
+          - label: "<aqua>[Ver reglas]</aqua>"
+            hover: "<gray>Sugiere /rules; no se ejecuta automáticamente."
+            suggest-command: rules
+      staff:
+        response:
+          - "<yellow>Has indicado que necesitas al staff.</yellow>"
+          - "<gray>Usa el sistema de soporte de tu servidor."
+        end: true
+      reglas:
+        response:
+          - "<green>Consulta las reglas del servidor.</green>"
+        buttons:
+          - label: "<aqua>[Abrir reglas]</aqua>"
+            suggest-command: rules
+        end: true
+      general:
+        response:
+          - "<gray>Recibimos tu consulta: <white><var_tema></white>"
+          - "<gray>El equipo revisará la categoría indicada."
+        actions:
+          - type: set
+            key: estado
+            value: "recibido-{input}"
+        end: true
+
+# Modos de inicio: exact, contains, starts-with, regex.
+# Para regex se aplica el validador de SourceChat contra patrones peligrosos y un presupuesto de análisis.
+# Cada paso admite:
+#   response: hasta 10 mensajes privados
+#   capture: variable donde guardar la respuesta del jugador (máx. 256 caracteres)
+#   next: paso siguiente o end
+#   end: true para cerrar después de mostrar el paso
+#   routes: rutas evaluadas en orden; condiciones disponibles: permission, variable, equals, contains, input-regex
+#   actions: set/unset/clear para variables
+#   buttons: label, hover y suggest-command (debe estar en allowed-suggest-commands)
+#   complete-response: mensajes privados si el flujo termina al recibir una respuesta

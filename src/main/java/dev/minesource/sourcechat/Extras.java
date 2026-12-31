@@ -1,6 +1,7 @@
 package dev.minesource.sourcechat;
 
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
@@ -10,6 +11,7 @@ import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabCompleter;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -54,6 +56,7 @@ final class Extras implements Listener, CommandExecutor, TabCompleter {
     private volatile boolean newbieChat = true;
     private volatile Set<String> newbieCommands = Set.of();
 
+    private volatile List<List<String>> rules = List.of();
 
     Extras(SourceChat plugin) {
         this.plugin = plugin;
@@ -75,6 +78,18 @@ final class Extras implements Listener, CommandExecutor, TabCompleter {
         newbieChat = c.getBoolean("newbie.block-chat", true);
         newbieCommands = lower(c.getStringList("newbie.blocked-commands"));
 
+        YamlConfiguration r = Cfg.load(plugin, "rules.yml");
+        List<List<String>> pages = new ArrayList<>();
+        for (Object o : r.getList("pages", List.of())) {
+            if (o instanceof List<?> l) {
+                List<String> lines = new ArrayList<>();
+                for (Object x : l) lines.add(String.valueOf(x));
+                if (!lines.isEmpty()) pages.add(List.copyOf(lines));
+            } else if (o != null) {
+                pages.add(List.of(String.valueOf(o)));
+            }
+        }
+        rules = List.copyOf(pages);
         refreshPlayerTracking();
     }
 
@@ -212,14 +227,14 @@ final class Extras implements Listener, CommandExecutor, TabCompleter {
         Settings st = plugin.settings();
         if (antibot && antibotCommands && unverified.containsKey(p.getUniqueId()) && !antibotAllowed.contains(bare)) {
             e.setCancelled(true);
-            p.sendMessage(st.msg(p, "antibot-command"));
+            plugin.messageService().send(p, MessageRequest.prefixed("antibot-command"));
             return;
         }
         if (newbie && newbieCommands.contains(bare) && !p.hasPermission("sourcechat.bypass.newbie")) {
             long left = left(p);
             if (left > 0) {
                 e.setCancelled(true);
-                p.sendMessage(st.msg(p, "newbie-command", Placeholder.unparsed("time", Durations.format(left * 1000L))));
+                p.sendMessage(plugin.messages().msg(p, "newbie-command", Placeholder.unparsed("time", Durations.format(left * 1000L))));
             }
         }
     }
@@ -245,7 +260,7 @@ final class Extras implements Listener, CommandExecutor, TabCompleter {
             case "players" -> {
                 List<Component> names = new ArrayList<>();
                 for (Player p : Bukkit.getOnlinePlayers()) if (!vanished(p) || s.hasPermission("sourcechat.list.vanished")) names.add(display(p));
-                s.sendMessage(st.fmt(s, "list-players", Placeholder.unparsed("count", String.valueOf(names.size())),
+                s.sendMessage(plugin.messages().fmt(s, "list-players", Placeholder.unparsed("count", String.valueOf(names.size())),
                         Placeholder.component("players", join(names))));
             }
             case "staff" -> {
@@ -254,8 +269,8 @@ final class Extras implements Listener, CommandExecutor, TabCompleter {
                 for (Player p : Bukkit.getOnlinePlayers()) {
                     if (p.hasPermission(perm) && (!vanished(p) || s.hasPermission("sourcechat.list.vanished"))) names.add(display(p));
                 }
-                if (names.isEmpty()) s.sendMessage(st.msg(s, "list-staff-none"));
-                else s.sendMessage(st.fmt(s, "list-staff", Placeholder.unparsed("count", String.valueOf(names.size())),
+                if (names.isEmpty()) plugin.messageService().send(s, MessageRequest.prefixed("list-staff-none"));
+                else s.sendMessage(plugin.messages().fmt(s, "list-staff", Placeholder.unparsed("count", String.valueOf(names.size())),
                         Placeholder.component("players", join(names))));
             }
             default -> {
@@ -263,6 +278,18 @@ final class Extras implements Listener, CommandExecutor, TabCompleter {
             }
         }
         return true;
+    }
+
+    private Component line(CommandSender s, String raw) {
+        String t = raw;
+        if (s instanceof Player p) {
+            if (plugin.papi()) t = PapiHook.safe(p, t);
+            t = Text.legacyToMini(t);
+            return Text.MM.deserialize(t, Placeholder.unparsed("player", p.getName()),
+                    Placeholder.unparsed("online", String.valueOf(Bukkit.getOnlinePlayers().size())));
+        }
+        return Text.MM.deserialize(Text.legacyToMini(t), Placeholder.unparsed("player", s.getName()),
+                Placeholder.unparsed("online", String.valueOf(Bukkit.getOnlinePlayers().size())));
     }
 
     private Component display(Player p) {
@@ -280,6 +307,15 @@ final class Extras implements Listener, CommandExecutor, TabCompleter {
 
     @Override
     public List<String> onTabComplete(CommandSender s, Command cmd, String label, String[] a) {
-        return List.of();
+        List<String> out = new ArrayList<>();
+        String n = cmd.getName().toLowerCase(Locale.ROOT);
+        if (n.equals("ping") && a.length == 1 && s.hasPermission("sourcechat.ping.others")) {
+            for (Player p : Bukkit.getOnlinePlayers()) if (!vanished(p)) out.add(p.getName());
+        } else if (n.equals("rules") && a.length == 1) {
+            for (int i = 1; i <= rules.size(); i++) out.add(String.valueOf(i));
+        }
+        String pre = a.length == 0 ? "" : a[a.length - 1].toLowerCase(Locale.ROOT);
+        out.removeIf(x -> !x.toLowerCase(Locale.ROOT).startsWith(pre));
+        return out;
     }
 }

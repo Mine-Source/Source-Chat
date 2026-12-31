@@ -1,4 +1,5 @@
-# Paquete curado en español. Se puede editar sin modificar el motor.
+# Español general y regional (Latinoamérica, Caribe y España).
+# La lista contiene insultos/profanidad; ajusta términos según las normas de tu comunidad.
 words:
   - idiota
   - imbécil
@@ -6,43 +7,209 @@ words:
   - estúpida
   - pendejo
   - pendeja
+  - pendejos
+  - pendejas
   - gilipollas
   - mierda
+  - mierdas
   - cabrón
   - cabrona
+  - cabrones
   - puta
   - puto
+  - putas
+  - putos
   - joder
+  - jodido
+  - jodida
   - coño
   - zorra
+  - zorro
   - hijueputa
+  - hijueputas
   - hijo de puta
+  - hija de puta
+  - hijos de puta
   - mamaguevo
+  - mamagüevo
   - maricón
+  - marica
   - malparido
+  - malparida
+  - malparidos
   - gonorrea
   - careverga
+  - carechimba
+  - caremondá
   - verga
+  - vergas
   - chingar
   - chingado
   - chingada
   - chingón
   - culero
   - culera
+  - culiao
+  - culiado
+  - culiada
   - mamón
   - mamona
   - pajero
   - pajera
   - pelotudo
+  - pelotuda
   - boludo
+  - boluda
   - forro
   - concha
   - pija
   - cagada
   - cagar
   - cagón
+  - cagada
   - mierdero
   - desgraciado
   - desgraciada
-  - hijueputa
   - puta madre
+  - chucha
+  - chuchamadre
+  - chuchas
+  - awebao
+  - aweba'o
+  - awevada
+  - awevado
+  - awevada
+  - huevón
+  - huevona
+  - huevon
+  - huevones
+  - webón
+  - webon
+  - weón
+  - weon
+  - güevón
+  - güevona
+  - güevada
+  - güevadas
+  - pendejada
+  - pendejadas
+  - carajo
+  - carajos
+  - pinga
+  - pingas
+  - mamahuevo
+  - mamahuevos
+  - mamabicho
+  - mamabichos
+  - come mierda
+  - comemierda
+  - vete a la mierda
+  - vete al carajo
+  - no jodas
+  - me cago en
+  - hijo de la gran puta
+  - pendejear
+  - pendejeando
+  - pendejazo
+  - pendejaza
+  - pendejote
+  - pendejota
+  - pendejísimo
+  - pendejamente
+  - putear
+  - puteada
+  - puteadas
+  - putero
+  - putera
+  - putona
+  - putazo
+  - putazos
+  - putearse
+  - putería
+  - cabronada
+  - cabronazo
+  - cabronaza
+  - cabroncete
+  - cabronear
+  - cabronería
+  - mierdoso
+  - mierdosa
+  - mierdaza
+  - mierdón
+  - mierdita
+  - mierdilla
+  - mierdear
+  - jodete
+  - jodete ya
+  - jodanse
+  - jodanse todos
+  - jodido de mierda
+  - jodida de mierda
+  - jodidos
+  - cojonudo
+  - cojones
+  - coñazo
+  - coñazos
+  - coñear
+  - coñería
+  - malnacido
+  - malnacida
+  - malnacidos
+  - malparición
+  - malparida de mierda
+  - desgraciado de mierda
+  - desgraciada de mierda
+  - inútil de mierda
+  - imbécil de mierda
+  - basura humana
+  - escoria
+  - escoria humana
+  - rata asquerosa
+  - perro de mierda
+  - perra de mierda
+  - come culo
+  - comeculo
+  - chupapija
+  - chupapollas
+  - chupaverga
+  - chupavergas
+  - chupamedias de mierda
+  - rompehuevos
+  - rompe bolas
+  - rompebolas
+  - huevón de mierda
+  - webón de mierda
+  - awebao de mierda
+  - carepicha
+  - caretabla
+  - careculo
+  - vales mierda
+  - vales verga
+  - vete a cagar
+  - vete a joder
+  - vete a la verga
+  - vete pal carajo
+  - que te jodan
+  - que te den por culo
+  - me cago en tu madre
+  - me cago en todo
+  - hijo de perra
+  - hija de perra
+  - hijos de perra
+  - hijo de mil putas
+  - hija de mil putas
+  - puta basura
+  - puto asco
+  - asco de persona
+  - pedazo de mierda
+  - pedazo de animal
+  - payaso de mierda
+  - ridículo de mierda
+  - tarado de mierda
+  - retrasado de mierda
+  - baboso
+  - babosa
+  - babosada
+  - babosadas
+  - estúpido de mierda
+  - estúpida de mierda

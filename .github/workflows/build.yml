@@ -6,6 +6,7 @@ on:
     tags: ['v*']
   pull_request:
     branches: [main, master]
+    types: [opened, reopened, ready_for_review]
   workflow_dispatch:
 
 # El trabajo de compilación y pruebas nunca necesita permisos de escritura.
@@ -33,6 +34,8 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
+          PLUGIN_VERSION="$(sed -n 's/^[[:space:]]*<version>\([^<]*\)<\/version>[[:space:]]*$/\1/p' pom.xml | head -n1)"
+          test -n "${PLUGIN_VERSION}"
           PAPER_VERSION="1.21.11"
           USER_AGENT="Mine-Source-SourceChat-CI/1.0 (https://github.com/Mine-Source/Source-Chat)"
           BUILDS_JSON="$(curl -fsSL -H "User-Agent: ${USER_AGENT}" "https://fill.papermc.io/v3/projects/paper/versions/${PAPER_VERSION}/builds")"
@@ -90,7 +93,7 @@ jobs:
             echo "Paper 1.21.11 did not finish startup within 6 minutes."
             exit 1
           fi
-          grep -q 'Enabling SourceChat v4.2.0-rc.1' server.log
+          grep -Fq "Enabling SourceChat v${PLUGIN_VERSION}" server.log
           printf 'sourcechat info\n' >&3
           sleep 4
           grep -Eq 'Módulos activos:|Active modules:' server.log
@@ -105,7 +108,7 @@ jobs:
             exit 1
           fi
           grep -q 'Done (' server.log
-          echo "SourceChat 4.2.0-rc.1 enabled, info command and reload completed on Paper ${PAPER_VERSION} build ${BUILD_ID}."
+          echo "SourceChat ${PLUGIN_VERSION} enabled, info command and reload completed on Paper ${PAPER_VERSION} build ${BUILD_ID}."
 
       - name: Upload JAR
         uses: actions/upload-artifact@v6
@@ -122,6 +125,25 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v5
+
+      - name: Detect stable or prerelease version
+        id: release-channel
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          version="$(sed -n 's/^[[:space:]]*<version>\\([^<]*\\)<\\/version>[[:space:]]*$/\\1/p' pom.xml | head -n1)"
+          test -n "${version}"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          case "${version,,}" in
+            *-alpha*|*-beta*|*-rc*|*-snapshot*)
+              echo "prerelease=true" >> "$GITHUB_OUTPUT"
+              ;;
+            *)
+              echo "prerelease=false" >> "$GITHUB_OUTPUT"
+              ;;
+          esac
+
       - name: Download verified JAR
         uses: actions/download-artifact@v4
         with:
@@ -136,3 +158,4 @@ jobs:
           target_commitish: ${{ github.sha }}
           files: dist/SourceChat-*.jar
           generate_release_notes: true
+          prerelease: ${{ steps.release-channel.outputs.prerelease }}

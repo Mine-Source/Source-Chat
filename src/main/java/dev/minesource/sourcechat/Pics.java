@@ -1,6 +1,5 @@
 package dev.minesource.sourcechat;
 
-import com.destroystokyo.paper.profile.ProfileProperty;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextColor;
 import org.bukkit.Bukkit;
@@ -30,7 +29,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.time.Duration;
 import java.util.ArrayList;
-import java.util.Base64;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
@@ -45,7 +43,6 @@ import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -227,22 +224,19 @@ final class Pics {
     // ------------------------------------------------------------ obtención
 
     /** Hilo principal: dirección de la skin del jugador según su perfil (null si no tiene). */
+    /**
+     * Paper profile lookup is isolated in a class loaded by name. Spigot can load Pics
+     * without resolving Paper's ProfileProperty type; missing bridge simply uses the
+     * configured name-based skin provider.
+     */
     private String skinUrl(Player p) {
         try {
-            for (ProfileProperty pp : p.getPlayerProfile().getProperties()) {
-                if (!pp.getName().equals("textures")) continue;
-                String json = new String(Base64.getDecoder().decode(pp.getValue()), StandardCharsets.UTF_8);
-                Matcher m = SKIN_URL.matcher(json);
-                if (m.find()) {
-                    URI u = URI.create(m.group(1));
-                    // Solo se aceptan texturas del servidor oficial de Mojang.
-                    if ("textures.minecraft.net".equalsIgnoreCase(u.getHost())) return "https://textures.minecraft.net" + u.getRawPath();
-                }
-            }
-        } catch (RuntimeException | LinkageError ignored) {
-            // perfil sin texturas o API distinta: se usa el proveedor por nombre
+            Class<?> bridge = Class.forName("dev.minesource.sourcechat.PaperSkinProfile");
+            Object result = bridge.getMethod("skinUrl", Player.class).invoke(null, p);
+            return result instanceof String url ? url : null;
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException ignored) {
+            return null;
         }
-        return null;
     }
 
     private File resolveFile(String name) {
