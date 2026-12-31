@@ -211,10 +211,10 @@ final class Filters {
         long last;
     }
 
-    private record Sent(long time, String norm) {
+    record Sent(long time, String norm) {
     }
 
-    private record Sequence(long time, String norm) {
+    record Sequence(long time, String norm) {
     }
 
     static final class Rate {
