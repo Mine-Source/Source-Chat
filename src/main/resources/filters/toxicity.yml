@@ -1,0 +1,133 @@
+# Filtro TOXICITY: amenazas dirigidas, intimidación y acoso grave.
+# Se mantiene separado del diccionario de profanidad para permitir permisos y políticas distintas.
+# Los ejemplos predeterminados solo alertan; no aplican sanciones automáticas.
+enabled: true
+
+rules:
+  explicit-threat-es:
+    enabled: true
+    regex: "\\b(?:te voy a matar|voy a matarte|te voy a hacer dano|te voy a golpear|te voy a romper la cara|te voy a buscar y matar|voy a ir por ti|te voy a encontrar y matar)\\b"
+    view: fold
+    action: warn
+    points: 0
+    alert: true
+  explicit-threat-en:
+    enabled: true
+    regex: "\\b(?:i will kill you|i am going to kill you|i'm going to kill you|i'll kill you|i will hurt you|i'll hurt you|i will find you and kill you|i am coming for you)\\b"
+    view: fold
+    action: warn
+    points: 0
+    alert: true
+  intimidation-es:
+    enabled: true
+    regex: "\\b(?:se donde vives y voy por ti|se donde encontrarte|te voy a encontrar|vas a pagar por esto)\\b"
+    view: fold
+    action: warn
+    points: 0
+    alert: true
+  intimidation-en:
+    enabled: true
+    regex: "\\b(?:i know where you live|i know where to find you|you will pay for this)\\b"
+    view: fold
+    action: warn
+    points: 0
+    alert: true
+  self-harm-encouragement-es:
+    enabled: true
+    regex: "\\b(?:matate|suicidate|ojala te mueras|deberias matarte)\\b"
+    view: fold
+    action: warn
+    points: 0
+    alert: true
+  self-harm-encouragement-en:
+    enabled: true
+    regex: "\\b(?:go kill yourself|you should kill yourself|you deserve to die|go hurt yourself)\\b"
+    view: fold
+    action: warn
+    points: 0
+    alert: true
+
+  explicit-threat-pt:
+    enabled: true
+    regex: "\\b(?:vou te matar|eu vou te matar|vou acabar com voce|vou te machucar|vou te encontrar e matar)\\b"
+    view: fold
+    action: warn
+    points: 0
+    alert: true
+  explicit-threat-fr:
+    enabled: true
+    regex: "\\b(?:je vais te tuer|je vais te faire du mal|je vais te retrouver et te tuer|je vais te frapper)\\b"
+    view: fold
+    action: warn
+    points: 0
+    alert: true
+  explicit-threat-de:
+    enabled: true
+    regex: "\\b(?:ich werde dich toeten|ich bringe dich um|ich werde dich verletzen|ich werde dich finden und toeten)\\b"
+    view: fold
+    action: warn
+    points: 0
+    alert: true
+  explicit-threat-ru:
+    enabled: true
+    regex: "(?<![\\p{L}\\p{N}])(?:я тебя убью|я убью тебя|я найду тебя и убью|я причиню тебе вред)(?![\\p{L}\\p{N}])"
+    view: raw
+    action: warn
+    points: 0
+    alert: true
+  intimidation-pt:
+    enabled: true
+    regex: "\\b(?:sei onde voce mora|eu sei onde te encontrar|voce vai pagar por isso)\\b"
+    view: fold
+    action: warn
+    points: 0
+    alert: true
+  intimidation-fr:
+    enabled: true
+    regex: "\\b(?:je sais ou tu habites|je sais ou te trouver|tu vas le payer)\\b"
+    view: fold
+    action: warn
+    points: 0
+    alert: true
+  intimidation-de:
+    enabled: true
+    regex: "\\b(?:ich weiss wo du wohnst|ich weiss wo ich dich finde|du wirst dafuer bezahlen)\\b"
+    view: fold
+    action: warn
+    points: 0
+    alert: true
+  intimidation-ru:
+    enabled: true
+    regex: "(?<![\\p{L}\\p{N}])(?:я знаю где ты живешь|я знаю где тебя найти|ты за это заплатишь)(?![\\p{L}\\p{N}])"
+    view: raw
+    action: warn
+    points: 0
+    alert: true
+  self-harm-encouragement-pt:
+    enabled: true
+    regex: "\\b(?:se mata|voce deveria se matar|tomara que voce morra|vai se matar)\\b"
+    view: fold
+    action: warn
+    points: 0
+    alert: true
+  self-harm-encouragement-fr:
+    enabled: true
+    regex: "\\b(?:suicide toi|tu devrais te suicider|j espere que tu meures|va te tuer)\\b"
+    view: fold
+    action: warn
+    points: 0
+    alert: true
+  self-harm-encouragement-de:
+    enabled: true
+    regex: "\\b(?:bring dich um|du solltest dich umbringen|ich hoffe du stirbst|geh dich umbringen)\\b"
+    view: fold
+    action: warn
+    points: 0
+    alert: true
+  self-harm-encouragement-ru:
+    enabled: true
+    regex: "(?<![\\p{L}\\p{N}])(?:убей себя|тебе нужно покончить с собой|лучше бы ты умер|иди умри)(?![\\p{L}\\p{N}])"
+    view: raw
+    action: warn
+    points: 0
+    alert: true

@@ -1,11 +1,5 @@
 package dev.minesource.sourcechat;
 
-import net.kyori.adventure.chat.SignedMessage;
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.event.ClickEvent;
-import net.kyori.adventure.text.event.HoverEvent;
-import net.kyori.adventure.text.format.NamedTextColor;
-import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 
@@ -17,6 +11,7 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Consumer;
 
 /**
  * Historial reciente del chat para dos herramientas de staff:
@@ -25,8 +20,8 @@ import java.util.concurrent.atomic.AtomicLong;
  */
 final class ChatLog {
 
-    record Entry(long id, long time, UUID sender, String name, String channel, String text, Component line,
-                 Set<UUID> viewers, SignedMessage.Signature signature, boolean restricted) {
+    record Entry(long id, long time, UUID sender, String name, String channel, String text, MessageDocument line,
+                 Set<UUID> viewers, Consumer<Player> deleteSignature, boolean restricted) {
     }
 
     private final SourceChat plugin;
@@ -52,13 +47,6 @@ final class ChatLog {
                 deleted.remove(old.id());
             }
         }
-    }
-
-    /** Botón [✖] que ven los usuarios con sourcechat.delete al final de cada mensaje. */
-    Component button(long id, Player viewer) {
-        return Component.text(" ✖", NamedTextColor.RED)
-                .hoverEvent(HoverEvent.showText(plugin.settings().fmt(viewer, "delete-hover")))
-                .clickEvent(ClickEvent.runCommand("/" + plugin.getConfig().getString("chat.delete.command", "sourcechat") + " delmsg " + id));
     }
 
     Entry get(long id) {
@@ -112,25 +100,29 @@ final class ChatLog {
         }
         String mode = plugin.getConfig().getString("chat.delete.mode", "auto").toLowerCase(Locale.ROOT);
         boolean viaSignature = false;
-        if ((mode.equals("signature") || mode.equals("auto")) && target.signature() != null) {
+        if ((mode.equals("signature") || mode.equals("auto")) && target.deleteSignature() != null) {
             try {
                 for (UUID u : target.viewers()) {
-                    Player v = Bukkit.getPlayer(u);
-                    if (v != null) v.deleteMessage(target.signature());
+                    Player viewer = Bukkit.getPlayer(u);
+                    if (viewer != null) target.deleteSignature().accept(viewer);
                 }
                 Player self = Bukkit.getPlayer(target.sender());
-                if (self != null && !target.viewers().contains(self.getUniqueId())) self.deleteMessage(target.signature());
+                if (self != null && !target.viewers().contains(self.getUniqueId())) {
+                    target.deleteSignature().accept(self);
+                }
                 viaSignature = true;
-            } catch (Throwable t) {
+            } catch (RuntimeException exception) {
                 viaSignature = false;
             }
         }
         if (!viaSignature && !mode.equals("signature")) resend(target);
         plugin.modlog().record(by, "delete-message", target.name(), auditText(target.restricted(), target.text()));
-        for (Player st : Bukkit.getOnlinePlayers()) {
-            if (st.hasPermission("sourcechat.delete")) {
-                st.sendMessage(plugin.settings().msg(st, "delete-done", Placeholder.unparsed("player", target.name()),
-                        Placeholder.unparsed("by", by)));
+        MessageRequest notice = MessageRequest.prefixed("delete-done")
+                .with(MessageRequest.Argument.untrustedText("player", target.name()))
+                .with(MessageRequest.Argument.untrustedText("by", by));
+        for (Player staff : Bukkit.getOnlinePlayers()) {
+            if (staff.hasPermission("sourcechat.delete")) {
+                plugin.messageService().send(staff, notice);
             }
         }
         return true;
@@ -140,28 +132,39 @@ final class ChatLog {
     private void resend(Entry removed) {
         int blank = Math.max(20, Math.min(200, plugin.getConfig().getInt("chat.delete.blank-lines", 100)));
         int replay = Math.max(5, Math.min(100, plugin.getConfig().getInt("chat.delete.replay", 40)));
-        Component blanks = Component.text("\n".repeat(blank));
-        List<Entry> hist;
+        MessageDocument blanks = MessageDocument.of(new MessageSegment.Literal("\n".repeat(blank)));
+        List<Entry> history;
         synchronized (ring) {
-            hist = new ArrayList<>(ring);
+            history = new ArrayList<>(ring);
         }
-        int from = Math.max(0, hist.size() - replay);
-        for (UUID u : removed.viewers()) {
-            Player v = Bukkit.getPlayer(u);
-            if (v == null) continue;
-            v.sendMessage(blanks);
-            boolean staff = v.hasPermission("sourcechat.delete");
-            boolean restrictedDelete = v.hasPermission("sourcechat.delete.restricted");
-            for (int i = from; i < hist.size(); i++) {
-                Entry e = hist.get(i);
-                if (!e.viewers().contains(u)) continue;
+        int from = Math.max(0, history.size() - replay);
+        for (UUID uuid : removed.viewers()) {
+            Player viewer = Bukkit.getPlayer(uuid);
+            if (viewer == null) continue;
+            plugin.messageService().send(viewer, blanks);
+            boolean staff = viewer.hasPermission("sourcechat.delete");
+            boolean restrictedDelete = viewer.hasPermission("sourcechat.delete.restricted");
+            for (int i = from; i < history.size(); i++) {
+                Entry entry = history.get(i);
+                if (!entry.viewers().contains(uuid)) continue;
                 boolean gone;
                 synchronized (ring) {
-                    gone = deleted.contains(e.id());
+                    gone = deleted.contains(entry.id());
                 }
                 if (gone) continue;
-                boolean showDelete = canShowDeleteButton(e.restricted(), staff, restrictedDelete);
-                v.sendMessage(showDelete ? e.line().append(button(e.id(), v)) : e.line());
+                boolean showDelete = canShowDeleteButton(entry.restricted(), staff, restrictedDelete);
+                MessageDocument line = entry.line();
+                if (showDelete) {
+                    MessageSegment button = new MessageSegment.Interactive(
+                            new MessageSegment.Placeholder(MessageRequest.Argument.trustedMarkup("button", "<red> ✖</red>")),
+                            new MessageService.MessageInteraction(
+                                    MessageService.Action.RUN_COMMAND,
+                                    "/" + plugin.getConfig().getString("chat.delete.command", "sourcechat")
+                                            + " delmsg " + entry.id(),
+                                    plugin.messageService().plainText(viewer, MessageRequest.of("delete-hover"))));
+                    line = line.append(button);
+                }
+                plugin.messageService().send(viewer, line);
             }
         }
     }

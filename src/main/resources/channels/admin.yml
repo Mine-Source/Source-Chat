@@ -1,0 +1,9 @@
+# Canal privado de administración. Atajo: @mensaje
+display: "<dark_gray>[<dark_red><bold>ADMIN</bold></dark_red>]</dark_gray> "
+shortcut: "@"
+permission: "sourcechat.admin"
+radius: -1
+world-only: false
+worlds: []
+cooldown: 0
+format: "<channel><red><player></red> <dark_gray>›</dark_gray> <gold><message>"

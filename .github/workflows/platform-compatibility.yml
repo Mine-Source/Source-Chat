@@ -1,0 +1,222 @@
+name: Platform compatibility
+
+on:
+  push:
+    branches: [main, master, "feature/**", "audit/**"]
+    paths:
+      - "src/**"
+      - "pom.xml"
+      - ".github/workflows/platform-compatibility.yml"
+  pull_request:
+    branches: [main, master]
+    types: [opened, reopened, ready_for_review]
+    paths:
+      - "src/**"
+      - "pom.xml"
+      - ".github/workflows/platform-compatibility.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: sourcechat-platform-compat-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  MINECRAFT_VERSION: "1.21.11"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: Build and test plugin
+        run: mvn -B --no-transfer-progress verify
+      - uses: actions/upload-artifact@v6
+        with:
+          name: sourcechat-platform-test-jar
+          path: target/SourceChat-*.jar
+          if-no-files-found: error
+          retention-days: 2
+
+  smoke:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [paper, purpur, spigot]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: actions/download-artifact@v4
+        with:
+          name: sourcechat-platform-test-jar
+          path: plugin
+      - name: Download Paper
+        if: matrix.platform == 'paper'
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          ua="Mine-Source-SourceChat-CI/1.0 (https://github.com/Mine-Source/Source-Chat)"
+          data="$(curl -fsSL -H "User-Agent: ${ua}" "https://fill.papermc.io/v3/projects/paper/versions/${MINECRAFT_VERSION}/builds")"
+          url="$(jq -r 'first(.[] | select(.channel == "STABLE")) | .downloads."server:default".url // empty' <<< "${data}")"
+          hash="$(jq -r 'first(.[] | select(.channel == "STABLE")) | .downloads."server:default".checksums.sha256 // empty' <<< "${data}")"
+          test -n "${url}" && test -n "${hash}"
+          curl -fL --retry 3 -H "User-Agent: ${ua}" "${url}" -o server.jar
+          echo "${hash}  server.jar" | sha256sum --check -
+      - name: Download Purpur
+        if: matrix.platform == 'purpur'
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          curl -fL --retry 3 "https://api.purpurmc.org/v2/purpur/${MINECRAFT_VERSION}/latest/download" -o server.jar
+          test "$(stat -c %s server.jar)" -gt 1000000
+      - name: Build Spigot with BuildTools
+        if: matrix.platform == 'spigot'
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          mkdir spigot-build
+          cd spigot-build
+          curl -fL --retry 3 "https://hub.spigotmc.org/jenkins/job/BuildTools/lastSuccessfulBuild/artifact/target/BuildTools.jar" -o BuildTools.jar
+          built=false
+          for attempt in 1 2 3; do
+            echo "BuildTools attempt ${attempt}/3"
+            if java -jar BuildTools.jar --rev "${MINECRAFT_VERSION}" --compile SPIGOT; then
+              built=true
+              break
+            fi
+            if [ "${attempt}" -lt 3 ]; then
+              echo "BuildTools failed; retrying after a short delay (transient Maven Central rate limits are common in CI)."
+              sleep $((attempt * 30))
+            fi
+          done
+          test "${built}" = true
+          test -s "spigot-${MINECRAFT_VERSION}.jar"
+          cp "spigot-${MINECRAFT_VERSION}.jar" ../server.jar
+      - name: Prepare server
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          mkdir -p smoke/plugins
+          cp plugin/SourceChat-*.jar smoke/plugins/SourceChat.jar
+          printf 'eula=true\n' > smoke/eula.txt
+          cat > smoke/server.properties <<'EOF'
+          online-mode=false
+          server-port=25565
+          max-players=5
+          view-distance=4
+          simulation-distance=4
+          spawn-protection=0
+          enable-rcon=false
+          EOF
+          cp server.jar smoke/server.jar
+      - name: Start server and verify plugin commands
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          cd smoke
+          mkfifo console.pipe
+          exec 3<>console.pipe
+          java -Xms512M -Xmx1G -jar server.jar --nogui <&3 >server.log 2>&1 &
+          server_pid=$!
+          cleanup() {
+            printf 'stop\n' >&3 2>/dev/null || true
+            wait "${server_pid}" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+          ready=false
+          for _ in $(seq 1 180); do
+            if grep -q 'Done (' server.log; then ready=true; break; fi
+            if ! kill -0 "${server_pid}" 2>/dev/null; then cat server.log; exit 1; fi
+            sleep 2
+          done
+          if [ "${ready}" != true ]; then cat server.log; echo "Server startup timed out"; exit 1; fi
+          if [ "${{ matrix.platform }}" = "spigot" ]; then
+            guard_seen=false
+            disabled_seen=false
+            for _ in $(seq 1 30); do
+              if grep -q 'Este build de SourceChat requiere Paper o Purpur: falta Adventure en el runtime' server.log; then guard_seen=true; fi
+              if grep -q 'Disabling SourceChat v4[.]1[.]1' server.log; then disabled_seen=true; fi
+              if [ "${guard_seen}" = true ] && [ "${disabled_seen}" = true ]; then break; fi
+              sleep 1
+            done
+            if [ "${guard_seen}" != true ] || [ "${disabled_seen}" != true ]; then
+              echo "Spigot did not produce the expected safe Adventure guard shutdown." >&2
+              cat server.log
+              exit 1
+            fi
+            if grep -E 'NoClassDefFoundError|NoSuchMethodError|Exception in thread' server.log; then
+              echo "Spigot guard shutdown was accompanied by a class-loading/runtime failure." >&2
+              cat server.log
+              exit 1
+            fi
+            printf 'stop\n' >&3
+            wait "${server_pid}"
+            trap - EXIT
+            echo "Spigot safe-rejection check passed: missing Adventure was detected before plugin bootstrap."
+            exit 0
+          fi
+          require_log() {
+            local pattern="$1"
+            local description="$2"
+            if ! grep -qE "$pattern" server.log; then
+              echo "$description" >&2
+              cat server.log
+              exit 1
+            fi
+          }
+          require_log 'Enabling SourceChat v4[.]1[.]1' "SourceChat was not enabled on ${{ matrix.platform }}."
+          if grep -E 'Error occurred while enabling SourceChat|Could not load .?SourceChat|NoClassDefFoundError|NoSuchMethodError' server.log; then
+            echo "SourceChat reported a class-loading or enable failure on ${{ matrix.platform }}." >&2
+            cat server.log
+            exit 1
+          fi
+          wait_for_log() {
+            local pattern="$1"
+            local description="$2"
+            for _ in $(seq 1 30); do
+              if grep -qE "$pattern" server.log; then return 0; fi
+              if ! kill -0 "${server_pid}" 2>/dev/null; then
+                echo "$description (server exited early)." >&2
+                cat server.log
+                exit 1
+              fi
+              sleep 1
+            done
+            echo "$description (timed out waiting for console response)." >&2
+            cat server.log
+            exit 1
+          }
+          printf 'sourcechat info\n' >&3
+          wait_for_log 'Módulos activos:' "The /sourcechat info command did not return on ${{ matrix.platform }}."
+          printf 'sourcechat reload\n' >&3
+          wait_for_log 'Configuración e idiomas recargados' "The /sourcechat reload command did not complete on ${{ matrix.platform }}."
+          printf 'stop\n' >&3
+          wait "${server_pid}"
+          trap - EXIT
+          if grep -E 'Error occurred while enabling SourceChat|Could not load .?SourceChat|NoClassDefFoundError|NoSuchMethodError' server.log; then
+            echo "SourceChat logged a class-loading or enable failure on ${{ matrix.platform }}." >&2
+            cat server.log
+            exit 1
+          fi
+          echo "SourceChat 4.1.1 startup, info and reload passed on ${{ matrix.platform }}."
+      - name: Upload platform logs
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: sourcechat-${{ matrix.platform }}-smoke
+          path: smoke/server.log
+          if-no-files-found: warn
+          retention-days: 7
