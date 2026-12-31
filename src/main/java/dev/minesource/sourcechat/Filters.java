@@ -2146,7 +2146,7 @@ final class Filters {
     }
 
     /** Reuses per-player scratch storage while userViolation holds the Rate monitor. */
-    private static boolean alternatingSpam(Rate state, String current, int maxPatternLength, int minCycles) {
+    static boolean alternatingSpam(Rate state, String current, int maxPatternLength, int minCycles) {
         if (state == null || current == null || current.isEmpty()) return false;
         int size = 0;
         int skip = Math.max(0, state.sequence.size() - (state.alternatingScratch.length - 1));
