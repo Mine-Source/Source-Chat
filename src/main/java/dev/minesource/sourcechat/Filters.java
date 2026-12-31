@@ -1892,7 +1892,9 @@ final class Filters {
         EnumMap<View, NormalizedView> mappedViews = new EnumMap<>(View.class);
         int[] budget = {snapshot.regexBudgetBase()
                 + Math.min(text.length(), 512) * snapshot.regexBudgetPerChar()};
-        List<RuleEffect> effects = new ArrayList<>();
+        // Most messages pass every rule. Allocate the effects list only on the first
+        // actual match so clean chat messages do not pay for an unused ArrayList.
+        List<RuleEffect> effects = null;
 
         for (String module : snapshot.modules()) {
             if (module.equals("user") || !snapshot.enabledModules().contains(module)
@@ -1909,6 +1911,7 @@ final class Filters {
                 List<int[]> spans = findExternal(rule, normalized, budget);
                 if (spans == null) {
                     Rule budgetRule = synthetic(module, "regex-budget-" + rule.id(), 10, true);
+                    if (effects == null) effects = new ArrayList<>(2);
                     effects.add(new RuleEffect(budgetRule, current, "block"));
                     return new RuleEvaluation(snapshot.revision(), current, true, budgetRule, true, effects);
                 }
@@ -1918,8 +1921,12 @@ final class Filters {
                 Act action = rule.act() == Act.REPLACE && rule.view() == View.ADS
                         ? Act.BLOCK : rule.act();
                 switch (action) {
-                    case WARN -> effects.add(new RuleEffect(rule, matchedContent, "warn"));
+                    case WARN -> {
+                        if (effects == null) effects = new ArrayList<>(2);
+                        effects.add(new RuleEffect(rule, matchedContent, "warn"));
+                    }
                     case BLOCK -> {
+                        if (effects == null) effects = new ArrayList<>(2);
                         effects.add(new RuleEffect(rule, matchedContent, "block"));
                         return new RuleEvaluation(snapshot.revision(), current, true, rule, false, effects);
                     }
@@ -1938,12 +1945,14 @@ final class Filters {
                         current = sanitized.toString();
                         normalizedViews.clear();
                         mappedViews.clear();
+                        if (effects == null) effects = new ArrayList<>(2);
                         effects.add(new RuleEffect(rule, matchedContent, "replace"));
                     }
                 }
             }
         }
-        return new RuleEvaluation(snapshot.revision(), current, false, null, false, effects);
+        return new RuleEvaluation(snapshot.revision(), current, false, null, false,
+                effects == null ? List.of() : effects);
     }
 
     private MessageDocument toMessageDocument(Component component) {
