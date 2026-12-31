@@ -845,4 +845,21 @@ class FiltersRegexTest {
         assertEquals("external-test", verdict.rule());
     }
 
+
+    @Test
+    void alternatingSpamScratchUsesNewestWindowAndClearsRetainedReferences() {
+        Filters.Rate state = new Filters.Rate();
+        for (int i = 0; i < 7; i++) {
+            state.sequence.addLast(new Filters.Sequence(i, "older-" + i));
+        }
+        state.sequence.addLast(new Filters.Sequence(7, "alpha"));
+        state.sequence.addLast(new Filters.Sequence(8, "beta"));
+        state.sequence.addLast(new Filters.Sequence(9, "alpha"));
+        state.sequence.addLast(new Filters.Sequence(10, "beta"));
+        state.sequence.addLast(new Filters.Sequence(11, "alpha"));
+
+        assertTrue(Filters.alternatingSpam(state, "beta", 2, 3));
+        assertTrue(java.util.Arrays.stream(state.alternatingScratch).allMatch(java.util.Objects::isNull));
+    }
+
 }
