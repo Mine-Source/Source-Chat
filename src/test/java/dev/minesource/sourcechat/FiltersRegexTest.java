@@ -124,6 +124,42 @@ class FiltersRegexTest {
         assertEquals("bad", verdict.text());
     }
 
+
+    @Test
+    void dryRunRateSnapshotCopiesEveryWindowWithoutSharingMutableQueues() {
+        Filters.Rate live = new Filters.Rate();
+        live.times.addAll(java.util.List.of(10L, 20L, 30L));
+        live.recent.add(new Filters.Sent(20L, "hello"));
+        live.sequence.add(new Filters.Sequence(20L, "hello"));
+        live.cmds.addAll(java.util.List.of(5L, 15L));
+
+        Filters.Rate dry = Filters.copyRateForDryRun(live);
+        assertEquals(live.times, dry.times);
+        assertEquals(live.recent, dry.recent);
+        assertEquals(live.sequence, dry.sequence);
+        assertEquals(live.cmds, dry.cmds);
+
+        dry.times.clear();
+        dry.recent.clear();
+        dry.sequence.clear();
+        dry.cmds.clear();
+
+        assertEquals(3, live.times.size());
+        assertEquals(1, live.recent.size());
+        assertEquals(1, live.sequence.size());
+        assertEquals(2, live.cmds.size());
+    }
+
+    @Test
+    void spamNormalizationUnifiesLeetspeakHomoglyphsAndRepeatedSeparators() {
+        assertEquals(Filters.normalizeSpamText("hello"),
+                Filters.normalizeSpamText("h3ll0"));
+        assertEquals(Filters.normalizeSpamText("casino"),
+                Filters.normalizeSpamText("cаsіnо")); // Cyrillic lookalikes
+        assertEquals(Filters.normalizeSpamText("heyy"),
+                Filters.normalizeSpamText("h-e-y-y-y"));
+    }
+
     private static Filters.Rule externalRule(Filters.Act act, Filters.View view, String regex,
                                              String replacement, Set<String> worlds, String exceptPermission) {
         return new Filters.Rule("offense", "filters/offense.yml", "external-test",
