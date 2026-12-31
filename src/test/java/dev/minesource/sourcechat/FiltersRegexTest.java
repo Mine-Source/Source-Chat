@@ -128,7 +128,7 @@ class FiltersRegexTest {
     @Test
     void whitelistNormalizationRemovesDefaultRegexWhitespaceWithoutChangingMatching() {
         Filters.Rule allowed = new Filters.Rule("advertisement", "filters/advertisement.yml", "allow-space",
-                Pattern.compile("foo\\\\s+bar"), Filters.View.RAW, Filters.Act.BLOCK, "", 1.0, "", true,
+                Pattern.compile("foo\\s+bar"), Filters.View.RAW, Filters.Act.BLOCK, "", 1.0, "", true,
                 java.util.List.of(), Set.of(), "", java.util.List.of("foobar"), 0, false);
 
         Filters.Verdict verdict = Filters.evaluateExternalContent("foo bar",
