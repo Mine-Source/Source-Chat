@@ -132,7 +132,7 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          version="$(sed -n 's/^[[:space:]]*<version>\\([^<]*\\)<\\/version>[[:space:]]*$/\\1/p' pom.xml | head -n1)"
+          version="$(grep -m1 -o '<version>[^<]*' pom.xml | sed 's#<version>##')"
           test -n "${version}"
           echo "version=${version}" >> "$GITHUB_OUTPUT"
           case "${version,,}" in
