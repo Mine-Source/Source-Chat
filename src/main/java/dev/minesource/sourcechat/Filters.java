@@ -1347,9 +1347,11 @@ final class Filters {
 
     private static boolean allowed(Rule r, String matched) {
         if (r.allow().isEmpty()) return false;
+        if (r.module().equals("offense") && (r.id().equals("word") || r.id().startsWith("word-"))) {
+            return wordAllowed(matched, r.allow());
+        }
         String m = removeRegexWhitespace(matched.toLowerCase(Locale.ROOT));
         if (r.host()) return hostAllowed(m, r.allow());
-        if (r.module().equals("offense") && (r.id().equals("word") || r.id().startsWith("word-"))) return wordAllowed(matched, r.allow());
         for (String w : r.allow()) if (m.contains(w)) return true;
         return false;
     }
