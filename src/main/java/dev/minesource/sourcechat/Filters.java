@@ -1350,8 +1350,8 @@ final class Filters {
         if (r.module().equals("offense") && (r.id().equals("word") || r.id().startsWith("word-"))) {
             return wordAllowed(matched, r.allow());
         }
+        if (r.host()) return hostAllowed(matched, r.allow());
         String m = removeRegexWhitespace(matched.toLowerCase(Locale.ROOT));
-        if (r.host()) return hostAllowed(m, r.allow());
         for (String w : r.allow()) if (m.contains(w)) return true;
         return false;
     }
@@ -1464,12 +1464,26 @@ final class Filters {
     }
 
     private static String normalizeAllowedUrl(String value) {
-        String normalized = value.toLowerCase(Locale.ROOT).replaceAll("\\s+", "")
-                .replaceFirst("^[a-z][a-z0-9+.-]*://", "").replaceFirst("^www\\.", "");
+        String normalized = removeRegexWhitespace(value.toLowerCase(Locale.ROOT));
+        int schemeEnd = normalized.indexOf("://");
+        if (schemeEnd > 0 && hasUrlScheme(normalized, schemeEnd)) {
+            normalized = normalized.substring(schemeEnd + 3);
+        }
+        if (normalized.startsWith("www.")) normalized = normalized.substring(4);
         while (!normalized.isEmpty() && ".,!;:)]}".indexOf(normalized.charAt(normalized.length() - 1)) >= 0) {
             normalized = normalized.substring(0, normalized.length() - 1);
         }
         return normalized;
+    }
+
+    private static boolean hasUrlScheme(String value, int end) {
+        if (end < 1 || value.charAt(0) < 'a' || value.charAt(0) > 'z') return false;
+        for (int i = 1; i < end; i++) {
+            char c = value.charAt(i);
+            if ((c < 'a' || c > 'z') && (c < '0' || c > '9')
+                    && c != '+' && c != '.' && c != '-') return false;
+        }
+        return true;
     }
 
     // ------------------------------------------------------------ API pública
