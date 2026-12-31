@@ -126,6 +126,21 @@ class FiltersRegexTest {
 
 
     @Test
+    void whitelistNormalizationRemovesDefaultRegexWhitespaceWithoutChangingMatching() {
+        Filters.Rule allowed = new Filters.Rule("advertisement", "filters/advertisement.yml", "allow-space",
+                Pattern.compile("foo\\\\s+bar"), Filters.View.RAW, Filters.Act.BLOCK, "", 1.0, "", true,
+                java.util.List.of(), Set.of(), "", java.util.List.of("foobar"), 0, false);
+
+        Filters.Verdict verdict = Filters.evaluateExternalContent("foo bar",
+                java.util.Map.of("advertisement", java.util.List.of(allowed)),
+                Set.of("advertisement"), 10_000, 100);
+
+        assertNotNull(verdict);
+        assertFalse(verdict.blocked(), "A whitespace-normalized whitelist match must remain allowed");
+        assertEquals("foo bar", verdict.text());
+    }
+
+    @Test
     void dryRunRateSnapshotCopiesEveryWindowWithoutSharingMutableQueues() {
         Filters.Rate live = new Filters.Rate();
         live.times.addAll(java.util.List.of(10L, 20L, 30L));
