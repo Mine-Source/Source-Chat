@@ -135,6 +135,33 @@ final class Filters {
     }
 
     /**
+     * Frozen rule map built once per configuration reload. The marker lets per-player
+     * snapshots share the already immutable configuration without copying every rule.
+     */
+    private static final class FrozenRuleMap extends java.util.AbstractMap<String, List<Rule>> {
+        private final Map<String, List<Rule>> delegate;
+
+        FrozenRuleMap(Map<String, List<Rule>> source) {
+            Map<String, List<Rule>> frozen = new HashMap<>();
+            if (source != null) {
+                source.forEach((module, moduleRules) ->
+                        frozen.put(module, List.copyOf(moduleRules == null ? List.of() : moduleRules)));
+            }
+            delegate = Map.copyOf(frozen);
+        }
+
+        @Override
+        public Set<Entry<String, List<Rule>>> entrySet() {
+            return delegate.entrySet();
+        }
+
+        @Override
+        public List<Rule> get(Object key) {
+            return delegate.get(key);
+        }
+    }
+
+    /**
      * Immutable input for the rule-only moderation stage. It contains no Bukkit objects,
      * live Player references, profile references, or mutable configuration sections.
      */
@@ -144,11 +171,14 @@ final class Filters {
                         int regexBudgetBase, int regexBudgetPerChar) {
         RuleSnapshot {
             modules = List.copyOf(modules);
-            // The rule map is frozen once during load(): Map.copyOf(rl), with each
-            // module list already returned as List.copyOf by orderRules(). Re-copying
-            // every rule/list for every chat message only creates allocation pressure.
-            // Keep this reference immutable and shared across player snapshots.
-            rules = rules == null ? Map.of() : rules;
+            if (!(rules instanceof FrozenRuleMap)) {
+                Map<String, List<Rule>> copiedRules = new HashMap<>();
+                if (rules != null) {
+                    rules.forEach((module, moduleRules) ->
+                            copiedRules.put(module, List.copyOf(moduleRules == null ? List.of() : moduleRules)));
+                }
+                rules = Map.copyOf(copiedRules);
+            }
             enabledModules = Set.copyOf(enabledModules);
             world = world == null ? "" : world;
             bypassedModules = Set.copyOf(bypassedModules);
@@ -521,7 +551,7 @@ final class Filters {
         th.sort((a, b) -> Double.compare(a.points(), b.points()));
         thresholds = List.copyOf(th);
         on = Map.copyOf(en);
-        rules = Map.copyOf(rl);
+        rules = new FrozenRuleMap(rl);
         Map<String, Set<String>> exceptionPermissions = new HashMap<>();
         rl.forEach((module, moduleRules) -> {
             Set<String> permissions = new HashSet<>();
