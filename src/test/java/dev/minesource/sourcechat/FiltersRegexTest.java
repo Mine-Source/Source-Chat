@@ -769,4 +769,39 @@ class FiltersRegexTest {
         assertEquals("msg", Filters.commandRoot("/minecraft:msg Player private text"));
     }
 
+
+    @Test
+    void ruleSnapshotDefensivelyCopiesMutableRuleConfiguration() {
+        var modules = new java.util.ArrayList<>(java.util.List.of("security"));
+        var moduleRules = new java.util.ArrayList<Filters.Rule>();
+        var rules = new java.util.HashMap<String, java.util.List<Filters.Rule>>();
+        rules.put("security", moduleRules);
+        var enabled = new java.util.HashSet<>(java.util.Set.of("security"));
+        var bypassed = new java.util.HashSet<String>();
+        var exceptions = new java.util.HashSet<String>();
+
+        Filters.RuleSnapshot snapshot = new Filters.RuleSnapshot(
+                7L, modules, rules, enabled, "world", bypassed, exceptions, 100_000, 1_000);
+
+        modules.add("offense");
+        moduleRules.add(new Filters.Rule("security", "test.yml", "late",
+                java.util.regex.Pattern.compile("late"), Filters.View.RAW, Filters.Act.BLOCK,
+                "", 1.0, "", false, java.util.List.of(), java.util.Set.of(), "", java.util.List.of(), 0, false));
+        rules.put("offense", java.util.List.of());
+        enabled.clear();
+        bypassed.add("security");
+        exceptions.add("sourcechat.bypass");
+
+        assertEquals(java.util.List.of("security"), snapshot.modules());
+        assertEquals(java.util.List.of(), snapshot.rules().get("security"));
+        assertFalse(snapshot.rules().containsKey("offense"));
+        assertEquals(java.util.Set.of("security"), snapshot.enabledModules());
+        assertTrue(snapshot.bypassedModules().isEmpty());
+        assertTrue(snapshot.exceptPermissions().isEmpty());
+        org.junit.jupiter.api.Assertions.assertThrows(UnsupportedOperationException.class,
+                () -> snapshot.modules().add("offense"));
+        org.junit.jupiter.api.Assertions.assertThrows(UnsupportedOperationException.class,
+                () -> snapshot.rules().put("offense", java.util.List.of()));
+    }
+
 }
