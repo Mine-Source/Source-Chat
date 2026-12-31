@@ -827,4 +827,22 @@ class FiltersRegexTest {
                 () -> evaluation.effects().add(null));
     }
 
+
+    @Test
+    void externalRuleViewCacheIsInvalidatedAfterReplacement() {
+        Filters.Rule replace = externalRule(Filters.Act.REPLACE, Filters.View.RAW, "bad", "good", Set.of(), "");
+        Filters.Rule block = externalRule(Filters.Act.BLOCK, Filters.View.RAW, "good", "", Set.of(), "");
+
+        Filters.Verdict verdict = Filters.evaluateExternalContent(
+                "bad",
+                java.util.Map.of("offense", java.util.List.of(replace, block)),
+                Set.of("offense"),
+                10_000,
+                100);
+
+        assertTrue(verdict.blocked());
+        assertEquals("good", verdict.text());
+        assertEquals("external-test", verdict.rule());
+    }
+
 }
