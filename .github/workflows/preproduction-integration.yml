@@ -131,50 +131,7 @@ jobs:
           grep -Fq "Enabling SourceChat v${PLUGIN_VERSION}" server.log
           grep -q 'PlaceholderAPI detectado: placeholders activados' server.log
 
-          echo "Live Discord integration disabled during sustained load to prevent test traffic reaching real Discord channels."
-          HAS_DISCORD_OUTBOUND=""
-          HAS_DISCORD_INBOUND=""
-          if [ -n "${SOURCECHAT_DISCORD_TOKEN:-}" ] && [[ "${SOURCECHAT_DISCORD_CHANNEL_ID:-}" =~ ^[0-9]{15,22}$ ]]; then
-            HAS_DISCORD_INBOUND="yes"
-          fi
-          if [ -n "${HAS_DISCORD_OUTBOUND}" ] || [ -n "${HAS_DISCORD_INBOUND}" ]; then
-            python3 - <<'PY'
-          import os, re, json
-          from pathlib import Path
-          p=Path("plugins/SourceChat/config.yml")
-          s=p.read_text(encoding="utf-8")
-          webhook=os.environ.get("SOURCECHAT_DISCORD_WEBHOOK","").strip()
-          token=os.environ.get("SOURCECHAT_DISCORD_TOKEN","").strip()
-          channel=os.environ.get("SOURCECHAT_DISCORD_CHANNEL_ID","").strip()
-          if webhook:
-              s=s.replace('  webhook-url: ""', '  webhook-url: '+json.dumps(webhook), 1)
-              s=s.replace("  discord: false", "  discord: true", 1)
-          if token and re.fullmatch(r"[0-9]{15,22}", channel):
-              s=s.replace("  discord: false", "  discord: true", 1)
-              s=s.replace("  inbound:" + chr(10) + "    enabled: false", "  inbound:" + chr(10) + "    enabled: true", 1)
-              s=s.replace('"000000000000000000": "discord"', '"' + channel + '": "discord"', 1)
-          p.write_text(s,encoding="utf-8")
-          PY
-            printf 'sourcechat reload\n' >&3
-            sleep 5
-            if [ -n "${HAS_DISCORD_INBOUND}" ]; then
-              for _ in $(seq 1 20); do
-                grep -q 'Discord entrante conectado.' server.log && break
-                sleep 1
-              done
-              grep -q 'Discord entrante conectado.' server.log
-              echo "Discord Gateway authenticated and connected to the configured channel."
-            else
-              echo "Discord Gateway skipped: token and a valid channel ID are not both configured."
-            fi
-            if [ -n "${HAS_DISCORD_OUTBOUND}" ]; then
-              echo "Discord outbound webhook configured from repository secret."
-            else
-              echo "Discord outbound webhook skipped: SOURCECHAT_DISCORD_WEBHOOK is not configured."
-            fi
-          else
-            echo "Discord live integration skipped: no webhook or Gateway secrets configured."
-          fi
+          echo "Discord transport is not exercised by this historical workflow; the dedicated certification lab uses a local mock and no Discord secrets."
 
           cat > package.json <<'EOF'
           {"private":true,"type":"module","dependencies":{"mineflayer":"^4.31.0"}}
@@ -362,19 +319,7 @@ jobs:
           ) &
           MONITOR_PID=$!
           node load-test.mjs
-          if [ -n "${SOURCECHAT_DISCORD_WEBHOOK:-}" ]; then
-            for _ in $(seq 1 30); do
-              grep -q 'Discord webhook: evento entregado (HTTP 2[0-9][0-9])' server.log && break
-              sleep 2
-            done
-            if ! grep -q 'Discord webhook: evento entregado (HTTP 2[0-9][0-9])' server.log; then
-              echo "Discord webhook configured but SourceChat did not record a successful 2xx delivery." >&2
-              exit 1
-            fi
-            echo "Discord outbound delivery verified by SourceChat HTTP 2xx response."
-          else
-            echo "Discord outbound delivery skipped: SOURCECHAT_DISCORD_WEBHOOK is not configured."
-          fi
+          echo "Discord live transport was intentionally not used; no external webhook or bot token is required."
           wait "${MONITOR_PID}" || true
           MONITOR_PID=""
 
