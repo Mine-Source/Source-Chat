@@ -342,7 +342,10 @@ final class Filters {
     private record AnvilCache(String text, String world, int permissionMask, Verdict verdict) {}
     private final Map<UUID, AnvilCache> anvilChecks = new ConcurrentHashMap<>();
     private final Object historyWriteLock = new Object();
+    private final Object historyCapacityLock = new Object();
     private static final int MAX_RULE_MATCHES = 128;
+    private static final int MAX_HISTORY_PLAYERS = 50_000;
+    private static final int MAX_HISTORY_ENTRIES = 250_000;
     private static final int[] NO_OFFSETS = new int[0];
     private static final ConcurrentHashMap<String, Pattern> WORD_WHITELIST_PATTERNS = new ConcurrentHashMap<>();
     private static final int FILTER_LOG_QUEUE_CAPACITY = 2048;
@@ -2693,6 +2696,7 @@ final class Filters {
     }
 
     private void queueHistorySave() {
+        if (!historyStorageHealthy) return;
         historyDirty.set(true);
         if (!plugin.isEnabled() || !historySaveQueued.compareAndSet(false, true)) return;
         try {
@@ -2711,12 +2715,29 @@ final class Filters {
     }
 
     private void record(Inf inf) {
-        history.compute(inf.id(), (id, existing) -> {
-            Deque<Inf> entries = existing == null ? new ConcurrentLinkedDeque<>() : existing;
+        Deque<Inf> entries = history.get(inf.id());
+        if (entries == null) {
+            synchronized (historyCapacityLock) {
+                entries = history.get(inf.id());
+                if (entries == null) {
+                    if (history.size() >= MAX_HISTORY_PLAYERS) {
+                        historyStorageHealthy = false;
+                        if (warned.add("history-player-limit")) {
+                            plugin.getLogger().severe("El historial de infracciones alcanzó el máximo global de "
+                                    + MAX_HISTORY_PLAYERS + " jugadores; se conserva el archivo anterior y se pausa "
+                                    + "la persistencia hasta el próximo arranque.");
+                        }
+                    } else {
+                        entries = new ConcurrentLinkedDeque<>();
+                        history.put(inf.id(), entries);
+                    }
+                }
+            }
+        }
+        if (entries != null) {
             entries.addLast(inf);
             while (entries.size() > historyMax) entries.pollFirst();
-            return entries;
-        });
+        }
         queueHistorySave();
         recent.addLast(inf);
         while (recent.size() > 500) recent.pollFirst();
@@ -2949,10 +2970,23 @@ final class Filters {
         }
         ConfigurationSection s = y.getConfigurationSection("players");
         if (s != null) {
-            if (s.getKeys(false).size() > 50_000) {
+            if (s.getKeys(false).size() > MAX_HISTORY_PLAYERS) {
                 historyStorageHealthy = false;
                 plugin.getLogger().severe("infractions.yml contiene demasiados perfiles; se conserva intacto y se desactiva su persistencia.");
                 return;
+            }
+            long retainedEntries = 0L;
+            for (String key : s.getKeys(false)) {
+                Object rawEntries = s.get(key);
+                if (rawEntries instanceof List<?> entries) {
+                    retainedEntries += Math.min((long) entries.size(), historyMax);
+                    if (retainedEntries > MAX_HISTORY_ENTRIES) {
+                        historyStorageHealthy = false;
+                        plugin.getLogger().severe("infractions.yml supera el máximo global de "
+                                + MAX_HISTORY_ENTRIES + " infracciones retenidas; se conserva intacto y no se carga parcialmente.");
+                        return;
+                    }
+                }
             }
             for (String key : s.getKeys(false)) {
                 UUID id;
@@ -3010,7 +3044,7 @@ final class Filters {
         Set<UUID> snapshotIds = new HashSet<>();
         ConfigurationSection pointSnapshots = y.getConfigurationSection("points");
         if (pointSnapshots != null) {
-            if (pointSnapshots.getKeys(false).size() > 50_000) {
+            if (pointSnapshots.getKeys(false).size() > MAX_HISTORY_PLAYERS) {
                 historyStorageHealthy = false;
                 plugin.getLogger().severe("infractions.yml contiene demasiados snapshots; se conserva intacto y se desactiva su persistencia.");
                 return;
