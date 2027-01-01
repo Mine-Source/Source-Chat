@@ -161,10 +161,7 @@ final class ChatBotFlows {
             persistentVariables.clear();
         }
         if (storageEnabled && (!storageLoaded || !storageHealthy)) {
-            if (storageLoaded) {
-                persistentVariables.clear();
-                // Preserve active sessions until the durable snapshot is fully validated.
-            }
+            // loadStorage replaces in-memory persistent state only after the whole file validates.
             loadStorage();
             storageLoaded = true;
         } else if (storageLoaded) {
