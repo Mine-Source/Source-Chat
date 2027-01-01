@@ -23,6 +23,7 @@
 - Index per-channel cooldowns by player and remove the player's whole cooldown bucket on quit instead of scanning every active key.
 - Deliver mention and restricted-channel spy notifications in the existing primary-thread chat commit instead of scheduling an extra one-tick task.
 - Keep signature-only chat deletion state truthful: if signature deletion cannot be performed, the entry remains available and is not falsely marked deleted.
+- Reuse the chat timestamp formatter and avoid a redundant per-message scheduler dispatch for mention/spy notifications.
 - Document the configuration limits and add focused unit coverage for shortcut and numeric bounds.
 
 ### Platform compatibility
