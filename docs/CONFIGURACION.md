@@ -146,11 +146,16 @@ Los jugadores pueden cambiar con `/channel comercio` o el alias `/ch comercio`. 
 
 Otros ajustes de canal:
 
-- `radius`: limita la distancia; `-1` significa sin límite.
+- `radius`: limita la distancia; `-1` significa sin límite. Los valores se limitan al rango `-1–100000`.
 - `world-only`: limita el alcance al mismo mundo.
-- `permission`: permiso de acceso.
-- `display`: etiqueta que aparece en el chat.
-- `format`: formato específico, si quieres uno distinto.
+- `permission`: permiso de acceso, hasta 128 caracteres.
+- `display`: etiqueta que aparece en el chat, hasta 1024 caracteres.
+- `format`: formato específico, si quieres uno distinto; máximo 4096 caracteres.
+- `shortcut`: atajo de hasta 8 caracteres, sin espacios, controles ni `/`. Los atajos duplicados se desactivan en el canal posterior.
+- `cooldown`: espera adicional entre mensajes, de 0 a 86400 segundos.
+- `worlds`: lista opcional de mundos; se conservan hasta 128 entradas válidas.
+
+Se admiten hasta 128 canales y 128 formatos de archivo. Los valores fuera de rango se limitan o ignoran con un aviso en consola; los archivos personalizados no se sobrescriben. Los formatos por permiso admiten una prioridad de -10000 a 10000.
 
 Prueba los canales con dos cuentas y con jugadores que no tengan el permiso. Revisa también los canales restringidos y sus permisos de registro/borrado.
 
