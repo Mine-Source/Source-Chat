@@ -52,7 +52,7 @@ Archivo: `plugins/SourceChat/config.yml`, sección `discord`.
 - `command-logs.enabled` está desactivado por defecto. Si se activa, los comandos no excluidos se envían al webhook; SourceChat bloquea siempre los comandos de autenticación, recuperación, mensajes privados, correo, soporte privado y canales de staff. Revisa también los comandos de autenticación añadidos por otros plugins.
 - Las alertas de moderación usan el canal de eventos `alerts`.
 
-Define el webhook saliente en la variable de entorno `SOURCECHAT_DISCORD_WEBHOOK`; el valor heredado `discord.webhook-url` se conserva solo para transición y genera una advertencia porque queda en texto plano. El token del Gateway se lee exclusivamente de `SOURCECHAT_DISCORD_TOKEN`; `discord.inbound.bot-token` ya no se utiliza. No guardes credenciales en repositorios, archivos compartidos ni logs. Usa canales de prueba y revisa los permisos de Discord antes de activar el módulo.
+Define el webhook saliente en `SOURCECHAT_DISCORD_WEBHOOK`; `discord.webhook-url` ya no se acepta y solo genera un aviso si encuentra una credencial heredada. El token del Gateway se lee exclusivamente de `SOURCECHAT_DISCORD_TOKEN`; `discord.inbound.bot-token` ya no se utiliza. No guardes credenciales en repositorios, archivos compartidos ni logs. Usa canales de prueba y revisa los permisos de Discord antes de activar el módulo.
 
 ### Discord entrante
 
