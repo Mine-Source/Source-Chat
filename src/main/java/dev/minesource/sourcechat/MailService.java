@@ -712,7 +712,7 @@ final class MailService implements TabExecutor, Listener {
         try {
             Files.move(temporary, destination, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
         } catch (java.nio.file.AtomicMoveNotSupportedException ex) {
-            Files.move(temporary, destination, StandardCopyOption.REPLACE_EXISTING);
+            throw new IOException("El sistema de archivos no admite reemplazo atómico del buzón.", ex);
         }
         observer.reached("DESTINATION_REPLACED");
         try (FileChannel directory = FileChannel.open(parent, StandardOpenOption.READ)) {
@@ -765,7 +765,8 @@ final class MailService implements TabExecutor, Listener {
 
     boolean claimAttachmentFromApi(Player recipient, UUID mailId) {
         if (!org.bukkit.Bukkit.isPrimaryThread()) throw new IllegalStateException("SourceMail API must be called on the server thread");
-        if (recipient == null || mailId == null || !enabled() || !storageHealthy) return false;
+        if (recipient == null || mailId == null || !enabled() || !storageHealthy
+                || !recipient.hasPermission("sourcechat.mail.use")) return false;
         int index = indexOf(mailId);
         if (index < 0) return false;
         return claimAttachment(recipient, messages.get(index));
@@ -773,7 +774,9 @@ final class MailService implements TabExecutor, Listener {
 
     boolean sendAttachmentFromApi(Player sender, String recipientName, String subject, String body, ItemStack item) {
         if (!org.bukkit.Bukkit.isPrimaryThread()) throw new IllegalStateException("SourceMail API must be called on the server thread");
-        if (!enabled() || !storageHealthy || sender == null || item == null || item.getType().isAir()) return false;
+        if (!enabled() || !storageHealthy || sender == null || item == null || item.getType().isAir()
+                || !sender.hasPermission("sourcechat.mail.use")
+                || !sender.hasPermission("sourcechat.mail.attach")) return false;
         UUID senderId = plugin.profiles().id(sender);
         long before = messages.stream().filter(m -> m.senderId().equals(senderId)).count();
         send(sender, recipientName, subject, body, item);
