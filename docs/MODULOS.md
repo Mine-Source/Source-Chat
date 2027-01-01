@@ -69,7 +69,7 @@ Administración:
 
 La GUI permite activar/desactivar módulos y reglas integradas o personalizadas. Las reglas avanzadas y listas de comandos se editan en YAML.
 
-El registro de infracciones usa límites globales de seguridad: hasta 50.000 jugadores y 250.000 entradas retenidas en total, además del límite individual configurado. Si una instalación supera esos topes, SourceChat conserva el archivo anterior y pausa su persistencia en vez de cargar o sobrescribir un historial parcial.
+El historial de infracciones y el estado de puntos usan límites globales de seguridad: hasta 50.000 jugadores y 250.000 entradas retenidas en total, además del límite individual configurado. Si una instalación supera esos topes, SourceChat conserva el archivo anterior y pausa su persistencia en vez de cargar o sobrescribir un historial parcial.
 
 Ejemplo de regla personalizada (colócala dentro de `rules:` en el archivo del módulo apropiado):
 
