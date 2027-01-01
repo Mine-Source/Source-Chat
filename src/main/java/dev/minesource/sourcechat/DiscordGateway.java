@@ -336,7 +336,6 @@ final class DiscordGateway implements WebSocket.Listener {
             } else if (!route.allowUnmoderated()) {
                 return;
             }
-            Settings st = plugin.settings();
             String key = fReply.isEmpty() ? "discord-in" : "discord-in-reply";
             MessageRequest request = MessageRequest.of(key)
                     .with(MessageRequest.Argument.untrustedText("author", name))
