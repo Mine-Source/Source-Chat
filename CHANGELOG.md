@@ -20,6 +20,7 @@
 
 ### Channels, formatting and delivery
 - Bound advanced channel configuration to 128 channels and 128 format files; validate IDs and shortcuts, disable duplicate shortcuts, and clamp radius, cooldown, priority, permissions, world lists and display/format lengths.
+- Fail closed when a configured channel permission or world restriction is invalid instead of silently widening the channel to public access; reject invalid negative radii as zero-range.
 - Index per-channel cooldowns by player and remove the player's whole cooldown bucket on quit instead of scanning every active key.
 - Deliver mention and restricted-channel spy notifications in the existing primary-thread chat commit instead of scheduling an extra one-tick task.
 - Keep signature-only chat deletion state truthful: if signature deletion cannot be performed, the entry remains available and is not falsely marked deleted.
