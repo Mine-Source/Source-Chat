@@ -303,6 +303,18 @@ final class Settings {
         return Math.max(-10_000, Math.min(priority, 10_000));
     }
 
+    static String safeChannelPermission(String permission) {
+        return permission == null || permission.length() > 128 ? INVALID_CHANNEL_PERMISSION : permission;
+    }
+
+    static List<String> safeChannelWorlds(List<String> configuredWorlds) {
+        if (configuredWorlds == null || configuredWorlds.isEmpty()) return List.of();
+        List<String> valid = configuredWorlds.stream()
+                .filter(w -> w != null && !w.isBlank() && w.length() <= 128)
+                .distinct().limit(MAX_CHANNEL_WORLD_ENTRIES).toList();
+        return valid.isEmpty() ? List.of(INVALID_CHANNEL_WORLD) : valid;
+    }
+
     private Format safeFormat(String permission, String format, List<String> worlds, int priority, String where) {
         if (format == null || format.isBlank() || format.length() > MAX_CHANNEL_FORMAT_LENGTH) {
             plugin.getLogger().warning(where + ": formato vacío o superior a " + MAX_CHANNEL_FORMAT_LENGTH + " caracteres; se ignora.");
@@ -329,8 +341,8 @@ final class Settings {
             display = "";
         }
         if (permission == null || permission.length() > 128) {
-            plugin.getLogger().warning("Canal " + key + ": permiso inválido o demasiado largo; se ignora el permiso.");
-            permission = INVALID_CHANNEL_PERMISSION;
+            plugin.getLogger().warning("Canal " + key + ": permiso inválido o demasiado largo; se bloquea el acceso por seguridad.");
+            permission = safeChannelPermission(permission);
         }
         if (!isValidChannelShortcut(shortcut)) {
             plugin.getLogger().warning("Canal " + key + ": atajo inválido (máximo 8 caracteres, sin espacios, controles ni '/'); se desactiva.");
@@ -340,11 +352,7 @@ final class Settings {
             plugin.getLogger().warning("Canal " + key + ": formato supera " + MAX_CHANNEL_FORMAT_LENGTH + " caracteres; se usa el formato general.");
             format = "";
         }
-        List<String> configuredWorlds = x.getStringList("worlds");
-        List<String> worlds = configuredWorlds.stream()
-                .filter(w -> w != null && !w.isBlank() && w.length() <= 128)
-                .distinct().limit(MAX_CHANNEL_WORLD_ENTRIES).toList();
-        if (!configuredWorlds.isEmpty() && worlds.isEmpty()) worlds = List.of(INVALID_CHANNEL_WORLD);
+        List<String> worlds = safeChannelWorlds(x.getStringList("worlds"));
         int radius = x.getInt("radius", -1);
         int cooldown = x.getInt("cooldown", 0);
         if (radius < -1 || radius > 100_000) {
