@@ -154,9 +154,11 @@ final class ChatBots {
 
     /** Devuelve true cuando el mensaje se consume y se responde de forma privada al jugador. */
     boolean respond(Player player, String message) {
-        if (!plugin.settings().module("chatbots") || !config.getBoolean("enabled", false)
-                || message == null || message.isBlank()) return false;
-        if (flows.hasActiveSession(player) && flows.respond(player, message)) return true;
+        if (player == null || message == null || message.isBlank()) return false;
+        // Active multi-step conversations must remain private even if the FAQ file is
+        // malformed or the ChatBots module is disabled during a reload.
+        if (flows.hasActiveSession(player)) return flows.respond(player, message);
+        if (!plugin.settings().module("chatbots") || !config.getBoolean("enabled", false)) return false;
         if (flows.respond(player, message)) return true;
         ConfigurationSection triggers = config.getConfigurationSection("triggers");
         if (triggers == null) return false;
