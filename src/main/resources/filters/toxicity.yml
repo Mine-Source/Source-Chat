@@ -131,7 +131,7 @@ rules:
     action: warn
     points: 0
     alert: true
-explicit-threat-it:
+  explicit-threat-it:
     enabled: true
     regex: "\\b(?:ti uccidero|ti ammazzero|ti faro del male|ti trovero e ti uccidero|ti faro a pezzi)\\b"
     view: fold
