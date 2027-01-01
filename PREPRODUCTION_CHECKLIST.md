@@ -9,7 +9,7 @@
 - [x] Smoke test en Paper 1.21.11 build 132: arranque, habilitación de SourceChat 4.1.1, `/sourcechat info`, `/sourcechat reload` y apagado limpio.
 - [x] JAR de CI generado y conservado como artefacto [16604601346](https://github.com/Mine-Source/Source-Chat/actions/runs/48945494778/artifacts/16604601346).
 - [x] Laboratorio de integraciones y carga extendido completado correctamente sobre el commit actual; ejecución [48945497532](https://github.com/Mine-Source/Source-Chat/actions/runs/48945497532), artefacto de evidencias [16605396434](https://github.com/Mine-Source/Source-Chat/actions/runs/48945497532/artifacts/16605396434).
-- [ ] Esta validación no sustituye staging con la configuración, permisos, población y complementos exactos del servidor final, ni una prueba de estabilidad de horas/días.
+- [ ] Esta validación no sustituye la certificación del commit final en el laboratorio aislado propio ni una prueba prolongada de estabilidad; no se dependerá del servidor del usuario.
 
 
 
@@ -141,17 +141,17 @@ El workflow `.github/workflows/preproduction-integration.yml` construye un Paper
 
 ## 6.5 Discord
 
-- [ ] Probar Discord Gateway desconectado, reconexión, heartbeat y apagado limpio.
+- [ ] Probar Discord Gateway mediante un servidor WebSocket simulado local: handshake, heartbeat, desconexión, reconexión, cierre y frames malformados.
 - [x] El Gateway aplica `Filters.checkExternalContent` dentro del hilo principal; no necesita pasar por `ChatListener` ni simula un jugador. La ruta requiere `trusted: true`; `allow-unmoderated` solo sirve como fallback explícito si Filters no está disponible, nunca omite Filters cuando sí existe. La E2E con Discord real sigue pendiente.
 - [x] Alertas de moderación externa: cuando una regla activa marca `alert: true`, se registra un incidente sin el texto original, se notifica a `sourcechat.alerts` y se envía un resumen al webhook Discord. La prueba E2E con un mensaje real de Discord continúa pendiente.
-- [ ] Seleccionar el canal staff/local y canales limitados por mundo en discord.channels con include-restricted=false: ningún mensaje restringido debe salir al webhook.
+- [ ] Simular canales staff/local y canales limitados por mundo con include-restricted=false: ningún mensaje restringido debe salir al transporte HTTP local.
 - [ ] Configurar un canal entrante como ruta con label, permission y console: false: solo los jugadores con permiso deben recibirlo; la consola no debe verlo.
 - [x] Confirmar que las rutas antiguas de tipo cadena no retransmiten por defecto; requieren la estructura nueva y las dos banderas explícitas.
 - [ ] Confirmar que discord.command-logs.enabled está desactivado por defecto; activarlo explícitamente solo tras revisar las exclusiones.
 - [ ] Activar include-restricted=true solo en un entorno de prueba y confirmar que el envío es explícito y limitado a los canales seleccionados.
 - [ ] Confirmar que la cola reintenta HTTP 429 (incluido Retry-After como fecha) /5xx y errores de red sin imprimir webhook ni token; respetar el límite de peticiones del webhook.
-- [ ] Revocar el webhook y probar HTTP 401/403/404: el envío saliente debe desactivarse sin un ciclo de warnings/reintentos infinito.
-- [ ] Probar embeds con muchos campos y textos largos: el payload debe respetar el límite agregado de Discord.
+- [ ] Simular respuestas HTTP 401/403/404 del servidor local: el envío saliente debe desactivarse sin un ciclo de warnings/reintentos infinito.
+- [ ] Probar embeds con muchos campos y textos largos contra el servidor HTTP simulado: el payload debe respetar los límites configurados.
 - [ ] Cerrar o recargar el módulo con mensajes en cola: debe informar los eventos pendientes que no pudo conservar.
 - [ ] Confirmar que el limitador entrante usa reloj monotónico y limita a cinco mensajes por cada ventana deslizante de diez segundos, incluso si cambia la hora del sistema.
 - [ ] Confirmar que mensajes entrantes con menciones, formato o texto malicioso se muestran como texto plano y no ejecutan acciones.
@@ -159,7 +159,7 @@ El workflow `.github/workflows/preproduction-integration.yml` construye un Paper
 
 ## 6.6 SourceMail
 
-> Estado de laboratorio: el recorrido GUI básico, la entrega exacta de una unidad y la repetición del clic para detectar doble reclamación ya pasaron en Paper + Mineflayer. Los puntos que requieren crash/reinicio, inventarios adversariales y staging real permanecen sin certificar.
+> Estado de laboratorio: el recorrido GUI básico, la entrega exacta de una unidad y la repetición del clic para detectar doble reclamación ya pasaron históricamente en Paper + Mineflayer. Los puntos que requieren crash/reinicio e inventarios adversariales permanecen sin certificar y se reservan para el laboratorio aislado propio.
 
 **Validación automatizada añadida:** [E2E #49171091085](https://github.com/Mine-Source/Source-Chat/actions/runs/49171091085) aprobó el caso concreto de adjunto `committed` esperando en el buzón durante `/sourcechat reload`: el correo siguió visible, el destinatario reclamó exactamente un diamante y repetir el clic no lo duplicó. Ocho clientes y 1.290 mensajes/15 min; artefacto [#16700364703](https://github.com/Mine-Source/Source-Chat/actions/runs/49171091085/artifacts/16700364703). Esto no marca como completados los casos de crash/reinicio real de la lista.
 
