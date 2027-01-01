@@ -418,8 +418,9 @@ nick:
 #   chatgames/*.yml        palabras, trivia, acertijos, frases y lista de compras
 # (Si venías de una versión anterior y aún tienes un bloque "games:" aquí, solo se usa para lo que falte en games.yml.)
 
-# ── Discord (módulo discord, desactivado hasta que pongas tu webhook) ─
-# Saliente: crea un webhook en Discord (Ajustes del canal > Integraciones) y pega la URL abajo.
+# ── Discord (módulo discord, desactivado hasta que se configuren credenciales) ─
+# Saliente: prefiere SOURCECHAT_DISCORD_WEBHOOK en el entorno del proceso.
+# discord.webhook-url se conserva solo como compatibilidad heredada y se advierte por estar en texto plano.
 # Entrante (opcional): crea un bot, activa "Message Content Intent", invítalo al canal y define inbound.
 discord:
   webhook-url: ""
@@ -441,7 +442,7 @@ discord:
   inbound:
     enabled: false
     # Mejor usa la variable de entorno SOURCECHAT_DISCORD_TOKEN que escribir el token aquí.
-    bot-token: ""
+    bot-token: ""  # DEPRECADO: se ignora; usa SOURCECHAT_DISCORD_TOKEN en el entorno del proceso.
     channels:                           # ID de Discord: ruta explícita; no confiable por defecto
       "000000000000000000":
         label: "discord"
