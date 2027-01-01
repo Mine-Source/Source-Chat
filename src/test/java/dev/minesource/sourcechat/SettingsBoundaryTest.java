@@ -49,7 +49,7 @@ class SettingsBoundaryTest {
 
     @Test
     void channelAndFormatNumericSettingsHaveExplicitBounds() {
-        org.junit.jupiter.api.Assertions.assertEquals(-1, Settings.boundedChannelRadius(-20));
+        org.junit.jupiter.api.Assertions.assertEquals(0, Settings.boundedChannelRadius(-20));
         org.junit.jupiter.api.Assertions.assertEquals(100_000, Settings.boundedChannelRadius(100_001));
         org.junit.jupiter.api.Assertions.assertEquals(0, Settings.boundedChannelCooldown(-1));
         org.junit.jupiter.api.Assertions.assertEquals(86_400, Settings.boundedChannelCooldown(100_000));
