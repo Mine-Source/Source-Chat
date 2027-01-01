@@ -405,6 +405,12 @@ final class ChatBotFlows {
         }
 
         // Publish only after the entire persisted snapshot has been validated.
+        // Replace stale persistent sessions only after the complete durable snapshot passed validation.
+        persistentVariables.clear();
+        sessions.entrySet().removeIf(entry -> {
+            Flow flow = flows.get(entry.getValue().flow());
+            return flow == null || flow.persistent();
+        });
         persistentVariables.putAll(loadedVariables);
         sessions.putAll(loadedSessions);
         plugin.getLogger().info("ChatBots: " + loadedSessions.size() + " sesiones y "
