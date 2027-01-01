@@ -447,6 +447,13 @@ final class ChatBotFlows {
     boolean respond(Player player, String message) {
         if (player == null || message == null || message.isBlank()) return false;
         UUID uuid = player.getUniqueId();
+        if (!plugin.settings().module("chatbots")) {
+            if (sessions.containsKey(uuid)) {
+                player.sendMessage(Component.text("Las conversaciones están desactivadas temporalmente; tu sesión se mantiene privada y pausada."));
+                return true;
+            }
+            return false;
+        }
         if (!configurationHealthy) {
             if (sessions.containsKey(uuid)) {
                 player.sendMessage(Component.text("El archivo de configuración de conversaciones está dañado; tu sesión se conserva y no se modificará hasta recuperarlo."));
