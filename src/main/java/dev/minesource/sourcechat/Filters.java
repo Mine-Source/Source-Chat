@@ -2870,19 +2870,30 @@ final class Filters {
     /** Suma puntos y devuelve las acciones del umbral recién alcanzado (o null). */
     private List<String> addPoints(UUID id, double add) {
         AtomicReference<List<String>> actions = new AtomicReference<>();
-        points.compute(id, (key, existing) -> {
-            PState state = existing == null ? new PState() : existing;
-            synchronized (state) {
-                long now = System.currentTimeMillis();
-                double previousPoints = current(state, now);
-                int previousLevel = thresholdLevel(previousPoints, thresholds);
-                state.points = previousPoints + add;
-                state.last = now;
-                int level = thresholdLevel(state.points, thresholds);
-                if (level > previousLevel) actions.set(thresholds.get(level - 1).actions());
+        synchronized (historyCapacityLock) {
+            if (!points.containsKey(id) && points.size() >= MAX_HISTORY_PLAYERS) {
+                historyStorageHealthy = false;
+                if (warned.add("points-player-limit")) {
+                    plugin.getLogger().severe("El estado de puntos de infracción alcanzó el máximo global de "
+                            + MAX_HISTORY_PLAYERS + " jugadores; se conserva el archivo anterior y se pausa "
+                            + "la persistencia hasta el próximo arranque.");
+                }
+                return null;
             }
-            return state;
-        });
+            points.compute(id, (key, existing) -> {
+                PState state = existing == null ? new PState() : existing;
+                synchronized (state) {
+                    long now = System.currentTimeMillis();
+                    double previousPoints = current(state, now);
+                    int previousLevel = thresholdLevel(previousPoints, thresholds);
+                    state.points = previousPoints + add;
+                    state.last = now;
+                    int level = thresholdLevel(state.points, thresholds);
+                    if (level > previousLevel) actions.set(thresholds.get(level - 1).actions());
+                }
+                return state;
+            });
+        }
         return actions.get();
     }
 
