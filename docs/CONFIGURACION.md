@@ -155,7 +155,7 @@ Otros ajustes de canal:
 - `cooldown`: espera adicional entre mensajes, de 0 a 86400 segundos.
 - `worlds`: lista opcional de mundos; se conservan hasta 128 entradas válidas.
 
-Se admiten hasta 128 canales y 128 formatos de archivo. Los valores fuera de rango se limitan o ignoran con un aviso en consola; los archivos personalizados no se sobrescriben. Los formatos por permiso admiten una prioridad de -10000 a 10000.
+Se admiten hasta 128 canales y 128 formatos en total. Los valores fuera de rango se limitan o ignoran con un aviso en consola; los archivos personalizados no se sobrescriben. Si un permiso o una lista de mundos configurados es inválido, el canal queda bloqueado en lugar de volverse público. Los formatos por permiso admiten una prioridad de -10000 a 10000.
 
 Prueba los canales con dos cuentas y con jugadores que no tengan el permiso. Revisa también los canales restringidos y sus permisos de registro/borrado.
 
