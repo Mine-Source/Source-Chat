@@ -343,6 +343,7 @@ final class Filters {
     private final Map<UUID, AnvilCache> anvilChecks = new ConcurrentHashMap<>();
     private final Object historyWriteLock = new Object();
     private final Object historyCapacityLock = new Object();
+    private int historyEntryCount;
     private static final int MAX_RULE_MATCHES = 128;
     private static final int MAX_HISTORY_PLAYERS = 50_000;
     private static final int MAX_HISTORY_ENTRIES = 250_000;
@@ -2715,28 +2716,37 @@ final class Filters {
     }
 
     private void record(Inf inf) {
-        Deque<Inf> entries = history.get(inf.id());
-        if (entries == null) {
-            synchronized (historyCapacityLock) {
-                entries = history.get(inf.id());
-                if (entries == null) {
-                    if (history.size() >= MAX_HISTORY_PLAYERS) {
-                        historyStorageHealthy = false;
-                        if (warned.add("history-player-limit")) {
-                            plugin.getLogger().severe("El historial de infracciones alcanzó el máximo global de "
-                                    + MAX_HISTORY_PLAYERS + " jugadores; se conserva el archivo anterior y se pausa "
-                                    + "la persistencia hasta el próximo arranque.");
-                        }
-                    } else {
-                        entries = new ConcurrentLinkedDeque<>();
-                        history.put(inf.id(), entries);
+        synchronized (historyCapacityLock) {
+            Deque<Inf> entries = history.get(inf.id());
+            if (entries == null) {
+                if (history.size() >= MAX_HISTORY_PLAYERS) {
+                    historyStorageHealthy = false;
+                    if (warned.add("history-player-limit")) {
+                        plugin.getLogger().severe("El historial de infracciones alcanzó el máximo global de "
+                                + MAX_HISTORY_PLAYERS + " jugadores; se conserva el archivo anterior y se pausa "
+                                + "la persistencia hasta el próximo arranque.");
                     }
+                } else {
+                    entries = new ConcurrentLinkedDeque<>();
+                    history.put(inf.id(), entries);
                 }
             }
-        }
-        if (entries != null) {
-            entries.addLast(inf);
-            while (entries.size() > historyMax) entries.pollFirst();
+            if (entries != null) {
+                if (entries.size() >= historyMax) {
+                    entries.pollFirst();
+                } else if (historyEntryCount >= MAX_HISTORY_ENTRIES) {
+                    historyStorageHealthy = false;
+                    if (warned.add("history-entry-limit")) {
+                        plugin.getLogger().severe("El historial de infracciones alcanzó el máximo global de "
+                                + MAX_HISTORY_ENTRIES + " entradas; se conserva el archivo anterior y se pausa "
+                                + "la persistencia hasta el próximo arranque.");
+                    }
+                    entries = null;
+                } else {
+                    historyEntryCount++;
+                }
+                if (entries != null) entries.addLast(inf);
+            }
         }
         queueHistorySave();
         recent.addLast(inf);
@@ -3041,6 +3051,11 @@ final class Filters {
         }
         long now = System.currentTimeMillis();
         pruneHistory(now);
+        synchronized (historyCapacityLock) {
+            long loadedEntries = 0L;
+            for (Deque<Inf> entries : history.values()) loadedEntries += entries.size();
+            historyEntryCount = (int) Math.min(Integer.MAX_VALUE, loadedEntries);
+        }
         Set<UUID> snapshotIds = new HashSet<>();
         ConfigurationSection pointSnapshots = y.getConfigurationSection("points");
         if (pointSnapshots != null) {
