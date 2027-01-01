@@ -1,6 +1,6 @@
 # Laboratorio de preproducción de SourceChat
 
-El workflow `.github/workflows/preproduction-integration.yml` crea un servidor temporal Paper 1.21.11 en GitHub Actions y descarga dependencias reales. No modifica ni necesita un servidor del usuario.
+El workflow `.github/workflows/preproduction-integration.yml` conserva la evidencia histórica de un servidor temporal Paper 1.21.11 en GitHub Actions. Esa evidencia no será el entorno de certificación final: el nuevo bloque de pruebas usará un laboratorio aislado controlado por Mine Source, sin instalar nada en el servidor del usuario ni depender de un servidor externo de staging.
 
 ## Dependencias descargadas
 
