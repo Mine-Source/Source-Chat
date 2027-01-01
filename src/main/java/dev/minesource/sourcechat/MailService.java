@@ -433,7 +433,7 @@ final class MailService implements TabExecutor, Listener {
         if (!storageHealthy) return;
         Player player = event.getPlayer();
         recoverPendingTransactions(player);
-        if (!enabled()) return;
+        if (!enabled() || !player.hasPermission("sourcechat.mail.use")) return;
         long unreadCount = unread(plugin.profiles().id(player));
         if (unreadCount > 0) tell(player, "mail-unread-on-join", Placeholder.unparsed("count", String.valueOf(unreadCount)));
     }
@@ -807,6 +807,24 @@ final class MailService implements TabExecutor, Listener {
         }
     }
 
+    /** Revalidate GUI/command permission on every operation, not only when opening the inbox. */
+    private boolean requireMailboxAccess(Player player) {
+        if (player == null) return false;
+        if (!player.hasPermission("sourcechat.mail.use")) {
+            plugin.messageService().send(player, MessageRequest.prefixed("no-permission"));
+            return false;
+        }
+        if (!enabled()) {
+            tell(player, "mail-disabled");
+            return false;
+        }
+        if (!storageHealthy) {
+            tell(player, "mail-storage-disabled");
+            return false;
+        }
+        return true;
+    }
+
     private List<Mail> inbox(UUID id) {
         return messages.stream().filter(m -> m.recipientId().equals(id))
                 .sorted(Comparator.comparingLong(Mail::createdAt).reversed()).toList();
@@ -826,6 +844,7 @@ final class MailService implements TabExecutor, Listener {
     }
 
     private boolean send(Player sender, String targetName, String subject, String body, ItemStack heldItem) {
+        if (!requireMailboxAccess(sender)) return true;
         if (!storageHealthy) {
             tell(sender, "mail-storage-disabled");
             return true;
@@ -1073,6 +1092,7 @@ final class MailService implements TabExecutor, Listener {
     }
 
     private void markRead(Player player, UUID id) {
+        if (!requireMailboxAccess(player)) return;
         int index = indexOf(id);
         if (index < 0) return;
         Mail old = messages.get(index);
@@ -1102,6 +1122,7 @@ final class MailService implements TabExecutor, Listener {
     }
 
     private void delete(Player player, String rawId) {
+        if (!requireMailboxAccess(player)) return;
         UUID id;
         try { id = UUID.fromString(rawId); } catch (IllegalArgumentException ex) {
             tell(player, "mail-invalid-id"); return;
@@ -1156,6 +1177,7 @@ final class MailService implements TabExecutor, Listener {
     }
 
     private void confirmDeleteSent(Player player, Mail mail) {
+        if (!requireMailboxAccess(player)) return;
         if (!mail.senderId().equals(plugin.profiles().id(player)) || mail.senderDeleted()) {
             tell(player, "mail-not-found");
             openList(player, true, 0);
@@ -1173,6 +1195,7 @@ final class MailService implements TabExecutor, Listener {
     }
 
     private boolean claimAttachment(Player player, Mail mail) {
+        if (!requireMailboxAccess(player)) return false;
         if (!mail.recipientId().equals(plugin.profiles().id(player))) {
             tell(player, "mail-attachment-not-yours");
             return false;
@@ -1229,6 +1252,7 @@ final class MailService implements TabExecutor, Listener {
     }
 
     private void showDetail(Player player, Mail mail, boolean sent) {
+        if (!requireMailboxAccess(player)) return;
         Gui gui = new Gui(player, label(player, "mail-detail-title", Placeholder.unparsed("subject", mail.subject())), 3, g -> {
             g.set(4, Items.of(Material.WRITTEN_BOOK, label(player, "mail-detail-title", Placeholder.unparsed("subject", mail.subject())), List.of()), null);
             g.set(10, Items.of(Material.PLAYER_HEAD, label(player, "mail-from-label", Placeholder.unparsed("player", mail.sender())),
@@ -1259,6 +1283,7 @@ final class MailService implements TabExecutor, Listener {
     }
 
     private void openList(Player player, boolean sent, int page) {
+        if (!requireMailboxAccess(player)) return;
         List<Mail> list = sent ? outbox(plugin.profiles().id(player)) : inbox(plugin.profiles().id(player));
         int pages = Math.max(1, (list.size() + 20) / 21);
         int current = boundedLimit(page, 0, pages - 1);
