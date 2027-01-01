@@ -49,7 +49,7 @@ También está disponible mediante `SourceChat#api()`. Se conserva para no rompe
 
 ### SourceMailAPI
 
-Obtén `SourceMailAPI` con `Bukkit.getServicesManager().getRegistration(SourceMailAPI.class)` o mediante `SourceChat#mailApi()`. Permite enviar correo de texto, adjuntar objetos mediante el escrow de SourceMail, reclamar adjuntos y consultar la bandeja. Respeta las restricciones de hilo documentadas en sus métodos.
+Obtén `SourceMailAPI` con `Bukkit.getServicesManager().getRegistration(SourceMailAPI.class)` o mediante `SourceChat#mailApi()`. Permite enviar correo de texto, adjuntar objetos mediante el escrow de SourceMail, reclamar adjuntos y consultar la bandeja. Respeta las restricciones de hilo documentadas en sus métodos. Las lecturas de bandeja y no leídos lanzan `IllegalStateException` si `mail.yml` está dañado o el almacenamiento quedó en solo lectura: no devuelven una bandeja vacía que pueda confundirse con datos válidos.
 
 ## Política de canales
 
