@@ -94,7 +94,15 @@ final class MailService implements TabExecutor, Listener {
 
     private void load() {
         if (!Files.exists(file)) return;
+        List<Mail> loadedMessages = new ArrayList<>();
+        Map<UUID, String> loadedAttachments = new HashMap<>();
+        Map<UUID, String> loadedStates = new HashMap<>();
         try {
+            if (!Files.isRegularFile(file)) {
+                storageHealthy = false;
+                plugin.getLogger().severe("mail.yml no es un archivo regular; SourceMail queda en solo lectura para preservar los datos.");
+                return;
+            }
             long fileSize = Files.size(file);
             if (!validSnapshotSize(fileSize)) {
                 storageHealthy = false;
@@ -103,6 +111,7 @@ final class MailService implements TabExecutor, Listener {
                         : "mail.yml supera 16 MiB; SourceMail se desactiva para evitar consumo excesivo de memoria.");
                 return;
             }
+
             YamlConfiguration yaml = YamlConfiguration.loadConfiguration(file.toFile());
             Object rawMessages = yaml.get("messages");
             if (!validMessageRows(rawMessages)) {
@@ -110,55 +119,97 @@ final class MailService implements TabExecutor, Listener {
                 plugin.getLogger().severe("mail.yml contiene filas inválidas, UUID ausentes/inválidos o IDs duplicados; SourceMail se desactiva para no sobrescribir datos posiblemente dañados.");
                 return;
             }
-            var root = yaml.getMapList("messages");
-            java.util.Set<UUID> seenMessageIds = new HashSet<>();
+
+            List<Map<?, ?>> root = yaml.getMapList("messages");
+            Set<UUID> seenMessageIds = new HashSet<>();
             long totalAttachmentBytes = 0L;
-            for (var row : root) {
+            for (Map<?, ?> row : root) {
                 try {
                     UUID id = UUID.fromString(String.valueOf(row.get("id")));
                     if (!seenMessageIds.add(id)) throw new IllegalArgumentException("ID de mensaje duplicado");
+
                     UUID from = UUID.fromString(String.valueOf(row.get("sender-id")));
                     UUID to = UUID.fromString(String.valueOf(row.get("recipient-id")));
-                    String sender = bounded(String.valueOf(row.get("sender")), 16);
-                    String recipient = bounded(String.valueOf(row.get("recipient")), 16);
-                    String subject = bounded(String.valueOf(row.get("subject")), 64);
-                    String body = bounded(String.valueOf(row.get("body")), 500);
-                    long created = Math.max(0L, Long.parseLong(String.valueOf(row.get("created-at"))));
-                    boolean read = Boolean.parseBoolean(String.valueOf(row.get("read")));
+                    String sender = bounded(row.get("sender") instanceof String value ? value : null, 16);
+                    String recipient = bounded(row.get("recipient") instanceof String value ? value : null, 16);
+                    String subject = bounded(row.get("subject") instanceof String value ? value : null, 64);
+                    String body = bounded(row.get("body") instanceof String value ? value : null, 1000);
+                    if (!validPlayerName(sender) || !validPlayerName(recipient)
+                            || !validContent(subject, body, 1000)) {
+                        throw new IllegalArgumentException("nombre, asunto o cuerpo inválido");
+                    }
+
+                    Object createdValue = row.get("created-at");
+                    if (!(createdValue instanceof Number) && !(createdValue instanceof String)) {
+                        throw new IllegalArgumentException("created-at ausente o inválido");
+                    }
+                    long created = Long.parseLong(String.valueOf(createdValue));
+                    if (created < 0L) throw new IllegalArgumentException("created-at negativo");
+
+                    Object readValue = row.get("read");
+                    if (!(readValue instanceof Boolean read)) {
+                        throw new IllegalArgumentException("read ausente o inválido");
+                    }
                     Object senderDeletedValue = row.get("sender-deleted");
-                    boolean senderDeleted = Boolean.parseBoolean(String.valueOf(senderDeletedValue));
-                    messages.add(new Mail(id, from, sender, to, recipient, subject, body, created, read, senderDeleted));
-                            Object attachment = row.get("attachment");
+                    boolean senderDeleted = false;
+                    if (senderDeletedValue != null) {
+                        if (!(senderDeletedValue instanceof Boolean value)) {
+                            throw new IllegalArgumentException("sender-deleted inválido");
+                        }
+                        senderDeleted = value;
+                    }
+
                     Object state = row.get("attachment-state");
+                    if (state != null && !(state instanceof String)) {
+                        throw new IllegalArgumentException("estado de adjunto inválido");
+                    }
                     String status = state instanceof String value ? value : "";
-                    if (attachment instanceof String encoded && !encoded.isBlank()) {
+                    Object attachment = row.get("attachment");
+                    if (attachment != null) {
+                        if (!(attachment instanceof String encoded) || encoded.isBlank()) {
+                            throw new IllegalArgumentException("adjunto serializado inválido");
+                        }
                         if (encoded.length() > 90_000) throw new IllegalArgumentException("adjunto supera el límite almacenado");
                         byte[] bytes = Base64.getDecoder().decode(encoded);
                         if (bytes.length > 65_536) throw new IllegalArgumentException("adjunto supera 64 KiB");
                         totalAttachmentBytes += bytes.length;
-                        if (totalAttachmentBytes > maxTotalAttachmentBytes())
+                        if (totalAttachmentBytes > maxTotalAttachmentBytes()) {
                             throw new IllegalArgumentException("el buzón supera mail.max-total-attachment-bytes");
+                        }
                         ItemStack decodedAttachment = ItemStack.deserializeBytes(bytes);
-                        if (!validAttachmentItem(decodedAttachment))
+                        if (!validAttachmentItem(decodedAttachment)) {
                             throw new IllegalArgumentException("adjunto vacío o inválido");
-                        if (!List.of("prepared", "marked", "committed", "claim-prepared", "claim-added").contains(status))
+                        }
+                        if (!List.of("prepared", "marked", "committed", "claim-prepared", "claim-added").contains(status)) {
                             throw new IllegalArgumentException("estado de adjunto inválido");
-                        attachments.put(id, encoded);
+                        }
+                        loadedAttachments.put(id, encoded);
                     } else if (!status.isBlank() && !status.equals("claimed") && !status.equals("aborted")) {
                         throw new IllegalArgumentException("transacción de adjunto sin objeto serializado");
                     }
-                    if (!status.isBlank()) attachmentStates.put(id, status);
+
+                    loadedMessages.add(new Mail(id, from, sender, to, recipient, subject, body,
+                            created, read, senderDeleted));
+                    if (!status.isBlank()) loadedStates.put(id, status);
                 } catch (RuntimeException ex) {
                     storageHealthy = false;
                     plugin.getLogger().severe("Mensaje dañado en mail.yml; SourceMail queda en solo lectura para preservar el buzón: " + ex.getMessage());
+                    break;
                 }
             }
-            messages.sort(Comparator.comparingLong(Mail::createdAt));
-            int cap = maxMessagesTotal();
-            if (messages.size() > cap) {
+
+            if (!storageHealthy) return;
+            loadedMessages.sort(Comparator.comparingLong(Mail::createdAt));
+            if (loadedMessages.size() > maxMessagesTotal()) {
                 storageHealthy = false;
                 plugin.getLogger().severe("mail.yml contiene más mensajes que mail.max-total; aumenta el límite para conservarlos. SourceMail queda en solo lectura.");
+                return;
             }
+
+            // Publish only after the entire snapshot passed validation; never expose partial mailbox data.
+            messages.addAll(loadedMessages);
+            attachments.putAll(loadedAttachments);
+            attachmentStates.putAll(loadedStates);
         } catch (IOException | RuntimeException ex) {
             storageHealthy = false;
             plugin.getLogger().severe("SourceMail no puede leer mail.yml; el correo se desactiva para evitar sobrescribir datos: " + ex.getMessage());
@@ -726,14 +777,22 @@ final class MailService implements TabExecutor, Listener {
 
     long unreadCount(UUID recipientId) {
         requireApiReadThread(org.bukkit.Bukkit.isPrimaryThread());
+        requireHealthyStorage();
         return recipientId == null ? 0L : unread(recipientId);
     }
 
     List<SourceMailAPI.Message> apiInbox(UUID recipientId) {
         requireApiReadThread(org.bukkit.Bukkit.isPrimaryThread());
+        requireHealthyStorage();
         if (recipientId == null) return List.of();
         return inbox(recipientId).stream().map(m -> new SourceMailAPI.Message(m.id(), m.senderId(),
                 m.sender(), m.recipientId(), m.recipient(), m.subject(), m.body(), m.createdAt(), m.read(), attachments.containsKey(m.id()))).toList();
+    }
+
+    private void requireHealthyStorage() {
+        if (!storageHealthy) {
+            throw new IllegalStateException("SourceMail está en solo lectura; no se puede consultar un snapshot fiable del buzón.");
+        }
     }
 
     private List<Mail> inbox(UUID id) {
