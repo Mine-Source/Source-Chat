@@ -1,6 +1,6 @@
 # Changelog
 
-## 4.2.0-rc.1 — Bloque 1 de hardening (pre-release; no estable)
+## 4.2.0-rc.1 — Bloques 1–2 de hardening (pre-release; no estable)
 
 ### Reliability
 - Refuse to remain enabled when the required Paper chat listener cannot be loaded or registered; a chatless partial enable is no longer accepted.
