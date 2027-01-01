@@ -48,7 +48,7 @@ final class PaperChatListener implements Listener {
     private final SourceChat plugin;
     private final Map<UUID, Long> lastTime = new ConcurrentHashMap<>();
     private final Map<UUID, String> lastText = new ConcurrentHashMap<>();
-    private final Map<String, Long> channelLast = new ConcurrentHashMap<>();
+    private final Map<UUID, Map<String, Long>> channelLast = new ConcurrentHashMap<>();
     private final Set<String> warnedRegexBudget = ConcurrentHashMap.newKeySet();
 
     PaperChatListener(SourceChat plugin) {
@@ -288,7 +288,8 @@ final class PaperChatListener implements Listener {
         }
         if (ch.cooldown() > 0 && !p.hasPermission("sourcechat.bypass.filter")) {
             long nowC = System.currentTimeMillis();
-            Long lc = channelLast.get(id + "|" + ch.id());
+            Map<String, Long> playerChannelTimes = channelLast.computeIfAbsent(id, ignored -> new ConcurrentHashMap<>());
+            Long lc = playerChannelTimes.get(ch.id());
             if (lc != null && nowC - lc < ch.cooldown() * 1000L) {
                 e.setCancelled(true);
                 plugin.messageService().send(p, MessageRequest.prefixed("cooldown")
@@ -296,7 +297,7 @@ final class PaperChatListener implements Listener {
                                 String.valueOf((ch.cooldown() * 1000L - (nowC - lc)) / 1000 + 1))));
                 return null;
             }
-            channelLast.put(id + "|" + ch.id(), nowC);
+            playerChannelTimes.put(ch.id(), nowC);
         }
 
         Filters filters = null;
@@ -849,7 +850,7 @@ final class PaperChatListener implements Listener {
         UUID id = plugin.profiles().id(e.getPlayer());
         lastTime.remove(id);
         lastText.remove(id);
-        channelLast.keySet().removeIf(k -> k.startsWith(id + "|"));
+        channelLast.remove(id);
         plugin.profiles().of(e.getPlayer()).conv = null;
         for (Profile other : plugin.profiles().all()) {
             if (e.getPlayer().getUniqueId().equals(other.conv)) other.conv = null;
