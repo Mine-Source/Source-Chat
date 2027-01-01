@@ -33,12 +33,18 @@ public final class SourceMailAPI {
         return service.claimAttachmentFromApi(recipient, mailId);
     }
 
-    /** Number of unread messages for the recipient. Must be called on the server thread. */
+    /**
+     * Number of unread messages for the recipient. Must be called on the server thread.
+     * Throws IllegalStateException when the mailbox is read-only or its snapshot is not trustworthy.
+     */
     public long unreadCount(UUID recipientId) {
         return service.unreadCount(recipientId);
     }
 
-    /** Immutable newest-first inbox snapshot. Must be called on the server thread. */
+    /**
+     * Immutable newest-first inbox snapshot. Must be called on the server thread.
+     * Throws IllegalStateException when the mailbox is read-only or its snapshot is not trustworthy.
+     */
     public List<Message> inbox(UUID recipientId) {
         return service.apiInbox(recipientId);
     }
