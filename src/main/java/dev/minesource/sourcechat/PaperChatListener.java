@@ -55,6 +55,8 @@ final class PaperChatListener implements Listener {
         this.plugin = plugin;
     }
 
+    private static final java.time.format.DateTimeFormatter CHAT_TIME_FORMAT =
+            java.time.format.DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT);
     private static final long CHAT_ASYNC_BUDGET_SECONDS = 5L;
     private static final long CHAT_RULE_EVALUATION_TIMEOUT_SECONDS = 2L;
 
@@ -570,7 +572,7 @@ final class PaperChatListener implements Listener {
         String fmt = ch.format().isEmpty() ? f.format() : ch.format();
         if (plugin.papi()) fmt = PapiHook.safe(p, fmt);
         fmt = Text.legacyToMini(fmt);
-        final String hhmm = java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"));
+        final String hhmm = java.time.LocalTime.now().format(CHAT_TIME_FORMAT);
         final Component line = Text.MM.deserialize(fmt, TagResolver.resolver(
                 Placeholder.parsed("player", p.getName()),
                 Placeholder.component("displayname", plugin.names().name(p, me)),
