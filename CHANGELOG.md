@@ -13,6 +13,11 @@
 - Keep the current source candidate distinct from stable 4.1.1; Spigot remains unsupported until its real backend is implemented and certified.
 - Clarify that the future certification checklist targets the isolated Mine Source lab, not the user's production server or a third-party staging server.
 
+### Moderation and anti-spam
+- Extend built-in threat, intimidation and self-harm encouragement detection to Italian, Dutch, Polish and Turkish; keep all new patterns at staff-alert-only defaults with zero infraction points.
+- Bound the global infraction history to 50,000 player records and 250,000 retained entries, preflight snapshots before loading, and preserve the existing file rather than partially loading or overwriting it when limits are exceeded.
+- Stop scheduling persistence work once infraction storage is unhealthy or its global player cap has been reached.
+
 ### Validation
 - Final build, runtime and failure-injection certification is intentionally reserved for the dedicated testing block; no new test result is claimed here.
 
