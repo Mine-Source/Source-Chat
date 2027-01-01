@@ -5,9 +5,10 @@ Una solución modular de Mine Source, diseñada para administradores que quieren
 
 | Compatibilidad | Requisito |
 |---|---|
-| Servidor | Paper **1.21.11** |
+| Servidor objetivo | Paper **1.21.11** (Purpur tuvo smoke positivo; certificación final pendiente) |
+| Spigot | **No compatible todavía**: falta el backend funcional |
 | Java | **21** |
-| Versión documentada | **4.2.0-rc.1** |
+| Código actual en main | **4.2.0-rc.1** (pre-release, no estable) |
 | Idiomas incluidos | Español e inglés |
 | Integraciones opcionales | Vault, PlaceholderAPI, LuckPerms y Discord |
 
@@ -29,7 +30,7 @@ La documentación está organizada por tareas. Si es tu primera instalación, si
 4. **[Menús y permisos](docs/MENUS-Y-PERMISOS.md)** — personalizar interfaces, acciones, permisos y acceso seguro.
 5. **[Operación y soporte](docs/OPERACION-Y-SOPORTE.md)** — comandos, copias de seguridad, diagnóstico, mantenimiento y solución de problemas.
 6. **[API pública](docs/API-PUBLICA.md)** — integrar plugins externos con los canales de SourceChat.
-7. **[Pruebas de preproducción](PREPRODUCTION_CHECKLIST.md)** — verificaciones que deben realizarse en un servidor de staging antes de abrir al público.
+7. **[Pruebas de preproducción](PREPRODUCTION_CHECKLIST.md)** — criterios del laboratorio aislado de certificación antes de abrir al público.
 
 **[Abrir el índice completo de documentación](docs/README.md)**
 
@@ -57,7 +58,7 @@ Los cosméticos y la economía no se gestionan como sistemas propios de SourceCh
 3. Detén el servidor y copia `SourceChat-4.1.1.jar` en la carpeta `plugins/`.
 4. Inicia el servidor y espera a que SourceChat genere `plugins/SourceChat/`.
 5. Revisa los archivos de configuración y cambia los textos, enlaces, reglas, recompensas y datos de demostración.
-6. Concede los permisos administrativos adecuados y prueba las funciones en un servidor de staging.
+6. Concede los permisos administrativos adecuados y valida las funciones en el laboratorio aislado antes de producción.
 7. Cuando termines de editar la configuración, usa `/sourcechat reload`. Para instalar o actualizar el JAR, reinicia el servidor.
 
 No copies una configuración de demostración directamente a producción. Configura primero los permisos, canales, filtros, anuncios, integraciones y políticas de privacidad de tu comunidad.
@@ -105,5 +106,5 @@ Al reportar un fallo, incluye la versión de SourceChat, versión de Paper, vers
 
 ---
 
-**Mine Source · SourceChat 4.1.1**  
-La documentación describe la versión indicada en esta página. Si tu JAR pertenece a otra versión, utiliza la documentación y notas de esa versión.
+**Mine Source · SourceChat 4.2.0-rc.1 (código en desarrollo)**  
+La última descarga estable que se conserva es 4.1.1. El candidato 4.2.0-rc.1 no debe tratarse como versión estable ni instalarse en producción antes de completar la certificación interna. Spigot no se anuncia como compatible hasta que exista un backend funcional y supere la matriz completa.
