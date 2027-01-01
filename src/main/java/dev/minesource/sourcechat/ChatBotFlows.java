@@ -41,6 +41,7 @@ final class ChatBotFlows {
     private static final int MAX_VARIABLES = 12;
     private static final int MAX_VALUE_LENGTH = 256;
     private static final int MAX_SESSIONS = 1000;
+    private static final int MAX_COOLDOWN_ENTRIES = 8192;
     private static final long MAX_DATA_BYTES = 2L * 1024L * 1024L;
 
     private record Match(String literal, Pattern regex) { }
@@ -130,7 +131,15 @@ final class ChatBotFlows {
         }
         flows = Map.copyOf(loaded);
 
-        if (!storageLoaded && storageEnabled) {
+        if (storageEnabled && (!storageLoaded || !storageHealthy)) {
+            if (storageLoaded) {
+                persistentVariables.clear();
+                sessions.entrySet().removeIf(entry -> {
+                    Flow flow = flows.get(entry.getValue().flow());
+                    return flow != null && flow.persistent();
+                });
+            }
+            storageHealthy = true;
             loadStorage();
             storageLoaded = true;
         } else if (storageLoaded) {
@@ -324,6 +333,12 @@ final class ChatBotFlows {
         UUID uuid = player.getUniqueId();
         Session active = sessions.get(uuid);
         if (active != null) {
+            Flow activeFlow = flows.get(active.flow());
+            if (activeFlow != null && activeFlow.persistent() && (!storageEnabled || !storageHealthy)) {
+                sessions.remove(uuid);
+                player.sendMessage(Component.text("La conversación persistente se cerró porque el almacenamiento no está disponible."));
+                return true;
+            }
             long expiry = TimeUnit.DAYS.toMillis(maxAgeDays);
             if (System.currentTimeMillis() - active.updatedAt() > expiry) {
                 sessions.remove(uuid);
@@ -338,6 +353,7 @@ final class ChatBotFlows {
         String input = message.strip();
         if (input.length() > 256) return false;
         long now = System.currentTimeMillis();
+        long cooldownNow = System.nanoTime();
         PlayerVariables savedVariables = persistentVariables.get(uuid);
         if (savedVariables != null && now - savedVariables.updatedAt() > TimeUnit.DAYS.toMillis(maxAgeDays)) {
             persistentVariables.remove(uuid);
@@ -347,10 +363,25 @@ final class ChatBotFlows {
         for (Flow flow : flows.values()) {
             if (!flow.permission().isBlank() && !player.hasPermission(flow.permission())) continue;
             if (!matches(flow, input)) continue;
+            if (flow.persistent() && (!storageEnabled || !storageHealthy)) {
+                player.sendMessage(Component.text("Ese flujo necesita almacenamiento persistente, que ahora no está disponible."));
+                return true;
+            }
             String key = uuid + ":" + flow.id();
-            Long previous = cooldowns.get(key);
-            if (previous != null && now - previous < TimeUnit.SECONDS.toMillis(flow.cooldownSeconds())) return true;
-            cooldowns.put(key, now);
+            long cooldownNanos = TimeUnit.SECONDS.toNanos(flow.cooldownSeconds());
+            if (cooldownNanos > 0L) {
+                Long previous = cooldowns.get(key);
+                if (previous != null && cooldownNow - previous < cooldownNanos) return true;
+                if (cooldowns.size() >= MAX_COOLDOWN_ENTRIES) {
+                    long retention = TimeUnit.HOURS.toNanos(1);
+                    cooldowns.entrySet().removeIf(entry -> cooldownNow - entry.getValue() >= retention);
+                }
+                if (cooldowns.size() >= MAX_COOLDOWN_ENTRIES && !cooldowns.containsKey(key)) {
+                    player.sendMessage(Component.text("El control de frecuencia de conversaciones está ocupado; inténtalo más tarde."));
+                    return true;
+                }
+                cooldowns.put(key, cooldownNow);
+            }
             PlayerVariables saved = flow.persistent() ? savedVariables : null;
             Map<String, String> initialVariables = saved == null ? Map.of() : saved.values();
             Session session = new Session(flow.id(), flow.initial(), initialVariables, now);
@@ -363,8 +394,12 @@ final class ChatBotFlows {
 
     private boolean continueFlow(Player player, UUID uuid, Session active, String message) {
         Flow flow = flows.get(active.flow());
-        if (flow == null || !flow.permission().isBlank() && !player.hasPermission(flow.permission())) {
+        if (flow != null && flow.persistent() && (!storageEnabled || !storageHealthy)) {
             sessions.remove(uuid);
+            player.sendMessage(Component.text("La conversación persistente se cerró porque el almacenamiento no está disponible."));
+            return true;
+        }
+        if (flow == null || !flow.permission().isBlank() && !player.hasPermission(flow.permission())) {
             if (flow == null || flow.persistent()) persist();
             player.sendMessage(Component.text("La conversación se cerró porque el flujo ya no está disponible."));
             return true;
@@ -620,6 +655,7 @@ final class ChatBotFlows {
     }
 
     private void writeSnapshot() {
+        if (!storageHealthy) return;
         Map<UUID, Session> snapshot = new HashMap<>();
         sessions.forEach((uuid, session) -> {
             Flow flow = flows.get(session.flow());
@@ -640,20 +676,41 @@ final class ChatBotFlows {
             yaml.set(path + ".updated-at", session.updatedAt());
             yaml.createSection(path + ".variables", session.variables());
         }
-        File temp = new File(dataFile.getParentFile(), dataFile.getName() + ".tmp");
+
+        java.nio.file.Path destination = dataFile.toPath().toAbsolutePath();
+        java.nio.file.Path parent = destination.getParent();
+        java.nio.file.Path temporary = destination.resolveSibling(dataFile.getName() + ".tmp");
         try {
-            File parent = dataFile.getParentFile();
-            if (parent != null && !parent.exists() && !parent.mkdirs()) throw new IOException("No se pudo crear la carpeta de datos.");
-            yaml.save(temp);
-            if (temp.length() > MAX_DATA_BYTES) throw new IOException("El archivo de sesiones superaría 2 MiB.");
-            try {
-                Files.move(temp.toPath(), dataFile.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-            } catch (java.nio.file.AtomicMoveNotSupportedException ex) {
-                Files.move(temp.toPath(), dataFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            if (parent == null) throw new IOException("No se pudo resolver la carpeta de datos.");
+            byte[] serialized = yaml.saveToString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            if (serialized.length > MAX_DATA_BYTES) {
+                throw new IOException("El archivo de sesiones superaría 2 MiB.");
             }
-        } catch (IOException | SecurityException ex) {
-            plugin.getLogger().warning("ChatBots: no se pudieron guardar las sesiones; se conserva el archivo anterior: " + ex.getMessage());
-            try { Files.deleteIfExists(temp.toPath()); } catch (IOException ignored) { }
+            Files.createDirectories(parent);
+            try (java.nio.channels.FileChannel channel = java.nio.channels.FileChannel.open(
+                    temporary, java.nio.file.StandardOpenOption.CREATE,
+                    java.nio.file.StandardOpenOption.TRUNCATE_EXISTING,
+                    java.nio.file.StandardOpenOption.WRITE)) {
+                java.nio.ByteBuffer buffer = java.nio.ByteBuffer.wrap(serialized);
+                while (buffer.hasRemaining()) channel.write(buffer);
+                channel.force(true);
+            }
+            try {
+                Files.move(temporary, destination, StandardCopyOption.REPLACE_EXISTING,
+                        StandardCopyOption.ATOMIC_MOVE);
+            } catch (java.nio.file.AtomicMoveNotSupportedException ex) {
+                Files.move(temporary, destination, StandardCopyOption.REPLACE_EXISTING);
+            }
+            try (java.nio.channels.FileChannel directory = java.nio.channels.FileChannel.open(
+                    parent, java.nio.file.StandardOpenOption.READ)) {
+                directory.force(true);
+            } catch (IOException | UnsupportedOperationException ignored) {
+                // Directory fsync is not portable; the file itself was forced before replacement.
+            }
+        } catch (IOException | RuntimeException ex) {
+            storageHealthy = false;
+            plugin.getLogger().severe("ChatBots: no se pudieron guardar las sesiones persistentes; se bloquean nuevos cambios persistentes y se conserva el snapshot anterior: " + ex.getMessage());
+            try { Files.deleteIfExists(temporary); } catch (IOException ignored) { }
         }
     }
 
