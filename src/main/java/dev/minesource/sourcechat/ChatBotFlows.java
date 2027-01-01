@@ -155,21 +155,15 @@ final class ChatBotFlows {
         configurationHealthy = true;
 
         if (!storageEnabled) {
-            // Keep durable data on disk, but stop using its in-memory copy until storage is re-enabled.
+            // Keep durable data and active sessions on disk/in memory, but pause persistent flows.
+            // This prevents a failed storage read from turning the next private reply into public chat.
             storageLoaded = false;
             persistentVariables.clear();
-            sessions.entrySet().removeIf(entry -> {
-                Flow flow = flows.get(entry.getValue().flow());
-                return flow != null && flow.persistent();
-            });
         }
         if (storageEnabled && (!storageLoaded || !storageHealthy)) {
             if (storageLoaded) {
                 persistentVariables.clear();
-                sessions.entrySet().removeIf(entry -> {
-                    Flow flow = flows.get(entry.getValue().flow());
-                    return flow != null && flow.persistent();
-                });
+                // Preserve active sessions until the durable snapshot is fully validated.
             }
             loadStorage();
             storageLoaded = true;
@@ -464,9 +458,12 @@ final class ChatBotFlows {
         Session active = sessions.get(uuid);
         if (active != null) {
             Flow activeFlow = flows.get(active.flow());
-            if (activeFlow != null && activeFlow.persistent() && (!storageEnabled || !storageHealthy)) {
-                sessions.remove(uuid);
-                player.sendMessage(Component.text("La conversación persistente se cerró porque el almacenamiento no está disponible."));
+            if (activeFlow == null) {
+                player.sendMessage(Component.text("La conversación anterior no está disponible; tu mensaje se mantiene privado hasta recuperar su configuración."));
+                return true;
+            }
+            if (activeFlow.persistent() && (!storageEnabled || !storageHealthy)) {
+                player.sendMessage(Component.text("La conversación persistente está pausada por un problema de almacenamiento; tu mensaje se mantiene privado."));
                 return true;
             }
             long expiry = TimeUnit.DAYS.toMillis(maxAgeDays);
