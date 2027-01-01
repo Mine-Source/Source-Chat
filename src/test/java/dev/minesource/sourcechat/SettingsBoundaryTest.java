@@ -48,6 +48,17 @@ class SettingsBoundaryTest {
     }
 
     @Test
+    void invalidChannelAccessSettingsFailClosed() {
+        org.junit.jupiter.api.Assertions.assertNotEquals("", Settings.safeChannelPermission(null));
+        org.junit.jupiter.api.Assertions.assertNotEquals("", Settings.safeChannelPermission("p".repeat(129)));
+        org.junit.jupiter.api.Assertions.assertEquals("", Settings.safeChannelPermission(""));
+        org.junit.jupiter.api.Assertions.assertEquals(java.util.List.of(),
+                Settings.safeChannelWorlds(java.util.List.of()));
+        org.junit.jupiter.api.Assertions.assertFalse(Settings.safeChannelWorlds(
+                java.util.List.of(" ".repeat(1), "w".repeat(129))).isEmpty());
+    }
+
+    @Test
     void channelAndFormatNumericSettingsHaveExplicitBounds() {
         org.junit.jupiter.api.Assertions.assertEquals(0, Settings.boundedChannelRadius(-20));
         org.junit.jupiter.api.Assertions.assertEquals(100_000, Settings.boundedChannelRadius(100_001));
