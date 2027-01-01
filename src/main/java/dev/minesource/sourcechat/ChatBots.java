@@ -84,7 +84,6 @@ final class ChatBots {
             config = new YamlConfiguration();
             triggerIds = List.of();
             triggerPatterns = java.util.Map.of();
-            cooldowns.clear();
             return;
         }
         applyBundledDefaults(next);
@@ -132,7 +131,7 @@ final class ChatBots {
         }
         config = next;
         triggerPatterns = java.util.Map.copyOf(compiledPatterns);
-        cooldowns.clear();
+        // Retain active cooldowns across /sourcechat reload; only plugin shutdown clears them.
     }
 
     /**
