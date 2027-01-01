@@ -79,7 +79,7 @@ final class Discord {
                 if (isDiscordWebhook(u)) {
                     uri = u;
                 } else {
-                    plugin.getLogger().warning("discord.webhook-url debe ser una URL https de discord.com; webhook desactivado.");
+                    plugin.getLogger().warning("SOURCECHAT_DISCORD_WEBHOOK debe ser una URL https de discord.com; webhook desactivado.");
                 }
             } catch (IllegalArgumentException ex) {
                 plugin.getLogger().warning("discord.webhook-url no es una URL válida.");
