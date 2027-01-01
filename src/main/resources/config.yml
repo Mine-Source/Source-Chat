@@ -419,8 +419,8 @@ nick:
 # (Si venías de una versión anterior y aún tienes un bloque "games:" aquí, solo se usa para lo que falte en games.yml.)
 
 # ── Discord (módulo discord, desactivado hasta que se configuren credenciales) ─
-# Saliente: prefiere SOURCECHAT_DISCORD_WEBHOOK en el entorno del proceso.
-# discord.webhook-url se conserva solo como compatibilidad heredada y se advierte por estar en texto plano.
+# Saliente: define SOURCECHAT_DISCORD_WEBHOOK en el entorno del proceso.
+# discord.webhook-url se ignora y solo genera un aviso si contiene una credencial heredada.
 # Entrante (opcional): crea un bot, activa "Message Content Intent", invítalo al canal y define inbound.
 discord:
   webhook-url: ""
