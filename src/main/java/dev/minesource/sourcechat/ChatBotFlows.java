@@ -98,8 +98,15 @@ final class ChatBotFlows {
             try {
                 plugin.saveResource("chat-bot-flows.yml", false);
             } catch (IllegalArgumentException ex) {
-                plugin.getLogger().warning("No se encontró chat-bot-flows.yml; los flujos conversacionales quedan desactivados.");
+                plugin.getLogger().severe("No se encontró el recurso chat-bot-flows.yml; se conservan las sesiones existentes y se bloquea su modificación.");
+                flows = Map.of();
+                return;
             }
+        }
+        if (!configFile.isFile()) {
+            plugin.getLogger().severe("chat-bot-flows.yml no es un archivo regular; se conserva el estado persistente y se bloquean los flujos.");
+            flows = Map.of();
+            return;
         }
 
         YamlConfiguration yaml = new YamlConfiguration();
