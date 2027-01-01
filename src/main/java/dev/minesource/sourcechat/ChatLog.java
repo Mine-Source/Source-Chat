@@ -115,7 +115,17 @@ final class ChatLog {
                 viaSignature = false;
             }
         }
-        if (!viaSignature && !mode.equals("signature")) resend(target);
+        if (!viaSignature) {
+            if (mode.equals("signature")) {
+                // Signature-only mode must not mark a message deleted when the server
+                // cannot actually remove it; leave the audit/history state truthful.
+                synchronized (ring) {
+                    deleted.remove(id);
+                }
+                return false;
+            }
+            resend(target);
+        }
         plugin.modlog().record(by, "delete-message", target.name(), auditText(target.restricted(), target.text()));
         MessageRequest notice = MessageRequest.prefixed("delete-done")
                 .with(MessageRequest.Argument.untrustedText("player", target.name()))
