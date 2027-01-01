@@ -147,7 +147,7 @@ Las rutas entrantes requieren `trusted: true` para aceptar mensajes del canal de
 
 - Se aplican los módulos globales `security`, `client`, `advertisement`, `offense` y `toxicity` con sus regex, normalización, listas permitidas y presupuesto de análisis.
 - Las coincidencias `BLOCK` y `WARN` bloquean el mensaje externo. Si la regla tiene `alert: true`, se registra y notifica el incidente sin guardar el texto original. Las reglas `REPLACE` aplican la sustitución antes de retransmitirlo.
-- No se inventa un jugador para evaluar el mensaje. No se atribuyen infracciones, puntos, comandos, sonidos ni sanciones a los jugadores que reciben el mensaje. En el estado actual, `WARN` bloquea el contenido pero no produce una alerta de moderación en esta ruta; esta carencia sigue pendiente.
+- No se inventa un jugador para evaluar el mensaje. No se atribuyen infracciones, puntos, comandos, sonidos ni sanciones a los jugadores que reciben el mensaje. En contenido externo, `WARN` bloquea la retransmisión porque no existe un jugador al que mostrarle la advertencia; si la regla tiene `alert: true`, se registra y notifica el incidente sin guardar el texto original. Con `alert: false`, el contenido se bloquea sin generar una alerta.
 - Las reglas que dependan de mundos o de `except-permission` no pueden evaluarse con identidad externa. Si existe una regla de ese tipo en un módulo activo, el mensaje se bloquea de forma preventiva.
 - El módulo `user` (spam/rate limit individual) no se aplica al autor externo: Discord ya tiene su propio límite de entrada y no existe una identidad Minecraft a la que atribuir esa historia.
 
