@@ -3051,11 +3051,6 @@ final class Filters {
         }
         long now = System.currentTimeMillis();
         pruneHistory(now);
-        synchronized (historyCapacityLock) {
-            long loadedEntries = 0L;
-            for (Deque<Inf> entries : history.values()) loadedEntries += entries.size();
-            historyEntryCount = (int) Math.min(Integer.MAX_VALUE, loadedEntries);
-        }
         Set<UUID> snapshotIds = new HashSet<>();
         ConfigurationSection pointSnapshots = y.getConfigurationSection("points");
         if (pointSnapshots != null) {
@@ -3161,6 +3156,15 @@ final class Filters {
         if (recentEvents != null) recentEvents.removeIf(event -> playerId.equals(event.id()));
     }
 
+    /** Reconciles the aggregate count after retention pruning or a staff history clear. */
+    private void recountHistoryEntries() {
+        synchronized (historyCapacityLock) {
+            long count = 0L;
+            for (Deque<Inf> entries : history.values()) count += entries.size();
+            historyEntryCount = (int) Math.min(Integer.MAX_VALUE, count);
+        }
+    }
+
     /** El historial conserva un máximo por jugador y descarta entradas antiguas para no crecer indefinidamente. */
     private void pruneHistory(long now) {
         long retention = historyRetentionDays <= 0 ? 0L : historyRetentionDays * 86_400_000L;
@@ -3170,6 +3174,7 @@ final class Filters {
             while (entries.size() > historyMax) entries.pollFirst();
             return entries.isEmpty() ? null : entries;
         }));
+        recountHistoryEntries();
     }
 
     private void saveHistory() {
@@ -3750,6 +3755,7 @@ final class Filters {
                     return;
                 }
                 clearPlayerRecords(t.id(), points, history, recent);
+                recountHistoryEntries();
                 queueHistorySave();
                 plugin.messageService().send(s, MessageRequest.prefixed("filter-cleared")
                         .with(MessageRequest.Argument.untrustedText("player", t.name())));
