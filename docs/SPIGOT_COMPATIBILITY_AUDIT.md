@@ -126,3 +126,15 @@ En la rama de laboratorio, el listener que consume `AsyncChatEvent` y `ChatRende
 - El laboratorio del código más reciente está en cola. Los clientes offline no sustituyen aceptación con clientes autenticados; falta probar recuperación ante caída abrupta del proceso durante una reclamación de adjunto.
 - PR #51 sigue Draft y sin fusionar: 729 commits por delante, 2 por detrás de main y 100 archivos modificados. No fusionar hasta acotar/rebasar el PR y completar compatibilidad funcional.
 
+## Revisión de Bloque 3 — 1 de enero de 2027
+
+Se continuó el trabajo de canales/formatos, entrega de mensajes y rendimiento en el código común:
+
+- Se limitan canales y formatos a 128, se validan IDs y atajos, se desactivan atajos duplicados y se acotan radio, cooldown, permisos, mundos y longitud de formatos.
+- Los cooldowns por canal ahora se indexan por UUID y se eliminan en O(1) al salir el jugador.
+- Las menciones y avisos de espía ya no añaden un salto de scheduler adicional después de confirmar el chat.
+- El modo de borrado solo por firma ya no marca un mensaje como eliminado cuando la operación de firma falla.
+
+Estos cambios mejoran el código común y la ruta Paper; **no implementan un backend Spigot**. La entrada principal todavía exige Adventure, y varias clases compartidas usan componentes/métodos Paper. No se debe cambiar el estado de aceptación: Paper/Purpur son los únicos targets confirmados y Spigot continúa no soportado.
+
+El siguiente trabajo necesario para cerrar compatibilidad Spigot sigue siendo el port de la capa de mensajería/presentación y el listener `AsyncPlayerChatEvent`, con aislamiento real de clases Paper y pruebas funcionales con cliente. La certificación de ese backend, como el resto de pruebas, queda para el bloque especial final.
