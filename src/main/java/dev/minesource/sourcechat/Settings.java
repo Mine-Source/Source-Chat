@@ -102,10 +102,18 @@ final class Settings {
         capsPercent = c.getInt("chat.caps.percent", 70);
 
         List<Format> fs = new ArrayList<>();
-        for (Map<?, ?> m : c.getMapList("chat.formats")) {
+        List<Map<?, ?>> configuredFormats = c.getMapList("chat.formats");
+        if (configuredFormats.size() > MAX_FORMATS) {
+            plugin.getLogger().warning("chat.formats: máximo " + MAX_FORMATS + " formatos; los restantes se ignoran.");
+        }
+        for (Map<?, ?> m : configuredFormats.stream().limit(MAX_FORMATS).toList()) {
             Object perm = m.get("permission");
             Object fmt = m.get("format");
-            if (fmt != null) fs.add(new Format(perm == null ? "" : String.valueOf(perm), String.valueOf(fmt), List.of(), 0));
+            if (fmt != null) {
+                Format safe = safeFormat(perm == null ? "" : String.valueOf(perm),
+                        String.valueOf(fmt), List.of(), 0, "chat.formats");
+                if (safe != null) fs.add(safe);
+            }
         }
         fs.addAll(loadFormatFiles());
         // Mayor prioridad primero; a igual prioridad se conserva el orden (config.yml antes que formats/).
@@ -241,6 +249,11 @@ final class Settings {
         }
     }
 
+    private static final int MAX_CHANNELS = 128;
+    private static final int MAX_FORMATS = 128;
+    private static final int MAX_CHANNEL_FORMAT_LENGTH = 4096;
+    private static final int MAX_CHANNEL_WORLD_ENTRIES = 128;
+
     private static final List<String> DEFAULT_CHANNELS = List.of("trade", "help");
     private static final List<String> DEFAULT_FORMATS = List.of("vip", "nether");
 
@@ -264,26 +277,93 @@ final class Settings {
         return id != null && id.toLowerCase(Locale.ROOT).matches("[a-z0-9_-]{1,24}");
     }
 
-    private static Channel channelOf(String key, ConfigurationSection x) {
-        return new Channel(key,
-                x.getString("display", ""),
-                x.getString("permission", ""),
-                x.getInt("radius", -1),
-                x.getBoolean("world-only", false),
-                x.getString("shortcut", ""),
-                x.getString("format", ""),
-                List.copyOf(x.getStringList("worlds")),
-                Math.max(0, x.getInt("cooldown", 0)));
+    static boolean isValidChannelShortcut(String shortcut) {
+        return shortcut != null && (shortcut.isEmpty()
+                || (shortcut.length() <= 8 && shortcut.codePoints().noneMatch(Character::isWhitespace)
+                && shortcut.codePoints().noneMatch(Character::isISOControl)
+                && !shortcut.startsWith("/")));
+    }
+
+    static int boundedChannelRadius(int radius) {
+        return radius < -1 ? -1 : Math.min(radius, 100_000);
+    }
+
+    static int boundedChannelCooldown(int cooldown) {
+        return Math.max(0, Math.min(cooldown, 86_400));
+    }
+
+    static int boundedFormatPriority(int priority) {
+        return Math.max(-10_000, Math.min(priority, 10_000));
+    }
+
+    private Format safeFormat(String permission, String format, List<String> worlds, int priority, String where) {
+        if (format == null || format.isBlank() || format.length() > MAX_CHANNEL_FORMAT_LENGTH) {
+            plugin.getLogger().warning(where + ": formato vacío o superior a " + MAX_CHANNEL_FORMAT_LENGTH + " caracteres; se ignora.");
+            return null;
+        }
+        String safePermission = permission == null ? "" : permission.trim();
+        if (safePermission.length() > 128) {
+            plugin.getLogger().warning(where + ": permiso demasiado largo; se ignora.");
+            return null;
+        }
+        List<String> safeWorlds = worlds == null ? List.of() : worlds.stream()
+                .filter(w -> w != null && !w.isBlank() && w.length() <= 128)
+                .distinct().limit(MAX_CHANNEL_WORLD_ENTRIES).toList();
+        return new Format(safePermission, format, safeWorlds, boundedFormatPriority(priority));
+    }
+
+    private Channel channelOf(String key, ConfigurationSection x) {
+        String display = x.getString("display", "");
+        String permission = x.getString("permission", "");
+        String shortcut = x.getString("shortcut", "");
+        String format = x.getString("format", "");
+        if (display == null || display.length() > 1024) {
+            plugin.getLogger().warning("Canal " + key + ": display supera 1024 caracteres; se vacía.");
+            display = "";
+        }
+        if (permission == null || permission.length() > 128) {
+            plugin.getLogger().warning("Canal " + key + ": permiso inválido o demasiado largo; se ignora el permiso.");
+            permission = "";
+        }
+        if (!isValidChannelShortcut(shortcut)) {
+            plugin.getLogger().warning("Canal " + key + ": atajo inválido (máximo 8 caracteres, sin espacios, controles ni '/'); se desactiva.");
+            shortcut = "";
+        }
+        if (format == null || format.length() > MAX_CHANNEL_FORMAT_LENGTH) {
+            plugin.getLogger().warning("Canal " + key + ": formato supera " + MAX_CHANNEL_FORMAT_LENGTH + " caracteres; se usa el formato general.");
+            format = "";
+        }
+        List<String> worlds = x.getStringList("worlds").stream()
+                .filter(w -> w != null && !w.isBlank() && w.length() <= 128)
+                .distinct().limit(MAX_CHANNEL_WORLD_ENTRIES).toList();
+        int radius = x.getInt("radius", -1);
+        int cooldown = x.getInt("cooldown", 0);
+        if (radius < -1 || radius > 100_000) {
+            plugin.getLogger().warning("Canal " + key + ": radio fuera de rango; se limita a -1 o 100000.");
+        }
+        if (cooldown < 0 || cooldown > 86_400) {
+            plugin.getLogger().warning("Canal " + key + ": cooldown fuera de rango; se limita a 0–86400 segundos.");
+        }
+        return new Channel(key, display, permission, boundedChannelRadius(radius),
+                x.getBoolean("world-only", false), shortcut, format, worlds, boundedChannelCooldown(cooldown));
     }
 
     private void loadChannels(FileConfiguration c) {
         Map<String, Channel> map = new LinkedHashMap<>();
         ConfigurationSection cs = c.getConfigurationSection("channels.list");
         if (cs != null) {
-            for (String id : cs.getKeys(false)) {
+            List<String> configuredIds = cs.getKeys(false).stream().sorted().limit(MAX_CHANNELS).toList();
+            if (cs.getKeys(false).size() > MAX_CHANNELS) {
+                plugin.getLogger().warning("channels.list: máximo " + MAX_CHANNELS + " canales; los restantes se ignoran.");
+            }
+            for (String id : configuredIds) {
                 ConfigurationSection x = cs.getConfigurationSection(id);
                 if (x == null) continue;
                 String key = id.toLowerCase(Locale.ROOT);
+                if (!isValidChannelId(key)) {
+                    plugin.getLogger().warning("channels.list." + id + ": id inválido; se ignora.");
+                    continue;
+                }
                 map.put(key, channelOf(key, x));
             }
         }
@@ -291,17 +371,39 @@ final class Settings {
         File[] files = folder("channels", DEFAULT_CHANNELS).listFiles((d, n) -> n.toLowerCase(Locale.ROOT).endsWith(".yml"));
         if (files != null) {
             java.util.Arrays.sort(files);
+            int loadedFiles = 0;
             for (File f : files) {
+                if (loadedFiles >= MAX_CHANNELS) {
+                    plugin.getLogger().warning("channels/: máximo " + MAX_CHANNELS + " archivos de canal; se ignoran los restantes.");
+                    break;
+                }
                 String key = f.getName().substring(0, f.getName().length() - 4).toLowerCase(Locale.ROOT);
                 if (!isValidChannelId(key)) {
                     plugin.getLogger().warning("channels/" + f.getName() + ": el id del canal solo puede tener letras, números, - y _.");
                     continue;
                 }
+                if (!map.containsKey(key) && map.size() >= MAX_CHANNELS) {
+                    plugin.getLogger().warning("channels/" + f.getName() + ": se alcanzó el máximo de " + MAX_CHANNELS + " canales.");
+                    continue;
+                }
                 map.put(key, channelOf(key, Cfg.load(plugin, "channels/" + f.getName())));
+                loadedFiles++;
+            }
+        }
+        Set<String> shortcuts = new HashSet<>();
+        for (Map.Entry<String, Channel> entry : new ArrayList<>(map.entrySet())) {
+            Channel channel = entry.getValue();
+            String shortcut = channel.shortcut();
+            if (!shortcut.isEmpty() && !shortcuts.add(shortcut.toLowerCase(Locale.ROOT))) {
+                plugin.getLogger().warning("Canal " + channel.id() + ": el atajo '" + shortcut
+                        + "' ya pertenece a otro canal; se desactiva el duplicado.");
+                map.put(entry.getKey(), new Channel(channel.id(), channel.display(), channel.permission(),
+                        channel.radius(), channel.worldOnly(), "", channel.format(), channel.worlds(), channel.cooldown()));
             }
         }
         if (map.isEmpty()) map.put("global", new Channel("global", "", "", -1, false, "", "", List.of(), 0));
-        String def = c.getString("channels.default", "global").toLowerCase(Locale.ROOT);
+        String configuredDefault = c.getString("channels.default", "global");
+        String def = configuredDefault == null ? "global" : configuredDefault.toLowerCase(Locale.ROOT);
         defaultChannel = map.containsKey(def) ? def : map.keySet().iterator().next();
         channels = Collections.unmodifiableMap(map);
     }
@@ -312,7 +414,10 @@ final class Settings {
         File[] files = folder("formats", DEFAULT_FORMATS).listFiles((d, n) -> n.toLowerCase(Locale.ROOT).endsWith(".yml"));
         if (files == null) return out;
         java.util.Arrays.sort(files);
-        for (File f : files) {
+        if (files.length > MAX_FORMATS) {
+            plugin.getLogger().warning("formats/: máximo " + MAX_FORMATS + " archivos; los restantes se ignoran.");
+        }
+        for (File f : java.util.Arrays.copyOf(files, Math.min(files.length, MAX_FORMATS))) {
             var y = Cfg.load(plugin, "formats/" + f.getName());
             String fmt = y.getString("format", "");
             String migratedFormat = Cfg.tagAfterName(fmt);
@@ -321,12 +426,9 @@ final class Settings {
                 try { y.save(f); }
                 catch (java.io.IOException ex) { plugin.getLogger().warning("No se pudo migrar el formato " + f.getName() + ": " + ex.getMessage()); }
             }
-            fmt = migratedFormat;
-            if (fmt.isBlank()) {
-                plugin.getLogger().warning("formats/" + f.getName() + ": falta la clave 'format'.");
-                continue;
-            }
-            out.add(new Format(y.getString("permission", ""), fmt, List.copyOf(y.getStringList("worlds")), y.getInt("priority", 10)));
+            Format safe = safeFormat(y.getString("permission", ""), migratedFormat,
+                    y.getStringList("worlds"), y.getInt("priority", 10), "formats/" + f.getName());
+            if (safe != null) out.add(safe);
         }
         return out;
     }
