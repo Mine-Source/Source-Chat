@@ -6,14 +6,15 @@
 |---|---|
 | Servidor | Paper 1.21.11 |
 | Java | Java 21 |
-| Plugin | SourceChat 4.2.0-rc.1 o versión posterior compatible |
+| Última versión estable publicada | SourceChat 4.1.1 |
+| Candidato en desarrollo | 4.2.0-rc.1; no usar en producción antes de certificación |
 | Gestor de permisos | Recomendado: LuckPerms |
 | Vault | Opcional; solo si quieres enlazar una economía externa |
 | PlaceholderAPI | Opcional; para exponer placeholders a otros plugins |
 
 SourceChat está desarrollado y probado para Paper. **Spigot puro no está soportado.** No instales dos plugins que intenten controlar simultáneamente el formato y envío del chat: pueden interceptarse o sobrescribirse.
 
-Descarga el JAR desde [Releases de SourceChat](https://github.com/Mine-Source/Source-Chat/releases). Comprueba que el nombre y la versión del archivo coincidan con la versión que vas a instalar.
+Descarga el JAR estable desde [Releases de SourceChat](https://github.com/Mine-Source/Source-Chat/releases/tag/build-1275). Comprueba que el nombre y la versión del archivo coincidan con la versión que vas a instalar.
 
 ## 2. Antes de instalar
 
@@ -25,7 +26,7 @@ Descarga el JAR desde [Releases de SourceChat](https://github.com/Mine-Source/So
 
 ## 3. Instalación limpia
 
-1. Descarga el artefacto `SourceChat` de una ejecución exitosa del workflow de preproducción y copia el JAR a `plugins/`.
+1. Descarga la versión estable `SourceChat-4.1.1.jar` desde [Releases](https://github.com/Mine-Source/Source-Chat/releases/tag/build-1275) y copia el JAR a `plugins/`. No utilices el candidato 4.2.0-rc.1 en producción antes de su certificación.
 2. Inicia el servidor. No uses el comando vanilla `/reload`.
 3. Revisa la consola: SourceChat debe habilitarse sin errores.
 4. Comprueba que se creó `plugins/SourceChat/`.
