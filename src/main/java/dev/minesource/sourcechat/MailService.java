@@ -130,13 +130,22 @@ final class MailService implements TabExecutor, Listener {
 
                     UUID from = UUID.fromString(String.valueOf(row.get("sender-id")));
                     UUID to = UUID.fromString(String.valueOf(row.get("recipient-id")));
-                    String sender = bounded(row.get("sender") instanceof String value ? value : null, 16);
-                    String recipient = bounded(row.get("recipient") instanceof String value ? value : null, 16);
-                    String subject = bounded(row.get("subject") instanceof String value ? value : null, 64);
-                    String body = bounded(row.get("body") instanceof String value ? value : null, 1000);
-                    if (!validPlayerName(sender) || !validPlayerName(recipient)
+                    String rawSender = row.get("sender") instanceof String value ? value : null;
+                    String rawRecipient = row.get("recipient") instanceof String value ? value : null;
+                    String rawSubject = row.get("subject") instanceof String value ? value : null;
+                    String rawBody = row.get("body") instanceof String value ? value : null;
+                    if (rawSender == null || rawRecipient == null || rawSubject == null || rawBody == null) {
+                        throw new IllegalArgumentException("faltan campos de texto obligatorios");
+                    }
+                    String sender = bounded(rawSender, 16);
+                    String recipient = bounded(rawRecipient, 16);
+                    String subject = bounded(rawSubject, 64);
+                    String body = bounded(rawBody, 1000);
+                    if (!rawSender.equals(sender) || !rawRecipient.equals(recipient)
+                            || !rawSubject.equals(subject) || !rawBody.equals(body)
+                            || !validPlayerName(sender) || !validPlayerName(recipient)
                             || !validContent(subject, body, 1000)) {
-                        throw new IllegalArgumentException("nombre, asunto o cuerpo inválido");
+                        throw new IllegalArgumentException("nombre, asunto o cuerpo inválido o fuera de límites");
                     }
 
                     Object createdValue = row.get("created-at");
