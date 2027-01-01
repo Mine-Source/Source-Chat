@@ -44,7 +44,7 @@ El workflow `.github/workflows/preproduction-integration.yml` construye un Paper
 
 - [ ] Java 21.
 - [ ] Paper 1.21.11 (misma build que se usará en producción).
-- [ ] Instancia de staging separada del servidor de producción.
+- [ ] Instancia Paper local desechable, con directorio de datos aislado y sin conexión con el servidor del usuario.
 - [ ] Copia de seguridad de `plugins/SourceChat/`, datos de jugadores y configuración.
 - [ ] Registrar versión de Paper, Java, SourceChat y plugins complementarios.
 - [ ] No instalar proxies ni Redis: no forman parte del alcance.
@@ -194,7 +194,7 @@ El workflow `.github/workflows/preproduction-integration.yml` construye un Paper
 
 - [ ] Registrar el SHA del commit y SHA-256 del JAR probado.
 - [ ] Conservar la configuración y datos anteriores.
-- [ ] Desplegar primero en staging; no reemplazar directamente la versión estable.
+- [ ] Aprobar primero la certificación del laboratorio aislado; no reemplazar directamente la versión estable.
 - [ ] Si falla una prueba, volver al JAR anterior y restaurar la copia de seguridad.
 - [ ] Promover a producción únicamente después de aprobar todas las pruebas reales.
 
@@ -205,9 +205,9 @@ La compilación y las pruebas automatizadas del repositorio son necesarias, pero
 
 ## Bloqueos de alcance antes de declarar preproducción
 
-- [ ] SourceMail y el panel gráfico de filtros están implementados en la rama; aún deben pasar los escenarios de staging de las secciones 6.6 y 3, incluidos fallos de escritura y reinicios reales.
+- [ ] SourceMail y el panel gráfico de filtros están implementados; aún deben pasar los escenarios de fallo de escritura, crash abrupto y recuperación en el Paper aislado del laboratorio propio.
 - [ ] La GUI permite activar/desactivar módulos y reglas. La creación de expresiones Regex complejas, condiciones encadenadas, grupos de comandos y acciones personalizadas sigue requiriendo YAML; no se debe prometer un editor visual para esas capacidades todavía.
-- [ ] Ejecutar benchmarks reproducibles de latencia/CPU/memoria con tráfico sintético y un servidor Paper staging; comparar las mismas condiciones con los plugins de referencia.
+- [ ] Ejecutar benchmarks reproducibles de latencia/CPU/memoria con tráfico sintético en el servidor Paper local del laboratorio; repetir exactamente las mismas condiciones al comparar versiones.
 - [ ] Validar falsos positivos/negativos con un corpus multilingüe y casos adversariales, no solo pruebas unitarias de helpers.
 
 - [ ] Probar flujos de `chat-bot-flows.yml`: Regex con presupuesto, condiciones, variables, rutas encadenadas y botones de sugerencia con allowlist exacta.
@@ -267,7 +267,7 @@ La compilación y las pruebas automatizadas del repositorio son necesarias, pero
 - [x] Build & Release #1738 terminó con éxito: compilación, suite de pruebas, smoke test Paper 1.21.11 y subida del JAR. [Ejecución #49250295132](https://github.com/Mine-Source/Source-Chat/actions/runs/49250295132).
 - [x] La suite incluye pruebas de fail-closed para rutas sin confianza, sin autorización explícita de retransmisión, autores bot y contenido vacío; también cubre el límite de cinco mensajes por diez segundos y su concurrencia.
 - [ ] La ejecución de integración #159 ([#49249941479](https://github.com/Mine-Source/Source-Chat/actions/runs/49249941479)) fue cancelada; no cuenta como validación superada. Debe repetirse.
-- [x] La integración de moderación externa con Filters está implementada y tiene pruebas unitarias deterministas. [ ] La E2E con Discord real y el crash abrupto de SourceMail continúan abiertos.
+- [x] La integración de moderación externa con Filters está implementada y tiene pruebas unitarias deterministas. [ ] La E2E con el transporte simulado HTTP/WebSocket local y el crash abrupto de SourceMail continúan pendientes para el bloque especial de certificación.
 
 ## Revalidación final de seguridad Discord — 14 dic 2026
 
@@ -275,7 +275,7 @@ La compilación y las pruebas automatizadas del repositorio son necesarias, pero
 - [x] Smoke test real de arranque en Paper 1.21.11 build 133: SourceChat 4.1.1 habilitó correctamente y completó `/sourcechat info` y `/sourcechat reload`.
 - [x] El JAR se conservó como artefacto de CI [SourceChat #16734147724](https://github.com/Mine-Source/Source-Chat/actions/runs/49252831860).
 - [x] La suite incluye 15 pruebas de `DiscordGatewayTest`, incluidas las guardas de retransmisión a consola opt-in explícita.
-- [x] La moderación externa Discord → Filters está integrada y tiene pruebas unitarias; esta ejecución no valida el transporte E2E con Discord real. [ ] Spigot sigue sin soporte confirmado; Purpur tiene smoke positivo. [ ] El crash abrupto de Paper durante transacciones de inventario de SourceMail sigue pendiente.
+- [x] La moderación externa Discord → Filters está integrada y tiene pruebas unitarias; esta ejecución histórica no valida el transporte E2E contra el simulador HTTP/WebSocket local que se usará en la certificación. [ ] Spigot sigue sin soporte confirmado; Purpur tiene smoke positivo. [ ] El crash abrupto de Paper durante transacciones de inventario de SourceMail sigue pendiente.
 
 ## Integración de moderación externa Discord — 14 dic 2026
 
@@ -284,7 +284,7 @@ La compilación y las pruebas automatizadas del repositorio son necesarias, pero
 - [x] Si una regla activa requiere mundo o `except-permission`, la entrada externa se bloquea preventivamente porque Discord no aporta ese contexto. El módulo `user` y su historial de spam por jugador no se ejecutan.
 - [x] El Gateway resuelve la instancia de Filters dentro del hilo principal para evitar lectura concurrente de la referencia del módulo. Sin Filters, solo se permite el fallback si `trusted: true` y `allow-unmoderated: true` están configurados explícitamente.
 - [x] Build & Release #1753 terminó correctamente en el commit `6388fd9c1671158cf803f15a41ea92d5b4a3b98b`: 158 pruebas, 0 fallos, 0 errores, 0 omitidas; Paper 1.21.11 build 133 inició SourceChat 4.1.1, ejecutó `/sourcechat info` y `/sourcechat reload`; JAR [artefacto 16735450967](https://github.com/Mine-Source/Source-Chat/actions/runs/49254556035).
-- [ ] Aún falta prueba E2E con un mensaje real desde Discord a un servidor de laboratorio que verifique bloqueo y reemplazo en la ruta completa. Las pruebas actuales validan la política y el motor mediante unit tests, no un bot/canal Discord real.
+- [ ] Aún falta la prueba E2E completa contra el simulador local de Gateway/HTTP que verifique bloqueo y reemplazo; no se utilizarán cuentas ni canales externos de Discord.
 - [ ] La compatibilidad Spigot y la terminación abrupta de Paper en cada frontera de persistencia de SourceMail siguen pendientes; Purpur ya pasó el smoke test básico.
 
 ## Matriz de compatibilidad de plataformas — 14 dic 2026
