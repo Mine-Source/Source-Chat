@@ -15,7 +15,7 @@
 
 ### Moderation and anti-spam
 - Extend built-in threat, intimidation and self-harm encouragement detection to Italian, Dutch, Polish and Turkish; keep all new patterns at staff-alert-only defaults with zero infraction points.
-- Bound the global infraction history to 50,000 player records and 250,000 retained entries, preflight snapshots before loading, and preserve the existing file rather than partially loading or overwriting it when limits are exceeded.
+- Bound the global infraction history and in-memory point state to 50,000 players, with at most 250,000 retained entries; preflight snapshots before loading and preserve the existing file rather than partially loading or overwriting it when limits are exceeded.
 - Stop scheduling persistence work once infraction storage is unhealthy or its global player cap has been reached.
 
 ### Validation
