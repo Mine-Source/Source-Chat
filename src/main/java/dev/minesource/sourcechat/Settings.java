@@ -258,6 +258,8 @@ final class Settings {
     private static final int MAX_FORMATS = 128;
     private static final int MAX_CHANNEL_FORMAT_LENGTH = 4096;
     private static final int MAX_CHANNEL_WORLD_ENTRIES = 128;
+    private static final String INVALID_CHANNEL_PERMISSION = "sourcechat.invalid.config";
+    private static final String INVALID_CHANNEL_WORLD = "__sourcechat_invalid_world__";
 
     private static final List<String> DEFAULT_CHANNELS = List.of("trade", "help");
     private static final List<String> DEFAULT_FORMATS = List.of("vip", "nether");
@@ -290,7 +292,7 @@ final class Settings {
     }
 
     static int boundedChannelRadius(int radius) {
-        return radius < -1 ? -1 : Math.min(radius, 100_000);
+        return radius == -1 ? -1 : Math.max(0, Math.min(radius, 100_000));
     }
 
     static int boundedChannelCooldown(int cooldown) {
@@ -328,7 +330,7 @@ final class Settings {
         }
         if (permission == null || permission.length() > 128) {
             plugin.getLogger().warning("Canal " + key + ": permiso inválido o demasiado largo; se ignora el permiso.");
-            permission = "";
+            permission = INVALID_CHANNEL_PERMISSION;
         }
         if (!isValidChannelShortcut(shortcut)) {
             plugin.getLogger().warning("Canal " + key + ": atajo inválido (máximo 8 caracteres, sin espacios, controles ni '/'); se desactiva.");
@@ -338,9 +340,11 @@ final class Settings {
             plugin.getLogger().warning("Canal " + key + ": formato supera " + MAX_CHANNEL_FORMAT_LENGTH + " caracteres; se usa el formato general.");
             format = "";
         }
-        List<String> worlds = x.getStringList("worlds").stream()
+        List<String> configuredWorlds = x.getStringList("worlds");
+        List<String> worlds = configuredWorlds.stream()
                 .filter(w -> w != null && !w.isBlank() && w.length() <= 128)
                 .distinct().limit(MAX_CHANNEL_WORLD_ENTRIES).toList();
+        if (!configuredWorlds.isEmpty() && worlds.isEmpty()) worlds = List.of(INVALID_CHANNEL_WORLD);
         int radius = x.getInt("radius", -1);
         int cooldown = x.getInt("cooldown", 0);
         if (radius < -1 || radius > 100_000) {
