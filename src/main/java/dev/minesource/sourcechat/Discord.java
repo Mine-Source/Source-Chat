@@ -64,15 +64,14 @@ final class Discord {
 
     void start() {
         stopped = false;
+        uri = null;
+        retryScheduled = false;
+        consecutiveFailures.set(0L);
         FileConfiguration c = plugin.getConfig();
-        String url = System.getenv("SOURCECHAT_DISCORD_WEBHOOK");
-        if (url == null || url.isBlank()) {
-            url = bounded(c.getString("discord.webhook-url", ""), 2048, "").trim();
-            if (!url.isEmpty()) {
-                plugin.getLogger().warning("Discord: discord.webhook-url en config.yml es una credencial en texto plano; migra a SOURCECHAT_DISCORD_WEBHOOK.");
-            }
-        } else {
-            url = bounded(url, 2048, "").trim();
+        String url = bounded(System.getenv("SOURCECHAT_DISCORD_WEBHOOK"), 2048, "").trim();
+        String legacyUrl = bounded(c.getString("discord.webhook-url", ""), 2048, "").trim();
+        if (!legacyUrl.isEmpty()) {
+            plugin.getLogger().severe("Discord: se ignora discord.webhook-url porque contiene una credencial en texto plano. Define SOURCECHAT_DISCORD_WEBHOOK en el entorno del proceso y elimina la URL del archivo.");
         }
         if (!url.isEmpty()) {
             try {
@@ -139,6 +138,7 @@ final class Discord {
         statsTask = null;
         if (gateway != null) gateway.stop();
         gateway = null;
+        uri = null;
         long pending = queue.size() + embeds.size();
         if (busy.get()) plugin.getLogger().warning("Discord: se está cerrando con una solicitud HTTP en curso; no se programarán reintentos nuevos.");
         long lost = dropped.getAndSet(0L);
