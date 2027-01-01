@@ -47,6 +47,7 @@ El workflow `.github/workflows/preproduction-integration.yml` construye un Paper
 - [ ] Instancia Paper local desechable, con directorio de datos aislado y sin conexión con el servidor del usuario.
 - [ ] Copia de seguridad de `plugins/SourceChat/`, datos de jugadores y configuración.
 - [ ] Registrar versión de Paper, Java, SourceChat y plugins complementarios.
+- [ ] Para Spigot, no basta con que el servidor arranque: SourceChat debe habilitarse y un cliente debe probar chat público, canales con permisos/mundo/radio, filtros, ignorados, menciones, spy, comandos y mensajes interactivos degradados de forma segura.
 - [ ] No instalar proxies ni Redis: no forman parte del alcance.
 
 ## 2. Primer arranque
@@ -116,6 +117,9 @@ El workflow `.github/workflows/preproduction-integration.yml` construye un Paper
 - [ ] Confirmar que el botón [✖] tampoco aparece a personal sin sourcechat.delete.restricted cuando el mensaje pertenece a un canal restringido.
 - [ ] Confirmar que /msg, /reply, /conv y sus alias no aparecen en CommandSpy; los mensajes privados solo se auditan mediante SocialSpy explícito.
 - [ ] Probar desconexión/reconexión de staff y limpieza de sus estados.
+- [ ] Confirmar que menciones y avisos de ChatSpy se entregan en el mismo commit del chat sin un tick extra y conservan el orden.
+- [ ] Con muchos jugadores/canales, verificar que el cooldown se limpia por jugador al salir y no recorre el mapa global de claves.
+- [ ] En modo de borrado `signature`, simular un servidor sin firma compatible o un fallo de eliminación: el mensaje no debe quedar marcado como eliminado si sigue visible.
 - [ ] Confirmar que `/helpop` y `/staffchat` no están registrados por SourceChat porque pertenecen a SourceAdmin; `/mute` y `/unmute` pertenecen al proveedor externo de sanciones elegido por el servidor. `/chatmute` y `/chatunmute` son silencios locales de SourceChat.
 
 ## 6. Persistencia, concurrencia y recuperación
@@ -188,6 +192,10 @@ El workflow `.github/workflows/preproduction-integration.yml` construye un Paper
 - [ ] Medir MSPT/TPS y CPU con Spark antes y después de activar filtros.
 - [ ] Medir con reglas por defecto y con el máximo catálogo de reglas que se usará.
 - [ ] Probar carga sostenida y ráfagas de mensajes.
+- [ ] Cargar 129 canales y 129 formatos: confirmar límites de 128, avisos y ausencia de expansión ilimitada del trabajo por mensaje.
+- [ ] Probar IDs inválidos, atajos duplicados, atajos con espacios/controles/`/`, radio/cooldown fuera de rango y formatos mayores de 4096 caracteres.
+- [ ] Confirmar que la prioridad de formatos queda limitada a -10000…10000 y que los mundos duplicados/no válidos no rompen la carga.
+- [ ] Medir `/sourcechat metrics` antes/después de ráfagas; comparar p50/p95/p99 por etapa y workers de reglas.
 - [ ] Revisar crecimiento de memoria y estados por jugador después de desconexiones.
 - [ ] Revisar que las tareas asíncronas terminan al apagar el plugin.
 - [ ] Confirmar que no hay warnings repetitivos ni errores en consola.
