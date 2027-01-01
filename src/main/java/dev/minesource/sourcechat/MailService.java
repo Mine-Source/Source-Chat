@@ -947,6 +947,9 @@ final class MailService implements TabExecutor, Listener {
             tell(sender, "mail-save-failed");
             return true;
         }
+        // Rate-limit from the first durable mailbox commit, even when escrow needs recovery.
+        // This prevents a failed/crashed attachment transfer from bypassing the sender cooldown.
+        lastSend.put(senderId, now);
         if (originalItem != null) {
             boolean removed = false;
             try {
@@ -966,7 +969,6 @@ final class MailService implements TabExecutor, Listener {
                 return true;
             }
         }
-        lastSend.put(senderId, now);
         org.bukkit.Bukkit.getPluginManager().callEvent(new SourceMailReceivedEvent(
                 senderId, sender.getName(), target.id(), target.name(), safeSubject, originalItem != null));
         tell(sender, "mail-sent", Placeholder.unparsed("player", target.name()));
