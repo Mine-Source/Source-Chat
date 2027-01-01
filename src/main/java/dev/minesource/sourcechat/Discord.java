@@ -65,7 +65,15 @@ final class Discord {
     void start() {
         stopped = false;
         FileConfiguration c = plugin.getConfig();
-        String url = bounded(c.getString("discord.webhook-url", ""), 2048, "").trim();
+        String url = System.getenv("SOURCECHAT_DISCORD_WEBHOOK");
+        if (url == null || url.isBlank()) {
+            url = bounded(c.getString("discord.webhook-url", ""), 2048, "").trim();
+            if (!url.isEmpty()) {
+                plugin.getLogger().warning("Discord: discord.webhook-url en config.yml es una credencial en texto plano; migra a SOURCECHAT_DISCORD_WEBHOOK.");
+            }
+        } else {
+            url = bounded(url, 2048, "").trim();
+        }
         if (!url.isEmpty()) {
             try {
                 URI u = URI.create(url);
@@ -106,10 +114,11 @@ final class Discord {
             String token = System.getenv("SOURCECHAT_DISCORD_TOKEN");
             if (token != null) token = token.trim();
             if (token == null || token.isBlank()) {
-                token = c.getString("discord.inbound.bot-token", "").trim();
-                if (!token.isEmpty()) {
-                    plugin.getLogger().warning("El token del bot está en config.yml en texto plano: mejor usa la variable de entorno SOURCECHAT_DISCORD_TOKEN.");
+                String legacyToken = c.getString("discord.inbound.bot-token", "").trim();
+                if (!legacyToken.isEmpty()) {
+                    plugin.getLogger().severe("Discord entrante: se ignora discord.inbound.bot-token por seguridad. Define SOURCECHAT_DISCORD_TOKEN en el entorno del proceso y elimina el token del archivo de configuración.");
                 }
+                token = "";
             }
             var ch = c.getConfigurationSection("discord.inbound.channels");
             if (token.isEmpty() || token.length() > 256 || token.chars().anyMatch(Character::isWhitespace)
