@@ -1,9 +1,8 @@
 name: Release
 
 on:
-  push:
-    tags:
-      - 'v*'
+  # Publishing is performed only after the owned certification block and explicit approval.
+  workflow_dispatch:
 
 permissions:
   contents: write

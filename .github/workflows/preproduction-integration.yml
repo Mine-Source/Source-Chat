@@ -1,22 +1,8 @@
 name: Preproduction integration lab
 
 on:
+  # Legacy hosted lab retained for historical reference; never run for the final certification.
   workflow_dispatch:
-  push:
-    branches: ["feature/**", "audit/**"]
-    paths:
-      - "src/**"
-      - "pom.xml"
-      - ".github/workflows/preproduction-integration.yml"
-  # PR abierto/reabierto dispara el laboratorio inicial. Los commits posteriores se detectan
-  # por push para que los cambios solo de documentación no vuelvan a ejecutar dos horas de carga.
-  pull_request:
-    branches: [main, master]
-    types: [opened, reopened, ready_for_review]
-    paths:
-      - "src/**"
-      - "pom.xml"
-      - ".github/workflows/preproduction-integration.yml"
 
 permissions:
   contents: read

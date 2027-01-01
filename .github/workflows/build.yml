@@ -1,14 +1,7 @@
 name: Build & Release
 
 on:
-  push:
-    branches: [main, master, "feature/**", "audit/**"]
-    paths-ignore:
-      - ".github/workflows/cleanup-*.yml"
-    tags: ['v*']
-  pull_request:
-    branches: [main, master]
-    types: [opened, reopened, ready_for_review]
+  # Manual only during the three development blocks; the owned lab performs final certification.
   workflow_dispatch:
 
 # El trabajo de compilación y pruebas nunca necesita permisos de escritura.
@@ -121,7 +114,7 @@ jobs:
           retention-days: 14
 
   release:
-    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/'))
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
     needs: build
     runs-on: ubuntu-latest
     permissions:
