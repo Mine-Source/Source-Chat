@@ -142,7 +142,7 @@ kinds:
 - `weight`: peso relativo para elegirlo; un valor mayor aumenta la probabilidad frente a otros juegos habilitados.
 - `weight: 0`: no debe seleccionarse aleatoriamente.
 
-Para desactivar un juego, usa `enabled: false`. Para cambiar las recompensas, revisa `rewards` en `games.yml`. Los comandos de recompensa son comandos de consola: prueba primero con una recompensa inocua y nunca copies comandos de fuentes no confiables.
+Para desactivar un juego, usa `enabled: false`. Para cambiar las recompensas, revisa `rewards` en `games.yml`. Los comandos de recompensa son comandos de consola configurables por el administrador. Se admiten hasta 25 comandos adicionales por lista y 512 caracteres por comando; no se aceptan comandos multilínea ni caracteres de control. Prueba primero con una recompensa inocua y nunca copies comandos de fuentes no confiables.
 
 Comandos útiles:
 
