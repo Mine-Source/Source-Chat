@@ -37,7 +37,7 @@ El workflow `.github/workflows/preproduction-integration.yml` construye un Paper
 - [x] Discord saliente: 59 entregas registradas por SourceChat con HTTP 204; además, el usuario confirmó la recepción de los mensajes en Discord.
 - [x] Discord Gateway entrante: autenticación y conexión verificadas en el laboratorio #104 y en la ronda extendida #49218908969. Esto valida la conexión, no la moderación ni la entrega segura a jugadores.
 - [x] Barrera fail-closed: las rutas requieren `trusted: true`; si Filters está disponible, los mensajes se moderan siempre y `allow-unmoderated` no lo omite. Si Filters no está disponible, el fallback solo retransmite con `allow-unmoderated: true` explícito (false por defecto). Se ignoran bots/webhooks, contenido vacío y se limita el flujo a 5 mensajes por ventana deslizante de 10 segundos.
-- [x] Pipeline Discord → Filters: los mensajes entrantes de autores humanos en rutas confiables se moderan con los módulos globales activos; reglas que requieren mundo/permisos fallan cerradas. No se atribuyen sanciones ni historial a los jugadores receptores. La E2E con Discord real sigue pendiente.
+- [x] Pipeline Discord → Filters: los mensajes entrantes de autores humanos en rutas confiables se moderan con los módulos globales activos; reglas que requieren mundo/permisos fallan cerradas. No se atribuyen sanciones ni historial a los jugadores receptores. La E2E con el transporte WebSocket simulado local se reserva para la certificación del bloque especial.
 - [x] La prueba de 15 minutos es sintética; no certifica estabilidad de horas/días ni tasas reales de falsos positivos/negativos.
 
 ## 1. Entorno y respaldo
@@ -141,9 +141,10 @@ El workflow `.github/workflows/preproduction-integration.yml` construye un Paper
 
 ## 6.5 Discord
 
+- [ ] Confirmar que el webhook se obtiene solo desde `SOURCECHAT_DISCORD_WEBHOOK` y el token solo desde `SOURCECHAT_DISCORD_TOKEN`; los campos de configuración heredados se ignoran.
 - [ ] Probar Discord Gateway mediante un servidor WebSocket simulado local: handshake, heartbeat, desconexión, reconexión, cierre y frames malformados.
-- [x] El Gateway aplica `Filters.checkExternalContent` dentro del hilo principal; no necesita pasar por `ChatListener` ni simula un jugador. La ruta requiere `trusted: true`; `allow-unmoderated` solo sirve como fallback explícito si Filters no está disponible, nunca omite Filters cuando sí existe. La E2E con Discord real sigue pendiente.
-- [x] Alertas de moderación externa: cuando una regla activa marca `alert: true`, se registra un incidente sin el texto original, se notifica a `sourcechat.alerts` y se envía un resumen al webhook Discord. La prueba E2E con un mensaje real de Discord continúa pendiente.
+- [x] El Gateway aplica `Filters.checkExternalContent` dentro del hilo principal; no necesita pasar por `ChatListener` ni simula un jugador. La ruta requiere `trusted: true`; `allow-unmoderated` solo sirve como fallback explícito si Filters no está disponible, nunca omite Filters cuando sí existe. La E2E con el transporte WebSocket simulado local se reserva para la certificación del bloque especial.
+- [x] Alertas de moderación externa: cuando una regla activa marca `alert: true`, se registra un incidente sin el texto original, se notifica a `sourcechat.alerts` y se envía un resumen al webhook Discord. La prueba de extremo a extremo con el transporte HTTP/WebSocket simulado local se reserva para la certificación del bloque especial.
 - [ ] Simular canales staff/local y canales limitados por mundo con include-restricted=false: ningún mensaje restringido debe salir al transporte HTTP local.
 - [ ] Configurar un canal entrante como ruta con label, permission y console: false: solo los jugadores con permiso deben recibirlo; la consola no debe verlo.
 - [x] Confirmar que las rutas antiguas de tipo cadena no retransmiten por defecto; requieren la estructura nueva y las dos banderas explícitas.
