@@ -1,5 +1,21 @@
 # Changelog
 
+## 4.2.0-rc.1 — Bloque 1 de hardening (pre-release; no estable)
+
+### Reliability
+- Refuse to remain enabled when the required Paper chat listener cannot be loaded or registered; a chatless partial enable is no longer accepted.
+- Load SourceMail snapshots into temporary collections and publish them only after the complete mailbox validates.
+- Make SourceMail API inbox and unread reads fail closed when mailbox storage is unhealthy instead of presenting partial data as an empty inbox.
+- Preserve FAQ cooldowns across configuration reloads and use monotonic, bounded cooldown tracking for conversation flows.
+- Force chatbot persistence snapshots before replacement, attempt an atomic move and directory sync, and disable persistent conversation writes after a storage failure.
+
+### Compatibility and scope
+- Keep the current source candidate distinct from stable 4.1.1; Spigot remains unsupported until its real backend is implemented and certified.
+- Clarify that the future certification checklist targets the isolated Mine Source lab, not the user's production server or a third-party staging server.
+
+### Validation
+- Final build, runtime and failure-injection certification is intentionally reserved for the dedicated testing block; no new test result is claimed here.
+
 ## 4.1.1 — 2026-12-07
 
 ### Security
