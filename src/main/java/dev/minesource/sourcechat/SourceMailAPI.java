@@ -23,12 +23,18 @@ public final class SourceMailAPI {
         return service.sendFromApi(senderId, senderName, recipientId, recipientName, subject, body);
     }
 
-    /** Sends the item in the sender's main hand using the same crash-recoverable escrow as /mail attach. */
+    /**
+     * Sends the item in the sender's main hand using the same crash-recoverable escrow as /mail attach.
+     * Requires sourcechat.mail.use and sourcechat.mail.attach on the sender.
+     */
     public boolean sendAttachment(Player sender, String recipientName, String subject, String body, ItemStack item) {
         return service.sendAttachmentFromApi(sender, recipientName, subject, body, item);
     }
 
-    /** Claims a message attachment for its recipient; requires an online player and the server thread. */
+    /**
+     * Claims a message attachment for its recipient; requires an online player,
+     * sourcechat.mail.use and the server thread.
+     */
     public boolean claimAttachment(Player recipient, UUID mailId) {
         return service.claimAttachmentFromApi(recipient, mailId);
     }
