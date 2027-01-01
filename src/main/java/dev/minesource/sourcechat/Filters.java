@@ -2732,9 +2732,8 @@ final class Filters {
                 }
             }
             if (entries != null) {
-                if (entries.size() >= historyMax) {
-                    entries.pollFirst();
-                } else if (historyEntryCount >= MAX_HISTORY_ENTRIES) {
+                int previousSize = entries.size();
+                if (previousSize < historyMax && historyEntryCount >= MAX_HISTORY_ENTRIES) {
                     historyStorageHealthy = false;
                     if (warned.add("history-entry-limit")) {
                         plugin.getLogger().severe("El historial de infracciones alcanzó el máximo global de "
@@ -2743,9 +2742,10 @@ final class Filters {
                     }
                     entries = null;
                 } else {
-                    historyEntryCount++;
+                    entries.addLast(inf);
+                    while (entries.size() > historyMax) entries.pollFirst();
+                    historyEntryCount += entries.size() - previousSize;
                 }
-                if (entries != null) entries.addLast(inf);
             }
         }
         queueHistorySave();
