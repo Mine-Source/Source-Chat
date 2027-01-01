@@ -817,7 +817,7 @@ final class ChatBotFlows {
                 Files.move(temporary, destination, StandardCopyOption.REPLACE_EXISTING,
                         StandardCopyOption.ATOMIC_MOVE);
             } catch (java.nio.file.AtomicMoveNotSupportedException ex) {
-                Files.move(temporary, destination, StandardCopyOption.REPLACE_EXISTING);
+                throw new IOException("El sistema de archivos no admite reemplazo atómico de las sesiones.", ex);
             }
             try (java.nio.channels.FileChannel directory = java.nio.channels.FileChannel.open(
                     parent, java.nio.file.StandardOpenOption.READ)) {
