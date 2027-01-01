@@ -191,7 +191,7 @@ explicit-threat-it:
     alert: true
   self-harm-encouragement-pl:
     enabled: true
-    regex: "\\b(?:zabij sie|popelnij samobojstwo|powinienes sie zabic|zaslugujesz na smierc|idz sie okaleczac)\\b"
+    regex: "\\b(?:zabij sie|popelnij samobojstwo|powinienes sie zabic|zasługujesz na smierc|idz sie okaleczac)\\b"
     view: fold
     action: warn
     points: 0
