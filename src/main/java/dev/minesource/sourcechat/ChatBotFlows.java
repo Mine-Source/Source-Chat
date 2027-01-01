@@ -155,8 +155,13 @@ final class ChatBotFlows {
         configurationHealthy = true;
 
         if (!storageEnabled) {
-            // Mark the snapshot unloaded so re-enabling persistence reloads the durable copy.
+            // Keep durable data on disk, but stop using its in-memory copy until storage is re-enabled.
             storageLoaded = false;
+            persistentVariables.clear();
+            sessions.entrySet().removeIf(entry -> {
+                Flow flow = flows.get(entry.getValue().flow());
+                return flow != null && flow.persistent();
+            });
         }
         if (storageEnabled && (!storageLoaded || !storageHealthy)) {
             if (storageLoaded) {
