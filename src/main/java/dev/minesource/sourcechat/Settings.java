@@ -352,7 +352,7 @@ final class Settings {
         Map<String, Channel> map = new LinkedHashMap<>();
         ConfigurationSection cs = c.getConfigurationSection("channels.list");
         if (cs != null) {
-            List<String> configuredIds = cs.getKeys(false).stream().sorted().limit(MAX_CHANNELS).toList();
+            List<String> configuredIds = cs.getKeys(false).stream().limit(MAX_CHANNELS).toList();
             if (cs.getKeys(false).size() > MAX_CHANNELS) {
                 plugin.getLogger().warning("channels.list: máximo " + MAX_CHANNELS + " canales; los restantes se ignoran.");
             }
