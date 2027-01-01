@@ -1,6 +1,6 @@
 # SourceChat — lista de verificación de preproducción
 
-> Esta lista no certifica el plugin en un servidor real. La certificación final requiere ejecutar estos pasos en una instancia de prueba Paper 1.21.11 con los plugins y permisos reales del servidor.
+> Esta lista contiene evidencias históricas y criterios de aceptación. La certificación final se realizará en un laboratorio aislado controlado por Mine Source, después de terminar los tres bloques de desarrollo. No se requiere instalar SourceChat en el servidor del usuario ni depender de un servidor externo de staging. Los resultados históricos de GitHub Actions son antecedentes, no sustituyen la certificación del commit final en el entorno propio.
 
 ## Validación automatizada registrada
 
@@ -22,7 +22,7 @@
 - [x] E2E de entrega exacta: el detalle GUI mostró un diamante y el destinatario recibió exactamente uno; ocho clientes, 1.290 mensajes/15 minutos, integraciones y Discord Gateway/webhook HTTP 2xx. [Run #49102851671](https://github.com/Mine-Source/Source-Chat/actions/runs/49102851671), evidencias [16671703171](https://github.com/Mine-Source/Source-Chat/actions/runs/49102851671/artifacts/16671703171).
 - [x] Repetición del mismo clic de reclamación: tras recibir el diamante, Mineflayer volvió a pulsar la ranura 16 y el inventario permaneció en exactamente una unidad (`sourceMailDuplicateClaimBlocked: true`). Ocho clientes, 1.290 mensajes/15 minutos; Discord Gateway y webhook HTTP 2xx. [E2E #49105160915](https://github.com/Mine-Source/Source-Chat/actions/runs/49105160915), evidencias [16673097312](https://github.com/Mine-Source/Source-Chat/actions/runs/49105160915/artifacts/16673097312).
 - [x] E2E de `/sourcechat reload` con un adjunto `committed` esperando en el buzón: recarga confirmada, mensaje y adjunto visibles de nuevo en GUI, reclamación exacta y replay del clic bloqueado. El artefacto registra `sourceMailReloadRecoveryPreservedCommittedAttachment: true`. [Laboratorio #49174071516](https://github.com/Mine-Source/Source-Chat/actions/runs/49174071516), evidencias [16702182316](https://github.com/Mine-Source/Source-Chat/actions/runs/49174071516/artifacts/16702182316).
-- [ ] Persistencia/crash de transacciones de inventario en servidor staging real; el harness de snapshots de archivos y los tests de estados no sustituyen fallos físicos ni reinicios reales.
+- [ ] Persistencia/crash de transacciones de inventario en el proceso Paper aislado del laboratorio propio; el harness de snapshots de archivos y los tests de estados no sustituyen la terminación abrupta durante escrituras reales de inventario.
 - [x] Persistencia del adjunto `committed` después de detener y volver a iniciar Paper: el workflow completo [#49177910943](https://github.com/Mine-Source/Source-Chat/actions/runs/49177910943) terminó en success. El resumen de artefacto [16703744801](https://github.com/Mine-Source/Source-Chat/actions/runs/49177910943/artifacts/16703744801) registra los cinco flags de reinicio/reclamación en `true`; el log confirma apagado limpio, nuevo arranque con el mismo directorio, remitente sin diamante reaparecido, reclamación exacta y replay bloqueado. Esto no sustituye crash abrupto ni pérdida de energía.
 
 ## 0. Laboratorio automatizado de integraciones y carga
