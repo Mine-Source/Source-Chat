@@ -147,7 +147,11 @@ public final class SourceChat extends JavaPlugin {
         getServer().getPluginManager().registerEvents(logs, this);
         getServer().getPluginManager().registerEvents(deaths, this);
         getServer().getPluginManager().registerEvents(extras, this);
-        registerPaperChatListener();
+        if (!registerPaperChatListener()) {
+            getLogger().severe("No se pudo inicializar el adaptador de chat obligatorio; SourceChat se desactivará para evitar un servidor parcialmente funcional.");
+            getServer().getPluginManager().disablePlugin(this);
+            return;
+        }
         getServer().getPluginManager().registerEvents(new JoinListener(this), this);
         getServer().getPluginManager().registerEvents(new MenuListener(this), this);
         getServer().getPluginManager().registerEvents(mail, this);
@@ -172,7 +176,7 @@ public final class SourceChat extends JavaPlugin {
      * plugin class from eagerly resolving AsyncChatEvent on non-Paper servers.
      * A missing adapter is reported explicitly; this is not a Spigot chat fallback.
      */
-    private void registerPaperChatListener() {
+    private boolean registerPaperChatListener() {
         try {
             Class<?> adapter = Class.forName("dev.minesource.sourcechat.PaperChatListener");
             Object instance = adapter.getDeclaredConstructor(SourceChat.class).newInstance(this);
@@ -180,9 +184,11 @@ public final class SourceChat extends JavaPlugin {
                 throw new IllegalStateException("PaperChatListener no implementa Listener");
             }
             getServer().getPluginManager().registerEvents(listener, this);
-        } catch (ReflectiveOperationException | LinkageError ex) {
+            return true;
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException ex) {
             getLogger().log(Level.SEVERE,
-                    "No se pudo cargar el adaptador de chat Paper. El chat de jugadores no estará disponible en este servidor.", ex);
+                    "No se pudo cargar o registrar el adaptador de chat Paper. SourceChat no puede continuar sin el pipeline de chat.", ex);
+            return false;
         }
     }
 
