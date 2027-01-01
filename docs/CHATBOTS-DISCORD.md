@@ -153,4 +153,4 @@ Las rutas entrantes requieren `trusted: true` para aceptar mensajes del canal de
 
 `allow-unmoderated: true` queda como excepción de emergencia: solo permite retransmitir si Filters no está disponible. Con Filters activo, el mensaje siempre pasa por moderación; esta opción no desactiva los filtros. Si Filters no está disponible y la opción permanece en `false`, el mensaje se descarta. Mantén `trusted: false` en canales que no controles.
 
-La moderación externa no ejecuta sanciones ni suma puntos al historial de ningún jugador receptor. Las alertas se registran como incidentes de origen externo, sin guardar el texto original. La moderación contextual por mundos/permisos y la E2E con Discord real siguen pendientes.
+La moderación externa no ejecuta sanciones ni suma puntos al historial de ningún jugador receptor. Las alertas se registran como incidentes de origen externo, sin guardar el texto original. Las pruebas de transporte y moderación se certificarán contra simuladores HTTP/WebSocket locales, sin credenciales ni conexiones reales de Discord.
