@@ -82,7 +82,7 @@ El workflow `.github/workflows/preproduction-integration.yml` construye un Paper
 - [ ] Whitelist de ofensas: comprobar excepciones exactas para palabras y frases completas, coincidencias parciales no permitidas y normalización de leetspeak/separadores.
 - [ ] Filtro de clientes modificados: comprobar catálogo `client-names` editable en YAML, promociones de clientes conocidos, entradas inválidas/duplicadas y que mencionar nombres aislados no bloquee mensajes normales.
 - [ ] Filtro MiniMessage: comprobar que se eliminan etiquetas interactivas/dinámicas como click, hover e insertion, sin bloquear formato inocuo como bold o gradient.
-- [ ] Reglas explícitas de amenazas/autolesión: confirmar que solo alertan al staff, no bloquean mensajes ni añaden puntos.
+- [ ] Reglas explícitas de amenazas/autolesión en ES/EN/PT/FR/DE/RU/IT/NL/PL/TR: confirmar alertas al staff, cero puntos y ausencia de bloqueo por defecto; cubrir acentos/normalización y falsos positivos.
 - [ ] Verificar que el modo de simulación informa acciones sin sancionar.
 - [ ] Abrir `/sourcechat filter gui`; comprobar acceso por permisos, toggles de módulos, reglas builtin/custom, paginación y persistencia atómica tras reiniciar.
 
@@ -121,7 +121,10 @@ El workflow `.github/workflows/preproduction-integration.yml` construye un Paper
 ## 6. Persistencia, concurrencia y recuperación
 
 - [ ] Generar infracciones, reiniciar y verificar que los puntos se restauran con el decaimiento correcto.
-- [ ] Generar más infracciones que el límite de historial y confirmar que el snapshot mantiene los puntos.
+- [ ] Generar más infracciones que el límite individual y confirmar que el snapshot mantiene los puntos.
+- [ ] Probar el límite agregado de 250.000 entradas y 50.000 jugadores: el preflight debe rechazar la carga completa sin publicar un historial parcial ni modificar el archivo original.
+- [ ] Alcanzar los límites agregados durante la ejecución: la persistencia debe pausarse, el archivo anterior debe conservarse y las rutas de puntos/log recientes deben seguir operativas dentro de sus límites.
+- [ ] Verificar que la poda por retención, el límite individual y `/sourcechat filter clear` mantienen exacto el contador agregado tras reinicio y recarga.
 - [ ] Probar recarga y apagado mientras hay escrituras pendientes.
 - [ ] Probar varios jugadores enviando chat/comandos simultáneamente.
 - [ ] Confirmar que no hay excepciones de concurrencia ni pérdida de historial.
@@ -241,7 +244,7 @@ La compilación y las pruebas automatizadas del repositorio son necesarias, pero
 - [ ] Confirmar que `/helpop`, mensajes privados y SourceMail aplican los módulos de moderación correspondientes.
 - [ ] Confirmar que los filtros censuran contenido privado sin reenviarlo a logs/Discord ni exponerlo a otros jugadores.
 
-- [ ] Revisar falsos positivos de reglas de amenazas e intimidación en ES/EN/PT/FR/DE/RU con contexto conversacional real.
+- [ ] Revisar falsos positivos de reglas de amenazas e intimidación en ES/EN/PT/FR/DE/RU/IT/NL/PL/TR con contexto conversacional real.
 - [ ] Comprobar normalización de homoglifos, ligaduras de compatibilidad NFKD y caracteres suplementarios Unicode sin dividir pares sustitutos.
 
 - [ ] Probar desde GUI añadir/eliminar excepciones exactas; confirmar que una excepción parcial no anula una palabra o frase más larga.
