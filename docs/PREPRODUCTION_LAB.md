@@ -26,9 +26,11 @@ Los plugins se descargan durante la ejecución, no se guardan ni redistribuyen d
 
 ## Discord
 
-El repositorio no contiene tokens ni webhooks. Si se configura `SOURCECHAT_DISCORD_WEBHOOK`, el laboratorio activa el envío saliente. Si se configuran `SOURCECHAT_DISCORD_TOKEN` y `SOURCECHAT_DISCORD_CHANNEL_ID`, activa el Gateway y verifica que Discord autentique y conecte el bot al canal. El token se lee solo desde una variable de entorno y nunca se escribe en config.yml. Para el Gateway hay que habilitar Message Content Intent en el portal de Discord. Sin esos secretos, las pruebas reales correspondientes se marcan como omitidas. Las pruebas unitarias existentes cubren validación de URLs, escaping, limitación entrante y política de `Retry-After`; no equivalen a validar el Gateway con un bot real.
+La evidencia histórica de GitHub Actions incluyó ejecuciones antiguas que utilizaron webhook y Gateway reales. Ese transporte ya no forma parte del workflow histórico activo y no se requieren secretos de Discord para el desarrollo ni la certificación.
 
-Nunca subas tokens a archivos, commits, issues ni logs. Configura los secretos desde Settings → Secrets and variables → Actions. La conexión Gateway valida autenticación e intents; no envía un mensaje entrante desde una segunda cuenta ni certifica el flujo de mensajes de una comunidad.
+En el bloque especial de pruebas, Discord se validará con simuladores locales del webhook HTTP y del Gateway WebSocket, sin conectarse a cuentas, servidores ni canales externos. El laboratorio comprobará handshake, heartbeat, secuencias, reconexión, autenticación simulada, payloads válidos/malformados, rutas confiables, moderación, rate limits y errores HTTP. Esto certificará el contrato del transporte y las políticas de SourceChat, pero no la disponibilidad del servicio real de Discord.
+
+En producción, las credenciales se proporcionarán exclusivamente mediante `SOURCECHAT_DISCORD_WEBHOOK` y `SOURCECHAT_DISCORD_TOKEN`. Los campos `discord.webhook-url` y `discord.inbound.bot-token` se ignoran; elimina los secretos antiguos de los archivos. Nunca subas tokens, webhooks ni logs que puedan contenerlos a commits, issues o artefactos.
 
 ## Límites y honestidad de resultados
 
