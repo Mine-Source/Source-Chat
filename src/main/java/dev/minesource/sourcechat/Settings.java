@@ -115,7 +115,12 @@ final class Settings {
                 if (safe != null) fs.add(safe);
             }
         }
-        fs.addAll(loadFormatFiles());
+        List<Format> fileFormats = loadFormatFiles();
+        int remainingFormats = Math.max(0, MAX_FORMATS - fs.size());
+        if (fileFormats.size() > remainingFormats) {
+            plugin.getLogger().warning("Formatos totales: máximo " + MAX_FORMATS + "; se ignoran los restantes.");
+        }
+        fs.addAll(fileFormats.stream().limit(remainingFormats).toList());
         // Mayor prioridad primero; a igual prioridad se conserva el orden (config.yml antes que formats/).
         fs.sort((a, b) -> Integer.compare(b.priority(), a.priority()));
         formats = List.copyOf(fs);
@@ -371,10 +376,10 @@ final class Settings {
         File[] files = folder("channels", DEFAULT_CHANNELS).listFiles((d, n) -> n.toLowerCase(Locale.ROOT).endsWith(".yml"));
         if (files != null) {
             java.util.Arrays.sort(files);
-            int loadedFiles = 0;
+            int scannedFiles = 0;
             for (File f : files) {
-                if (loadedFiles >= MAX_CHANNELS) {
-                    plugin.getLogger().warning("channels/: máximo " + MAX_CHANNELS + " archivos de canal; se ignoran los restantes.");
+                if (scannedFiles++ >= MAX_CHANNELS) {
+                    plugin.getLogger().warning("channels/: máximo " + MAX_CHANNELS + " archivos de canal inspeccionados; se ignoran los restantes.");
                     break;
                 }
                 String key = f.getName().substring(0, f.getName().length() - 4).toLowerCase(Locale.ROOT);
@@ -387,7 +392,6 @@ final class Settings {
                     continue;
                 }
                 map.put(key, channelOf(key, Cfg.load(plugin, "channels/" + f.getName())));
-                loadedFiles++;
             }
         }
         Set<String> shortcuts = new HashSet<>();
