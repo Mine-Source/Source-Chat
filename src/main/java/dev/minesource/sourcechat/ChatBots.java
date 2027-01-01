@@ -31,6 +31,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 final class ChatBots {
     private static final int MAX_TRIGGERS = 200;
     private static final int MAX_MATCHES_PER_TRIGGER = 20;
+    private static final int MAX_COOLDOWN_ENTRIES = 8192;
     private static final Set<String> NEVER_ALLOWED = Set.of(
             "op", "deop", "stop", "restart", "reload", "rl", "minecraft", "paper", "bukkit", "spigot", "purpur",
             "execute", "function", "schedule", "permission", "permissions", "perms", "lp", "luckperms", "plugman", "papi",
@@ -198,16 +199,21 @@ final class ChatBots {
             if (!match) continue;
             long wait = java.util.concurrent.TimeUnit.SECONDS.toNanos(Math.max(0, Math.min(3600, bot.getLong("cooldown-seconds", 5))));
             String key = player.getUniqueId() + ":" + id.toLowerCase(Locale.ROOT);
-            AtomicBoolean accepted = new AtomicBoolean();
-            cooldowns.compute(key, (ignored, previous) -> {
-                if (previous == null || now - previous >= wait) {
-                    accepted.set(true);
-                    return now;
+            if (wait > 0L) {
+                synchronized (cooldowns) {
+                    Long previous = cooldowns.get(key);
+                    if (previous != null && now - previous < wait) return true;
+                    if (previous == null && cooldowns.size() >= MAX_COOLDOWN_ENTRIES) {
+                        long retention = java.util.concurrent.TimeUnit.HOURS.toNanos(1);
+                        cooldowns.entrySet().removeIf(entry -> now - entry.getValue() >= retention);
+                        if (cooldowns.size() >= MAX_COOLDOWN_ENTRIES) {
+                            // Fail open to ordinary chat rather than growing an unbounded per-player map.
+                            return false;
+                        }
+                    }
+                    cooldowns.put(key, now);
                 }
-                return previous;
-            });
-            if (!accepted.get()) return true;
-            if (cooldowns.size() > 8192) cooldowns.entrySet().removeIf(entry -> now - entry.getValue() > java.util.concurrent.TimeUnit.HOURS.toNanos(1));
+            }
 
             List<String> response = bot.getStringList("response");
             int sent = 0;
