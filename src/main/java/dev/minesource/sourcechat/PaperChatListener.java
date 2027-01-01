@@ -645,16 +645,17 @@ final class PaperChatListener implements Listener {
         mentioned.removeIf(t -> !viewers.contains(t));
 
         if (!mentioned.isEmpty() || !spies.isEmpty()) {
-            Bukkit.getScheduler().runTask(plugin, () -> {
-                mentioned.forEach(t -> notifyMention(p, t));
-                for (Player sp : spies) {
-                    MessageRequest spyNotice = MessageRequest.of("spy-chat")
-                            .with(MessageRequest.Argument.untrustedText("channel", ch.id()))
-                            .with(MessageRequest.Argument.untrustedText("player", p.getName()))
-                            .with(MessageRequest.Argument.untrustedText("message", text));
-                    plugin.messageService().send(sp, spyNotice);
-                }
-            });
+            // finishChatPipeline always runs on the primary thread (directly or through
+            // scheduleMain). Deliver now instead of queueing another one-tick task per
+            // mention/spy batch; this keeps notifications ordered with the chat commit.
+            mentioned.forEach(t -> notifyMention(p, t));
+            for (Player sp : spies) {
+                MessageRequest spyNotice = MessageRequest.of("spy-chat")
+                        .with(MessageRequest.Argument.untrustedText("channel", ch.id()))
+                        .with(MessageRequest.Argument.untrustedText("player", p.getName()))
+                        .with(MessageRequest.Argument.untrustedText("message", text));
+                plugin.messageService().send(sp, spyNotice);
+            }
         }
         Discord discord = plugin.discord();
         boolean discordChannelSelected = s.discordChannels().contains(ch.id());
