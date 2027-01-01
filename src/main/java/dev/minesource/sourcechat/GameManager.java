@@ -537,7 +537,10 @@ final class GameManager {
      */
     private boolean dispatchRewardCommand(Player p, String template, long amount, String reason,
                                           String game, String difficulty) {
-        if (template == null || template.isBlank()) return false;
+        if (!validRewardCommandTemplate(template)) {
+            plugin.getLogger().warning("Se omitió un comando de recompensa vacío, multilínea o fuera del límite seguro de 512 caracteres.");
+            return false;
+        }
         Profile profile = plugin.profiles().of(p);
         String command = template
                 .replace("%player%", p.getName())
@@ -547,12 +550,26 @@ final class GameManager {
                 .replace("%difficulty%", difficulty == null ? "none" : difficulty)
                 .replace("%wins%", String.valueOf(profile.wins))
                 .replace("%points%", String.valueOf(profile.points));
-        boolean accepted = Bukkit.dispatchCommand(Bukkit.getConsoleSender(),
-                command.startsWith("/") ? command.substring(1) : command);
+        String normalized = command.strip();
+        if (normalized.startsWith("/")) normalized = normalized.substring(1).stripLeading();
+        if (!validRewardCommandTemplate(normalized)) {
+            plugin.getLogger().warning("El comando de recompensa se rechazó después de sustituir sus parámetros.");
+            return false;
+        }
+        boolean accepted = Bukkit.dispatchCommand(Bukkit.getConsoleSender(), normalized);
         if (!accepted) {
-            plugin.getLogger().warning("El servidor no reconoció el comando de recompensa configurado: " + command);
+            // Do not echo configured command arguments: admins may have embedded provider tokens in mistakes.
+            plugin.getLogger().warning("El servidor no reconoció el comando de recompensa configurado para " + game + ".");
         }
         return accepted;
+    }
+
+    static boolean validRewardCommandTemplate(String template) {
+        if (template == null || template.isBlank() || template.length() > 512) return false;
+        for (int i = 0; i < template.length(); i++) {
+            if (Character.isISOControl(template.charAt(i))) return false;
+        }
+        return true;
     }
 
     /** Comandos adicionales. No sustituyen el pago monetario configurado en rewards.payout-command. */
@@ -561,8 +578,9 @@ final class GameManager {
     }
 
     private void runRewards(Player p, List<String> cmds, long amount, String reason, String game, String difficulty) {
-        for (String cmd : cmds) {
-            if (cmd == null || cmd.isBlank()) continue;
+        if (cmds == null) return;
+        for (String cmd : cmds.stream().limit(25).toList()) {
+            if (!validRewardCommandTemplate(cmd)) continue;
             dispatchRewardCommand(p, cmd, amount, reason, game, difficulty);
         }
     }
