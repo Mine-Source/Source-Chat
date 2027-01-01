@@ -142,7 +142,6 @@ final class ChatBotFlows {
                     return flow != null && flow.persistent();
                 });
             }
-            storageHealthy = true;
             loadStorage();
             storageLoaded = true;
         } else if (storageLoaded) {
@@ -261,7 +260,10 @@ final class ChatBotFlows {
     }
 
     private synchronized void loadStorage() {
-        if (!storageEnabled || !dataFile.exists()) return;
+        if (!storageEnabled) return;
+        // Reset health only while holding the same lock used by snapshot writes.
+        storageHealthy = true;
+        if (!dataFile.exists()) return;
         if (!dataFile.isFile() || dataFile.length() > MAX_DATA_BYTES) {
             storageHealthy = false;
             plugin.getLogger().severe("chat-bot-data.yml supera 2 MiB o no es un archivo normal; se conserva y se desactiva su escritura.");
