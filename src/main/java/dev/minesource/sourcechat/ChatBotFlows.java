@@ -111,6 +111,14 @@ final class ChatBotFlows {
             return;
         }
 
+        Object rawStorage = yaml.get("storage");
+        Object rawFlows = yaml.get("flows");
+        if ((rawStorage != null && yaml.getConfigurationSection("storage") == null)
+                || (rawFlows != null && yaml.getConfigurationSection("flows") == null)) {
+            plugin.getLogger().severe("chat-bot-flows.yml contiene una sección storage o flows inválida; se conserva y se bloquean los flujos hasta corregirla.");
+            flows = Map.of();
+            return;
+        }
         ConfigurationSection storage = yaml.getConfigurationSection("storage");
         allowedSuggestions = yaml.getStringList("allowed-suggest-commands").stream().limit(100)
                 .map(ChatBots::normalizeClickCommand).filter(value -> !value.isBlank())
@@ -121,19 +129,35 @@ final class ChatBotFlows {
         Map<String, Flow> loaded = new HashMap<>();
         ConfigurationSection root = yaml.getConfigurationSection("flows");
         if (root != null) {
-            for (String id : root.getKeys(false).stream().limit(MAX_FLOWS).toList()) {
-                ConfigurationSection section = root.getConfigurationSection(id);
-                if (section == null || !section.getBoolean("enabled", true) || !id.matches("[a-zA-Z0-9_-]{1,64}")) continue;
-                Flow flow = loadFlow(id.toLowerCase(Locale.ROOT), section);
-                if (flow != null) loaded.put(flow.id(), flow);
-            }
             if (root.getKeys(false).size() > MAX_FLOWS) {
-                plugin.getLogger().warning("chat-bot-flows.yml: máximo " + MAX_FLOWS + " flujos; los restantes se ignoran.");
+                plugin.getLogger().severe("chat-bot-flows.yml supera el máximo de flujos; se conserva sin recortar y se bloquea la carga para evitar perder sesiones persistentes.");
+                flows = Map.of();
+                return;
+            }
+            for (String id : root.getKeys(false)) {
+                ConfigurationSection section = root.getConfigurationSection(id);
+                if (section == null || !id.matches("[a-zA-Z0-9_-]{1,64}")) {
+                    plugin.getLogger().severe("chat-bot-flows.yml contiene una definición de flujo inválida; se conserva y se bloquea la carga.");
+                    flows = Map.of();
+                    return;
+                }
+                if (!section.getBoolean("enabled", true)) continue;
+                Flow flow = loadFlow(id.toLowerCase(Locale.ROOT), section);
+                if (flow == null) {
+                    plugin.getLogger().severe("chat-bot-flows.yml contiene el flujo '" + id + "' con configuración inválida; se bloquea la carga y se preservan las sesiones existentes.");
+                    flows = Map.of();
+                    return;
+                }
+                loaded.put(flow.id(), flow);
             }
         }
         flows = Map.copyOf(loaded);
         configurationHealthy = true;
 
+        if (!storageEnabled) {
+            // Mark the snapshot unloaded so re-enabling persistence reloads the durable copy.
+            storageLoaded = false;
+        }
         if (storageEnabled && (!storageLoaded || !storageHealthy)) {
             if (storageLoaded) {
                 persistentVariables.clear();
