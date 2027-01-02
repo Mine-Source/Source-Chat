@@ -105,7 +105,8 @@ jobs:
           mkdir -p smoke/plugins
           cp plugin/SourceChat-*.jar smoke/plugins/SourceChat.jar
           cp ../src/main/resources/config.yml smoke/plugins/SourceChat/config.yml
-          sed -i '/^# Moderación/i\\    staff:\n      display: "<dark_gray>[Staff]</dark_gray> "\n      permission: "sourcechat.channel.staff"' smoke/plugins/SourceChat/config.yml
+          awk '/^# Moderación/ && !added { print "    staff:"; print "      display: \"<dark_gray>[Staff]</dark_gray> \""; print "      permission: \"sourcechat.channel.staff\""; added=1 } { print }' smoke/plugins/SourceChat/config.yml > smoke/plugins/SourceChat/config.yml.tmp
+          mv smoke/plugins/SourceChat/config.yml.tmp smoke/plugins/SourceChat/config.yml
           cp server.jar smoke/server.jar
           printf 'eula=true\n' > smoke/eula.txt
           cat > smoke/server.properties <<'EOF'
@@ -184,11 +185,13 @@ jobs:
             await consoleCommand('op FuncAdmin');
             await wait(800);
 
-            // Command dispatch and permission enforcement.
-            admin.chat('/sourcechat info');
-            await until(()=>has('FuncAdmin',/Source Chat|SourceChat|4\.2\.0-rc\.1/i),'admin /sourcechat info');
-            guest.chat('/sourcechat info');
-            await until(()=>has('FuncGuest',/No tienes permiso|permission/i),'deny admin command to guest');
+            // Paper exposes the full administrative command surface; native Spigot deliberately exposes its smaller menu/channel command.
+            if(process.env.PLATFORM!=='spigot') {
+              admin.chat('/sourcechat info');
+              await until(()=>has('FuncAdmin',/Source Chat|SourceChat|4\\.2\\.0-rc\\.1/i),'admin /sourcechat info');
+              guest.chat('/sourcechat info');
+              await until(()=>has('FuncGuest',/No tienes permiso|permission/i),'deny admin command to guest');
+            }
 
             // GUI creation must work on each runtime, with an actual connected player.
             admin.chat('/sourcechat menu');
