@@ -89,6 +89,32 @@ class ChatMessageEngineTest {
     }
 
     @Test
+    void mentionResolutionSupportsExactUniquePartialEveryoneAndPunctuation() {
+        ChatMessageEngine engine = new ChatMessageEngine();
+        var candidates = java.util.Map.of(
+                "alexander", "Alex",
+                "steve", "Steve",
+                "stella", "Stella");
+
+        var exact = engine.resolveMention("Steve.", candidates, false, java.util.Set.of(), false);
+        assertEquals("Steve", exact.target());
+        assertEquals(".", exact.trailing());
+
+        var partial = engine.resolveMention("alex", candidates, false, java.util.Set.of(), true);
+        assertEquals("Alex", partial.target());
+        assertEquals("alex", partial.matchedName());
+
+        var ambiguous = engine.resolveMention("st", candidates, false, java.util.Set.of(), true);
+        assertFalse(ambiguous.matched());
+
+        var everyone = engine.resolveMention("all-", candidates, true,
+                java.util.Set.of("all"), false);
+        assertTrue(everyone.everyone());
+        assertEquals("all", everyone.matchedName());
+        assertEquals("-", everyone.trailing());
+    }
+
+    @Test
     void discordPolicyDoesNotLeakRestrictedChannelsByDefault() {
         assertFalse(ChatMessageEngine.shouldForwardToDiscord(true, true, false));
         assertTrue(ChatMessageEngine.shouldForwardToDiscord(true, true, true));
