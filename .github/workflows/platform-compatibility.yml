@@ -1,9 +1,11 @@
 name: Platform compatibility
 
 on:
-  # Functional certification already boots and exercises all three platforms on each code change.
-  # Keep this as an independent, manually-triggered bootstrap diagnostic.
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/platform-compatibility.yml"
 
 concurrency:
   group: sourcechat-platform-compat-${{ github.ref }}
