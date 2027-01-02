@@ -17,7 +17,7 @@ class ChatMessageEngineTest {
                 java.util.Map.entry("global", "!!"));
 
         var selected = engine.selectShortcut("!hello", shortcuts,
-                java.util.Map.Entry::getKey, java.util.Map.Entry::getValue,
+                entry -> entry.getKey(), entry -> entry.getValue(),
                 entry -> entry.getKey().equals("staff"));
         assertEquals("staff", selected.channelId());
         assertEquals("hello", selected.message());
