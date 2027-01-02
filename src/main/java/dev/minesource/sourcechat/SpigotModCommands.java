@@ -70,6 +70,8 @@ final class SpigotModCommands implements TabExecutor {
         profile.muteUntil = duration == 0L ? Long.MAX_VALUE : System.currentTimeMillis() + duration;
         profile.muteReason = reason;
         plugin.profiles().touch();
+        plugin.modlog().record(sender.getName(), "mute", target.name(),
+                (duration == 0L ? "perm" : Durations.format(duration)) + " · " + reason);
 
         String displayTime = duration == 0L
                 ? plugin.settings().raw(sender, "time-permanent")
@@ -105,6 +107,7 @@ final class SpigotModCommands implements TabExecutor {
         profile.muteUntil = 0L;
         profile.muteReason = "";
         plugin.profiles().touch();
+        plugin.modlog().record(sender.getName(), "unmute", target.name(), "");
         plugin.messageService().send(sender, MessageRequest.prefixed("unmute-done"));
         if (target.online() != null) {
             plugin.messageService().send(target.online(), MessageRequest.prefixed("unmute-notify"));
