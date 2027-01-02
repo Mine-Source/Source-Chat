@@ -56,11 +56,14 @@ La revisión de comandos encontró que `plugin.yml` registraba `/chatmute` y `/c
 
 El workflow `.github/workflows/preproduction-integration.yml` ahora se ejecuta manualmente o ante cambios de código/workflow relevantes en `main`. La ejecución anterior se canceló al corregir el despacho de comandos. La corrida vigente de la candidata corregida está en curso:
 
-- [Preproduction integration lab — run 53302304270](https://github.com/Mine-Source/Source-Chat/actions/runs/53302304270), HEAD de código `acb4529373a43a66abe379d2109fe19fd9713be9`.
-- Paper 1.21.11, ocho clientes Mineflayer, LuckPerms, Vault, EssentialsX y PlaceholderAPI.
-- Escenarios de SourceMail GUI/escrow/reclamación única, permisos, placeholders, corpus benigno ES/EN y carga sintética de dos horas.
-- Recopila métricas del pipeline, presión del executor, heap y memoria nativa.
-- No se declarará aprobada hasta revisar el resumen JSON, los logs, las muestras y el resultado final del job. La corrida histórica de diciembre sobre el commit `2e627f2` no sustituye esta ejecución.
+- [Preproduction integration lab — run 53302304270](https://github.com/Mine-Source/Source-Chat/actions/runs/53302304270), HEAD de código `acb4529373a43a66abe379d2109fe19fd9713be9`: **success**.
+- Paper 1.21.11, ocho clientes Mineflayer conectados; 10.248 mensajes benignos sintéticos ES/EN durante 7.200 segundos (dos horas de tráfico).
+- SourceMail GUI E2E aprobado: adjunto retirado del emisor, reclamado exactamente una vez por el destinatario, repetición bloqueada y adjunto `committed` conservado tras `/sourcechat reload`.
+- Permisos LuckPerms (denegación al invitado y acceso al administrador), Vault/Economy, EssentialsX y PlaceholderAPI comprobados; las pruebas de filtro benigno y regla de amenaza `warn-only` pasaron.
+- Evidencia: 241 muestras de heap cada 30 segundos durante 2 h 00 min 35 s; 24 muestras de presión del executor; 360 filas de métricas de pipeline. TPS observado entre 19,7 y 20,0. Heap usado muestreado entre 413 y 966 MiB, con 423 MiB al final; Metaspace terminó cerca de 189 MiB. La memoria nativa registró 1.523.930 KiB comprometidos en la captura final.
+- Revisión de `server.log`: cero `OutOfMemoryError`, cero `Can't keep up`, cero excepciones y cero `[ERROR]`; apagado limpio. El executor finalizó en `0/2` workers, cola `0/128`, cero rechazos y cero timeouts.
+- El job ejecutó `mvn verify`: **312 pruebas, 0 fallos, 0 errores, 0 omitidas; BUILD SUCCESS**. El artefacto `sourcechat-preproduction-lab` (ID `18473091425`, SHA-256 `7ad1520b6f058255b28fffe6d2a46452199f59aa37c5c344b672ad12edafc9b2`) conserva logs y muestras hasta el 16 de enero de 2027.
+- La corrida usó `online-mode=false` y clientes offline para carga; no acredita autenticación Microsoft/Mojang real ni transporte Discord externo. La corrida histórica de diciembre sobre `2e627f2` no sustituye esta evidencia.
 
 ## 4. Límites externos no simulados
 
@@ -92,7 +95,7 @@ Discord es opt-in: si el servidor no habilita el módulo, la ausencia de una E2E
 - [x] Pruebas adversariales adicionales de normalización multilingüe añadidas.
 - [x] Workflow de soak de dos horas habilitado para cambios relevantes en `main`.
 - [x] Matriz funcional actual Paper/Purpur/Spigot con E2E de mute y auditoría: **success**, [run 53302757538](https://github.com/Mine-Source/Source-Chat/actions/runs/53302757538).
-- [ ] Soak actual de dos horas con ocho clientes, sobre el código Spigot-native corregido: [run 53302304270](https://github.com/Mine-Source/Source-Chat/actions/runs/53302304270).
+- [x] Soak actual de dos horas con ocho clientes, sobre el código Spigot-native corregido: **success**, 10.248 mensajes, 241 muestras heap, 24 muestras executor, 360 filas pipeline y sin errores críticos; [run 53302304270](https://github.com/Mine-Source/Source-Chat/actions/runs/53302304270), artefacto [18473091425](https://github.com/Mine-Source/Source-Chat/actions/runs/53302304270/artifacts/18473091425).
 - [x] Build, auditoría de dependencias/artefacto y SHA-256 del JAR candidato corregido: 312 pruebas y `839fd8b1147823404ea409a5a9e20b76484b34c8f01f0e3c8f14ed0de55bee19` en [run 53302757538](https://github.com/Mine-Source/Source-Chat/actions/runs/53302757538).
 - [x] Compatibilidad Paper/Purpur/Spigot con `online-mode=true` en [run 53302304258](https://github.com/Mine-Source/Source-Chat/actions/runs/53302304258); no sustituye la sesión autenticada real.
 - [x] Reconciliar el checklist histórico para que los puntos obsoletos queden marcados como cubiertos por evidencia posterior o como límites externos reales.
@@ -100,6 +103,6 @@ Discord es opt-in: si el servidor no habilita el módulo, la ausencia de una E2E
 
 ## 6. Decisión provisional
 
-**No publicar todavía 4.2.0.** El crash recovery de SourceMail está cerrado y el nuevo conjunto de 312 pruebas ya compila y pasa. La matriz funcional, el build, el SHA-256 y la compatibilidad de plataformas ya están aprobados. La aceptación final sigue en curso únicamente hasta que termine y se revisen los artefactos del soak actual de dos horas. La autenticación online-mode y Discord real requieren cuentas/secretos del operador; no se simularán ni se marcarán como aprobadas sin esas credenciales.
+**No publicar todavía 4.2.0.** El crash recovery de SourceMail está cerrado y el nuevo conjunto de 312 pruebas ya compila y pasa. La matriz funcional, el build, el SHA-256 y la compatibilidad de plataformas ya están aprobados. La matriz funcional, el build, la compatibilidad y el soak de dos horas ya están aprobados; los artefactos del soak se descargaron y revisaron. La aceptación automatizada de preproducción queda cerrada con los límites externos de la sección 4 explícitos. La autenticación online-mode y Discord real requieren cuentas/secretos del operador; no se simularán ni se marcarán como aprobadas sin esas credenciales.
 
 La release estable 4.1.1 permanece intacta.
