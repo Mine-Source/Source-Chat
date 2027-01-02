@@ -126,6 +126,28 @@ jobs:
               points: 0
               alert: false
           EOF
+          cat > smoke/plugins/SourceChat/chat-bot-flows.yml <<'EOF'
+          storage:
+            enabled: false
+          flows:
+            integration-flow:
+              enabled: true
+              persistent: false
+              start-mode: exact
+              start-match: ["integration flow"]
+              cooldown-seconds: 0
+              initial: question
+              steps:
+                question:
+                  response:
+                    - "<gray>FLOW-STARTED"
+                  capture: topic
+                  next: finish
+                finish:
+                  response:
+                    - "<gray>FLOW-COMPLETE:<var_topic>"
+                  end: true
+          EOF
           printf 'eula=true\n' > smoke/eula.txt
           cat > smoke/server.properties <<'EOF'
           online-mode=false
@@ -218,6 +240,60 @@ jobs:
             if(menuSize<9) throw new Error('SourceChat menu opened with an invalid inventory size: '+menuSize);
             admin.closeWindow(admin.currentWindow);
 
+            // FAQ bots and multi-step flows must answer privately; ordinary chat must not leak their responses.
+            if(process.env.PLATFORM!=='spigot') {
+              const faqGuestBefore=messages.get('FuncGuest').length;
+              const faqObserverBefore=messages.get('FuncObserver').length;
+              guest.chat('help');
+              await until(()=>messages.get('FuncGuest').slice(faqGuestBefore).some(message=>/ASISTENTE|AYUDA/i.test(message)),
+                'private FAQ bot response');
+              if(messages.get('FuncObserver').slice(faqObserverBefore).some(message=>/ASISTENTE|AYUDA/i.test(message)))
+                throw new Error('FAQ bot response was broadcast instead of private');
+              const flowGuestBefore=messages.get('FuncGuest').length;
+              const flowObserverBefore=messages.get('FuncObserver').length;
+              guest.chat('integration flow');
+              await until(()=>messages.get('FuncGuest').slice(flowGuestBefore).some(message=>message.includes('FLOW-STARTED')),
+                'private conversation flow start');
+              guest.chat('private-flow-topic');
+              await until(()=>messages.get('FuncGuest').some(message=>message.includes('FLOW-COMPLETE:private-flow-topic')),
+                'conversation flow capture and completion');
+              if(messages.get('FuncObserver').slice(flowObserverBefore).some(message=>/FLOW-STARTED|FLOW-COMPLETE/.test(message)))
+                throw new Error('Conversation flow content was broadcast instead of private');
+
+              // Exercise SourceMail's actual attachment escrow and one-time GUI claim on Paper/Purpur.
+              await consoleCommand('give FuncAdmin minecraft:diamond 1');
+              await wait(700);
+              const diamond=admin.inventory.items().find(item=>item.name==='diamond');
+              if(!diamond) throw new Error('SourceMail did not receive the test diamond in the sender inventory');
+              await admin.equip(diamond,'hand');
+              admin.chat('/mail attach FuncGuest CI-attachment | SourceMail integration test');
+              await wait(1600);
+              if(admin.inventory.items().some(item=>item.name==='diamond'))
+                throw new Error('SourceMail did not escrow/remove the sender attachment');
+              const reloadsBefore=(fs.readFileSync('server.log','utf8').match(/Configuración e idiomas recargados\./g)||[]).length;
+              await consoleCommand('sourcechat reload');
+              await until(()=>((fs.readFileSync('server.log','utf8').match(/Configuración e idiomas recargados\./g)||[]).length)>reloadsBefore,
+                'SourceChat reload with committed mail attachment');
+              guest.chat('/mail');
+              await until(()=>guest.currentWindow!==null,'SourceMail inbox GUI');
+              const inboxWindow=guest.currentWindow;
+              if(!inboxWindow.slots?.[10]) throw new Error('SourceMail inbox did not show the new message in slot 10');
+              await guest.clickWindow(10,0,0);
+              await until(()=>guest.currentWindow!==null && guest.currentWindow!==inboxWindow,'SourceMail message detail GUI');
+              const detailWindow=guest.currentWindow;
+              if(detailWindow.slots?.[15]?.name!=='diamond' || detailWindow.slots?.[15]?.count!==1
+                  || detailWindow.slots?.[16]?.name!=='hopper')
+                throw new Error('SourceMail detail GUI did not show one attachment and the claim action');
+              await guest.clickWindow(16,0,0);
+              await until(()=>guest.inventory.items().some(item=>item.name==='diamond'),'SourceMail attachment claim');
+              const countDiamonds=()=>guest.inventory.items().filter(item=>item.name==='diamond')
+                .reduce((total,item)=>total+item.count,0);
+              if(countDiamonds()!==1) throw new Error('SourceMail must deliver exactly one diamond');
+              await guest.clickWindow(16,0,0);
+              await wait(800);
+              if(countDiamonds()!==1) throw new Error('SourceMail allowed a duplicate attachment claim');
+            }
+
             // Full moderation rules are certified on Paper/Purpur. Native Spigot deliberately does not load Paper Filters.
             if(process.env.PLATFORM!=='spigot') {
               await sendChat('FuncGuest','moderation-block-probe');
@@ -290,6 +366,8 @@ jobs:
               localChannelDelivered:true,
               globalChannelDelivered:true,
               moderationBlockAndReplace:process.env.PLATFORM!=='spigot',
+              privateFaqBotAndConversationFlow:process.env.PLATFORM!=='spigot',
+              sourceMailAttachmentEscrowAndOneTimeClaim:process.env.PLATFORM!=='spigot',
               spigotChatVisibilityToggle:spigotToggleVerified,
               profilePreferenceSavedOnShutdown:profilePersistenceVerified,
               playerReconnect:true
