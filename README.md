@@ -11,7 +11,7 @@ Una solución modular de Mine Source, diseñada para administradores que quieren
 | Idiomas incluidos | Español e inglés |
 | Integraciones opcionales | Vault, PlaceholderAPI, LuckPerms y Discord |
 
-La matriz automatizada ejecuta 289 pruebas unitarias y pruebas con tres clientes reales de laboratorio en Paper, Purpur y Spigot 1.21.11. En Paper/Purpur verifica moderación BLOCK/REPLACE, respuestas FAQ y flujos conversacionales privados, además de SourceMail: escrow de adjuntos, persistencia tras recarga y reclamación única desde la GUI. El transporte saliente de Discord se prueba contra un mock HTTP local; no se usan credenciales ni servicios externos. En Spigot está disponible el backend nativo con un subconjunto de funciones; Mail, ChatBots y los filtros avanzados siguen siendo módulos Paper/Purpur. No se debe asumir paridad completa entre plataformas. La certificación integral del Bloque 4 sigue en curso.
+La matriz automatizada ejecuta 291 pruebas unitarias y pruebas funcionales con tres clientes reales de laboratorio en Paper, Purpur y Spigot 1.21.11. En Paper/Purpur verifica moderación BLOCK/REPLACE, respuestas FAQ y flujos conversacionales privados, además de SourceMail: escrow de adjuntos, persistencia tras recarga y reclamación única desde la GUI. El transporte saliente de Discord se prueba contra un mock HTTP local; no se usan credenciales ni servicios externos. En Spigot está disponible el backend nativo con un subconjunto de funciones; Mail, ChatBots y los filtros avanzados siguen siendo módulos Paper/Purpur. No se debe asumir paridad completa entre plataformas. La certificación integral del Bloque 4 sigue en curso.
 
 > **Importante:** SourceChat es un plugin de chat. No sustituye una economía, un sistema de permisos ni un plugin proxy. Vault permite integrarse con una economía externa; por ejemplo, SourceEconomy.
 
@@ -97,7 +97,7 @@ La disponibilidad de subcomandos depende de los permisos asignados. Consulta [Me
 
 Consulta la [lista de preproducción](PREPRODUCTION_CHECKLIST.md), la [auditoría del laboratorio del Bloque 4.1](docs/audits/BLOCK_4_1_LAB_AUDIT.md), la [certificación funcional del Bloque 4.3](docs/audits/BLOCK_4_3_FUNCTIONAL_CERTIFICATION.md) y la [certificación de moderación y seguridad del Bloque 4.4](docs/audits/BLOCK_4_4_MODERATION_SECURITY.md) para conocer los criterios y límites de las pruebas.
 
-La certificación de integraciones del Bloque 4.5 está documentada en [la auditoría de SourceMail, Discord y ChatBots](docs/audits/BLOCK_4_5_INTEGRATIONS.md). La auditoría de registros, historial, ChatSpy y persistencia del Bloque 4.6 está en [la certificación de persistencia y recuperación](docs/audits/BLOCK_4_6_PERSISTENCE_RECOVERY.md).
+La certificación de integraciones del Bloque 4.5 está documentada en [la auditoría de SourceMail, Discord y ChatBots](docs/audits/BLOCK_4_5_INTEGRATIONS.md). La auditoría de registros, historial, ChatSpy y persistencia del Bloque 4.6 está en [la certificación de persistencia y recuperación](docs/audits/BLOCK_4_6_PERSISTENCE_RECOVERY.md). La auditoría de rendimiento, concurrencia y estrés del Bloque 4.7 está en [la certificación de rendimiento y concurrencia](docs/audits/BLOCK_4_7_PERFORMANCE_CONCURRENCY_STRESS.md).
 
 ## Desarrollo y contribuciones
 
