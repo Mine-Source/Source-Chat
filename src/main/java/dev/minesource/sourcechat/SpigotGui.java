@@ -86,13 +86,14 @@ final class SpigotGui implements InventoryHolder {
     void open() {
         render();
         viewer.openInventory(inventory);
-        if (openSound != null && !openSound.isBlank()) Sounds.raw(viewer, openSound);
-        else if (!quiet && plugin.sounds() != null) plugin.sounds().play(viewer, "menu-open");
+        if (openSound != null && !openSound.isBlank()) {
+            try { viewer.playSound(viewer.getLocation(), openSound, 1.0f, 1.0f); }
+            catch (IllegalArgumentException ignored) { /* invalid configured sound: keep menu usable */ }
+        }
     }
     void click(int slot, ClickType click) {
         Consumer<ClickType> action = actions.get(slot);
         if (action != null) {
-            if (!quiet && plugin.sounds() != null) plugin.sounds().play(viewer, "menu-click");
             action.accept(click);
         }
     }
