@@ -279,31 +279,9 @@ jobs:
           wait "${server_pid}"
           trap - EXIT
           if [ "${{ matrix.platform }}" = "spigot" ]; then
-            grep -Eq '^[[:space:]]*chat: false
-      - name: Upload functional evidence
-        if: always()
-        uses: actions/upload-artifact@v6
-        with:
-          name: sourcechat-functional-${{ matrix.platform }}
-          path: |
-            smoke/server.log
-            smoke/functional-summary.json
-          if-no-files-found: warn
-          retention-days: 14
- plugins/SourceChat/data.yml
+            grep -Eq '^[[:space:]]*chat: false$' plugins/SourceChat/data.yml
           else
-            grep -Eq '^[[:space:]]*lang: en
-      - name: Upload functional evidence
-        if: always()
-        uses: actions/upload-artifact@v6
-        with:
-          name: sourcechat-functional-${{ matrix.platform }}
-          path: |
-            smoke/server.log
-            smoke/functional-summary.json
-          if-no-files-found: warn
-          retention-days: 14
- plugins/SourceChat/data.yml
+            grep -Eq '^[[:space:]]*lang: en$' plugins/SourceChat/data.yml
           fi
           if grep -E 'OutOfMemoryError|Error occurred while enabling SourceChat|NoClassDefFoundError|Exception in thread' server.log; then exit 1; fi
       - name: Upload functional evidence
