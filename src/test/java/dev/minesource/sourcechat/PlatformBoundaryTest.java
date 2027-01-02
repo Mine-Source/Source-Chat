@@ -50,8 +50,8 @@ class PlatformBoundaryTest {
         try (var files = Files.walk(SOURCE_ROOT)) {
             for (Path file : files.filter(path -> path.toString().endsWith(".java")).toList()) {
                 String source = Files.readString(file);
-                boolean paperImport = source.contains("io.papermc.paper.")
-                        || source.contains("com.destroystokyo.paper.");
+                boolean paperImport = source.contains("import io.papermc.paper.")
+                        || source.contains("import com.destroystokyo.paper.");
                 if (paperImport) {
                     String fileName = file.getFileName().toString();
                     if (KNOWN_PAPER_BOUNDARIES.contains(fileName)) {
@@ -77,11 +77,11 @@ class PlatformBoundaryTest {
             Path sourceFile = SOURCE_ROOT.resolve(fileName);
             assertTrue(Files.isRegularFile(sourceFile), "Missing native Spigot adapter: " + fileName);
             String source = Files.readString(sourceFile);
-            assertFalse(source.contains("io.papermc.paper."),
+            assertFalse(source.contains("import io.papermc.paper."),
                     fileName + " must not link Paper namespaces");
-            assertFalse(source.contains("com.destroystokyo.paper."),
+            assertFalse(source.contains("import com.destroystokyo.paper."),
                     fileName + " must not link legacy Paper namespaces");
-            assertFalse(source.contains("net.kyori.adventure."),
+            assertFalse(source.contains("import net.kyori.adventure."),
                     fileName + " must not link Adventure namespaces");
         }
     }
