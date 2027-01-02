@@ -80,8 +80,10 @@ final class SpigotFx {
 
     static void title(SourceChat plugin, Player player, String title, String subtitle,
                       int fadeIn, int stay, int fadeOut) {
-        if (!animated(title) && !animated(subtitle)) {
-            title(player, title, subtitle, fadeIn, stay, fadeOut);
+        String safeTitle = title == null ? "" : title;
+        String safeSubtitle = subtitle == null ? "" : subtitle;
+        if (!animated(safeTitle) && !animated(safeSubtitle)) {
+            title(player, safeTitle, safeSubtitle, fadeIn, stay, fadeOut);
             return;
         }
         int frames = Math.max(1, (fadeIn + stay) / 4);
@@ -92,7 +94,7 @@ final class SpigotFx {
                 if (!player.isOnline()) { task[0].cancel(); return; }
                 boolean last = frame >= frames;
                 String currentPhase = phase(frame * 2);
-                title(player, title.replace("{phase}", currentPhase), subtitle.replace("{phase}", currentPhase),
+                title(player, safeTitle.replace("{phase}", currentPhase), safeSubtitle.replace("{phase}", currentPhase),
                         frame == 0 ? Math.min(fadeIn, 6) : 0, last ? 4 : 8, last ? fadeOut : 0);
                 if (last) task[0].cancel(); else frame++;
             }
