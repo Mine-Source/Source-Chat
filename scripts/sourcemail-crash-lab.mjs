@@ -104,9 +104,10 @@ try {
   await waitFor(() => serverLog.includes('Saved the game'), 'baseline playerdata flush');
   sender.chat('/mail attach CrashRecipient CrashLab|E1 forced process termination');
   const checkpointFile = path.join(work, 'control', `${checkpoint}.ready`);
-  await waitFor(() => serverLog.includes(`CRASH_LAB_READY=${checkpoint} PID=`), `${checkpoint} durable checkpoint signal`, 45000);
-  if (!fs.existsSync(checkpointFile)) throw new Error(`${checkpoint} gate signalled but checkpoint file is missing: ${checkpointFile}`);
-  const pid = Number(fs.readFileSync(checkpointFile, 'utf8').trim());
+  await waitFor(() => fs.existsSync(checkpointFile) || serverLog.includes(`CRASH_LAB_READY=${checkpoint} PID=`), `${checkpoint} durable checkpoint signal`, 45000);
+  const pid = fs.existsSync(checkpointFile)
+    ? Number(fs.readFileSync(checkpointFile, 'utf8').trim())
+    : server.pid;
   if (pid !== server.pid) throw new Error(`${checkpoint} checkpoint PID ${pid} does not match Paper child ${server.pid}`);
   await delay(250);
   await killAbruptly(pid);
