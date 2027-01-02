@@ -275,7 +275,10 @@ final class MailService implements TabExecutor, Listener {
         return switch (state) {
             case "prepared" -> "abort";
             case "marked" -> markerFound ? "abort" : "committed";
-            case "claim-prepared", "claim-added" -> markerFound ? "claimed" : "committed";
+            case "claim-prepared" -> markerFound ? "claimed" : "committed";
+            // claim-added is only persisted after playerdata was verified with the transaction marker.
+            // If that marker is absent, the inventory outcome is ambiguous: never re-offer the escrowed item.
+            case "claim-added" -> markerFound ? "claimed" : "invalid";
             case "committed" -> markerFound ? "claimed" : "pending";
             case "claimed", "aborted" -> "clean";
             default -> "invalid";
