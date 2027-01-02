@@ -157,6 +157,10 @@ try {
       || inventoryTokenCount(recoveredRecipient) !== expectedRecipientCount)
     throw new Error(`${checkpoint} exactly-once invariant failed after recovery`);
   if (checkpoint.startsWith('C')) {
+    const beforeRecoveryFlush = serverLog.length;
+    server.stdin.write('save-all flush\\n');
+    await waitFor(() => serverLog.slice(beforeRecoveryFlush).includes('Saved the game'),
+      `post-recovery playerdata flush for ${checkpoint}`);
     const playerDataDir = path.join(work, 'world', 'playerdata');
     const markerFound = fs.readdirSync(playerDataDir).filter(name => name.endsWith('.dat')).some(name => {
       const compressed = fs.readFileSync(path.join(playerDataDir, name));
