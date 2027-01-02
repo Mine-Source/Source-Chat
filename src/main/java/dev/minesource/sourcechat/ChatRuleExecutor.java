@@ -132,6 +132,20 @@ final class ChatRuleExecutor implements AutoCloseable {
         timedOutTasks.incrementAndGet();
     }
 
+    /**
+     * Cancels an evaluation and eagerly removes it from the bounded queue when it has
+     * not started yet. FutureTask.cancel() alone leaves queued work occupying capacity
+     * until a worker dequeues it, which can cause avoidable rejections during bursts.
+     */
+    boolean cancel(Future<?> task, boolean mayInterruptIfRunning) {
+        if (task == null) return false;
+        boolean cancelled = task.cancel(mayInterruptIfRunning);
+        if (task instanceof Runnable queuedTask) {
+            executor.remove(queuedTask);
+        }
+        return cancelled;
+    }
+
     boolean isShutdown() {
         return executor.isShutdown();
     }
