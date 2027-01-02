@@ -38,7 +38,8 @@ class PlatformBoundaryTest {
             "SpigotMenuCommand.java",
             "SpigotItems.java",
             "SpigotSkinProfile.java",
-            "SpigotFx.java"
+            "SpigotFx.java",
+            "Logs.java"
     );
 
     @Test
@@ -86,6 +87,15 @@ class PlatformBoundaryTest {
             assertFalse(source.contains("import me.clip.placeholderapi."),
                     fileName + " must not link optional PlaceholderAPI classes");
         }
+    }
+
+    @Test
+    void logCommandFilteringStaysPlatformNeutralAndHandlesNamespacedCommands() {
+        assertTrue(Logs.isExcludedCommand(Set.of(), "/minecraft:msg Player private text"));
+        assertTrue(Logs.isExcludedCommand(Set.of(), "/essentials:login secret"));
+        assertTrue(Logs.isExcludedCommand(Set.of("customstaff"), "/customstaff private"));
+        assertFalse(Logs.isExcludedCommand(Set.of("customstaff"), "/minecraft:help"));
+        assertFalse(Logs.isExcludedCommand(Set.of(), null));
     }
 
     @Test
