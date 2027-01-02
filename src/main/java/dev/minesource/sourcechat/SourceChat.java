@@ -68,7 +68,7 @@ public final class SourceChat extends JavaPlugin {
         // lacks Adventure. The current implementation still has Paper-bound
         // consumers; this guard makes the unsupported Spigot state explicit and
         // prevents a half-enabled plugin with a linkage error during bootstrap.
-        if (!PlatformRuntime.hasAdventure(getClass().getClassLoader())) {
+        if (!PlatformRuntime.supportsPaperRuntime(getClass().getClassLoader())) {
             enableSpigotRuntime();
             return;
         }
