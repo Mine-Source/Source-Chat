@@ -235,7 +235,13 @@ final class Pics {
             Object result = bridge.getMethod("skinUrl", Player.class).invoke(null, p);
             return result instanceof String url ? url : null;
         } catch (ReflectiveOperationException | LinkageError | RuntimeException ignored) {
-            return null;
+            try {
+                Class<?> bridge = Class.forName("dev.minesource.sourcechat.SpigotSkinProfile");
+                Object result = bridge.getMethod("skinUrl", Player.class).invoke(null, p);
+                return result instanceof String url ? url : null;
+            } catch (ReflectiveOperationException | LinkageError | RuntimeException unavailable) {
+                return null;
+            }
         }
     }
 
