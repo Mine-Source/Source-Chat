@@ -189,7 +189,7 @@ jobs:
             // Paper exposes the full administrative command surface; native Spigot deliberately exposes its smaller menu/channel command.
             if(process.env.PLATFORM!=='spigot') {
               admin.chat('/sourcechat info');
-              await until(()=>has('FuncAdmin',/Source Chat|SourceChat|4\\.2\\.0-rc\\.1/i),'admin /sourcechat info');
+              await until(()=>has('FuncAdmin',/Source Chat|SourceChat/i),'admin /sourcechat info');
               guest.chat('/sourcechat info');
               await until(()=>has('FuncGuest',/No tienes permiso|permission/i),'deny admin command to guest');
             }
