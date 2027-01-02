@@ -89,7 +89,7 @@ Run [53295494703](https://github.com/Mine-Source/Source-Chat/actions/runs/532954
 - C1 recupera el adjunto como `committed` y reclamable, con ambos inventarios en cero y sin marcador.
 - C2–C6 dejan exactamente un objeto en el inventario del destinatario, ninguno en el remitente, sin adjunto/estado pendiente en `mail.yml` y sin marcador PDC tras la recuperación.
 
-**Bloque 3 sigue abierto:** E1–E5 y C1–C6 ya están aprobadas. Falta completar la verificación automatizada de replay y segundo reinicio sobre el mismo directorio para certificar idempotencia integral. La matriz no demuestra pérdida física de energía ni garantiza fsync del dispositivo.
+**Bloque 3 sigue abierto:** E1–E5 y C1–C6 están aprobadas en Paper/Purpur. La verificación de replay y segundo reinicio para C1–C6 también pasó 12/12 escenarios en [run 53297228200](https://github.com/Mine-Source/Source-Chat/actions/runs/53297228200). La repetición equivalente para E1–E5 está ejecutándose en [run 53297788352](https://github.com/Mine-Source/Source-Chat/actions/runs/53297788352). La matriz no demuestra pérdida física de energía ni garantiza fsync del dispositivo.
 
 
 ## Evidencia adicional del Bloque 2 — 2 de enero de 2027
@@ -101,7 +101,7 @@ Run [53295494703](https://github.com/Mine-Source/Source-Chat/actions/runs/532954
 - [x] Certificación funcional de Paper, Purpur y Spigot: [run 53288860368](https://github.com/Mine-Source/Source-Chat/actions/runs/53288860368).
 - [x] JAR de producción SHA-256: `3c2e9c818db8cf0e5fdac091d84cf97851299db9aa68e4462879c1acaf2cb21a`. El companion `SourceChat-MarkerProbe.jar` se crea en CI desde tests y está ausente del JAR distribuible.
 
-**Estado actualizado:** escrow E1–E5 aprobado en Paper y Purpur (run 53295494703); reclamación C1–C6 aprobada en Paper y Purpur (run 53296196399). Sigue pendiente la evidencia de replay/segundo reinicio; no se cierra el Bloque 3 hasta que esa prueba pase.
+**Estado actualizado:** escrow E1–E5 aprobado en Paper y Purpur (run 53295494703); reclamación C1–C6 aprobada en Paper y Purpur (run 53296196399); replay y segundo reinicio C1–C6 aprobados 12/12 (run 53297228200). Sigue en curso la repetición de replay/segundo reinicio para E1–E5; no se cierra el Bloque 3 hasta que pase.
 
 
 ## Evidencia funcional posterior — 2 de enero de 2027
