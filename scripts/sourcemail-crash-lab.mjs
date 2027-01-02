@@ -212,7 +212,7 @@ try {
       throw new Error(`${checkpoint} recovery did not expose the one committed attachment for its first claim`);
     recipient.clickWindow(16, 0, 0).catch(() => {});
     await waitFor(() => inventoryTokenCount(recipient) === 1
-      && readLabRows().every(row => !row.attachment && !row['attachment-state']),
+      && (() => { const rows = readLabRows(); return rows.length === 1 && !rows[0].attachment && !rows[0]['attachment-state']; })(),
       `exactly one post-recovery ${checkpoint} claim`);
     mailboxAttachmentAfterReplay = false;
   }
