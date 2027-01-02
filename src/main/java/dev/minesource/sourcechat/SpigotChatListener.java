@@ -52,7 +52,6 @@ final class SpigotChatListener implements Listener {
 
         UUID id = plugin.profiles().id(player);
         Profile profile = plugin.profiles().get(id);
-        if (plugin.prompts() != null && plugin.prompts().handle(player, original)) return;
         if (profile.muted()) {
             String left = profile.muteUntil == Long.MAX_VALUE
                     ? settings.raw(player, "time-permanent")
@@ -68,21 +67,8 @@ final class SpigotChatListener implements Listener {
             plugin.messageService().send(player, MessageRequest.prefixed("chat-locked"));
             return;
         }
-        Extras extras = plugin.extras();
-        boolean bypassFilter = player.hasPermission("sourcechat.bypass.filter");
-        if (extras != null && !bypassFilter) {
-            if (extras.antibotBlocked(player)) {
-                plugin.messageService().send(player, MessageRequest.prefixed("antibot-chat"));
-                return;
-            }
-            long newbieLeft = extras.newbieChatLeft(player);
-            if (newbieLeft > 0L) {
-                plugin.messageService().send(player, MessageRequest.prefixed("newbie-chat")
-                        .with(MessageRequest.Argument.untrustedText("time",
-                                Durations.format(newbieLeft * 1000L))));
-                return;
-            }
-        }
+        // Extras, prompts and Discord are Paper-side modules and are not resolved
+        // by the Spigot bootstrap. The native listener only uses Bukkit-safe services.
 
         String plain = original;
         ChatMessageEngine.ChannelSelection selection = engine.selectShortcut(plain,
@@ -204,12 +190,7 @@ final class SpigotChatListener implements Listener {
                         .with(MessageRequest.Argument.untrustedText("message", body)));
             }
         }
-        Discord discord = plugin.discord();
-        if (discord != null && ChatMessageEngine.shouldForwardToDiscord(
-                settings.discordChannels().contains(selected.id()), restricted,
-                plugin.getConfig().getBoolean("discord.include-restricted", false))) {
-            discord.send(player.getName(), body);
-        }
+
     }
 
     private static boolean containsBlockedLink(String text, Settings settings) {
