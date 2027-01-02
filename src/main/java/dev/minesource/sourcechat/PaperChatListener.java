@@ -240,11 +240,8 @@ final class PaperChatListener implements Listener {
         }
 
         // 2) Canal (atajo tipo "!" o canal activo del jugador).
-        List<ChatMessageEngine.Shortcut> shortcuts = s.channels().values().stream()
-                .map(channel -> new ChatMessageEngine.Shortcut(channel.id(), channel.shortcut()))
-                .toList();
         ChatMessageEngine.ChannelSelection selection = engine.selectShortcut(
-                plain, shortcuts, channelId -> s.channels().get(channelId).canUse(p));
+                plain, s.channels().values(), Channel::id, Channel::shortcut, channel -> channel.canUse(p));
         Channel picked = selection.channelId() == null ? null : s.channels().get(selection.channelId());
         plain = selection.message();
         // 2b) Conversación privada automática (/conv): lo que escribe va a esa persona. Un atajo de canal la omite.
