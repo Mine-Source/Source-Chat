@@ -55,7 +55,7 @@ La revisión de comandos encontró que `plugin.yml` registraba `/chatmute` y `/c
 
 El workflow `.github/workflows/preproduction-integration.yml` ahora se ejecuta manualmente o ante cambios de código/workflow relevantes en `main`. La ejecución anterior se canceló al corregir el despacho de comandos. La corrida vigente de la candidata corregida está en curso:
 
-- [Preproduction integration lab — run 53301088167](https://github.com/Mine-Source/Source-Chat/actions/runs/53301088167), HEAD de código `6433da34`.
+- [Preproduction integration lab — run 53302304270](https://github.com/Mine-Source/Source-Chat/actions/runs/53302304270), HEAD de código `6433da34`.
 - Paper 1.21.11, ocho clientes Mineflayer, LuckPerms, Vault, EssentialsX y PlaceholderAPI.
 - Escenarios de SourceMail GUI/escrow/reclamación única, permisos, placeholders, corpus benigno ES/EN y carga sintética de dos horas.
 - Recopila métricas del pipeline, presión del executor, heap y memoria nativa.
