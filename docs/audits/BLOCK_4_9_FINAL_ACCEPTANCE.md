@@ -5,7 +5,7 @@
 **Versión candidata:** `4.2.0-rc.1`  
 **Versión estable preservada:** `4.1.1 / build-1275`  
 **Rama:** `main`  
-**Sin ramas adicionales ni PRs abiertos.**
+**Sin ramas adicionales ni PRs abiertos.** La API de Releases confirma que la última versión estable sigue siendo `build-1275` / `SourceChat-4.1.1.jar`; las versiones `4.2.0-rc.1` publicadas son pre-releases.
 
 ## 1. Propósito y criterio
 
@@ -72,7 +72,8 @@ Las pruebas actuales de moderación son corpus curado y regresiones determinista
 - [ ] Matriz funcional actual Paper/Purpur/Spigot completa y verde en run 53299867641.
 - [ ] Soak actual de dos horas completo y artefactos revisados en run 53299943323.
 - [ ] Repetir build, auditoría del JAR, compatibilidad y SHA-256 sobre el HEAD final candidato.
-- [ ] Reconciliar el checklist histórico para que los puntos obsoletos queden marcados como cubiertos por evidencia posterior o como límites externos reales.
+- [x] Reconciliar el checklist histórico para que los puntos obsoletos queden marcados como cubiertos por evidencia posterior o como límites externos reales.
+- [x] Auditar releases/branches/PRs: estable `build-1275` preservada, solo `main`, sin PRs abiertos; no se publicó una release nueva en esta fase.
 
 ## 6. Decisión provisional
 
