@@ -186,4 +186,55 @@ class ChatRuleExecutorTest {
         }
     }
 
+
+    @Test
+    void eightConcurrentProducersStayWithinWorkerAndQueueBounds() throws Exception {
+        int producers = 8;
+        int perProducer = 200;
+        int expected = producers * perProducer;
+        ChatRuleExecutor executor = new ChatRuleExecutor(new ChatPipelineMetrics(), 4, 128,
+                Filters::evaluateRules);
+        java.util.concurrent.ConcurrentLinkedQueue<Future<Filters.RuleEvaluation>> submitted =
+                new java.util.concurrent.ConcurrentLinkedQueue<>();
+        java.util.concurrent.atomic.AtomicInteger maximumObservedQueue = new java.util.concurrent.atomic.AtomicInteger();
+        java.util.concurrent.atomic.AtomicInteger maximumObservedWorkers = new java.util.concurrent.atomic.AtomicInteger();
+        try (var pool = java.util.concurrent.Executors.newFixedThreadPool(producers)) {
+            var producersDone = new CountDownLatch(producers);
+            for (int producer = 0; producer < producers; producer++) {
+                final int producerId = producer;
+                pool.execute(() -> {
+                    try {
+                        for (int index = 0; index < perProducer; index++) {
+                            boolean accepted = false;
+                            while (!accepted) {
+                                try {
+                                    submitted.add(executor.submit(
+                                            "producer-" + producerId + "-message-" + index, snapshot()));
+                                    accepted = true;
+                                } catch (RejectedExecutionException saturated) {
+                                    Thread.yield();
+                                }
+                                maximumObservedQueue.accumulateAndGet(executor.queuedTasks(), Math::max);
+                                maximumObservedWorkers.accumulateAndGet(executor.activeWorkers(), Math::max);
+                            }
+                        }
+                    } finally {
+                        producersDone.countDown();
+                    }
+                });
+            }
+            assertTrue(producersDone.await(10, TimeUnit.SECONDS),
+                    "all concurrent producers must finish without deadlock");
+            for (Future<Filters.RuleEvaluation> result : submitted) {
+                assertEquals(3L, result.get(5, TimeUnit.SECONDS).revision());
+            }
+        } finally {
+            executor.close();
+        }
+        assertEquals(expected, submitted.size());
+        assertTrue(maximumObservedQueue.get() <= 128);
+        assertTrue(maximumObservedWorkers.get() <= 4);
+        assertEquals(0, executor.queuedTasks());
+    }
+
 }
