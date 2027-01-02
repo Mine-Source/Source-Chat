@@ -1,0 +1,80 @@
+# SourceChat — aceptación final de preproducción (Bloque 4.9)
+
+**Estado:** en curso; no autoriza publicación  
+**Fecha:** 2 de enero de 2027  
+**Versión candidata:** `4.2.0-rc.1`  
+**Versión estable preservada:** `4.1.1 / build-1275`  
+**Rama:** `main`  
+**Sin ramas adicionales ni PRs abiertos.**
+
+## 1. Propósito y criterio
+
+Esta etapa reconcilia los resultados de los Bloques 4.1–4.8 con la evidencia más reciente, elimina contradicciones documentales y ejecuta la aceptación de la candidata actual. Una prueba histórica sobre un commit anterior no se atribuye a la candidata actual.
+
+La publicación de 4.2.0 queda bloqueada hasta:
+1. Completar en verde la certificación funcional Paper/Purpur/Spigot sobre el código candidato.
+2. Completar el laboratorio de integración Paper con ocho clientes y dos horas de carga sobre la candidata.
+3. Repetir la auditoría del JAR, dependencias y SHA-256 sobre el artefacto final.
+4. Mantener explícitos los límites que necesitan cuentas, credenciales o infraestructura externas.
+
+## 2. Evidencia ya aprobada
+
+### Código, compilación y pruebas
+
+- La suite previa completó 310 pruebas sin fallos.
+- Se añadió una regresión adversarial multilingüe para normalización de acentos NFD/NFC, sharp-s, ancho completo, homógrafos cirílicos/griegos, controles de formato invisibles, leetspeak y separadores.
+- En [Functional certification — run 53299867641](https://github.com/Mine-Source/Source-Chat/actions/runs/53299867641), el trabajo `build` terminó correctamente: **311 pruebas, 0 fallos, 0 errores y 0 omitidas**, JAR empaquetado y auditoría de dependencias iniciada. La matriz de jugadores aún debe completar todos sus jobs antes de marcar la ejecución completa como aprobada.
+- El primer intento fallido de esta nueva prueba fue un error del fixture Java (se escribió una secuencia de escape literal); se corrigió usando `Normalizer.NFD` y `Character.toString(0x200B)`. No se modificó el motor de producción.
+
+### SourceMail crash recovery
+
+- Escrow E1–E5: 10/10 cortes Paper/Purpur, [run 53295494703](https://github.com/Mine-Source/Source-Chat/actions/runs/53295494703).
+- Claim C1–C6: 12/12 cortes Paper/Purpur, [run 53296196399](https://github.com/Mine-Source/Source-Chat/actions/runs/53296196399).
+- Replay y segundo reinicio: 22/22 escenarios Paper/Purpur, [run 53297788352](https://github.com/Mine-Source/Source-Chat/actions/runs/53297788352).
+- Cada escenario mata el proceso real con `SIGKILL`, reinicia el mismo directorio y comprueba inventarios, `mail.yml`, marcador PDC, ausencia de duplicados y bloqueo del replay.
+- La instrumentación se inyecta solo en un JAR temporal de laboratorio, nunca en el artefacto distribuible.
+
+### Separación de plugins y plataformas
+
+- `plugin.yml` no declara dependencia dura ni opcional de SourceAdmin, SourceCore, SourceEconomy u otros plugins Source.
+- `CommandOwnershipTest` protege la propiedad de comandos; el workflow funcional ejecuta SourceChat sin instalar SourceAdmin.
+- Paper/Purpur incluyen módulos avanzados; Spigot conserva el backend Bukkit/Bungee nativo. No se afirma paridad de filtros avanzados, SourceMail o ChatBots en Spigot.
+
+## 3. Validación prolongada de la candidata actual
+
+El workflow `.github/workflows/preproduction-integration.yml` ahora se ejecuta manualmente o ante cambios de código/workflow relevantes en `main`. La ejecución de la candidata actual está en curso:
+
+- [Preproduction integration lab — run 53299943323](https://github.com/Mine-Source/Source-Chat/actions/runs/53299943323).
+- Paper 1.21.11, ocho clientes Mineflayer, LuckPerms, Vault, EssentialsX y PlaceholderAPI.
+- Escenarios de SourceMail GUI/escrow/reclamación única, permisos, placeholders, corpus benigno ES/EN y carga sintética de dos horas.
+- Recopila métricas del pipeline, presión del executor, heap y memoria nativa.
+- No se declarará aprobada hasta revisar el resumen JSON, los logs, las muestras y el resultado final del job. La corrida histórica de diciembre sobre el commit `2e627f2` no sustituye esta ejecución.
+
+## 4. Límites externos no simulados
+
+| Área | Evidencia actual | Tratamiento |
+|---|---|---|
+| Autenticación online-mode con cuentas reales | Las matrices usan clientes offline; no se probó una sesión Microsoft/Mojang autenticada. | Requiere cuenta de prueba del operador y staging online-mode. |
+| Discord Gateway/webhook real | Gateway y transporte saliente validados con mocks locales; no se usaron credenciales reales. | Requiere secretos del operador `SOURCECHAT_DISCORD_TOKEN` y/o `SOURCECHAT_DISCORD_WEBHOOK`, canal de prueba y permisos configurados. Discord permanece opt-in y desactivado por defecto. |
+| Soak multidiario/comunidad real | Se ejecuta una ventana sintética de dos horas sobre la candidata; no representa una comunidad real ni varios días. | Validación extendida posterior al soak actual; no afirmar que está cubierta. |
+| Pérdida física de energía o fallo del dispositivo | No reproducible en el runner efímero; `SIGKILL` no simula pérdida de energía ni garantiza fsync físico. | Limitación documentada; no afirmar certificación de durabilidad física. |
+| Paper API snapshot | `1.21.11-R0.1-SNAPSHOT` compila y se audita; una futura resolución upstream puede cambiar. | Mantener revisión de dependencia en mantenimiento; no inventar una versión timestamped. |
+
+Las pruebas actuales de moderación son corpus curado y regresiones deterministas, no una auditoría lingüística independiente ni una garantía de detección de toda expresión contextual. Los diez diccionarios son configurables y su cobertura depende de la comunidad/idioma.
+
+## 5. Criterios de publicación
+
+- [x] Estable 4.1.1 / build-1275 preservada.
+- [x] Matriz de crash recovery E1–E5/C1–C6 y replay/segundo reinicio aprobada en Paper/Purpur.
+- [x] Pruebas adversariales adicionales de normalización multilingüe añadidas.
+- [x] Workflow de soak de dos horas habilitado para cambios relevantes en `main`.
+- [ ] Matriz funcional actual Paper/Purpur/Spigot completa y verde en run 53299867641.
+- [ ] Soak actual de dos horas completo y artefactos revisados en run 53299943323.
+- [ ] Repetir build, auditoría del JAR, compatibilidad y SHA-256 sobre el HEAD final candidato.
+- [ ] Reconciliar el checklist histórico para que los puntos obsoletos queden marcados como cubiertos por evidencia posterior o como límites externos reales.
+
+## 6. Decisión provisional
+
+**No publicar todavía 4.2.0.** El crash recovery de SourceMail está cerrado y el nuevo conjunto de 311 pruebas ya compila y pasa. La aceptación final sigue en curso hasta que terminen la matriz funcional y el soak actual de dos horas. La autenticación online-mode y Discord real requieren cuentas/secretos del operador; no se simularán ni se marcarán como aprobadas sin esas credenciales.
+
+La release estable 4.1.1 permanece intacta.
