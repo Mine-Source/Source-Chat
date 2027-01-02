@@ -20,6 +20,7 @@ import java.util.function.Consumer;
  * type is resolved while this adapter is loaded.
  */
 final class SpigotGui implements InventoryHolder {
+    private final SourceChat plugin;
     private final Player viewer;
     private final Consumer<SpigotGui> renderer;
     private final Inventory inventory;
@@ -30,11 +31,12 @@ final class SpigotGui implements InventoryHolder {
     private boolean quiet;
     private String openSound;
 
-    SpigotGui(Player viewer, String title, int rows, Consumer<SpigotGui> renderer) {
-        this(viewer, title, InventoryType.CHEST, rows, renderer);
+    SpigotGui(SourceChat plugin, Player viewer, String title, int rows, Consumer<SpigotGui> renderer) {
+        this(plugin, viewer, title, InventoryType.CHEST, rows, renderer);
     }
 
-    SpigotGui(Player viewer, String title, InventoryType type, int rows, Consumer<SpigotGui> renderer) {
+    SpigotGui(SourceChat plugin, Player viewer, String title, InventoryType type, int rows, Consumer<SpigotGui> renderer) {
+        this.plugin = plugin;
         this.viewer = viewer;
         this.renderer = renderer;
         Inventory made;
@@ -46,6 +48,7 @@ final class SpigotGui implements InventoryHolder {
         this.inventory = made;
     }
 
+    Player viewer() { return viewer; }
     SpigotGui quiet() { quiet = true; return this; }
     SpigotGui onClose(Runnable action) { if (action != null) closers.add(action); return this; }
     void closed() {
@@ -84,11 +87,14 @@ final class SpigotGui implements InventoryHolder {
         render();
         viewer.openInventory(inventory);
         if (openSound != null && !openSound.isBlank()) Sounds.raw(viewer, openSound);
-        else if (!quiet) Bukkit.getPluginManager().getPlugin("SourceChat");
+        else if (!quiet && plugin.sounds() != null) plugin.sounds().play(viewer, "menu-open");
     }
     void click(int slot, ClickType click) {
         Consumer<ClickType> action = actions.get(slot);
-        if (action != null) action.accept(click);
+        if (action != null) {
+            if (!quiet && plugin.sounds() != null) plugin.sounds().play(viewer, "menu-click");
+            action.accept(click);
+        }
     }
     @Override public Inventory getInventory() { return inventory; }
 }
