@@ -59,6 +59,9 @@ final class CrashLabGate {
             Files.createDirectories(directory);
             Files.writeString(directory.resolve(checkpoint + ".ready"),
                     Long.toString(ProcessHandle.current().pid()));
+            System.out.println("CRASH_LAB_READY=" + checkpoint + " PID=" + ProcessHandle.current().pid()
+                    + " FILE=" + directory.resolve(checkpoint + ".ready"));
+            System.out.flush();
         } catch (IOException ex) {
             throw new IllegalStateException("Cannot publish crash-lab checkpoint " + checkpoint, ex);
         }
