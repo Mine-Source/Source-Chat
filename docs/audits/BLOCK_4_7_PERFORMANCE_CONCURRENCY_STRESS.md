@@ -61,7 +61,8 @@ Artefactos de evidencia:
 - Los servidores de prueba fueron efímeros y aislados en GitHub Actions; no se conectó a producción ni a servidores públicos de terceros.
 - La prueba nueva de carga es un estrés concurrente determinista del executor (8 productores/1.600 tareas), no una simulación de miles de jugadores conectados durante horas.
 - El workflow antiguo de estabilidad de dos horas está marcado en el repositorio como laboratorio histórico que no debe ejecutarse para la certificación final; no se presenta como ejecutado en esta etapa.
-- La etapa 4.7 no sustituye el criterio pendiente de 4.6 sobre terminar abruptamente un proceso Paper real en cada frontera de guardado de inventario/playerdata de SourceMail. Ese caso sigue siendo un requisito explícito de aceptación para el cierre del Bloque 4.8.
+- La matriz de crash real de SourceMail que estaba pendiente al cerrar 4.7 se ejecutó posteriormente en el Bloque 4.8: E1–E5/C1–C6 y replay/segundo reinicio aprobados en Paper y Purpur. Ver `SOURCEMAIL_CRASH_RECOVERY.md`.
+- El soak de dos horas no se cuenta como ejecutado; el laboratorio previo acreditó 15 minutos y 1.290 mensajes benignos ES/EN. Una ventana de horas/días queda como validación extendida, no como resultado afirmado.
 
 ## 6. Archivos modificados
 
@@ -81,4 +82,4 @@ Artefactos de evidencia:
 - [x] Smoke tests de las tres plataformas aprobados.
 - [x] Release estable 4.1.1 preservada; no se publicó una release nueva.
 
-**Decisión:** etapa 4.7 cerrada. La candidata 4.2.0-rc.1 continúa sin declararse lista para producción hasta completar la etapa 4.8 y resolver los criterios de aceptación finales, incluido el crash recovery de inventarios de SourceMail.
+**Decisión:** etapa 4.7 cerrada. El crash recovery de SourceMail quedó certificado después en 4.8. La candidata 4.2.0-rc.1 sigue sin declararse lista para producción hasta resolver los límites externos enumerados en la auditoría final 4.8.
