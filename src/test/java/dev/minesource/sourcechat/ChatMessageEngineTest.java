@@ -104,7 +104,7 @@ class ChatMessageEngineTest {
         assertEquals("Alex", partial.target());
         assertEquals("alex", partial.matchedName());
 
-        var ambiguous = engine.resolveMention("st", candidates, false, java.util.Set.of(), true);
+        var ambiguous = engine.resolveMention("ste", candidates, false, java.util.Set.of(), true);
         assertFalse(ambiguous.matched());
 
         var everyone = engine.resolveMention("all-", candidates, true,
