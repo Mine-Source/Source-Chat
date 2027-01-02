@@ -251,9 +251,12 @@ jobs:
                 throw new Error('FAQ bot response was broadcast instead of private');
               const flowGuestBefore=messages.get('FuncGuest').length;
               const flowObserverBefore=messages.get('FuncObserver').length;
+              // SourceChat's normal per-player chat cooldown is 1.2 seconds; respect it between probes.
+              await wait(1400);
               guest.chat('integration flow');
               await until(()=>messages.get('FuncGuest').slice(flowGuestBefore).some(message=>message.includes('FLOW-STARTED')),
                 'private conversation flow start');
+              await wait(1400);
               guest.chat('private-flow-topic');
               await until(()=>messages.get('FuncGuest').some(message=>message.includes('FLOW-COMPLETE:private-flow-topic')),
                 'conversation flow capture and completion');
