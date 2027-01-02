@@ -57,7 +57,7 @@ La revisión de la matriz encontró una ambigüedad en `claim-added`: ese estado
 
 ## Prueba abrupta — evidencia E1–E5 y aceptación C1–C6
 
-La matriz de escrow E1–E5 ya se ejecutó con éxito en Paper 1.21.11 y Purpur 1.21.11. Cada caso utilizó un proceso real, terminación `SIGKILL`, reinicio sobre el mismo directorio y verificación de inventarios y `mail.yml`. La matriz de reclamación C1–C6 está en ejecución con el mismo diseño.
+La matriz de escrow E1–E5 ya se ejecutó con éxito en Paper 1.21.11 y Purpur 1.21.11. Cada caso utilizó un proceso real, terminación `SIGKILL`, reinicio sobre el mismo directorio y verificación de inventarios y `mail.yml`. La matriz de reclamación C1–C6 también terminó con éxito en Paper 1.21.11 y Purpur 1.21.11: 12/12 escenarios aprobados. Cada caso fuerza el cierre, reinicia el mismo directorio y verifica inventario, buzón y ausencia del marcador PDC.
 
 La instrumentación permanece fuera del JAR de producción: CI parchea una copia desechable del checkout y compila un JAR de laboratorio con `CrashLabGate`. La puerta solo se detiene en el checkpoint solicitado por cada job; las demás son transparentes. El JAR normal no contiene el helper ni el kill switch.
 
@@ -77,7 +77,7 @@ Run [53295494703](https://github.com/Mine-Source/Source-Chat/actions/runs/532954
 - E4–E5: el remitente conserva cero; el destinatario conserva cero; el buzón conserva exactamente un adjunto con estado `committed`.
 - Los diez escenarios usaron `SIGKILL`, PID del proceso Paper/Purpur verificado y el mismo directorio de servidor en el reinicio.
 
-### Matriz de reclamación C1–C6 en ejecución
+### Resultado de la matriz de reclamación C1–C6
 
 - C1: cierre tras persistir `claim-prepared`, antes de añadir el objeto al inventario.
 - C2: cierre tras guardar el objeto marcado en playerdata, antes de `claim-added`.
@@ -85,9 +85,11 @@ Run [53295494703](https://github.com/Mine-Source/Source-Chat/actions/runs/532954
 - C4: cierre tras persistir `claimed`, con marcador aún presente.
 - C5: cierre tras retirar el marcador y verificar playerdata.
 - C6: cierre tras limpiar el estado terminal.
-- Cada escenario debe demostrar inventario exactamente una vez, adjunto conservado o retirado según el punto de corte, ausencia del marcador tras recuperar y reinicio sobre el mismo directorio.
+- Run [53296196399](https://github.com/Mine-Source/Source-Chat/actions/runs/53296196399): 12/12 escenarios aprobados (C1–C6 en Paper y Purpur).
+- C1 recupera el adjunto como `committed` y reclamable, con ambos inventarios en cero y sin marcador.
+- C2–C6 dejan exactamente un objeto en el inventario del destinatario, ninguno en el remitente, sin adjunto/estado pendiente en `mail.yml` y sin marcador PDC tras la recuperación.
 
-**Bloque 3 sigue abierto:** E1–E5 ya están aprobadas, pero no se certificará la recuperación de reclamaciones ni se cerrará el bloque hasta que C1–C6 pasen en Paper y Purpur y se completen las verificaciones de replay, reconexión y segundo reinicio. La matriz no demuestra pérdida física de energía ni garantiza fsync del dispositivo.
+**Bloque 3 sigue abierto:** E1–E5 y C1–C6 ya están aprobadas. Falta completar la verificación automatizada de replay y segundo reinicio sobre el mismo directorio para certificar idempotencia integral. La matriz no demuestra pérdida física de energía ni garantiza fsync del dispositivo.
 
 
 ## Evidencia adicional del Bloque 2 — 2 de enero de 2027
@@ -99,7 +101,7 @@ Run [53295494703](https://github.com/Mine-Source/Source-Chat/actions/runs/532954
 - [x] Certificación funcional de Paper, Purpur y Spigot: [run 53288860368](https://github.com/Mine-Source/Source-Chat/actions/runs/53288860368).
 - [x] JAR de producción SHA-256: `3c2e9c818db8cf0e5fdac091d84cf97851299db9aa68e4462879c1acaf2cb21a`. El companion `SourceChat-MarkerProbe.jar` se crea en CI desde tests y está ausente del JAR distribuible.
 
-**Estado actualizado:** la matriz real de escrow E1–E5 ya pasó en Paper y Purpur (run 53295494703). La matriz C1–C6 sigue pendiente de aprobación; no se considera terminada por el éxito de E1–E5 ni por las pruebas unitarias/read-back.
+**Estado actualizado:** escrow E1–E5 aprobado en Paper y Purpur (run 53295494703); reclamación C1–C6 aprobada en Paper y Purpur (run 53296196399). Sigue pendiente la evidencia de replay/segundo reinicio; no se cierra el Bloque 3 hasta que esa prueba pase.
 
 
 ## Evidencia funcional posterior — 2 de enero de 2027
