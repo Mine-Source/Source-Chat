@@ -15,8 +15,8 @@ import java.util.Locale;
 import java.util.UUID;
 
 /**
- * Moderación y canales: /mute /unmute /clearchat /lockchat /slowmode /chatspy /channel /broadcast
- * /announce /chatgame.
+ * Moderación y canales: /chatmute /chatunmute /clearchat /lockchat /slowmode /chatspy /channel /broadcast
+ * /announce /chatgame. Los nombres internos mute/unmute se conservan solo para reutilizar los handlers.
  */
 final class ModCommands implements TabExecutor {
 
@@ -28,10 +28,20 @@ final class ModCommands implements TabExecutor {
         this.plugin = plugin;
     }
 
+
+    static String dispatchName(String commandName) {
+        String normalized = commandName == null ? "" : commandName.toLowerCase(Locale.ROOT);
+        return switch (normalized) {
+            case "chatmute" -> "mute";
+            case "chatunmute" -> "unmute";
+            default -> normalized;
+        };
+    }
+
     @Override
     public boolean onCommand(CommandSender s, Command cmd, String label, String[] a) {
         Settings st = plugin.settings();
-        String name = cmd.getName().toLowerCase(Locale.ROOT);
+        String name = dispatchName(cmd.getName());
         boolean needsMod = switch (name) {
             case "mute", "unmute", "clearchat", "lockchat", "slowmode", "broadcast", "channelmute", "channelunmute" -> true;
             default -> false;
