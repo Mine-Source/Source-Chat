@@ -115,8 +115,15 @@ final class PaperMessageService implements MessageService {
         if (segment instanceof MessageSegment.Literal literal) {
             return Component.text(literal.value());
         }
-        if (segment instanceof MessageSegment.Markup markup) {
-            return Text.MM.deserialize(markup.value());
+        if (segment instanceof MessageSegment.Template template) {
+            List<TagResolver> resolvers = new ArrayList<>();
+            for (MessageRequest.Argument argument : template.arguments()) {
+                resolvers.add(switch (argument.kind()) {
+                    case LITERAL, UNTRUSTED_TEXT -> Placeholder.unparsed(argument.name(), argument.value());
+                    case TRUSTED_MARKUP -> Placeholder.parsed(argument.name(), argument.value());
+                });
+            }
+            return Text.MM.deserialize(template.source(), TagResolver.resolver(resolvers));
         }
         if (segment instanceof MessageSegment.Placeholder placeholder) {
             MessageRequest.Argument argument = placeholder.argument();
