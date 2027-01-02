@@ -85,10 +85,10 @@ final class SpigotMenuCommand implements CommandExecutor, TabCompleter {
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         if (args.length == 1) return List.of("menu", "chat", "channel");
-        if (args.length == 2 && args[0].equalsIgnoreCase("channel")) {
+        if (args.length == 2 && args[0].equalsIgnoreCase("channel") && sender instanceof Player player) {
             String prefix = args[1].toLowerCase(Locale.ROOT);
             return plugin.settings().channels().values().stream()
-                    .filter(channel -> channel.canUse(sender) && channel.id().startsWith(prefix))
+                    .filter(channel -> channel.canUse(player) && channel.id().startsWith(prefix))
                     .map(Channel::id).toList();
         }
         return new ArrayList<>();
