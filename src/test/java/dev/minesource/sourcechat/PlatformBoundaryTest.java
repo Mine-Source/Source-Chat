@@ -28,6 +28,19 @@ class PlatformBoundaryTest {
             "PaperSkinProfile.java"
     );
 
+    private static final Set<String> SPIGOT_RUNTIME_CLASSES = Set.of(
+            "PlatformRuntime.java",
+            "SpigotChatListener.java",
+            "SpigotMessageService.java",
+            "SpigotPlatform.java",
+            "SpigotGui.java",
+            "SpigotMenuListener.java",
+            "SpigotMenuCommand.java",
+            "SpigotItems.java",
+            "SpigotSkinProfile.java",
+            "SpigotFx.java"
+    );
+
     @Test
     void paperApiImportsStayInsideKnownPlatformBoundaries() throws IOException {
         assertTrue(Files.isDirectory(SOURCE_ROOT), "main Java source directory must exist");
@@ -56,6 +69,21 @@ class PlatformBoundaryTest {
         assertTrue(observedPaperBoundaries.equals(KNOWN_PAPER_BOUNDARIES),
                 "Remove stale entries and keep every temporary Paper boundary explicit; expected "
                         + KNOWN_PAPER_BOUNDARIES + " but observed " + observedPaperBoundaries);
+    }
+
+    @Test
+    void spigotRuntimeAdaptersContainNoPaperOrAdventureLinkage() throws IOException {
+        for (String fileName : SPIGOT_RUNTIME_CLASSES) {
+            Path sourceFile = SOURCE_ROOT.resolve(fileName);
+            assertTrue(Files.isRegularFile(sourceFile), "Missing native Spigot adapter: " + fileName);
+            String source = Files.readString(sourceFile);
+            assertFalse(source.contains("io.papermc.paper."),
+                    fileName + " must not link Paper namespaces");
+            assertFalse(source.contains("com.destroystokyo.paper."),
+                    fileName + " must not link legacy Paper namespaces");
+            assertFalse(source.contains("net.kyori.adventure."),
+                    fileName + " must not link Adventure namespaces");
+        }
     }
 
     @Test
