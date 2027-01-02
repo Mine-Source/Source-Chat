@@ -20,7 +20,7 @@
 - [x] Paper/Purpur: 16 probes de protección de objetos marcados, incluyendo inventario, hotbar, drag, ender chest, hopper, drops, intercambio, interacción, daño, consumo, muerte y respawn.
 - [x] JAR de producción separado del companion temporal de test; el companion no está dentro de `SourceChat-4.2.0-rc.1.jar`.
 - [x] **Bloque 3 — crash recovery de SourceMail:** E1–E5/C1–C6 y sus pruebas de replay/segundo reinicio aprobadas en Paper y Purpur. El helper de crash se inyecta solo en el JAR desechable del laboratorio y no forma parte del JAR distribuible.
-- [ ] No publicar 4.2.0 hasta reconciliar los límites externos restantes: corpus multilingüe adversarial, decisión sobre soak de horas/días, autenticación online-mode con cuentas reales y E2E de Discord con credenciales/webhooks reales.
+- [ ] No publicar 4.2.0 hasta completar la matriz funcional final con la regresión de `/chatmute`, el soak actual de dos horas y la auditoría final del JAR. Autenticación online-mode real y Discord real requieren credenciales/staging del operador; el soak multidiario y la pérdida física de energía siguen siendo límites externos.
 
 Evidencia: [Functional certification — run 53288860368](https://github.com/Mine-Source/Source-Chat/actions/runs/53288860368). Artefacto JAR de producción: SHA-256 `3c2e9c818db8cf0e5fdac091d84cf97851299db9aa68e4462879c1acaf2cb21a`.
 
@@ -395,9 +395,10 @@ Esta sección es la referencia de estado más reciente y **prevalece sobre los p
 - [x] SourceMail E1–E5/C1–C6, SIGKILL real Paper/Purpur, mismo directorio, inventarios/mailbox y recuperación: aprobado.
 - [x] Replay y segundo reinicio de E1–E5/C1–C6: 22/22 Paper/Purpur, [run 53297788352](https://github.com/Mine-Source/Source-Chat/actions/runs/53297788352). No queda pendiente el crash recovery de SourceMail.
 - [x] Corpus adversarial de normalización extendido con NFD/NFC, sharp-s, fullwidth, homógrafos cirílicos/griegos, caracteres de formato invisibles, leetspeak y separadores. Esto refuerza regresiones; no equivale a un corpus lingüístico independiente/exhaustivo.
+- [x] Hallazgo de despacho `/chatmute`/`/chatunmute` corregido en ejecución y TAB; prueba unitaria añadida. La E2E para silencio público/privado/SourceMail y restauración está en [run 53301186376](https://github.com/Mine-Source/Source-Chat/actions/runs/53301186376).
 - [x] Nueva suite: **311 pruebas, 0 fallos, 0 errores, 0 omitidas** en el job build de [run 53299867641](https://github.com/Mine-Source/Source-Chat/actions/runs/53299867641).
 - [x] Matriz funcional Paper/Purpur/Spigot de run 53299867641: **success**; 311 pruebas Maven sin fallos, todos los jobs funcionales y crash E1 smoke Paper/Purpur aprobados.
-- [ ] Soak de dos horas con ocho clientes en la candidata actual: [run 53299943323](https://github.com/Mine-Source/Source-Chat/actions/runs/53299943323); revisar logs, JSON, heap, memoria nativa y métricas antes de marcar aprobado.
+- [ ] Soak de dos horas con ocho clientes en la candidata corregida: [run 53301088167](https://github.com/Mine-Source/Source-Chat/actions/runs/53301088167); revisar logs, JSON, heap, memoria nativa y métricas antes de marcar aprobado.
 - [x] Separación de SourceAdmin/SourceCore/SourceEconomy a nivel de descriptor y propiedad de comandos; la matriz funcional ejecuta SourceChat sin instalar SourceAdmin. No se afirma una prueba específica de coinstalación/retirada de SourceAdmin ni una E2E completa de todos los comandos de silencio local.
 - [ ] Autenticación online-mode con cuenta real: no se ha ejecutado; requiere staging y cuenta de prueba del operador.
 - [ ] Discord Gateway/webhook real: no se ha ejecutado; requiere `SOURCECHAT_DISCORD_TOKEN` y/o `SOURCECHAT_DISCORD_WEBHOOK` del operador. Discord continúa siendo opt-in.
