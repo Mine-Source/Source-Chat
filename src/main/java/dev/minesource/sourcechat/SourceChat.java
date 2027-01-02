@@ -196,6 +196,7 @@ public final class SourceChat extends JavaPlugin {
                 this, ServicePriority.Normal);
         getServer().getPluginManager().registerEvents(logs, this);
         getServer().getPluginManager().registerEvents(new SpigotMenuListener(), this);
+        bind(new SpigotMenuCommand(this), "sourcechat");
         if (!registerSpigotChatListener()) {
             getLogger().severe("No se pudo cargar el listener nativo Spigot; se desactiva SourceChat.");
             getServer().getPluginManager().disablePlugin(this);
