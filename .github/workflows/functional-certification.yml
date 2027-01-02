@@ -5,11 +5,18 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/functional-certification.yml"
+      - ".github/workflows/build.yml"
       - "pom.xml"
       - "src/**"
       - "scripts/**"
-      - "README.md"
-      - "docs/audits/**"
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/functional-certification.yml"
+      - ".github/workflows/build.yml"
+      - "pom.xml"
+      - "src/**"
+      - "scripts/**"
   workflow_dispatch:
 
 permissions:
@@ -32,17 +39,25 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: maven
-      - uses: actions/setup-node@v5
-        with:
-          node-version: "22"
       - name: Run unit and functional policy tests
         run: mvn -B --no-transfer-progress verify
+      - name: Audit dependencies and packaged platform APIs
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          mvn -B --no-transfer-progress org.apache.maven.plugins:maven-dependency-plugin:3.8.1:tree -DoutputFile=target/dependency-tree.txt
+          PLUGIN_VERSION="$(grep -m1 -o '<version>[^<]*' pom.xml | sed 's#<version>##')"
+          test -n "${PLUGIN_VERSION}"
+          bash scripts/verify-platform-artifact.sh "target/SourceChat-${PLUGIN_VERSION}.jar" | tee target/platform-artifact-audit.txt
       - uses: actions/upload-artifact@v6
         with:
           name: sourcechat-functional-jar
-          path: target/SourceChat-*.jar
+          path: |
+            target/SourceChat-*.jar
+            target/dependency-tree.txt
+            target/platform-artifact-audit.txt
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 14
 
   players:
     needs: build

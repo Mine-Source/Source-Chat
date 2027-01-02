@@ -107,6 +107,24 @@ final class DiscordGateway implements WebSocket.Listener {
         }
     }
 
+    static boolean hasValidChannelRoutes(ConfigurationSection ch) {
+        if (ch == null) return false;
+        int inspected = 0;
+        for (String id : ch.getKeys(false)) {
+            if (inspected++ >= 100) break;
+            if (!id.matches("[0-9]{15,22}")) continue;
+            ConfigurationSection route = ch.getConfigurationSection(id);
+            if (route == null) {
+                if (!clean(ch.getString(id, id), 48).isEmpty()) return true;
+                continue;
+            }
+            String label = clean(route.getString("label", id), 48);
+            String permission = java.util.Objects.requireNonNullElse(route.getString("permission", ""), "").trim();
+            if (!label.isEmpty() && permission.length() <= 128) return true;
+        }
+        return false;
+    }
+
     DiscordGateway(SourceChat plugin, String token, ConfigurationSection ch) {
         this.plugin = plugin;
         this.token = token;

@@ -1,14 +1,8 @@
 name: Platform compatibility
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - ".github/workflows/platform-compatibility.yml"
-      - "pom.xml"
-      - "src/**"
-      - "src/test/**"
-      - "scripts/**"
+  # Functional certification already boots and exercises all three platforms on each code change.
+  # Keep this as an independent, manually-triggered bootstrap diagnostic.
   workflow_dispatch:
 
 concurrency:

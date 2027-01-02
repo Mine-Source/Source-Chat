@@ -1,11 +1,10 @@
 name: Build & Release
 
 on:
+  # Main-branch and PR verification is performed once by functional-certification.yml.
+  # This workflow remains the release-tag build and an optional manual smoke run.
   push:
-    branches: [main]
     tags: ['*']
-  pull_request:
-    branches: [main]
   workflow_dispatch:
 
 # El trabajo de compilación y pruebas nunca necesita permisos de escritura.

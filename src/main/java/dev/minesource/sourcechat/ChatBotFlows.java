@@ -12,8 +12,6 @@ import org.bukkit.entity.Player;
 
 import java.io.File;
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -287,161 +285,29 @@ final class ChatBotFlows {
     }
 
     private synchronized void loadStorage() {
-        if (!storageEnabled) return;
-        // Reset health only while holding the same lock used by snapshot writes.
+        if (!storageEnabled || !dataFile.exists()) return;
         storageHealthy = true;
-        if (!dataFile.exists()) return;
-        if (!dataFile.isFile() || dataFile.length() > MAX_DATA_BYTES) {
+        Map<String, Set<String>> persistentFlowSteps = new HashMap<>();
+        flows.values().stream().filter(Flow::persistent)
+                .forEach(flow -> persistentFlowSteps.put(flow.id(), flow.steps().keySet()));
+        ChatBotFlowStorage.LoadResult loaded = ChatBotFlowStorage.read(
+                dataFile.toPath(), persistentFlowSteps, System.currentTimeMillis(), maxAgeDays);
+        if (!loaded.healthy()) {
             storageHealthy = false;
-            plugin.getLogger().severe("chat-bot-data.yml supera 2 MiB o no es un archivo normal; se conserva y se desactiva su escritura.");
+            plugin.getLogger().severe(loaded.problem());
             return;
         }
-
-        YamlConfiguration yaml = new YamlConfiguration();
-        try {
-            yaml.load(dataFile);
-        } catch (IOException | InvalidConfigurationException ex) {
-            storageHealthy = false;
-            plugin.getLogger().severe("chat-bot-data.yml está dañado; se conserva sin sobrescribir: " + ex.getMessage());
-            return;
-        }
-
-        Object rawPlayers = yaml.get("players");
-        Object rawSessions = yaml.get("sessions");
-        if ((rawPlayers != null && yaml.getConfigurationSection("players") == null)
-                || (rawSessions != null && yaml.getConfigurationSection("sessions") == null)) {
-            storageHealthy = false;
-            plugin.getLogger().severe("chat-bot-data.yml contiene raíces inválidas; se conserva sin sobrescribir.");
-            return;
-        }
-        if (yaml.getKeys(false).isEmpty()) {
-            // An empty YAML snapshot is valid when no persistent flow data exists.
-            return;
-        }
-        if (rawPlayers == null && rawSessions == null) {
-            storageHealthy = false;
-            plugin.getLogger().severe("chat-bot-data.yml no contiene las secciones players/sessions; se conserva sin sobrescribir.");
-            return;
-        }
-
-        long now = System.currentTimeMillis();
-        long cutoff = now - TimeUnit.DAYS.toMillis(maxAgeDays);
-        Map<UUID, PlayerVariables> loadedVariables = new HashMap<>();
-        Map<UUID, Session> loadedSessions = new HashMap<>();
-
-        ConfigurationSection playerRoot = yaml.getConfigurationSection("players");
-        if (playerRoot != null) {
-            if (playerRoot.getKeys(false).size() > MAX_SESSIONS) {
-                storageHealthy = false;
-                plugin.getLogger().severe("chat-bot-data.yml supera el máximo de perfiles persistentes; se conserva sin truncar.");
-                return;
-            }
-            for (String rawId : playerRoot.getKeys(false)) {
-                UUID uuid;
-                try {
-                    uuid = UUID.fromString(rawId);
-                } catch (IllegalArgumentException ex) {
-                    storageHealthy = false;
-                    plugin.getLogger().severe("chat-bot-data.yml contiene un UUID inválido en players; se conserva sin sobrescribir.");
-                    return;
-                }
-                ConfigurationSection player = playerRoot.getConfigurationSection(rawId);
-                if (player == null || !hasValidTimestamp(player, now)) {
-                    storageHealthy = false;
-                    plugin.getLogger().severe("chat-bot-data.yml contiene un perfil persistente inválido; se conserva sin sobrescribir.");
-                    return;
-                }
-                long updated = player.getLong("updated-at");
-                ConfigurationSection vars = player.getConfigurationSection("variables");
-                Map<String, String> values = readVariablesStrict(vars);
-                if (values == null) {
-                    storageHealthy = false;
-                    plugin.getLogger().severe("chat-bot-data.yml contiene variables persistentes inválidas; se conserva sin sobrescribir.");
-                    return;
-                }
-                if (updated >= cutoff && !values.isEmpty()) {
-                    loadedVariables.put(uuid, new PlayerVariables(values, updated));
-                }
-            }
-        }
-
-        ConfigurationSection root = yaml.getConfigurationSection("sessions");
-        if (root != null) {
-            if (root.getKeys(false).size() > MAX_SESSIONS) {
-                storageHealthy = false;
-                plugin.getLogger().severe("chat-bot-data.yml supera el máximo de sesiones persistentes; se conserva sin truncar.");
-                return;
-            }
-            for (String rawId : root.getKeys(false)) {
-                UUID uuid;
-                try {
-                    uuid = UUID.fromString(rawId);
-                } catch (IllegalArgumentException ex) {
-                    storageHealthy = false;
-                    plugin.getLogger().severe("chat-bot-data.yml contiene un UUID inválido en sessions; se conserva sin sobrescribir.");
-                    return;
-                }
-                ConfigurationSection session = root.getConfigurationSection(rawId);
-                if (session == null || !hasValidTimestamp(session, now)) {
-                    storageHealthy = false;
-                    plugin.getLogger().severe("chat-bot-data.yml contiene una sesión persistente inválida; se conserva sin sobrescribir.");
-                    return;
-                }
-                String flowId = value(session.getString("flow", ""), 64).toLowerCase(Locale.ROOT);
-                String stepId = value(session.getString("step", ""), 48).toLowerCase(Locale.ROOT);
-                long updated = session.getLong("updated-at");
-                ConfigurationSection variablesSection = session.getConfigurationSection("variables");
-                Map<String, String> variables = readVariablesStrict(variablesSection);
-                if (variables == null || flowId.isBlank() || stepId.isBlank()) {
-                    storageHealthy = false;
-                    plugin.getLogger().severe("chat-bot-data.yml contiene campos de sesión o variables inválidos; se conserva sin sobrescribir.");
-                    return;
-                }
-                if (updated < cutoff) continue;
-                Flow flow = flows.get(flowId);
-                // A removed or intentionally disabled flow is stale, not a corrupt snapshot.
-                if (flow == null || !flow.persistent() || !flow.steps().containsKey(stepId)) continue;
-                loadedSessions.put(uuid, new Session(flowId, stepId, variables, updated));
-                if (!variables.isEmpty()) {
-                    loadedVariables.putIfAbsent(uuid, new PlayerVariables(variables, updated));
-                }
-            }
-        }
-
-        // Publish only after the entire persisted snapshot has been validated.
-        // Replace stale persistent sessions only after the complete durable snapshot passed validation.
         persistentVariables.clear();
         sessions.entrySet().removeIf(entry -> {
             Flow flow = flows.get(entry.getValue().flow());
             return flow == null || flow.persistent();
         });
-        persistentVariables.putAll(loadedVariables);
-        sessions.putAll(loadedSessions);
-        plugin.getLogger().info("ChatBots: " + loadedSessions.size() + " sesiones y "
-                + loadedVariables.size() + " perfiles de variables persistentes recuperados.");
-    }
-
-    private static boolean hasValidTimestamp(ConfigurationSection section, long now) {
-        Object raw = section.get("updated-at");
-        if (!(raw instanceof Number) && !(raw instanceof String)) return false;
-        try {
-            long updated = Long.parseLong(String.valueOf(raw));
-            return updated >= 0L && updated <= now + TimeUnit.MINUTES.toMillis(5);
-        } catch (NumberFormatException ex) {
-            return false;
-        }
-    }
-
-    private Map<String, String> readVariablesStrict(ConfigurationSection section) {
-        if (section == null || section.getKeys(false).size() > MAX_VARIABLES) return null;
-        Map<String, String> values = new HashMap<>();
-        for (String key : section.getKeys(false)) {
-            String safe = safeKey(key);
-            Object raw = section.get(key);
-            if (!key.equals(safe) || !(raw instanceof String value) || value.length() > MAX_VALUE_LENGTH
-                    || values.putIfAbsent(safe, value) != null) return null;
-        }
-        return Map.copyOf(values);
+        loaded.snapshot().variables().forEach((uuid, stored) ->
+                persistentVariables.put(uuid, new PlayerVariables(stored.values(), stored.updatedAt())));
+        loaded.snapshot().sessions().forEach((uuid, stored) ->
+                sessions.put(uuid, new Session(stored.flow(), stored.step(), stored.variables(), stored.updatedAt())));
+        plugin.getLogger().info("ChatBots: " + loaded.snapshot().sessions().size() + " sesiones y "
+                + loaded.snapshot().variables().size() + " perfiles de variables persistentes recuperados.");
     }
 
     boolean hasActiveSession(Player player) {
@@ -793,61 +659,20 @@ final class ChatBotFlows {
 
     private synchronized void writeSnapshot() {
         if (!storageHealthy) return;
-        Map<UUID, Session> snapshot = new HashMap<>();
+        Map<UUID, ChatBotFlowStorage.StoredSession> snapshot = new HashMap<>();
         sessions.forEach((uuid, session) -> {
             Flow flow = flows.get(session.flow());
-            if (flow != null && flow.persistent()) snapshot.put(uuid, session);
+            if (flow != null && flow.persistent()) snapshot.put(uuid,
+                    new ChatBotFlowStorage.StoredSession(session.flow(), session.step(), session.variables(), session.updatedAt()));
         });
-        Map<UUID, PlayerVariables> variableSnapshot = new HashMap<>(persistentVariables);
-        YamlConfiguration yaml = new YamlConfiguration();
-        for (Map.Entry<UUID, PlayerVariables> entry : variableSnapshot.entrySet()) {
-            String path = "players." + entry.getKey();
-            yaml.set(path + ".updated-at", entry.getValue().updatedAt());
-            yaml.createSection(path + ".variables", entry.getValue().values());
-        }
-        for (Map.Entry<UUID, Session> entry : snapshot.entrySet()) {
-            Session session = entry.getValue();
-            String path = "sessions." + entry.getKey();
-            yaml.set(path + ".flow", session.flow());
-            yaml.set(path + ".step", session.step());
-            yaml.set(path + ".updated-at", session.updatedAt());
-            yaml.createSection(path + ".variables", session.variables());
-        }
-
-        java.nio.file.Path destination = dataFile.toPath().toAbsolutePath();
-        java.nio.file.Path parent = destination.getParent();
-        java.nio.file.Path temporary = destination.resolveSibling(dataFile.getName() + ".tmp");
+        Map<UUID, ChatBotFlowStorage.StoredVariables> variableSnapshot = new HashMap<>();
+        persistentVariables.forEach((uuid, variables) -> variableSnapshot.put(uuid,
+                new ChatBotFlowStorage.StoredVariables(variables.values(), variables.updatedAt())));
         try {
-            if (parent == null) throw new IOException("No se pudo resolver la carpeta de datos.");
-            byte[] serialized = yaml.saveToString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
-            if (serialized.length > MAX_DATA_BYTES) {
-                throw new IOException("El archivo de sesiones superaría 2 MiB.");
-            }
-            Files.createDirectories(parent);
-            try (java.nio.channels.FileChannel channel = java.nio.channels.FileChannel.open(
-                    temporary, java.nio.file.StandardOpenOption.CREATE,
-                    java.nio.file.StandardOpenOption.TRUNCATE_EXISTING,
-                    java.nio.file.StandardOpenOption.WRITE)) {
-                java.nio.ByteBuffer buffer = java.nio.ByteBuffer.wrap(serialized);
-                while (buffer.hasRemaining()) channel.write(buffer);
-                channel.force(true);
-            }
-            try {
-                Files.move(temporary, destination, StandardCopyOption.REPLACE_EXISTING,
-                        StandardCopyOption.ATOMIC_MOVE);
-            } catch (java.nio.file.AtomicMoveNotSupportedException ex) {
-                throw new IOException("El sistema de archivos no admite reemplazo atómico de las sesiones.", ex);
-            }
-            try (java.nio.channels.FileChannel directory = java.nio.channels.FileChannel.open(
-                    parent, java.nio.file.StandardOpenOption.READ)) {
-                directory.force(true);
-            } catch (IOException | UnsupportedOperationException ignored) {
-                // Directory fsync is not portable; the file itself was forced before replacement.
-            }
+            ChatBotFlowStorage.write(dataFile.toPath(), snapshot, variableSnapshot);
         } catch (IOException | RuntimeException ex) {
             storageHealthy = false;
             plugin.getLogger().severe("ChatBots: no se pudieron guardar las sesiones persistentes; se bloquean nuevos cambios persistentes y se conserva el snapshot anterior: " + ex.getMessage());
-            try { Files.deleteIfExists(temporary); } catch (IOException ignored) { }
         }
     }
 

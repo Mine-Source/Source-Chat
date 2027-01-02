@@ -417,6 +417,30 @@ class ProductionSafeguardsTest {
     }
 
     @Test
+    void optionalDiscordCredentialsAndRoutesFailClosedWhenMissingOrMalformed() {
+        assertNull(Discord.parseWebhookEndpoint(null));
+        assertNull(Discord.parseWebhookEndpoint(""));
+        assertNull(Discord.parseWebhookEndpoint("   "));
+        assertNull(Discord.parseWebhookEndpoint("not a uri"));
+        assertNull(Discord.parseWebhookEndpoint("http://discord.com/api/webhooks/123456789012345678/token"));
+        assertNotNull(Discord.parseWebhookEndpoint(
+                "https://discord.com/api/webhooks/123456789012345678/abcdefghijklmnopqrstuvwxyz1234567890"));
+        assertEquals("", Discord.usableInboundToken(null));
+        assertEquals("", Discord.usableInboundToken("  "));
+        assertEquals("", Discord.usableInboundToken("token with spaces"));
+        assertEquals("", Discord.usableInboundToken("t".repeat(257)));
+        assertEquals("valid-token", Discord.usableInboundToken(" valid-token "));
+        var channels = new org.bukkit.configuration.file.YamlConfiguration();
+        assertFalse(DiscordGateway.hasValidChannelRoutes(null));
+        assertFalse(DiscordGateway.hasValidChannelRoutes(channels));
+        channels.set("discord.inbound.channels.not-a-channel", "invalid");
+        assertFalse(DiscordGateway.hasValidChannelRoutes(channels));
+        channels = new org.bukkit.configuration.file.YamlConfiguration();
+        channels.set("discord.inbound.channels.123456789012345678", "staff");
+        assertTrue(DiscordGateway.hasValidChannelRoutes(channels));
+    }
+
+    @Test
     void acceptsOnlyHttpsDiscordWebhookEndpoints() {
         assertTrue(Discord.isDiscordWebhook(URI.create("https://discord.com/api/webhooks/123456789012345678/abcdefghijklmnopqrstuvwxyz1234567890")));
         assertTrue(Discord.isDiscordWebhook(URI.create("https://canary.discord.com/api/webhooks/123456789012345678/abcdefghijklmnopqrstuvwxyz1234567890")));

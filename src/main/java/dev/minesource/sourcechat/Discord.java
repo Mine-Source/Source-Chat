@@ -72,15 +72,9 @@ final class Discord {
             plugin.getLogger().severe("Discord: se ignora discord.webhook-url porque contiene una credencial en texto plano. Define SOURCECHAT_DISCORD_WEBHOOK en el entorno del proceso y elimina la URL del archivo.");
         }
         if (!url.isEmpty()) {
-            try {
-                URI u = URI.create(url);
-                if (isDiscordWebhook(u)) {
-                    uri = u;
-                } else {
-                    plugin.getLogger().warning("SOURCECHAT_DISCORD_WEBHOOK debe ser una URL https de discord.com; webhook desactivado.");
-                }
-            } catch (IllegalArgumentException ex) {
-                plugin.getLogger().warning("discord.webhook-url no es una URL válida.");
+            uri = parseWebhookEndpoint(url);
+            if (uri == null) {
+                plugin.getLogger().warning("SOURCECHAT_DISCORD_WEBHOOK no es una URL https de webhook de Discord válida; webhook desactivado.");
             }
         }
         username = bounded(c.getString("discord.username", "Source Chat"), 80, "Source Chat");
@@ -108,19 +102,16 @@ final class Discord {
         }
 
         if (c.getBoolean("discord.inbound.enabled", false)) {
-            String token = System.getenv("SOURCECHAT_DISCORD_TOKEN");
-            if (token != null) token = token.trim();
-            if (token == null || token.isBlank()) {
+            String token = usableInboundToken(System.getenv("SOURCECHAT_DISCORD_TOKEN"));
+            if (token.isEmpty()) {
                 String legacyToken = c.getString("discord.inbound.bot-token", "").trim();
                 if (!legacyToken.isEmpty()) {
                     plugin.getLogger().severe("Discord entrante: se ignora discord.inbound.bot-token por seguridad. Define SOURCECHAT_DISCORD_TOKEN en el entorno del proceso y elimina el token del archivo de configuración.");
                 }
-                token = "";
             }
             var ch = c.getConfigurationSection("discord.inbound.channels");
-            if (token.isEmpty() || token.length() > 256 || token.chars().anyMatch(Character::isWhitespace)
-                    || ch == null || ch.getKeys(false).isEmpty()) {
-                plugin.getLogger().warning("Discord entrante activado pero falta el token o discord.inbound.channels; no se inicia.");
+            if (token.isEmpty() || !DiscordGateway.hasValidChannelRoutes(ch)) {
+                plugin.getLogger().warning("Discord entrante activado pero falta un token válido en SOURCECHAT_DISCORD_TOKEN o no hay canales válidos; no se inicia.");
             } else {
                 gateway = new DiscordGateway(plugin, token, ch);
                 gateway.start();
@@ -211,6 +202,23 @@ final class Discord {
         if (!embedFooter.isEmpty()) sb.append(",\"footer\":{\"text\":").append(quote(embedFooter)).append('}');
         if (!thumbnail.isEmpty()) sb.append(",\"thumbnail\":{\"url\":").append(quote(thumbnail)).append('}');
         if (!embeds.offer(sb.append('}').toString())) dropped.incrementAndGet();
+    }
+
+    static URI parseWebhookEndpoint(String raw) {
+        if (raw == null || raw.isBlank()) return null;
+        try {
+            URI candidate = URI.create(raw.trim());
+            return isDiscordWebhook(candidate) ? candidate : null;
+        } catch (IllegalArgumentException ex) {
+            return null;
+        }
+    }
+
+    static String usableInboundToken(String raw) {
+        if (raw == null) return "";
+        String token = raw.trim();
+        if (token.isEmpty() || token.length() > 256 || token.chars().anyMatch(Character::isWhitespace)) return "";
+        return token;
     }
 
     static boolean isDiscordWebhook(URI uri) {
