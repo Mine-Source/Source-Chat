@@ -227,11 +227,13 @@ El módulo está apagado de fábrica. Hay dos integraciones diferentes:
 
 ### Juego → Discord (webhook)
 
-1. Crea un webhook en el canal de Discord.
-2. Guarda la URL como secreto del servidor; no la publiques.
-3. Enciende `modules.discord` y configura `discord.webhook-url` en `config.yml`.
-4. Configura eventos y canales que se enviarán.
-5. Recarga y prueba con mensajes no sensibles.
+1. Crea un webhook en un canal de prueba de Discord.
+2. Define su URL en la variable de entorno `SOURCECHAT_DISCORD_WEBHOOK` del proceso del servidor; no la escribas en `config.yml`, repositorios ni logs.
+3. Enciende `modules.discord` solo después de configurar el secreto.
+4. Configura los eventos y canales que se enviarán.
+5. Reinicia el proceso del servidor y prueba con mensajes no sensibles. El módulo saliente no necesita token de bot; el Gateway entrante usa `SOURCECHAT_DISCORD_TOKEN` por separado.
+
+Los campos heredados `discord.webhook-url` y `discord.inbound.bot-token` se ignoran deliberadamente. Consulta [ChatBots y Discord](CHATBOTS-DISCORD.md) para la configuración segura y los permisos requeridos.
 
 Nunca subas la URL del webhook a GitHub. SourceChat valida los hosts y rutas de webhook permitidos, pero la URL sigue siendo un secreto.
 
