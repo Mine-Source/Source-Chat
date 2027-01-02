@@ -23,7 +23,7 @@ La publicación de 4.2.0 queda bloqueada hasta:
 
 - La suite previa completó 310 pruebas sin fallos.
 - Se añadió una regresión adversarial multilingüe para normalización de acentos NFD/NFC, sharp-s, ancho completo, homógrafos cirílicos/griegos, controles de formato invisibles, leetspeak y separadores.
-- En [Functional certification — run 53299867641](https://github.com/Mine-Source/Source-Chat/actions/runs/53299867641), el trabajo `build` terminó correctamente: **311 pruebas, 0 fallos, 0 errores y 0 omitidas**, JAR empaquetado y auditoría de dependencias iniciada. La matriz de jugadores aún debe completar todos sus jobs antes de marcar la ejecución completa como aprobada.
+- [Functional certification — run 53299867641](https://github.com/Mine-Source/Source-Chat/actions/runs/53299867641) terminó en **success** en su totalidad: **311 pruebas, 0 fallos, 0 errores y 0 omitidas**; Paper, Purpur y Spigot completaron sus escenarios funcionales, y los crash E1 smoke de Paper/Purpur también pasaron.
 - El primer intento fallido de esta nueva prueba fue un error del fixture Java (se escribió una secuencia de escape literal); se corrigió usando `Normalizer.NFD` y `Character.toString(0x200B)`. No se modificó el motor de producción.
 
 ### SourceMail crash recovery
