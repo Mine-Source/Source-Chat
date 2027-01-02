@@ -8,7 +8,7 @@ class ChatListenerPrivacyTest {
 
     @Test
     void publicSelectedChannelCanBeForwarded() {
-        assertTrue(PaperChatListener.shouldForwardToDiscord(true, false, false));
+        assertTrue(ChatMessageEngine.shouldForwardToDiscord(true, false, false));
     }
 
     @Test
