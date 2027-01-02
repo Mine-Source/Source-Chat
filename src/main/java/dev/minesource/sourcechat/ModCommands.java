@@ -328,7 +328,7 @@ final class ModCommands implements TabExecutor {
 
     @Override
     public List<String> onTabComplete(CommandSender s, Command cmd, String label, String[] a) {
-        String name = cmd.getName().toLowerCase(Locale.ROOT);
+        String name = dispatchName(cmd.getName());
         List<String> out = new ArrayList<>();
         if ((name.equals("channelmute") || name.equals("channelunmute")) && s.hasPermission(MOD)) {
             if (a.length == 1) for (Player p : Bukkit.getOnlinePlayers()) out.add(p.getName());
