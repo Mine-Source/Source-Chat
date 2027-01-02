@@ -7,6 +7,11 @@ import org.bukkit.block.BlockFace;
 import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
+import org.bukkit.damage.DamageSource;
+import org.bukkit.damage.DamageType;
+import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.player.PlayerRespawnEvent;
+import org.bukkit.plugin.Plugin;
 import org.bukkit.event.Cancellable;
 import org.bukkit.event.Event;
 import org.bukkit.event.block.Action;
@@ -30,9 +35,13 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.persistence.PersistentDataType;
 
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 
 /**
  * Test-only companion plugin. Functional CI builds it as a separate temporary JAR.
@@ -48,8 +57,8 @@ public final class MarkerProtectionProbePlugin extends JavaPlugin {
             if (!(sender instanceof Player player)) return true;
             try {
                 List<String> passed = runProbes(player);
-                player.sendMessage("MARKER_PROTECTION_PASS=" + String.join(",", passed));
-                getLogger().info("MARKER_PROTECTION_PASS=" + String.join(",", passed));
+                runDeathDropProbes(player, passed);
+                scheduleRespawnProbe(player, passed);
             } catch (RuntimeException ex) {
                 player.sendMessage("MARKER_PROTECTION_FAIL=" + ex.getMessage());
                 getLogger().severe("MARKER_PROTECTION_FAIL=" + ex.getMessage());
@@ -64,6 +73,7 @@ public final class MarkerProtectionProbePlugin extends JavaPlugin {
         ItemStack originalCursor = player.getItemOnCursor();
         ItemStack originalMain = player.getInventory().getItemInMainHand();
         ItemStack originalOffhand = player.getInventory().getItemInOffHand();
+        ItemStack originalHotbarZero = player.getInventory().getItem(0);
         ItemStack originalHotbarZero = player.getInventory().getItem(0);
         ItemStack originalEnderZero = player.getEnderChest().getItem(0);
 
@@ -146,6 +156,96 @@ public final class MarkerProtectionProbePlugin extends JavaPlugin {
         player.getInventory().setItem(0, originalHotbarZero);
         ender.setItem(0, originalEnderZero);
         return List.copyOf(passed);
+    }
+
+    private void runDeathDropProbes(Player player, List<String> passed) {
+        try {
+            Map<UUID, String> states = attachmentStates();
+            UUID transaction = UUID.fromString("00000000-0000-0000-0000-000000000001");
+            states.put(transaction, "marked");
+            List<ItemStack> activeDrops = new ArrayList<>();
+            activeDrops.add(marked(Material.DIAMOND));
+            PlayerDeathEvent activeDeath = new PlayerDeathEvent(player,
+                    DamageSource.builder(DamageType.GENERIC).build(), activeDrops, 0, null, true);
+            Bukkit.getPluginManager().callEvent(activeDeath);
+            if (!activeDeath.getDrops().isEmpty()) {
+                throw new IllegalStateException("death-drop-active-transaction was not removed");
+            }
+            passed.add("death-drop-active-transaction");
+
+            states.put(transaction, "claimed");
+            List<ItemStack> terminalDrops = new ArrayList<>();
+            terminalDrops.add(marked(Material.DIAMOND));
+            PlayerDeathEvent terminalDeath = new PlayerDeathEvent(player,
+                    DamageSource.builder(DamageType.GENERIC).build(), terminalDrops, 0, null, true);
+            Bukkit.getPluginManager().callEvent(terminalDeath);
+            if (terminalDeath.getDrops().size() != 1 || markerValue(terminalDeath.getDrops().get(0)) != null) {
+                throw new IllegalStateException("death-drop-terminal-marker was not stripped");
+            }
+            passed.add("death-drop-terminal-marker");
+            states.remove(transaction);
+        } catch (ReflectiveOperationException ex) {
+            throw new IllegalStateException("could not inspect SourceMail transaction state for death probes", ex);
+        }
+    }
+
+    private void scheduleRespawnProbe(Player player, List<String> passed) {
+        try {
+            Set<UUID> blocked = blockedAttachmentPlayers();
+            blocked.remove(player.getUniqueId());
+            player.getInventory().setItemInMainHand(marked(Material.DIAMOND));
+            PlayerRespawnEvent respawn = new PlayerRespawnEvent(player, player.getLocation(),
+                    false, false, false, PlayerRespawnEvent.RespawnReason.PLUGIN);
+            Bukkit.getPluginManager().callEvent(respawn);
+            Bukkit.getScheduler().runTaskLater(this, () -> {
+                try {
+                    if (markerValue(player.getInventory().getItemInMainHand()) != null) {
+                        throw new IllegalStateException("respawn did not remove an orphan marker from the inventory");
+                    }
+                    if (blocked.contains(player.getUniqueId())) {
+                        throw new IllegalStateException("respawn did not verify the repaired playerdata snapshot");
+                    }
+                    passed.add("respawn-orphan-marker-recovery");
+                    String result = String.join(",", passed);
+                    player.sendMessage("MARKER_PROTECTION_PASS=" + result);
+                    getLogger().info("MARKER_PROTECTION_PASS=" + result);
+                } catch (RuntimeException ex) {
+                    player.sendMessage("MARKER_PROTECTION_FAIL=" + ex.getMessage());
+                    getLogger().severe("MARKER_PROTECTION_FAIL=" + ex.getMessage());
+                }
+            }, 10L);
+        } catch (ReflectiveOperationException ex) {
+            throw new IllegalStateException("could not inspect SourceMail state for respawn probe", ex);
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<UUID, String> attachmentStates() throws ReflectiveOperationException {
+        Object mail = sourceMailService();
+        Field field = mail.getClass().getDeclaredField("attachmentStates");
+        field.setAccessible(true);
+        return (Map<UUID, String>) field.get(mail);
+    }
+
+    @SuppressWarnings("unchecked")
+    private Set<UUID> blockedAttachmentPlayers() throws ReflectiveOperationException {
+        Object mail = sourceMailService();
+        Field field = mail.getClass().getDeclaredField("blockedAttachmentPlayers");
+        field.setAccessible(true);
+        return (Set<UUID>) field.get(mail);
+    }
+
+    private Object sourceMailService() throws ReflectiveOperationException {
+        Plugin sourceChat = Bukkit.getPluginManager().getPlugin("SourceChat");
+        if (sourceChat == null) throw new IllegalStateException("SourceChat plugin is not loaded");
+        Method getter = sourceChat.getClass().getDeclaredMethod("mail");
+        getter.setAccessible(true);
+        return getter.invoke(sourceChat);
+    }
+
+    private String markerValue(ItemStack item) {
+        if (item == null || item.getType().isAir() || !item.hasItemMeta()) return null;
+        return item.getItemMeta().getPersistentDataContainer().get(marker, PersistentDataType.STRING);
     }
 
     private ItemStack marked(Material material) {

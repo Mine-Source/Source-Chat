@@ -334,7 +334,9 @@ jobs:
               const markerProbeMessage=messages.get('FuncAdmin').slice(markerProbeBefore).find(message=>message.includes('MARKER_PROTECTION_PASS='));
               const markerProbes=markerProbeMessage?.split('MARKER_PROTECTION_PASS=')[1]||'';
               const expectedMarkerProbes=['shift-click','number-key-hotbar','drag','ender-chest','hopper-move',
-                'inventory-pickup','entity-pickup','player-drop','swap-hands','interact','interact-entity','item-damage','consume'];
+                'inventory-pickup','entity-pickup','player-drop','swap-hands','interact','interact-entity',
+                'item-damage','consume','death-drop-active-transaction','death-drop-terminal-marker',
+                'respawn-orphan-marker-recovery'];
               for(const probe of expectedMarkerProbes) {
                 if(!markerProbes.split(',').includes(probe)) throw new Error('SourceMail marker protection probe missing: '+probe);
               }
