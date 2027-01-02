@@ -267,6 +267,35 @@ final class ProfileStore {
         return file.resolveSibling(file.getFileName() + ".tmp." + version);
     }
 
+    /** Writes and forces a complete sibling snapshot before it can replace the live profile file. */
+    static void writeTemporarySnapshot(Path temporary, byte[] content) throws IOException {
+        Path parent = temporary.toAbsolutePath().getParent();
+        if (parent == null) throw new IOException("El snapshot temporal no tiene directorio padre");
+        Files.createDirectories(parent);
+        try (java.nio.channels.FileChannel channel = java.nio.channels.FileChannel.open(temporary,
+                java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.TRUNCATE_EXISTING,
+                java.nio.file.StandardOpenOption.WRITE)) {
+            java.nio.ByteBuffer buffer = java.nio.ByteBuffer.wrap(content);
+            while (buffer.hasRemaining()) channel.write(buffer);
+            channel.force(true);
+        }
+    }
+
+    /** Replaces data.yml only when the filesystem can guarantee an atomic sibling rename. */
+    static void replaceSnapshotAtomically(Path temporary, Path destination) throws IOException {
+        Path parent = destination.toAbsolutePath().getParent();
+        if (parent == null || !temporary.toAbsolutePath().getParent().equals(parent)) {
+            throw new IOException("El snapshot temporal debe estar junto a data.yml");
+        }
+        Files.move(temporary, destination, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        try (java.nio.channels.FileChannel directory = java.nio.channels.FileChannel.open(parent,
+                java.nio.file.StandardOpenOption.READ)) {
+            directory.force(true);
+        } catch (IOException | UnsupportedOperationException ignored) {
+            // Directory fsync is not available on every supported filesystem.
+        }
+    }
+
     /** Serializa en el hilo principal y escribe en un hilo asíncrono. */
     void flush() {
         if (loadFailed) return;
@@ -357,19 +386,14 @@ final class ProfileStore {
         // esperando a que el disco termine de escribir un data.yml grande.
         Path tmp = temporaryPath(file, version);
         try {
-            Files.createDirectories(file.getParent());
-            Files.writeString(tmp, data, StandardCharsets.UTF_8);
+            writeTemporarySnapshot(tmp, data.getBytes(StandardCharsets.UTF_8));
             synchronized (writeLock) {
                 // El lock solo protege la comprobación final y el reemplazo atómico.
                 if (version != revision.get()) {
                     Files.deleteIfExists(tmp);
                     return;
                 }
-                try {
-                    Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-                } catch (java.nio.file.AtomicMoveNotSupportedException ignored) {
-                    Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING);
-                }
+                replaceSnapshotAtomically(tmp, file);
             }
         } catch (IOException ex) {
             try { Files.deleteIfExists(tmp); } catch (IOException ignored) { }
