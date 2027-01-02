@@ -91,7 +91,7 @@ final class SpigotItems {
             String url = raw.startsWith("http://") || raw.startsWith("https://")
                     ? raw : "https://textures.minecraft.net/texture/" + raw;
             URL parsed = new URL(url);
-            return "textures.minecraft.net".equalsIgnoreCase(parsed.getHost()) ? parsed.toString() : null;
+            return "textures.minecraft.net".equalsIgnoreCase(parsed.getHost()) ? "https://textures.minecraft.net" + parsed.getPath() : null;
         } catch (IllegalArgumentException | MalformedURLException ex) { return null; }
     }
 }
