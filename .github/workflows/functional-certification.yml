@@ -422,6 +422,69 @@ jobs:
             fi
           fi
           if grep -E 'OutOfMemoryError|Error occurred while enabling SourceChat|NoClassDefFoundError|Exception in thread|Could not pass event .* to SourceChat|Unhandled exception' server.log; then exit 1; fi
+      - name: Verify SourceMail fails closed on playerdata persistence failures
+        if: matrix.platform == 'paper'
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          write_server_files() {
+            local directory="$1" port="$2" disable_saving="$3"
+            mkdir -p "${directory}/plugins"
+            cp smoke/server.jar "${directory}/server.jar"
+            cp plugin/SourceChat-*.jar "${directory}/plugins/SourceChat.jar"
+            printf 'eula=true\n' > "${directory}/eula.txt"
+            cat > "${directory}/server.properties" <<EOF
+          online-mode=false
+          server-port=${port}
+          max-players=8
+          view-distance=4
+          simulation-distance=4
+          spawn-protection=0
+          enable-rcon=false
+          EOF
+            if [ "${disable_saving}" = "true" ]; then
+              cat > "${directory}/spigot.yml" <<'EOF'
+          players:
+            disable-saving: true
+          EOF
+            fi
+          }
+
+          run_guard_test() (
+            set -Eeuo pipefail
+            local directory="$1" script="$2"
+            cd "${directory}"
+            mkfifo console.pipe
+            exec 3<>console.pipe
+            java -Xms512M -Xmx1G -jar server.jar --nogui <&3 >server.log 2>&1 &
+            server_pid=$!
+            cleanup_guard_server() {
+              chmod 755 world/playerdata 2>/dev/null || true
+              printf 'stop\n' >&3 2>/dev/null || true
+              wait "${server_pid}" 2>/dev/null || true
+            }
+            trap cleanup_guard_server EXIT
+            ready=false
+            for _ in $(seq 1 180); do
+              if grep -q 'Done (' server.log; then ready=true; break; fi
+              if ! kill -0 "${server_pid}" 2>/dev/null; then cat server.log; exit 1; fi
+              sleep 2
+            done
+            test "${ready}" = true || { cat server.log; exit 1; }
+            node "../smoke/${script}"
+            printf 'stop\n' >&3
+            wait "${server_pid}"
+            trap - EXIT
+            rm -f console.pipe
+          )
+
+          cp scripts/playerdata-disabled.mjs smoke/playerdata-disabled.mjs
+          cp scripts/playerdata-corrupt-unwritable.mjs smoke/playerdata-corrupt-unwritable.mjs
+          write_server_files playerdata-disabled 25566 true
+          run_guard_test playerdata-disabled playerdata-disabled.mjs
+
+          write_server_files playerdata-corrupt-and-unwritable 25567 false
+          run_guard_test playerdata-corrupt-and-unwritable playerdata-corrupt-unwritable.mjs
       - name: Upload functional evidence
         if: always()
         uses: actions/upload-artifact@v6
@@ -430,5 +493,11 @@ jobs:
           path: |
             smoke/server.log
             smoke/functional-summary.json
+            playerdata-disabled/server.log
+            playerdata-disabled/plugins/SourceChat/mail.yml
+            playerdata-disabled/playerdata-disabled-summary.json
+            playerdata-corrupt-and-unwritable/server.log
+            playerdata-corrupt-and-unwritable/plugins/SourceChat/mail.yml
+            playerdata-corrupt-and-unwritable/playerdata-corrupt-unwritable-summary.json
           if-no-files-found: warn
           retention-days: 14
