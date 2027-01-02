@@ -290,6 +290,7 @@ public final class SourceChat extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        boolean nativeSpigot = spigotPlatform != null;
         // Rechaza trabajo nuevo y detiene workers antes de desmontar filtros/servicios.
         if (chatRuleExecutor != null) {
             chatRuleExecutor.close();
@@ -310,6 +311,11 @@ public final class SourceChat extends JavaPlugin {
         chatApi = null;
         platformApi = null;
         spigotPlatform = null;
+        if (nativeSpigot) {
+            if (logs != null) logs.stop();
+            if (profiles != null) profiles.saveNow();
+            return;
+        }
         stopModules();
         if (logs != null) logs.stop();
         if (modLog != null) modLog.stop();
