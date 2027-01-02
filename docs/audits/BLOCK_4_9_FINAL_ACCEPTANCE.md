@@ -79,14 +79,15 @@ Las pruebas actuales de moderación son corpus curado y regresiones determinista
 - [x] Matriz de crash recovery E1–E5/C1–C6 y replay/segundo reinicio aprobada en Paper/Purpur.
 - [x] Pruebas adversariales adicionales de normalización multilingüe añadidas.
 - [x] Workflow de soak de dos horas habilitado para cambios relevantes en `main`.
-- [ ] Matriz funcional actual Paper/Purpur/Spigot completa y verde en run 53299867641.
-- [ ] Soak actual de dos horas completo y artefactos revisados en run 53299943323.
-- [ ] Repetir build, auditoría del JAR, compatibilidad y SHA-256 sobre el HEAD final candidato.
+- [ ] Matriz funcional actual Paper/Purpur/Spigot con E2E de mute y auditoría: [run 53302757538](https://github.com/Mine-Source/Source-Chat/actions/runs/53302757538). Build 312 pruebas ya pasó; Purpur aprobó, Paper/Spigot siguen en ejecución.
+- [ ] Soak actual de dos horas con ocho clientes, sobre el código Spigot-native corregido: [run 53302304270](https://github.com/Mine-Source/Source-Chat/actions/runs/53302304270).
+- [x] Build, auditoría de dependencias/artefacto y SHA-256 del JAR candidato corregido: 312 pruebas y `839fd8b1147823404ea409a5a9e20b76484b34c8f01f0e3c8f14ed0de55bee19` en [run 53302757538](https://github.com/Mine-Source/Source-Chat/actions/runs/53302757538).
+- [x] Compatibilidad Paper/Purpur/Spigot con `online-mode=true` en [run 53302304258](https://github.com/Mine-Source/Source-Chat/actions/runs/53302304258); no sustituye la sesión autenticada real.
 - [x] Reconciliar el checklist histórico para que los puntos obsoletos queden marcados como cubiertos por evidencia posterior o como límites externos reales.
 - [x] Auditar releases/branches/PRs: estable `build-1275` preservada, solo `main`, sin PRs abiertos; no se publicó una release nueva en esta fase.
 
 ## 6. Decisión provisional
 
-**No publicar todavía 4.2.0.** El crash recovery de SourceMail está cerrado y el nuevo conjunto de 311 pruebas ya compila y pasa. La aceptación final sigue en curso hasta que terminen la matriz funcional y el soak actual de dos horas. La autenticación online-mode y Discord real requieren cuentas/secretos del operador; no se simularán ni se marcarán como aprobadas sin esas credenciales.
+**No publicar todavía 4.2.0.** El crash recovery de SourceMail está cerrado y el nuevo conjunto de 312 pruebas ya compila y pasa. La aceptación final sigue en curso hasta que terminen la matriz funcional y el soak actual de dos horas. La autenticación online-mode y Discord real requieren cuentas/secretos del operador; no se simularán ni se marcarán como aprobadas sin esas credenciales.
 
 La release estable 4.1.1 permanece intacta.
