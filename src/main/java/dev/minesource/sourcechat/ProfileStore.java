@@ -268,26 +268,47 @@ final class ProfileStore {
     }
 
     /** Writes and forces a complete sibling snapshot before it can replace the live profile file. */
+    @FunctionalInterface
+    interface SnapshotObserver {
+        void reached(String phase) throws IOException;
+    }
+
     static void writeTemporarySnapshot(Path temporary, byte[] content) throws IOException {
+        writeTemporarySnapshot(temporary, content, phase -> { });
+    }
+
+    /** Test-only observer exposes deterministic abrupt-process boundaries without production switches. */
+    static void writeTemporarySnapshot(Path temporary, byte[] content, SnapshotObserver observer) throws IOException {
         Path parent = temporary.toAbsolutePath().getParent();
         if (parent == null) throw new IOException("El snapshot temporal no tiene directorio padre");
         Files.createDirectories(parent);
         try (java.nio.channels.FileChannel channel = java.nio.channels.FileChannel.open(temporary,
                 java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.TRUNCATE_EXISTING,
                 java.nio.file.StandardOpenOption.WRITE)) {
-            java.nio.ByteBuffer buffer = java.nio.ByteBuffer.wrap(content);
-            while (buffer.hasRemaining()) channel.write(buffer);
+            int split = content.length / 2;
+            java.nio.ByteBuffer first = java.nio.ByteBuffer.wrap(content, 0, split);
+            while (first.hasRemaining()) channel.write(first);
+            observer.reached("TEMP_FILE_PARTIAL_WRITE");
+            java.nio.ByteBuffer second = java.nio.ByteBuffer.wrap(content, split, content.length - split);
+            while (second.hasRemaining()) channel.write(second);
+            observer.reached("TEMP_FILE_WRITTEN");
             channel.force(true);
+            observer.reached("TEMP_FILE_FORCED");
         }
     }
 
     /** Replaces data.yml only when the filesystem can guarantee an atomic sibling rename. */
     static void replaceSnapshotAtomically(Path temporary, Path destination) throws IOException {
+        replaceSnapshotAtomically(temporary, destination, phase -> { });
+    }
+
+    static void replaceSnapshotAtomically(Path temporary, Path destination, SnapshotObserver observer) throws IOException {
         Path parent = destination.toAbsolutePath().getParent();
         if (parent == null || !temporary.toAbsolutePath().getParent().equals(parent)) {
             throw new IOException("El snapshot temporal debe estar junto a data.yml");
         }
         Files.move(temporary, destination, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        observer.reached("DESTINATION_REPLACED");
         try (java.nio.channels.FileChannel directory = java.nio.channels.FileChannel.open(parent,
                 java.nio.file.StandardOpenOption.READ)) {
             directory.force(true);
