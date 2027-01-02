@@ -8,6 +8,8 @@ on:
       - "pom.xml"
       - "src/**"
       - "scripts/**"
+      - "README.md"
+      - "docs/audits/**"
   workflow_dispatch:
 
 permissions:
