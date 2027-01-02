@@ -192,7 +192,7 @@ class PlatformBoundaryTest {
         String descriptor = Files.readString(Path.of("src/main/resources/plugin.yml"));
         assertTrue(descriptor.contains("softdepend: [PlaceholderAPI, Vault]"),
                 "PlaceholderAPI and Vault must remain optional integrations");
-        assertFalse(descriptor.contains("\\ndepend:"),
+        assertFalse(descriptor.contains("\ndepend:"),
                 "SourceChat must not require an optional integration to load");
     }
 
