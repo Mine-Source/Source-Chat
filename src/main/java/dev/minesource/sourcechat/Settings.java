@@ -155,7 +155,7 @@ final class Settings {
         Map<String, String> em = new LinkedHashMap<>();
         ConfigurationSection es = c.getConfigurationSection("emojis");
         if (es != null) {
-            List<String> keys = es.getKeys(false).stream().sorted().limit(MAX_EMOJIS).toList();
+            List<String> keys = es.getKeys(false).stream().limit(MAX_EMOJIS).toList();
             if (es.getKeys(false).size() > MAX_EMOJIS) {
                 plugin.getLogger().warning("emojis: máximo " + MAX_EMOJIS + " entradas; las restantes se ignoran.");
             }
@@ -464,7 +464,7 @@ final class Settings {
         List<Custom> list = new ArrayList<>();
         ConfigurationSection ps = c.getConfigurationSection("custom-placeholders");
         if (ps != null) {
-            List<String> keys = ps.getKeys(false).stream().sorted().limit(MAX_CUSTOM_PLACEHOLDERS).toList();
+            List<String> keys = ps.getKeys(false).stream().limit(MAX_CUSTOM_PLACEHOLDERS).toList();
             if (ps.getKeys(false).size() > MAX_CUSTOM_PLACEHOLDERS) {
                 plugin.getLogger().warning("custom-placeholders: máximo " + MAX_CUSTOM_PLACEHOLDERS
                         + " entradas; las restantes se ignoran.");
