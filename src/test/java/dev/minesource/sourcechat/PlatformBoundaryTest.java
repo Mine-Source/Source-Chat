@@ -83,6 +83,8 @@ class PlatformBoundaryTest {
                     fileName + " must not link legacy Paper namespaces");
             assertFalse(source.contains("import net.kyori.adventure."),
                     fileName + " must not link Adventure namespaces");
+            assertFalse(source.contains("import me.clip.placeholderapi."),
+                    fileName + " must not link optional PlaceholderAPI classes");
         }
     }
 
@@ -177,6 +179,54 @@ class PlatformBoundaryTest {
         assertFalse(bootstrap.contains("new Extras(this)"));
         assertFalse(bootstrap.contains("new Discord(this)"));
         assertFalse(bootstrap.contains("new PaperChatListener(this)"));
+    }
+
+
+    @Test
+    void serverAndOptionalPluginApisUseProvidedScopes() throws IOException {
+        String pom = Files.readString(Path.of("pom.xml"));
+        assertDependencyScope(pom, "paper-api", "provided");
+        assertDependencyScope(pom, "placeholderapi", "provided");
+        assertDependencyScope(pom, "junit-jupiter", "test");
+
+        String descriptor = Files.readString(Path.of("src/main/resources/plugin.yml"));
+        assertTrue(descriptor.contains("softdepend: [PlaceholderAPI, Vault]"),
+                "PlaceholderAPI and Vault must remain optional integrations");
+        assertFalse(descriptor.contains("\\ndepend:"),
+                "SourceChat must not require an optional integration to load");
+    }
+
+    @Test
+    void placeholderApiLinkageIsConfinedToItsOptionalBridge() throws IOException {
+        List<String> violations = new ArrayList<>();
+        try (var files = Files.walk(SOURCE_ROOT)) {
+            for (Path file : files.filter(path -> path.toString().endsWith(".java")).toList()) {
+                String source = Files.readString(file);
+                if (source.contains("import me.clip.placeholderapi.")
+                        && !file.getFileName().toString().equals("SourceExpansion.java")) {
+                    violations.add(SOURCE_ROOT.relativize(file).toString());
+                }
+            }
+        }
+        assertTrue(violations.isEmpty(),
+                "PlaceholderAPI classes must remain isolated in SourceExpansion: " + violations);
+
+        String entrypoint = Files.readString(SOURCE_ROOT.resolve("SourceChat.java"));
+        int start = entrypoint.indexOf("private void enableSpigotRuntime()");
+        int end = entrypoint.indexOf("private boolean registerSpigotChatListener()", start);
+        assertTrue(start >= 0 && end > start, "The native Spigot bootstrap must be present");
+        String bootstrap = entrypoint.substring(start, end);
+        assertFalse(bootstrap.contains("new SourceExpansion(this)"),
+                "Spigot must not instantiate the optional PlaceholderAPI bridge");
+    }
+
+    private static void assertDependencyScope(String pom, String artifactId, String expectedScope) {
+        int artifact = pom.indexOf("<artifactId>" + artifactId + "</artifactId>");
+        assertTrue(artifact >= 0, "Missing Maven dependency: " + artifactId);
+        int dependencyEnd = pom.indexOf("</dependency>", artifact);
+        int scope = pom.indexOf("<scope>" + expectedScope + "</scope>", artifact);
+        assertTrue(scope >= 0 && dependencyEnd > scope,
+                artifactId + " must use Maven scope " + expectedScope);
     }
 
 }
