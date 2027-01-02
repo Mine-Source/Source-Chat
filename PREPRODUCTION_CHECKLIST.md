@@ -410,4 +410,21 @@ Esta sección es la referencia de estado más reciente y **prevalece sobre los p
 - [x] Compatibilidad bootstrap online-mode=true Paper/Purpur/Spigot: [run 53302304258](https://github.com/Mine-Source/Source-Chat/actions/runs/53302304258).
 - [ ] Esperar la matriz funcional corregida y el soak de dos horas antes de declarar listo para publicar.
 
-**Decisión vigente:** la matriz funcional, el build y la compatibilidad de plataformas ya están en verde. No publicar 4.2.0 hasta que el soak actual de dos horas termine en verde y se revisen sus artefactos. Los límites de cuentas/credenciales y de durabilidad física se mantienen declarados; no se simulan ni se marcan como aprobados. La estable 4.1.1 permanece intacta.
+**Decisión registrada antes del cierre:** la matriz funcional, el build y la compatibilidad de plataformas ya estaban en verde. La sección siguiente actualiza el estado tras revisar el soak; prevalece sobre los pendientes históricos.
+
+
+## Cierre de aceptación final 4.9 — 2 de enero de 2027
+
+- [x] Soak Paper 1.21.11 completado en [run 53302304270](https://github.com/Mine-Source/Source-Chat/actions/runs/53302304270), HEAD `acb4529373a43a66abe379d2109fe19fd9713be9`, conclusión `success`.
+- [x] Ocho clientes Mineflayer conectados y 10.248 mensajes benignos sintéticos ES/EN durante 7.200 segundos.
+- [x] SourceMail GUI: escrow retiró el objeto al remitente; el destinatario reclamó exactamente un diamante; el segundo clic no duplicó; reload conservó el adjunto comprometido.
+- [x] LuckPerms, Vault, EssentialsX y PlaceholderAPI; permisos admin/guest y regresiones benignas/warn-only verificadas.
+- [x] Observabilidad revisada: 241 muestras heap en 2 h 00 min 35 s; 24 muestras de presión executor; 360 filas pipeline. TPS observado 19,7–20,0. Heap final 423 MiB (rango muestreado 413–966 MiB); Metaspace final ~189 MiB; memoria nativa comprometida en captura final 1.523.930 KiB.
+- [x] Estabilidad: cero OutOfMemoryError, cero `Can't keep up`, cero excepciones y cero errores [ERROR]; executor final 0/2 workers, cola 0/128, 0 rechazos y 0 timeouts; apagado limpio.
+- [x] Build del mismo HEAD: 312 pruebas, 0 fallos, 0 errores, 0 omitidas; `BUILD SUCCESS`.
+- [x] Artefacto revisado: [sourcechat-preproduction-lab, ID 18473091425](https://github.com/Mine-Source/Source-Chat/actions/runs/53302304270/artifacts/18473091425), SHA-256 `7ad1520b6f058255b28fffe6d2a46452199f59aa37c5c344b672ad12edafc9b2`.
+- [x] Aceptación automatizada de preproducción cerrada; detalle y límites en [BLOCK_4_9_FINAL_ACCEPTANCE.md](docs/audits/BLOCK_4_9_FINAL_ACCEPTANCE.md).
+- [ ] No marcar como realizados: autenticación real Microsoft/Mojang, Discord real con secretos del operador, soak multidiario/comunidad y pérdida física de energía/fallo de dispositivo. Son validaciones externas posteriores.
+- [x] Estable 4.1.1 / build-1275 preservada; no se publicó una nueva release ni se hizo limpieza de releases.
+
+**Decisión:** certificación automatizada de preproducción aprobada. La publicación de 4.2.0 queda como decisión separada; este cierre no publica una release automáticamente.\n
