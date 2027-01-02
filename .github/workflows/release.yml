@@ -1,42 +1,76 @@
 name: Release
 
 on:
-  push:
-    tags:
-      - 'v*'
+  workflow_run:
+    workflows:
+      - Functional certification
+      - Platform compatibility
+      - Preproduction integration lab
+    types:
+      - completed
+    branches:
+      - main
 
 permissions:
+  actions: read
   contents: write
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-sourcechat-4.2.0
   cancel-in-progress: false
 
 jobs:
   release:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main'
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout tagged source
+      - name: Checkout certified candidate
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.ref }}
+          ref: ${{ github.event.workflow_run.head_sha }}
 
-      - name: Validate release tag and project version
+      - name: Verify all certification gates passed on this exact commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_SHA: ${{ github.event.workflow_run.head_sha }}
         shell: bash
         run: |
           set -euo pipefail
-          TAG="${GITHUB_REF_NAME}"
-          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::Release tags must use vMAJOR.MINOR.PATCH (for example v4.2.0)."
-            exit 1
-          fi
-          POM_VERSION="$(sed -n 's:.*<version>\([^<]*\)</version>.*:\1:p' pom.xml | head -n 1)"
-          if [[ "$POM_VERSION" != "${TAG#v}" ]]; then
-            echo "::error::Tag $TAG does not match pom.xml version $POM_VERSION."
+          for workflow in functional-certification.yml platform-compatibility.yml preproduction-integration.yml; do
+            response="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/${workflow}/runs?branch=main&per_page=50")"
+            passed="$(jq --arg sha "${SOURCE_SHA}" '[.workflow_runs[] | select(.head_sha == $sha and .conclusion == "success")] | length' <<< "${response}")"
+            if [[ "${passed}" -lt 1 ]]; then
+              echo "Certification gate ${workflow} has not passed on ${SOURCE_SHA}; release is blocked."
+              exit 1
+            fi
+            echo "PASS: ${workflow} on ${SOURCE_SHA}"
+          done
+
+      - name: Validate release version
+        shell: bash
+        run: |
+          set -euo pipefail
+          POM_VERSION="$(sed -n 's:.*<version>\\([^<]*\\)</version>.*:\\1:p' pom.xml | head -n 1)"
+          if [[ "${POM_VERSION}" != "4.2.0" ]]; then
+            echo "::error::Expected pom.xml version 4.2.0, found ${POM_VERSION}."
             exit 1
           fi
 
+      - name: Check whether the stable release already exists
+        id: existing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          if gh release view v4.2.0 >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "Release v4.2.0 already exists; refusing to overwrite it."
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Set up Java 21
+        if: steps.existing.outputs.exists != 'true'
         uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -44,18 +78,20 @@ jobs:
           cache: maven
 
       - name: Build and verify release
+        if: steps.existing.outputs.exists != 'true'
         run: mvn -B -ntp clean verify
 
       - name: Collect release JAR and checksum
+        if: steps.existing.outputs.exists != 'true'
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p dist
-          mapfile -t JARS < <(find target -maxdepth 1 -type f -name '*.jar' \
+          mapfile -t JARS < <(find target -maxdepth 1 -type f -name '*.jar' \\
             ! -name 'original-*' ! -name '*-sources.jar' ! -name '*-javadoc.jar' | sort)
           if [[ "${#JARS[@]}" -ne 1 ]]; then
             echo "::error::Expected exactly one distributable JAR, found ${#JARS[@]}."
-            printf '%s\n' "${JARS[@]}"
+            printf '%s\\n' "${JARS[@]}"
             exit 1
           fi
           cp "${JARS[0]}" dist/
@@ -63,10 +99,13 @@ jobs:
           ls -lh dist/
           cat dist/SHA256SUMS.txt
 
-      - name: Publish GitHub Release
+      - name: Publish stable GitHub Release
+        if: steps.existing.outputs.exists != 'true'
         uses: softprops/action-gh-release@v2
         with:
-          name: Source Chat ${{ github.ref_name }}
+          tag_name: v4.2.0
+          target_commitish: ${{ github.event.workflow_run.head_sha }}
+          name: Source Chat 4.2.0
           files: |
             dist/*.jar
             dist/SHA256SUMS.txt
