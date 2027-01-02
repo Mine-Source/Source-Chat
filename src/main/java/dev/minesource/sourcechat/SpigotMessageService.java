@@ -5,7 +5,6 @@ import net.md_5.bungee.api.chat.BaseComponent;
 import net.md_5.bungee.api.chat.ClickEvent;
 import net.md_5.bungee.api.chat.HoverEvent;
 import net.md_5.bungee.api.chat.TextComponent;
-import net.md_5.bungee.api.chat.hover.content.Text;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.command.CommandSender;
@@ -99,7 +98,7 @@ final class SpigotMessageService implements MessageService {
             component.setClickEvent(new ClickEvent(action, value));
             if (!interaction.hoverText().isBlank()) {
                 component.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT,
-                        new Text(TextComponent.fromLegacyText(legacy(interaction.hoverText())))));
+                        new net.md_5.bungee.api.chat.hover.content.Text(TextComponent.fromLegacyText(legacy(interaction.hoverText())))));
             }
         }
         recipient.spigot().sendMessage(components);
@@ -170,7 +169,8 @@ final class SpigotMessageService implements MessageService {
         StringBuffer converted = new StringBuffer();
         while (matcher.find()) {
             String tag = matcher.group(1).toLowerCase(java.util.Locale.ROOT);
-            String replacement = tag.startsWith("#") ? hex(tag.substring(1)) : tagCode(tag);
+            String replacement = matcher.group().startsWith("</") ? "&r"
+                    : tag.startsWith("#") ? hex(tag.substring(1)) : tagCode(tag);
             if (replacement == null) replacement = matcher.group();
             matcher.appendReplacement(converted, Matcher.quoteReplacement(replacement));
         }
