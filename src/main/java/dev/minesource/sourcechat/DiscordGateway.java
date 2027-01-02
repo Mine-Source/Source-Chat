@@ -109,9 +109,7 @@ final class DiscordGateway implements WebSocket.Listener {
 
     static boolean hasValidChannelRoutes(ConfigurationSection ch) {
         if (ch == null) return false;
-        int inspected = 0;
         for (String id : ch.getKeys(false)) {
-            if (inspected++ >= 100) break;
             if (!id.matches("[0-9]{15,22}")) continue;
             ConfigurationSection route = ch.getConfigurationSection(id);
             if (route == null) {

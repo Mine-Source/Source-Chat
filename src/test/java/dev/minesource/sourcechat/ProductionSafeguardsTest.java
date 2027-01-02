@@ -431,13 +431,13 @@ class ProductionSafeguardsTest {
         assertEquals("", Discord.usableInboundToken("t".repeat(257)));
         assertEquals("valid-token", Discord.usableInboundToken(" valid-token "));
         var channels = new org.bukkit.configuration.file.YamlConfiguration();
+        var routes = channels.getConfigurationSection("discord.inbound.channels");
         assertFalse(DiscordGateway.hasValidChannelRoutes(null));
-        assertFalse(DiscordGateway.hasValidChannelRoutes(channels));
+        assertFalse(DiscordGateway.hasValidChannelRoutes(routes));
         channels.set("discord.inbound.channels.not-a-channel", "invalid");
-        assertFalse(DiscordGateway.hasValidChannelRoutes(channels));
-        channels = new org.bukkit.configuration.file.YamlConfiguration();
+        assertFalse(DiscordGateway.hasValidChannelRoutes(channels.getConfigurationSection("discord.inbound.channels")));
         channels.set("discord.inbound.channels.123456789012345678", "staff");
-        assertTrue(DiscordGateway.hasValidChannelRoutes(channels));
+        assertTrue(DiscordGateway.hasValidChannelRoutes(channels.getConfigurationSection("discord.inbound.channels")));
     }
 
     @Test
