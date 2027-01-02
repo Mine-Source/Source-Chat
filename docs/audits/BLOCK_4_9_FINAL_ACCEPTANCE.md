@@ -1,6 +1,6 @@
 # SourceChat — aceptación final de preproducción (Bloque 4.9)
 
-**Estado:** en curso; no autoriza publicación  
+**Estado:** aceptación automatizada aprobada; no autoriza publicación  
 **Fecha:** 2 de enero de 2027  
 **Versión candidata:** `4.2.0-rc.1`  
 **Versión estable preservada:** `4.1.1 / build-1275`  
