@@ -1,7 +1,7 @@
 # SourceChat — mapa de migración del backend de mensajes
 
 **Revisión:** 2 de enero de 2027  
-**Estado actual:** contrato neutral de mensajes y `MessageTemplate` implementados; además se extrajo `ChatMessageEngine`, que concentra decisiones deterministas del pipeline (atajos/canales, cooldowns, duplicados, normalización de mayúsculas, gramática, resolución de menciones y política de Discord) sin importar Bukkit, Paper ni Adventure. `PaperChatListener` delega esas decisiones al motor y conserva únicamente la integración de eventos, servicios Bukkit, renderizado y entrega. La migración de consumidores heredados y la equivalencia completa entre renderers siguen pendientes; no existe soporte funcional Spigot.
+**Estado actual:** contrato neutral de mensajes, `MessageTemplate`, motor común y adaptadores iniciales Paper/Spigot implementados. El renderer Spigot usa Bukkit/Bungee chat sin imports Adventure/Paper; el listener usa `AsyncPlayerChatEvent`, mueve las operaciones Bukkit al hilo principal y aplica las políticas base de canales/rate/duplicados/visibilidad. La activación desde el bootstrap sigue pendiente de aislamiento multiplataforma; aún no se declara compatibilidad runtime Spigot.
 
 ## Implementado
 
@@ -23,13 +23,21 @@
 - El motor mantiene cooldown global, bloqueo de duplicados y cooldown por canal en mapas concurrentes; solo registra el estado global cuando el adaptador confirma que el mensaje superó la validación.
 - La resolución de menciones soporta coincidencia exacta, coincidencia parcial inequívoca, alias de todos y puntuación final separada para el renderer.
 - La gramática, la corrección de mayúsculas y la política de reenvío a Discord son funciones puras del motor.
-- `PaperChatListener` usa el motor para estas decisiones. Los eventos Paper, la preparación de filtros que requiere Bukkit, los componentes Adventure, la audiencia, los logs y la entrega permanecen en el adaptador hasta las etapas 3.3–3.5.
+- `PaperChatListener` usa el motor para estas decisiones. Los eventos Paper, la preparación de filtros que requiere Bukkit, los componentes Adventure, la audiencia, los logs y la entrega permanecen en el adaptador; Spigot dispone ahora de un adaptador inicial independiente.
 - Se añadieron pruebas unitarias puras para las decisiones del motor; su ejecución se reserva para la certificación final 3.8.
+## Adaptador Spigot — etapa 3.3
+
+- `SpigotMessageService` implementa el contrato neutral sin importar Adventure ni clases Paper: mensajes localizados, prefijos y argumentos tipados, documentos, broadcasts, actionbar, texto plano y acciones Bungee de click/hover.
+- Los valores literales/no confiables se escapan antes de interpretar etiquetas de formato. El renderer soporta los colores/estilos MiniMessage básicos y legacy; las construcciones MiniMessage avanzadas aún requieren degradación o equivalencias específicas. `COPY_TO_CLIPBOARD` se informa como degradación a texto plano.
+- `SpigotChatListener` consume `AsyncPlayerChatEvent`, cancela el envío Bukkit original, captura UUIDs de destinatarios y ejecuta la lógica de plataforma en el hilo principal. Reutiliza `ChatMessageEngine` para atajos, cooldowns y duplicados.
+- El adaptador aplica estado de silencio/chat oculto/bloqueo, mute por canal, permisos y restricciones de mundo/radio, filtros anti-enlace, ignorados, logs/historial y privacidad de Discord para canales restringidos.
+- No se ha ejecutado compilación ni pruebas por la instrucción de reservar toda validación para 3.8. El listener y renderer aún no se seleccionan desde el bootstrap: el guard y los consumidores Paper se aíslan en 3.6. Por tanto, esta etapa implementa los adaptadores, pero no certifica todavía que el plugin pueda habilitarse en Spigot.
+
 ## Pendiente
 
 - Las rutas heredadas con placeholders complejos, componentes dinámicos, paginación y acciones todavía usan `PaperMessages`, `Component` y `TagResolver`. El nuevo modelo `MessageTemplate` está disponible, pero esos consumidores aún deben migrarse gradualmente. Los avisos del pipeline Paper, chatspy y actionbar de menciones ya usan el contrato neutral; el listener sigue siendo Paper-only por su evento y renderizado.
 - No se ha demostrado equivalencia del renderer neutral con todos los mensajes heredados.
-- No hay `SpigotMessageService` ni listener Spigot funcional.
+- La activación del backend Spigot desde el bootstrap y la compatibilidad de los módulos restantes siguen pendientes de la etapa 3.6.
 - GUI, títulos, bossbar, perfiles, metadatos de ítems y fallback de actionbar Spigot requieren adaptadores/versionado; la API neutral v1 no habilita por sí sola soporte Spigot.
 - No hay aceptación manual con clientes reales.
 
