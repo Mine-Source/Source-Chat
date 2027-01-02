@@ -285,8 +285,9 @@ final class ChatBotFlows {
     }
 
     private synchronized void loadStorage() {
-        if (!storageEnabled || !dataFile.exists()) return;
+        if (!storageEnabled) return;
         storageHealthy = true;
+        if (!dataFile.exists()) return;
         Map<String, Set<String>> persistentFlowSteps = new HashMap<>();
         flows.values().stream().filter(Flow::persistent)
                 .forEach(flow -> persistentFlowSteps.put(flow.id(), flow.steps().keySet()));
