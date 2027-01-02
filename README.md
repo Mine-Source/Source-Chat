@@ -5,12 +5,13 @@ Una solución modular de Mine Source, diseñada para administradores que quieren
 
 | Compatibilidad | Requisito |
 |---|---|
-| Servidor objetivo | Paper **1.21.11** (Purpur tuvo smoke positivo; certificación final pendiente) |
-| Spigot | **No compatible todavía**: falta el backend funcional |
+| Servidores certificados para arranque y comandos básicos | Paper **1.21.11**, Purpur **1.21.11**, Spigot **1.21.11** |
 | Java | **21** |
 | Código actual en main | **4.2.0-rc.1** (pre-release, no estable) |
 | Idiomas incluidos | Español e inglés |
 | Integraciones opcionales | Vault, PlaceholderAPI, LuckPerms y Discord |
+
+La matriz automatizada ejecuta compilación/pruebas y smoke tests aislados en los tres servidores. En Spigot está disponible el backend nativo con un subconjunto de funciones; no se debe asumir paridad completa con Paper/Purpur. La certificación funcional integral del Bloque 4 sigue en curso.
 
 > **Importante:** SourceChat es un plugin de chat. No sustituye una economía, un sistema de permisos ni un plugin proxy. Vault permite integrarse con una economía externa; por ejemplo, SourceEconomy.
 
@@ -54,11 +55,11 @@ Los cosméticos y la economía no se gestionan como sistemas propios de SourceCh
 ## Instalación rápida
 
 1. Descarga el JAR desde [Releases](https://github.com/Mine-Source/Source-Chat/releases).
-2. Comprueba que el servidor utiliza Paper 1.21.11 y Java 21.
-3. Detén el servidor y copia `SourceChat-4.1.1.jar` en la carpeta `plugins/`.
+2. Comprueba que el servidor utiliza una plataforma y versión compatibles y Java 21.
+3. Detén el servidor y copia el JAR estable en la carpeta `plugins/`.
 4. Inicia el servidor y espera a que SourceChat genere `plugins/SourceChat/`.
 5. Revisa los archivos de configuración y cambia los textos, enlaces, reglas, recompensas y datos de demostración.
-6. Concede los permisos administrativos adecuados y valida las funciones en el laboratorio aislado antes de producción.
+6. Concede los permisos administrativos adecuados y valida las funciones en un laboratorio aislado antes de producción.
 7. Cuando termines de editar la configuración, usa `/sourcechat reload`. Para instalar o actualizar el JAR, reinicia el servidor.
 
 No copies una configuración de demostración directamente a producción. Configura primero los permisos, canales, filtros, anuncios, integraciones y políticas de privacidad de tu comunidad.
@@ -92,9 +93,9 @@ La disponibilidad de subcomandos depende de los permisos asignados. Consulta [Me
 - No publiques tokens, secretos de Discord ni datos privados.
 - Prueba permisos, menús, filtros, correo y acciones de consola con cuentas de prueba.
 - No uses `/reload` de Bukkit para actualizar plugins; reemplaza el JAR con el servidor detenido y vuelve a iniciarlo.
-- La comprobación automatizada de CI no sustituye las pruebas con jugadores reales ni la validación de tus integraciones.
+- La matriz automatizada de compatibilidad valida el alcance descrito en sus pruebas; no sustituye la certificación funcional completa ni la validación de tus integraciones.
 
-Consulta la [lista de preproducción](PREPRODUCTION_CHECKLIST.md) para conocer las pruebas que siguen requiriendo un servidor real.
+Consulta la [lista de preproducción](PREPRODUCTION_CHECKLIST.md) y la [auditoría del laboratorio del Bloque 4.1](docs/audits/BLOCK_4_1_LAB_AUDIT.md) para conocer los criterios y límites de las pruebas.
 
 ## Desarrollo y contribuciones
 
@@ -102,9 +103,9 @@ Consulta la [lista de preproducción](PREPRODUCTION_CHECKLIST.md) para conocer l
 - Historial de cambios: [Releases](https://github.com/Mine-Source/Source-Chat/releases)
 - Reportar un problema: [Issues](https://github.com/Mine-Source/Source-Chat/issues)
 
-Al reportar un fallo, incluye la versión de SourceChat, versión de Paper, versión de Java, mensaje relevante de consola y pasos para reproducirlo. Oculta nombres, direcciones, UUID y credenciales privadas.
+Al reportar un fallo, incluye la versión de SourceChat, versión del servidor, versión de Java, mensaje relevante de consola y pasos para reproducirlo. Oculta nombres, direcciones, UUID y credenciales privadas.
 
 ---
 
 **Mine Source · SourceChat 4.2.0-rc.1 (código en desarrollo)**  
-La última descarga estable que se conserva es 4.1.1. El candidato 4.2.0-rc.1 no debe tratarse como versión estable ni instalarse en producción antes de completar la certificación interna. Spigot no se anuncia como compatible hasta que exista un backend funcional y supere la matriz completa.
+La última descarga estable que se conserva es 4.1.1. El candidato 4.2.0-rc.1 no debe tratarse como versión estable ni instalarse en producción antes de completar la certificación integral del Bloque 4.
