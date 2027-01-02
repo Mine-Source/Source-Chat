@@ -44,7 +44,7 @@ class MessageTemplateTest {
         assertThrows(UnsupportedOperationException.class,
                 () -> template.arguments().add(MessageRequest.Argument.literal("other", "value")));
         assertThrows(NullPointerException.class, () -> MessageTemplate.compile(null, args));
-        assertThrows(NullPointerException.class, () -> MessageTemplate.compile("hello", null));
+        assertThrows(NullPointerException.class, () -> MessageTemplate.compile("hello", (List<MessageRequest.Argument>) null));
         assertThrows(IllegalArgumentException.class,
                 () -> MessageTemplate.compile("x".repeat(16_385), List.of()));
         assertThrows(IllegalArgumentException.class, () -> MessageTemplate.compile("x",
