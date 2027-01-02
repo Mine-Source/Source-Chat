@@ -103,7 +103,7 @@ jobs:
           set -Eeuo pipefail
           mkdir -p smoke/plugins
           cp plugin/SourceChat-*.jar smoke/plugins/SourceChat.jar
-          printf 'eula=true\\n' > smoke/eula.txt
+          printf 'eula=true\n' > smoke/eula.txt
           cat > smoke/server.properties <<'EOF'
           online-mode=false
           server-port=25565
@@ -119,7 +119,7 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          PLUGIN_VERSION="$(sed -n 's/^[[:space:]]*<version>\\([^<]*\\)<\\/version>[[:space:]]*$/\\1/p' pom.xml | head -n1)"
+          PLUGIN_VERSION="$(sed -n 's/^[[:space:]]*<version>\([^<]*\)<\/version>[[:space:]]*$/\1/p' pom.xml | head -n1)"
           test -n "${PLUGIN_VERSION}"
           cd smoke
           mkfifo console.pipe
@@ -127,7 +127,7 @@ jobs:
           java -Xms512M -Xmx1G -jar server.jar --nogui <&3 >server.log 2>&1 &
           server_pid=$!
           cleanup() {
-            printf 'stop\\n' >&3 2>/dev/null || true
+            printf 'stop\n' >&3 2>/dev/null || true
             wait "${server_pid}" 2>/dev/null || true
           }
           trap cleanup EXIT
@@ -154,7 +154,7 @@ jobs:
             require_log "iniciado en modo Spigot: chat, canales, perfiles, API neutral e historial activos" "Native Spigot bootstrap did not complete."
           else
             require_log "SourceChat .* listo" "Paper/Purpur full bootstrap did not reach its ready log."
-            printf 'sourcechat info\\n' >&3
+            printf 'sourcechat info\n' >&3
             info_seen=false
             for _ in $(seq 1 30); do
               if grep -qE 'Módulos activos:|Active modules:' server.log; then info_seen=true; break; fi
@@ -165,7 +165,7 @@ jobs:
               cat server.log
               exit 1
             fi
-            printf 'sourcechat reload\\n' >&3
+            printf 'sourcechat reload\n' >&3
             reload_seen=false
             for _ in $(seq 1 30); do
               if grep -qE 'Configuración e idiomas recargados|Configuration and languages reloaded' server.log; then reload_seen=true; break; fi
@@ -183,7 +183,7 @@ jobs:
             cat server.log
             exit 1
           fi
-          printf 'stop\\n' >&3
+          printf 'stop\n' >&3
           wait "${server_pid}"
           trap - EXIT
           echo "SourceChat ${PLUGIN_VERSION} selected the expected backend and passed startup checks on ${{ matrix.platform }}."
