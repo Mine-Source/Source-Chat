@@ -53,7 +53,7 @@ function startServer(instrumented) {
   });
 }
 async function stopCleanly() {
-  if (!server || server.exitCode !== null) return;
+  if (!server || server.exitCode !== null || server.signalCode !== null) return;
   server.stdin.write('stop\n');
   await Promise.race([
     new Promise(resolve => server.once('exit', resolve)),
@@ -91,7 +91,7 @@ async function waitFor(check, description, timeout = 30000) {
   throw new Error('Timeout waiting for ' + description);
 }
 function inventoryTokenCount(bot) {
-  return bot.inventory.items().reduce((sum, item) => sum + (String(item.customName ?? '') .includes(tokenName) || String(item.displayName ?? '').includes(tokenName) ? item.count : 0), 0);
+  return bot.inventory.items().reduce((sum, item) => sum + (item.name === 'diamond' ? item.count : 0), 0);
 }
 try {
   await startServer(true);
