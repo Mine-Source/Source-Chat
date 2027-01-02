@@ -22,7 +22,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: sourcechat-functional-${{ github.ref }}
+  group: sourcechat-functional-final-${{ github.ref }}
   cancel-in-progress: true
 
 env:
