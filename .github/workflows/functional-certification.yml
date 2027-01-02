@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/functional-certification.yml"
+      - ".github/workflows/platform-compatibility.yml"
+      - ".github/workflows/preproduction-integration.yml"
       - ".github/workflows/build.yml"
       - "pom.xml"
       - "src/**"
