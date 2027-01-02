@@ -40,7 +40,7 @@ Los resultados de 4.7 corresponden al commit de código `e5879d4361217d7318f5e3c
 - Escrow E1–E5: 10/10 escenarios aprobados (Paper y Purpur), [run 53295494703](https://github.com/Mine-Source/Source-Chat/actions/runs/53295494703).
 - Reclamación C1–C6: 12/12 escenarios aprobados (Paper y Purpur), [run 53296196399](https://github.com/Mine-Source/Source-Chat/actions/runs/53296196399).
 - Los puntos C1–C6 comprobaron el inventario exactamente una vez y la ausencia del marcador PDC después de recuperar.
-- Replay y segundo reinicio: E1–E5, 10/10 Paper/Purpur aprobados en [run 53297788352](https://github.com/Mine-Source/Source-Chat/actions/runs/53297788352); C1–C6, 12/12 Paper/Purpur aprobados en [run 53297778420](https://github.com/Mine-Source/Source-Chat/actions/runs/53297778420).
+- Replay y segundo reinicio: E1–E5, 10/10; C1–C6, 12/12. La ejecución combinada terminó en éxito con **22/22 escenarios Paper/Purpur**, [run 53297788352](https://github.com/Mine-Source/Source-Chat/actions/runs/53297788352). La repetición C1–C6 también pasó 12/12 en [run 53297778420](https://github.com/Mine-Source/Source-Chat/actions/runs/53297778420).
 - La instrumentación se inyecta solo en un checkout/JAR desechable de laboratorio; `CrashLabGate` no está presente en el JAR de producción.
 
 La matriz no demuestra pérdida física de energía ni garantiza fsync del dispositivo. El diseño, resultados y límites están documentados en [SOURCEMAIL_CRASH_RECOVERY.md](../SOURCEMAIL_CRASH_RECOVERY.md).
