@@ -52,7 +52,7 @@ final class SpigotChatListener implements Listener {
 
         UUID id = plugin.profiles().id(player);
         Profile profile = plugin.profiles().get(id);
-        if (plugin.prompts().handle(player, original)) return;
+        if (plugin.prompts() != null && plugin.prompts().handle(player, original)) return;
         if (profile.muted()) {
             String left = profile.muteUntil == Long.MAX_VALUE
                     ? settings.raw(player, "time-permanent")
@@ -111,28 +111,10 @@ final class SpigotChatListener implements Listener {
             }
         }
 
-        // Execute the same configured moderation modules as the Paper backend.
-        // This adapter is already on the primary thread, so Bukkit-dependent policy
-        // and punishment commits remain safe. Any filter failure is fail-closed.
+        // This native listener must not link Filters: that class intentionally owns
+        // Paper/Adventure moderation UI and effect types. Apply the Bukkit-only
+        // legacy rule set here; the full Filters module is started only by Paper.
         if (!bypassFilter) {
-            Filters filters = plugin.filters();
-            if (filters != null && filters.hasChatWork(player)) {
-                try {
-                    Filters.Verdict verdict = filters.checkChat(player, plain);
-                    if (verdict != null) {
-                        if (verdict.blocked()) {
-                            if (verdict.message() != null) plugin.messageService().send(player, verdict.message());
-                            else plugin.messageService().send(player, MessageRequest.prefixed("blocked"));
-                            return;
-                        }
-                        plain = verdict.text();
-                    }
-                } catch (RuntimeException failure) {
-                    plugin.failModule("filters", failure);
-                    plugin.messageService().send(player, MessageRequest.prefixed("blocked"));
-                    return;
-                }
-            }
             int[] regexBudget = {50_000 + Math.min(plain.length(), 4096) * 200};
             for (java.util.regex.Pattern blocked : settings.blocked()) {
                 List<String> matches = Settings.findAllWithinBudget(blocked, plain, regexBudget);
