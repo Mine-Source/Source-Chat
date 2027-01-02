@@ -13,18 +13,22 @@ class ChatMessageEngineTest {
     void shortcutSelectionPreservesConfiguredOrderAndRepeatedPrefixEscape() {
         ChatMessageEngine engine = new ChatMessageEngine();
         var shortcuts = List.of(
-                new ChatMessageEngine.Shortcut("staff", "!"),
-                new ChatMessageEngine.Shortcut("global", "!!"));
+                java.util.Map.entry("staff", "!"),
+                java.util.Map.entry("global", "!!"));
 
-        var selected = engine.selectShortcut("!hello", shortcuts, "staff"::equals);
+        var selected = engine.selectShortcut("!hello", shortcuts,
+                java.util.Map.Entry::getKey, java.util.Map.Entry::getValue,
+                entry -> entry.getKey().equals("staff"));
         assertEquals("staff", selected.channelId());
         assertEquals("hello", selected.message());
 
-        var escaped = engine.selectShortcut("!!hello", shortcuts, ignored -> true);
+        var escaped = engine.selectShortcut("!!hello", shortcuts,
+                java.util.Map.Entry::getKey, java.util.Map.Entry::getValue, ignored -> true);
         assertNull(escaped.channelId());
         assertEquals("!!hello", escaped.message());
 
-        var unavailable = engine.selectShortcut("!hello", shortcuts, ignored -> false);
+        var unavailable = engine.selectShortcut("!hello", shortcuts,
+                java.util.Map.Entry::getKey, java.util.Map.Entry::getValue, ignored -> false);
         assertNull(unavailable.channelId());
         assertEquals("!hello", unavailable.message());
     }
