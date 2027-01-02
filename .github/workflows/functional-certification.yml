@@ -445,6 +445,8 @@ jobs:
               moderationBlockAndReplace:process.env.PLATFORM!=='spigot',
               privateFaqBotAndConversationFlow:process.env.PLATFORM!=='spigot',
               sourceMailAttachmentEscrowAndOneTimeClaim:process.env.PLATFORM!=='spigot',
+              localChatMuteBlocksPublicAndPrivate:true,
+              localChatMuteBlocksSourceMail:mutedMailBlocked,
               spigotChatVisibilityToggle:spigotToggleVerified,
               profilePreferenceSavedOnShutdown:profilePersistenceVerified,
               playerReconnect:true
