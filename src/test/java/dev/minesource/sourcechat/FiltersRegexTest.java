@@ -863,3 +863,28 @@ class FiltersRegexTest {
     }
 
 }
+
+    @Test
+    void multilingualAdversarialCorpusNormalizesUnicodeConfusablesAndFormatControls() {
+        // Spanish diacritics: composed/decomposed forms must have the same moderation view.
+        assertEquals(Filters.fold("mañana", true), Filters.fold("man\\u0303ana", true));
+
+        // Full Unicode case folding and compatibility normalization.
+        assertEquals("strasse", Filters.fold("Straße", true));
+        assertEquals("casino", Filters.fold("ＣＡＳＩＮＯ", true));
+
+        // Cyrillic and Greek lookalikes mixed into otherwise Latin words.
+        assertEquals("casino", Filters.fold("cаsіnо", true));
+        assertEquals("moderation", Filters.fold("mοderatιon", true));
+
+        // Zero-width format controls are ignored without leaving a bypass.
+        assertEquals(Filters.normalizeSpamText("casino"),
+                Filters.normalizeSpamText("ca\\u200Bsino"));
+
+        // Leetspeak and separator variation share the same spam identity.
+        assertEquals(Filters.normalizeSpamText("hello"),
+                Filters.normalizeSpamText("h3ll0"));
+        assertEquals(Filters.normalizeSpamText("heyy"),
+                Filters.normalizeSpamText("h-e-y-y-y"));
+    }
+
