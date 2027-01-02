@@ -114,23 +114,41 @@ class PlatformBoundaryTest {
     }
 
     @Test
-    void runtimeGuardRunsBeforeBootstrapSideEffectsAndPaperRendererConstruction() throws IOException {
+    void backendSelectionRunsBeforeEitherPlatformBootstrap() throws IOException {
         String entrypoint = Files.readString(SOURCE_ROOT.resolve("SourceChat.java"));
-        int guard = entrypoint.indexOf("if (!PlatformRuntime.hasAdventure(");
-        int disable = entrypoint.indexOf("disablePlugin(this)", guard);
-        int saveConfig = entrypoint.indexOf("saveDefaultConfig()");
-        int settings = entrypoint.indexOf("new Settings(this)");
-        int renderer = entrypoint.indexOf("new PaperMessages(this)");
-        int messageService = entrypoint.indexOf("new PaperMessageService(this)");
-        int services = entrypoint.indexOf("getServicesManager().register");
+        int selector = entrypoint.indexOf("if (!PlatformRuntime.supportsPaperRuntime(");
+        int spigotSelection = entrypoint.indexOf("enableSpigotRuntime();", selector);
+        int paperRenderer = entrypoint.indexOf("new PaperMessages(this)");
+        int paperService = entrypoint.indexOf("new PaperMessageService(this)");
 
-        assertTrue(guard >= 0, "The runtime capability guard must exist in onEnable");
-        assertTrue(disable > guard, "Unsupported runtimes must be disabled by the guard");
-        assertTrue(saveConfig > guard, "The guard must run before creating or migrating plugin files");
-        assertTrue(settings > guard, "The guard must run before initializing shared settings");
-        assertTrue(renderer > guard, "The guard must run before constructing the Paper-only renderer");
-        assertTrue(messageService > renderer, "The neutral service must be wired only after the platform guard and Paper renderer bootstrap");
-        assertTrue(services > guard, "The guard must run before registering public services");
+        assertTrue(selector >= 0, "The runtime must select a backend using both Paper capabilities");
+        assertTrue(spigotSelection > selector, "A runtime without the Paper event API must select native Spigot");
+        assertTrue(paperRenderer > spigotSelection, "The Spigot branch must return before Paper renderer construction");
+        assertTrue(paperService > paperRenderer, "The Paper message service must remain in the Paper bootstrap");
+        assertTrue(entrypoint.contains("private void enableSpigotRuntime()"),
+                "The native Spigot bootstrap must remain an explicit independent path");
+    }
+
+    @Test
+    void nativeSpigotBootstrapDoesNotConstructPaperOnlyConsumers() throws IOException {
+        String entrypoint = Files.readString(SOURCE_ROOT.resolve("SourceChat.java"));
+        int start = entrypoint.indexOf("private void enableSpigotRuntime()");
+        int end = entrypoint.indexOf("private boolean registerSpigotChatListener()", start);
+        assertTrue(start >= 0 && end > start, "The native Spigot bootstrap must be present");
+        String bootstrap = entrypoint.substring(start, end);
+
+        assertTrue(bootstrap.contains("new SpigotMessageService(this)"),
+                "Spigot must use the Bukkit/Bungee message backend");
+        assertTrue(bootstrap.contains("new SpigotPlatform(this)"),
+                "Spigot must expose its Bukkit-only UI/effects facade");
+        assertTrue(bootstrap.contains("registerSpigotChatListener()"),
+                "Spigot must register its native AsyncPlayerChatEvent adapter");
+        assertFalse(bootstrap.contains("new PaperMessages(this)"));
+        assertFalse(bootstrap.contains("new PaperMessageService(this)"));
+        assertFalse(bootstrap.contains("new Filters(this)"));
+        assertFalse(bootstrap.contains("new Extras(this)"));
+        assertFalse(bootstrap.contains("new Discord(this)"));
+        assertFalse(bootstrap.contains("new PaperChatListener(this)"));
     }
 
 }
