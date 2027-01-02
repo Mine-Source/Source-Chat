@@ -11,12 +11,23 @@ import java.util.UUID;
  * behavior wraps the exact segment it belongs to instead of decorating an entire message.</p>
  */
 public sealed interface MessageSegment
-        permits MessageSegment.Literal, MessageSegment.Placeholder,
+        permits MessageSegment.Literal, MessageSegment.Markup, MessageSegment.Placeholder,
                 MessageSegment.Player, MessageSegment.Interactive {
 
     /** Plain text that must never be parsed as MiniMessage or another markup language. */
     record Literal(String value) implements MessageSegment {
         public Literal {
+            Objects.requireNonNull(value, "value");
+        }
+    }
+
+
+    /**
+     * Administrator-authored template markup. This is the only segment variant that
+     * renderers may parse as platform formatting; it must never contain player input.
+     */
+    record Markup(String value) implements MessageSegment {
+        public Markup {
             Objects.requireNonNull(value, "value");
         }
     }
