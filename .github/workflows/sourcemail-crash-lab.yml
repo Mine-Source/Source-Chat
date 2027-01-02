@@ -3,7 +3,8 @@ name: SourceMail crash lab (instrumented build)
 on:
   push:
     paths:
-      - 'scripts/inject-sourcemail-crash-lab.sh'\n      - 'scripts/sourcemail-crash-lab.mjs'
+      - 'scripts/inject-sourcemail-crash-lab.sh'
+      - 'scripts/sourcemail-crash-lab.mjs'
       - '.github/workflows/sourcemail-crash-lab.yml'
   workflow_dispatch:
     inputs:
