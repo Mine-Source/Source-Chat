@@ -11,7 +11,7 @@ Una solución modular de Mine Source, diseñada para administradores que quieren
 | Idiomas incluidos | Español e inglés |
 | Integraciones opcionales | Vault, PlaceholderAPI, LuckPerms y Discord |
 
-La matriz automatizada ejecuta 273 pruebas unitarias y pruebas con tres clientes reales de laboratorio en Paper, Purpur y Spigot 1.21.11. En Paper/Purpur también verifica reglas de moderación BLOCK y REPLACE con jugadores conectados. En Spigot está disponible el backend nativo con un subconjunto de funciones; el motor avanzado Filters depende de Paper/Adventure y no se carga allí. No se debe asumir paridad completa entre plataformas. La certificación integral del Bloque 4 sigue en curso.
+La matriz automatizada ejecuta 275 pruebas unitarias y pruebas con tres clientes reales de laboratorio en Paper, Purpur y Spigot 1.21.11. En Paper/Purpur verifica moderación BLOCK/REPLACE, respuestas FAQ y flujos conversacionales privados, además de SourceMail: escrow de adjuntos, persistencia tras recarga y reclamación única desde la GUI. El transporte saliente de Discord se prueba contra un mock HTTP local; no se usan credenciales ni servicios externos. En Spigot está disponible el backend nativo con un subconjunto de funciones; Mail, ChatBots y los filtros avanzados siguen siendo módulos Paper/Purpur. No se debe asumir paridad completa entre plataformas. La certificación integral del Bloque 4 sigue en curso.
 
 > **Importante:** SourceChat es un plugin de chat. No sustituye una economía, un sistema de permisos ni un plugin proxy. Vault permite integrarse con una economía externa; por ejemplo, SourceEconomy.
 
@@ -97,7 +97,7 @@ La disponibilidad de subcomandos depende de los permisos asignados. Consulta [Me
 
 Consulta la [lista de preproducción](PREPRODUCTION_CHECKLIST.md), la [auditoría del laboratorio del Bloque 4.1](docs/audits/BLOCK_4_1_LAB_AUDIT.md), la [certificación funcional del Bloque 4.3](docs/audits/BLOCK_4_3_FUNCTIONAL_CERTIFICATION.md) y la [certificación de moderación y seguridad del Bloque 4.4](docs/audits/BLOCK_4_4_MODERATION_SECURITY.md) para conocer los criterios y límites de las pruebas.
 
-## Desarrollo y contribuciones
+La certificación de integraciones del Bloque 4.5 está documentada en [la auditoría de SourceMail, Discord y ChatBots](docs/audits/BLOCK_4_5_INTEGRATIONS.md).\n\n## Desarrollo y contribuciones
 
 - Código fuente: [Mine-Source/Source-Chat](https://github.com/Mine-Source/Source-Chat)
 - Historial de cambios: [Releases](https://github.com/Mine-Source/Source-Chat/releases)
