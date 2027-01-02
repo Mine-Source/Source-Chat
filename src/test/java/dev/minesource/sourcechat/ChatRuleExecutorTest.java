@@ -147,4 +147,43 @@ class ChatRuleExecutorTest {
         assertThrows(IllegalArgumentException.class,
                 () -> new ChatRuleExecutor(metrics, 1, 1025, Filters::evaluateRules));
     }
+
+    @Test
+    void cancellingQueuedEvaluationImmediatelyFreesBoundedCapacity() throws Exception {
+        CountDownLatch workerStarted = new CountDownLatch(1);
+        CountDownLatch releaseWorker = new CountDownLatch(1);
+        ChatRuleExecutor executor = new ChatRuleExecutor(new ChatPipelineMetrics(), 1, 1,
+                (text, context) -> {
+                    if (text.equals("active")) {
+                        workerStarted.countDown();
+                        if (!releaseWorker.await(2, TimeUnit.SECONDS)) {
+                            throw new IllegalStateException("test worker release timed out");
+                        }
+                    }
+                    return Filters.evaluateRules(text, context);
+                });
+        try {
+            Future<Filters.RuleEvaluation> active = executor.submit("active", snapshot());
+            assertTrue(workerStarted.await(1, TimeUnit.SECONDS));
+
+            Future<Filters.RuleEvaluation> stale = executor.submit("stale", snapshot());
+            assertEquals(1, executor.queuedTasks());
+            assertTrue(executor.cancel(stale, true));
+            assertTrue(stale.isCancelled());
+            assertEquals(0, executor.queuedTasks(),
+                    "cancelled queued work must not consume bounded capacity");
+
+            Future<Filters.RuleEvaluation> replacement = executor.submit("replacement", snapshot());
+            assertEquals(1, executor.queuedTasks());
+
+            releaseWorker.countDown();
+            assertEquals(3L, active.get(2, TimeUnit.SECONDS).revision());
+            assertEquals(3L, replacement.get(2, TimeUnit.SECONDS).revision());
+            assertEquals(0, executor.queuedTasks());
+        } finally {
+            releaseWorker.countDown();
+            executor.close();
+        }
+    }
+
 }
