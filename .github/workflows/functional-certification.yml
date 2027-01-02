@@ -119,7 +119,7 @@ jobs:
           enable-rcon=false
           EOF
           cat > smoke/package.json <<'EOF'
-          {"private":true,"type":"module","dependencies":{"mineflayer":"4.31.0"}}
+          {"private":true,"type":"module","dependencies":{"mineflayer":"4.35.0"}}
           EOF
           cd smoke && npm install --no-audit --no-fund
       - name: Exercise player chat, channels, commands, permissions and GUI
