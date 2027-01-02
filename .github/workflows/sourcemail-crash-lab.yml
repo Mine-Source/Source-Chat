@@ -1,6 +1,10 @@
 name: SourceMail crash lab (instrumented build)
 
 on:
+  push:
+    paths:
+      - 'scripts/inject-sourcemail-crash-lab.sh'
+      - '.github/workflows/sourcemail-crash-lab.yml'
   workflow_dispatch:
     inputs:
       confirm_isolated_lab:
@@ -13,7 +17,7 @@ permissions:
 
 jobs:
   instrumented-build:
-    if: github.event.inputs.confirm_isolated_lab == 'RUN-ISOLATED-CRASH-LAB'
+    if: github.event_name == 'push' || github.event.inputs.confirm_isolated_lab == 'RUN-ISOLATED-CRASH-LAB'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
