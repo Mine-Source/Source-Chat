@@ -1,0 +1,43 @@
+name: SourceMail crash lab (instrumented build)
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_isolated_lab:
+        description: Type RUN-ISOLATED-CRASH-LAB to build the temporary instrumented JAR
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  instrumented-build:
+    if: github.event.inputs.confirm_isolated_lab == 'RUN-ISOLATED-CRASH-LAB'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Inject checkpoints into disposable checkout
+        run: bash scripts/inject-sourcemail-crash-lab.sh
+      - name: Compile and run regression suite
+        run: mvn -B --no-transfer-progress verify
+      - name: Verify instrumentation is present only in lab output
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          jar tf target/SourceChat-*.jar | grep -q 'dev/minesource/sourcechat/CrashLabGate.class'
+          test -f src/main/java/dev/minesource/sourcechat/CrashLabGate.java
+          echo 'Instrumented JAR is lab-only; this workflow does not publish or upload a production artifact.'
+      - name: Upload isolated lab JAR
+        uses: actions/upload-artifact@v6
+        with:
+          name: sourcemail-crash-lab-instrumented
+          path: target/SourceChat-*.jar
+          if-no-files-found: error
+          retention-days: 3
