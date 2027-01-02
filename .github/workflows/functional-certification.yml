@@ -297,7 +297,8 @@ jobs:
 
               // Exercise SourceMail's actual attachment escrow and one-time GUI claim on Paper/Purpur.
               await consoleCommand('give FuncAdmin minecraft:diamond 1');
-              await wait(700);
+              await until(()=>admin.inventory.items().some(item=>item.name==='diamond'),
+                'test diamond delivered to sender inventory',10000);
               const diamond=admin.inventory.items().find(item=>item.name==='diamond');
               if(!diamond) throw new Error('SourceMail did not receive the test diamond in the sender inventory');
               await admin.equip(diamond,'hand');
