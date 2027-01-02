@@ -155,9 +155,18 @@ final class Settings {
         Map<String, String> em = new LinkedHashMap<>();
         ConfigurationSection es = c.getConfigurationSection("emojis");
         if (es != null) {
-            for (String key : es.getKeys(false)) {
+            List<String> keys = es.getKeys(false).stream().sorted().limit(MAX_EMOJIS).toList();
+            if (es.getKeys(false).size() > MAX_EMOJIS) {
+                plugin.getLogger().warning("emojis: máximo " + MAX_EMOJIS + " entradas; las restantes se ignoran.");
+            }
+            for (String key : keys) {
                 String val = es.getString(key);
-                if (val != null && !key.isEmpty()) em.put(key, val);
+                if (key == null || key.isBlank() || key.length() > 32
+                        || val == null || val.isBlank() || val.length() > 64) {
+                    plugin.getLogger().warning("emojis." + key + ": clave/valor vacío o fuera de límites; se ignora.");
+                    continue;
+                }
+                em.put(key, val);
             }
         }
         emojis = Map.copyOf(em);
@@ -256,6 +265,8 @@ final class Settings {
 
     private static final int MAX_CHANNELS = 128;
     private static final int MAX_FORMATS = 128;
+    private static final int MAX_CUSTOM_PLACEHOLDERS = 128;
+    private static final int MAX_EMOJIS = 256;
     private static final int MAX_CHANNEL_FORMAT_LENGTH = 4096;
     private static final int MAX_CHANNEL_WORLD_ENTRIES = 128;
     private static final String INVALID_CHANNEL_PERMISSION = "sourcechat.invalid.config";
@@ -453,17 +464,31 @@ final class Settings {
         List<Custom> list = new ArrayList<>();
         ConfigurationSection ps = c.getConfigurationSection("custom-placeholders");
         if (ps != null) {
-            for (String key : ps.getKeys(false)) {
+            List<String> keys = ps.getKeys(false).stream().sorted().limit(MAX_CUSTOM_PLACEHOLDERS).toList();
+            if (ps.getKeys(false).size() > MAX_CUSTOM_PLACEHOLDERS) {
+                plugin.getLogger().warning("custom-placeholders: máximo " + MAX_CUSTOM_PLACEHOLDERS
+                        + " entradas; las restantes se ignoran.");
+            }
+            for (String key : keys) {
                 ConfigurationSection x = ps.getConfigurationSection(key);
                 if (x == null) continue;
                 String trigger = x.getString("trigger", "");
-                if (trigger.isEmpty()) continue;
                 String text = x.getString("text", trigger);
                 String hover = x.getString("hover", "");
                 String clickAction = x.getString("click.action", "");
                 String clickValue = x.getString("click.value", "");
-                list.add(new Custom(trigger, text, hover, clickAction, clickValue,
-                        x.getString("permission", "")));
+                String permission = x.getString("permission", "");
+                if (trigger == null || trigger.isBlank() || trigger.length() > 64
+                        || text == null || text.length() > 1024
+                        || hover == null || hover.length() > 1024
+                        || clickAction == null || clickAction.length() > 32
+                        || clickValue == null || clickValue.length() > 2048
+                        || permission == null || permission.length() > 128) {
+                    plugin.getLogger().warning("custom-placeholders." + key
+                            + ": trigger, texto, hover, acción, valor o permiso fuera de límites; se ignora.");
+                    continue;
+                }
+                list.add(new Custom(trigger, text, hover, clickAction, clickValue, permission));
             }
         }
         customs = List.copyOf(list);
