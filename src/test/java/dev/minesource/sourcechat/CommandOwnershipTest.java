@@ -69,6 +69,16 @@ class CommandOwnershipTest {
         }
     }
 
+
+    @Test
+    void localChatMuteCommandsDispatchToTheCorrectHandlers() {
+        assertEquals("mute", ModCommands.dispatchName("chatmute"));
+        assertEquals("unmute", ModCommands.dispatchName("chatunmute"));
+        assertEquals("mute", ModCommands.dispatchName("CHATMUTE"));
+        assertEquals("channelmute", ModCommands.dispatchName("channelmute"));
+        assertEquals("", ModCommands.dispatchName(null));
+    }
+
     @Test
     void cosmeticJoinTitleUsesOptionalMetadataWithoutAPluginDependency() {
         assertEquals("jointitle", Cosmo.JOINTITLE);
