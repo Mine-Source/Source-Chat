@@ -25,6 +25,7 @@ public final class SourceChat extends JavaPlugin {
     private Settings settings;
     private PaperMessages messages;
     private MessageService messageService;
+    private SpigotPlatform spigotPlatform;
     private ProfileStore profiles;
     private Eco eco;
     private Prompts prompts;
@@ -183,6 +184,7 @@ public final class SourceChat extends JavaPlugin {
         lang.load();
         settings = new Settings(this);
         messageService = new SpigotMessageService(this);
+        spigotPlatform = new SpigotPlatform(this);
         profiles = new ProfileStore(this);
         profiles.load();
         profiles.start();
@@ -281,6 +283,9 @@ public final class SourceChat extends JavaPlugin {
     /** Platform-neutral, versioned API for integrations that must not depend on Adventure. */
     public SourceChatPlatformAPI platformApi() { return platformApi; }
 
+    /** Bukkit-only UI/effects facade; non-null only on native Spigot. */
+    SpigotPlatform spigotPlatform() { return spigotPlatform; }
+
     Commands commands() { return commands; }
 
     @Override
@@ -304,6 +309,7 @@ public final class SourceChat extends JavaPlugin {
         getServer().getServicesManager().unregisterAll(this);
         chatApi = null;
         platformApi = null;
+        spigotPlatform = null;
         stopModules();
         if (logs != null) logs.stop();
         if (modLog != null) modLog.stop();
