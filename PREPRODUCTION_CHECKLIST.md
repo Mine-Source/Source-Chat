@@ -5,7 +5,7 @@
 - [x] La recuperación de `claim-added` con marcador ausente ahora falla cerrada como estado ambiguo; no vuelve a ofrecer el adjunto, evitando una posible duplicación si el inventario quedó guardado pero el marcador se perdió.
 - [x] Regresión añadida a `ProductionSafeguardsTest`; CI funcional del commit `1c3e1a076fa09af4a6f3825b25198ed58f99c204`: [run 53290277210](https://github.com/Mine-Source/Source-Chat/actions/runs/53290277210).
 - [x] Matriz de terminación abrupta E1–E5/C1–C6 aprobada en Paper y Purpur con `SIGKILL`, mismo directorio, inventarios reales y `mail.yml`: E1–E5 [run 53295494703](https://github.com/Mine-Source/Source-Chat/actions/runs/53295494703); C1–C6 [run 53296196399](https://github.com/Mine-Source/Source-Chat/actions/runs/53296196399).
-- [x] Replay y segundo reinicio idempotente: E1–E5 10/10 [run 53297788352](https://github.com/Mine-Source/Source-Chat/actions/runs/53297788352); C1–C6 12/12 [run 53297778420](https://github.com/Mine-Source/Source-Chat/actions/runs/53297778420).
+- [x] Replay y segundo reinicio idempotente: E1–E5 10/10 y C1–C6 12/12; ejecución combinada **22/22 escenarios Paper/Purpur** [run 53297788352](https://github.com/Mine-Source/Source-Chat/actions/runs/53297788352).
 
 ## Estado del desarrollo — Bloques 1 y 2 (2 de enero de 2027)
 
@@ -385,4 +385,4 @@ La compilación y las pruebas automatizadas del repositorio son necesarias, pero
 - [x] Run 53290277210: build + Paper + Purpur + Spigot, todos completados con éxito.
 - [x] 310 pruebas Maven: 0 fallos, 0 errores, 0 omitidas.
 - [x] Paper: guardado deshabilitado, playerdata corrupto y directorio no escribible; SourceMail falla cerrado y conserva el objeto.
-- [x] Matriz de terminación forzada del proceso Paper/Purpur E1–E5/C1–C6 con reinicio del mismo directorio, auditoría de inventarios/mailbox, replay bloqueado y segundo reinicio idempotente: aprobada. Ver runs 53295494703, 53296196399, 53297788352 y 53297778420.
+- [x] Matriz de terminación forzada del proceso Paper/Purpur E1–E5/C1–C6 con reinicio del mismo directorio, auditoría de inventarios/mailbox, replay bloqueado y segundo reinicio idempotente: aprobada, 22/22 en [run 53297788352](https://github.com/Mine-Source/Source-Chat/actions/runs/53297788352).
