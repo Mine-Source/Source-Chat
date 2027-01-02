@@ -26,6 +26,13 @@ final class ChatMessageEngine {
     record ChannelSelection(String channelId, String message) {
     }
 
+
+    record MentionMatch<T>(T target, boolean everyone, String matchedName, String trailing) {
+        boolean matched() {
+            return everyone || target != null;
+        }
+    }
+
     enum Rejection {
         NONE, COOLDOWN, DUPLICATE
     }
@@ -59,6 +66,47 @@ final class ChatMessageEngine {
             }
         }
         return new ChannelSelection(null, message);
+    }
+
+    /**
+     * Resolves a mention token against the adapter's already-filtered audience map.
+     * Trailing punctuation is returned separately so the renderer can preserve it.
+     */
+    <T> MentionMatch<T> resolveMention(String token, Map<String, T> candidates,
+                                       boolean allowEveryone, java.util.Set<String> everyoneAliases,
+                                       boolean allowPartial) {
+        if (token == null) throw new NullPointerException("token");
+        if (candidates == null) throw new NullPointerException("candidates");
+        if (everyoneAliases == null) throw new NullPointerException("everyoneAliases");
+        String word = token;
+        String trailing = "";
+        T target = null;
+        boolean everyone = false;
+        while (true) {
+            String key = word.toLowerCase(Locale.ROOT);
+            if (allowEveryone && everyoneAliases.contains(key)) {
+                everyone = true;
+                break;
+            }
+            target = candidates.get(key);
+            if (target == null && allowPartial && key.length() >= 3) {
+                T found = null;
+                int matches = 0;
+                for (Map.Entry<String, T> entry : candidates.entrySet()) {
+                    if (entry.getKey().startsWith(key)) {
+                        found = entry.getValue();
+                        matches++;
+                    }
+                }
+                if (matches == 1) target = found;
+            }
+            if (target != null || word.length() <= 2) break;
+            char last = word.charAt(word.length() - 1);
+            if (last != '.' && last != '-' && last != '*' && last != '_') break;
+            trailing = last + trailing;
+            word = word.substring(0, word.length() - 1);
+        }
+        return new MentionMatch<>(target, everyone, word, trailing);
     }
 
     /** Checks the global cooldown and duplicate policy without mutating accepted state. */
