@@ -67,6 +67,7 @@ final class SpigotChatListener implements Listener {
             plugin.messageService().send(player, MessageRequest.prefixed("chat-locked"));
             return;
         }
+        boolean bypassFilter = player.hasPermission("sourcechat.bypass.filter");
         // Extras, prompts and Discord are Paper-side modules and are not resolved
         // by the Spigot bootstrap. The native listener only uses Bukkit-safe services.
 
