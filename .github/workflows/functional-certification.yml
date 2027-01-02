@@ -104,6 +104,8 @@ jobs:
           set -Eeuo pipefail
           mkdir -p smoke/plugins
           cp plugin/SourceChat-*.jar smoke/plugins/SourceChat.jar
+          cp ../src/main/resources/config.yml smoke/plugins/SourceChat/config.yml
+          sed -i '/^# Moderación/i\\    staff:\n      display: "<dark_gray>[Staff]</dark_gray> "\n      permission: "sourcechat.channel.staff"' smoke/plugins/SourceChat/config.yml
           cp server.jar smoke/server.jar
           printf 'eula=true\n' > smoke/eula.txt
           cat > smoke/server.properties <<'EOF'
@@ -201,6 +203,21 @@ jobs:
             await wait(900);
             await sendChat('FuncAdmin','[FUNC-LOCAL-CHANNEL]');
             await until(()=>has('FuncObserver',/FUNC-LOCAL-CHANNEL/),'local channel delivery');
+
+            // A restricted channel requires its permission and must not leak to unauthorized viewers.
+            if(process.env.PLATFORM==='spigot') admin.chat('/sourcechat channel staff');
+            else admin.chat('/channel staff');
+            await wait(900);
+            await sendChat('FuncAdmin','[FUNC-STAFF-PRIVATE]');
+            await until(()=>has('FuncAdmin',/FUNC-STAFF-PRIVATE/),'restricted channel sender echo');
+            if(messages.get('FuncGuest').some(message=>message.includes('FUNC-STAFF-PRIVATE'))
+                || messages.get('FuncObserver').some(message=>message.includes('FUNC-STAFF-PRIVATE')))
+              throw new Error('Restricted staff-channel message leaked to an unauthorized player');
+            if(process.env.PLATFORM==='spigot') guest.chat('/sourcechat channel staff');
+            else guest.chat('/channel staff');
+            await wait(700);
+            if(!has('FuncGuest',/Unknown channel|canal desconocido|No tienes permiso|permission/i))
+              throw new Error('Guest was not denied access to the restricted staff channel');
 
             // Return to global and verify public delivery to a second real client.
             if(process.env.PLATFORM==='spigot') admin.chat('/sourcechat channel global');
