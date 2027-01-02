@@ -34,7 +34,7 @@ jobs:
         run: |
           set -Eeuo pipefail
           mvn -B --no-transfer-progress org.apache.maven.plugins:maven-dependency-plugin:3.8.1:tree -DoutputFile=target/dependency-tree.txt
-          PLUGIN_VERSION="$(sed -n 's/^[[:space:]]*<version>\\([^<]*\\)<\\/version>[[:space:]]*$/\\1/p' pom.xml | head -n1)"
+          PLUGIN_VERSION="$(grep -m1 -o '<version>[^<]*' pom.xml | sed 's#<version>##')"
           test -n "${PLUGIN_VERSION}"
           bash scripts/verify-platform-artifact.sh "target/SourceChat-${PLUGIN_VERSION}.jar" | tee target/platform-artifact-audit.txt
 
