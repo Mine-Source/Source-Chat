@@ -23,7 +23,7 @@ La publicación de 4.2.0 queda bloqueada hasta:
 
 - La suite previa completó 310 pruebas sin fallos.
 - Se añadió una regresión adversarial multilingüe para normalización de acentos NFD/NFC, sharp-s, ancho completo, homógrafos cirílicos/griegos, controles de formato invisibles, leetspeak y separadores.
-- [Functional certification — run 53302757538](https://github.com/Mine-Source/Source-Chat/actions/runs/53302757538) ya completó su trabajo `build` con **312 pruebas, 0 fallos, 0 errores y 0 omitidas**, JAR empaquetado y auditoría de dependencias. La matriz funcional Paper/Purpur/Spigot y crash E1 está en curso; Paper/Spigot están ejecutándose y Purpur está en cola.
+- [Functional certification — run 53302757538](https://github.com/Mine-Source/Source-Chat/actions/runs/53302757538) terminó en **success**: **312 pruebas, 0 fallos, 0 errores y 0 omitidas**; Paper, Purpur y Spigot completaron sus escenarios funcionales, y los crash E1 de Paper/Purpur pasaron.
 - SHA-256 del JAR candidato corregido construido y auditado en ese run: `839fd8b1147823404ea409a5a9e20b76484b34c8f01f0e3c8f14ed0de55bee19`.
 - El primer intento fallido de esta nueva prueba fue un error del fixture Java (se escribió una secuencia de escape literal); se corrigió usando `Normalizer.NFD` y `Character.toString(0x200B)`. No se modificó el motor de producción.
 
@@ -33,7 +33,7 @@ La revisión de comandos encontró que `plugin.yml` registraba `/chatmute` y `/c
 
 - Código y prueba de despacho: commits `fe05e061`, `8de00656` y `6433da34`.
 - La matriz funcional añade E2E para comprobar que el silencio bloquea chat público, mensajes privados y SourceMail, y que `/chatunmute` restaura el chat: workflow commit `d97747b2`.
-- La suite de build registró **312 pruebas, 0 fallos, 0 errores y 0 omitidas**. La ejecución funcional con el E2E actualizado y la aserción de `logs/actions.log` corregida es [run 53302757538](https://github.com/Mine-Source/Source-Chat/actions/runs/53302757538); el build pasó y la matriz de jugadores/crash está en curso.
+- La suite de build registró **312 pruebas, 0 fallos, 0 errores y 0 omitidas**. La ejecución funcional con el E2E actualizado y la aserción de `logs/actions.log` corregida terminó en **success** en [run 53302757538](https://github.com/Mine-Source/Source-Chat/actions/runs/53302757538). Paper/Purpur aprobaron silencio público/privado y bloqueo SourceMail; Spigot aprobó silencio público. Las tres plataformas registraron mute/unmute en `logs/actions.log`.
 
 ### SourceMail crash recovery
 
@@ -79,7 +79,7 @@ Las pruebas actuales de moderación son corpus curado y regresiones determinista
 - [x] Matriz de crash recovery E1–E5/C1–C6 y replay/segundo reinicio aprobada en Paper/Purpur.
 - [x] Pruebas adversariales adicionales de normalización multilingüe añadidas.
 - [x] Workflow de soak de dos horas habilitado para cambios relevantes en `main`.
-- [ ] Matriz funcional actual Paper/Purpur/Spigot con E2E de mute y auditoría: [run 53302757538](https://github.com/Mine-Source/Source-Chat/actions/runs/53302757538). Build 312 pruebas ya pasó; Purpur aprobó, Paper/Spigot siguen en ejecución.
+- [x] Matriz funcional actual Paper/Purpur/Spigot con E2E de mute y auditoría: **success**, [run 53302757538](https://github.com/Mine-Source/Source-Chat/actions/runs/53302757538).
 - [ ] Soak actual de dos horas con ocho clientes, sobre el código Spigot-native corregido: [run 53302304270](https://github.com/Mine-Source/Source-Chat/actions/runs/53302304270).
 - [x] Build, auditoría de dependencias/artefacto y SHA-256 del JAR candidato corregido: 312 pruebas y `839fd8b1147823404ea409a5a9e20b76484b34c8f01f0e3c8f14ed0de55bee19` en [run 53302757538](https://github.com/Mine-Source/Source-Chat/actions/runs/53302757538).
 - [x] Compatibilidad Paper/Purpur/Spigot con `online-mode=true` en [run 53302304258](https://github.com/Mine-Source/Source-Chat/actions/runs/53302304258); no sustituye la sesión autenticada real.
