@@ -35,14 +35,13 @@ Los resultados de 4.7 corresponden al commit de código `e5879d4361217d7318f5e3c
 
 ## 3. Crash real de SourceMail — matriz E/C aprobada; idempotencia en cierre
 
-**Aprobada:** la matriz de terminación abrupta se ejecutó contra procesos Paper 1.21.11 y Purpur 1.21.11 reales de laboratorio, con `SIGKILL`, reinicio del mismo directorio y verificación de los inventarios y `mail.yml`.
+**Aprobada:** la matriz de terminación abrupta y su verificación de idempotencia se ejecutaron contra procesos Paper 1.21.11 y Purpur 1.21.11 reales de laboratorio, con `SIGKILL`, reinicios del mismo directorio, replay de reclamación y verificación de inventarios y `mail.yml`.
 
 - Escrow E1–E5: 10/10 escenarios aprobados (Paper y Purpur), [run 53295494703](https://github.com/Mine-Source/Source-Chat/actions/runs/53295494703).
 - Reclamación C1–C6: 12/12 escenarios aprobados (Paper y Purpur), [run 53296196399](https://github.com/Mine-Source/Source-Chat/actions/runs/53296196399).
 - Los puntos C1–C6 comprobaron el inventario exactamente una vez y la ausencia del marcador PDC después de recuperar.
+- Replay y segundo reinicio: E1–E5, 10/10 Paper/Purpur aprobados en [run 53297788352](https://github.com/Mine-Source/Source-Chat/actions/runs/53297788352); C1–C6, 12/12 Paper/Purpur aprobados en [run 53297778420](https://github.com/Mine-Source/Source-Chat/actions/runs/53297778420).
 - La instrumentación se inyecta solo en un checkout/JAR desechable de laboratorio; `CrashLabGate` no está presente en el JAR de producción.
-
-La comprobación integral adicional de replay, reconexión y segundo reinicio se está ejecutando en [run 53297788352](https://github.com/Mine-Source/Source-Chat/actions/runs/53297788352), que repite E1–E5 y C1–C6 con esas aserciones. Hasta que ese run termine verde, la certificación final de idempotencia permanece condicionada.
 
 La matriz no demuestra pérdida física de energía ni garantiza fsync del dispositivo. El diseño, resultados y límites están documentados en [SOURCEMAIL_CRASH_RECOVERY.md](../SOURCEMAIL_CRASH_RECOVERY.md).
 
@@ -56,13 +55,16 @@ El read-back confirma el contenido del archivo visible al proceso después de `s
 
 ## 4. Decisión de certificación
 
-La **etapa documental y de auditoría 4.8 queda cerrada**. La matriz de crash real E1–E5/C1–C6 está aprobada en Paper y Purpur; **SourceChat 4.2.0-rc.1 todavía no queda certificado como listo para producción** hasta que finalice el replay/segundo reinicio y se reconcilien los demás requisitos de preproducción.
+La **etapa de crash recovery del Bloque 3 queda cerrada**: E1–E5 y C1–C6, incluida idempotencia/replay/segundo reinicio, están aprobadas en Paper y Purpur. **SourceChat 4.2.0-rc.1 todavía no se declara listo para producción** hasta completar la reconciliación final de los límites no cubiertos por esta matriz.
 
 Antes de publicar 4.2.0:
-1. Completar verde la matriz integral de replay y segundo reinicio para E1–E5/C1–C6.
-2. Reconciliar las limitaciones de corpus multilingüe, soak de horas/días, autenticación online-mode y E2E de Discord real/simulado según los informes 4.1–4.7.
-3. Adjuntar artefactos de inventarios, `mail.yml`, logs de reinicio y resultados de replay.
-4. Repetir Build, Functional certification y Platform compatibility sobre el commit candidato definitivo.
+1. Revisar si el corpus de moderación multilingüe adversarial requiere ampliación más allá de las pruebas Unicode y simulación ES/EN existentes.
+2. Decidir si el soak de 15 minutos/1.290 mensajes benignos es suficiente o si se exige una ventana de horas/días; el workflow histórico de dos horas no se cuenta como ejecutado en esta certificación.
+3. Documentar la limitación de no haber probado autenticación online-mode con cuentas reales.
+4. Mantener explícito que Discord se probó con mocks locales y pruebas de protocolo, no con credenciales/webhooks reales.
+5. Repetir Build, Functional certification y Platform compatibility sobre el commit candidato definitivo.
+
+La release estable 4.1.1 permanece intacta; no se publicó 4.2.0.
 
 ## 5. Estado de publicación
 
