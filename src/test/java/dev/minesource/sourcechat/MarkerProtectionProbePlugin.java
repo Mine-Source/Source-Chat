@@ -74,7 +74,6 @@ public final class MarkerProtectionProbePlugin extends JavaPlugin {
         ItemStack originalMain = player.getInventory().getItemInMainHand();
         ItemStack originalOffhand = player.getInventory().getItemInOffHand();
         ItemStack originalHotbarZero = player.getInventory().getItem(0);
-        ItemStack originalHotbarZero = player.getInventory().getItem(0);
         ItemStack originalEnderZero = player.getEnderChest().getItem(0);
 
         ItemStack tagged = marked(Material.DIAMOND);
