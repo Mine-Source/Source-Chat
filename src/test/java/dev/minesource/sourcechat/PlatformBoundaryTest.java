@@ -203,13 +203,13 @@ class PlatformBoundaryTest {
             for (Path file : files.filter(path -> path.toString().endsWith(".java")).toList()) {
                 String source = Files.readString(file);
                 if (source.contains("import me.clip.placeholderapi.")
-                        && !file.getFileName().toString().equals("SourceExpansion.java")) {
+                        && !Set.of("SourceExpansion.java", "PapiHook.java").contains(file.getFileName().toString())) {
                     violations.add(SOURCE_ROOT.relativize(file).toString());
                 }
             }
         }
         assertTrue(violations.isEmpty(),
-                "PlaceholderAPI classes must remain isolated in SourceExpansion: " + violations);
+                "PlaceholderAPI classes must remain isolated in the optional PAPI bridges: " + violations);
 
         String entrypoint = Files.readString(SOURCE_ROOT.resolve("SourceChat.java"));
         int start = entrypoint.indexOf("private void enableSpigotRuntime()");
