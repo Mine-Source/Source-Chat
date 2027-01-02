@@ -105,6 +105,27 @@ jobs:
           mkdir -p smoke/plugins
           cp plugin/SourceChat-*.jar smoke/plugins/SourceChat.jar
           cp server.jar smoke/server.jar
+          # Seed deterministic moderation rules before the first plugin load. Advanced Filters are Paper/Purpur-only.
+          mkdir -p smoke/plugins/SourceChat/filters
+          cat > smoke/plugins/SourceChat/filters/security.yml <<'EOF'
+          enabled: true
+          rules:
+            moderation-block-probe:
+              enabled: true
+              regex: 'moderation-block-probe'
+              view: raw
+              action: block
+              points: 0
+              alert: false
+            moderation-replace-probe:
+              enabled: true
+              regex: 'moderation-replace-probe'
+              view: raw
+              action: replace
+              replace: '[redacted]'
+              points: 0
+              alert: false
+          EOF
           printf 'eula=true\n' > smoke/eula.txt
           cat > smoke/server.properties <<'EOF'
           online-mode=false
@@ -197,6 +218,21 @@ jobs:
             if(menuSize<9) throw new Error('SourceChat menu opened with an invalid inventory size: '+menuSize);
             admin.closeWindow(admin.currentWindow);
 
+            // Full moderation rules are certified on Paper/Purpur. Native Spigot deliberately does not load Paper Filters.
+            if(process.env.PLATFORM!=='spigot') {
+              const blockedBefore=messages.get('FuncObserver').length;
+              await sendChat('FuncGuest','moderation-block-probe');
+              await wait(500);
+              if(messages.get('FuncObserver').slice(blockedBefore).some(message=>message.includes('moderation-block-probe')))
+                throw new Error('Paper/Purpur moderation BLOCK rule leaked the blocked message');
+              const replaceBefore=messages.get('FuncObserver').length;
+              await sendChat('FuncGuest','please moderation-replace-probe now');
+              await until(()=>messages.get('FuncObserver').slice(replaceBefore).some(message=>message.includes('[redacted]')),
+                'moderation REPLACE rule delivery');
+              if(messages.get('FuncObserver').slice(replaceBefore).some(message=>message.includes('moderation-replace-probe')))
+                throw new Error('Paper/Purpur moderation REPLACE rule exposed the original content');
+            }
+
             // Channel switch and live chat delivery are exercised using the native command for each backend.
             if(process.env.PLATFORM==='spigot') admin.chat('/sourcechat channel local');
             else admin.chat('/channel local');
@@ -262,6 +298,7 @@ jobs:
               menuSlots:menuSize,
               localChannelDelivered:true,
               globalChannelDelivered:true,
+              moderationBlockAndReplace:process.env.PLATFORM!=='spigot',
               spigotChatVisibilityToggle:spigotToggleVerified,
               profilePreferenceSavedOnShutdown:profilePersistenceVerified,
               playerReconnect:true
