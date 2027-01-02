@@ -5,13 +5,13 @@ Una solución modular de Mine Source, diseñada para administradores que quieren
 
 | Compatibilidad | Requisito |
 |---|---|
-| Servidores certificados para arranque y comandos básicos | Paper **1.21.11**, Purpur **1.21.11**, Spigot **1.21.11** |
+| Servidores con certificación funcional automatizada | Paper **1.21.11**, Purpur **1.21.11**, Spigot **1.21.11** |
 | Java | **21** |
 | Código actual en main | **4.2.0-rc.1** (pre-release, no estable) |
 | Idiomas incluidos | Español e inglés |
 | Integraciones opcionales | Vault, PlaceholderAPI, LuckPerms y Discord |
 
-La matriz automatizada ejecuta compilación/pruebas y smoke tests aislados en los tres servidores. En Spigot está disponible el backend nativo con un subconjunto de funciones; no se debe asumir paridad completa con Paper/Purpur. La certificación funcional integral del Bloque 4 sigue en curso.
+La matriz automatizada ejecuta 266 pruebas unitarias y pruebas con tres clientes reales de laboratorio en Paper, Purpur y Spigot 1.21.11: comandos, permisos donde están disponibles, menús, canales, entrega de mensajes, reconexión y persistencia de preferencias. En Spigot está disponible el backend nativo con un subconjunto de funciones; no se debe asumir paridad completa con Paper/Purpur. La certificación integral del Bloque 4 sigue en curso.
 
 > **Importante:** SourceChat es un plugin de chat. No sustituye una economía, un sistema de permisos ni un plugin proxy. Vault permite integrarse con una economía externa; por ejemplo, SourceEconomy.
 
