@@ -378,6 +378,8 @@ jobs:
             if(process.env.PLATFORM!=='spigot') {
               const mailPath='plugins/SourceChat/mail.yml';
               const mailMarker='FUNCTIONAL-LOCAL-MUTE-MAIL-PROBE';
+              // The previous attachment test uses the configured 10-second mailbox cooldown.
+              await wait(10500);
               const senderBeforeMail=messages.get('FuncAdmin').length;
               admin.chat('/mail send FuncGuest mute-probe | '+mailMarker);
               await until(()=>messages.get('FuncAdmin').slice(senderBeforeMail).some(message=>/silenciado|muted/i.test(message)),
