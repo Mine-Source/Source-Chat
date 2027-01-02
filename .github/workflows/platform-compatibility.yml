@@ -1,4 +1,5 @@
 name: Platform compatibility
+# Release candidate certification is pinned to the same main commit as functional and soak checks.
 
 on:
   workflow_dispatch:
