@@ -56,11 +56,11 @@ class PlatformRuntimeTest {
             protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
                 if (ADVENTURE.equals(name)) {
                     if (!adventure) throw new ClassNotFoundException(name);
-                    return Object.class;
+                    return super.loadClass(name, resolve);
                 }
                 if (PAPER_CHAT.equals(name)) {
                     if (!paperChat) throw new ClassNotFoundException(name);
-                    return Object.class;
+                    return super.loadClass(name, resolve);
                 }
                 return super.loadClass(name, resolve);
             }
