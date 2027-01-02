@@ -53,11 +53,16 @@ Las pruebas de persistencia incluyen un proceso JVM hijo terminado abruptamente 
 
 Las ejecuciones ocurrieron en runners efímeros de GitHub Actions con servidores de laboratorio, no en producción ni en el PC del usuario.
 
-## Límite que permanece para el Bloque 4.8
+## Resultado posterior de crash recovery — Bloque 4.8
 
-**No se certifica todavía el crash completo de escrow/reclamación de SourceMail entre las escrituras de inventario/playerdata de Bukkit.** El arnés actual mata la JVM durante la escritura del archivo YAML; no equivale a matar un proceso Paper real inmediatamente después de cada `Player.saveData()`, reiniciar el mismo directorio y comprobar los inventarios reales. Esa matriz requiere instrumentación de laboratorio externa al JAR distribuible y sigue siendo un criterio explícito de aceptación en `docs/SOURCEMAIL_CRASH_RECOVERY.md`.
+La limitación original quedó resuelta mediante el laboratorio aislado de SourceMail:
 
-Por tanto, la etapa 4.6 queda cerrada con esta limitación registrada para la certificación final; no se declara SourceChat listo para producción por esta etapa aislada.
+- Escrow E1–E5: 10/10 cortes Paper/Purpur con `SIGKILL`, mismo directorio e inventarios verificados, [run 53295494703](https://github.com/Mine-Source/Source-Chat/actions/runs/53295494703).
+- Claim C1–C6: 12/12 cortes Paper/Purpur con `SIGKILL`, mismo directorio, mailbox e inventarios verificados, [run 53296196399](https://github.com/Mine-Source/Source-Chat/actions/runs/53296196399).
+- Replay y segundo reinicio E1–E5: 10/10 aprobados, [run 53297788352](https://github.com/Mine-Source/Source-Chat/actions/runs/53297788352).
+- Replay y segundo reinicio C1–C6: 12/12 aprobados, [run 53297778420](https://github.com/Mine-Source/Source-Chat/actions/runs/53297778420).
+
+La instrumentación de crash se inyecta solo en un checkout/JAR desechable de laboratorio; no se incluye en el JAR distribuible. El límite de pérdida física de energía o fallo del dispositivo permanece fuera de lo demostrado por el runner.
 
 ## Archivos principales
 
