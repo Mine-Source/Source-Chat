@@ -188,6 +188,7 @@ public final class SourceChat extends JavaPlugin {
         profiles.load();
         profiles.start();
         chatLog = new ChatLog(this);
+        modLog = new ModLog(this);
         logs = new Logs(this);
         logs.load();
         platformApi = new SourceChatPlatformAPI(this);
