@@ -31,8 +31,9 @@ La publicación de 4.2.0 queda bloqueada hasta:
 
 La revisión de comandos encontró que `plugin.yml` registraba `/chatmute` y `/chatunmute`, pero `ModCommands` solo despachaba los nombres internos antiguos `mute`/`unmute`. Se corrigió con una normalización explícita compartida por ejecución y TAB; no se expusieron de nuevo los comandos globales `/mute`/`/unmute`.
 
-- Código y prueba de despacho: commits `fe05e061`, `8de00656` y `6433da34`.
-- La matriz funcional añade E2E para comprobar que el silencio bloquea chat público, mensajes privados y SourceMail, y que `/chatunmute` restaura el chat: workflow commit `d97747b2`.
+- Código y prueba de despacho Paper/Purpur: commits `fe05e061`, `8de00656` y `6433da34`.
+- Backend nativo Spigot y registro de auditoría: commits `3ba4a845`, `e71b0a4a`, `dae02d7e` y `acb45293`.
+- La matriz funcional añade E2E para comprobar que el silencio bloquea chat público, mensajes privados y SourceMail, que `/chatunmute` restaura el chat y que ambos cambios se escriben en `logs/actions.log`: workflow commits `d97747b2`, `1ba3eba9` y `d65022cf`.
 - La suite de build registró **312 pruebas, 0 fallos, 0 errores y 0 omitidas**. La ejecución funcional con el E2E actualizado y la aserción de `logs/actions.log` corregida terminó en **success** en [run 53302757538](https://github.com/Mine-Source/Source-Chat/actions/runs/53302757538). Paper/Purpur aprobaron silencio público/privado y bloqueo SourceMail; Spigot aprobó silencio público. Las tres plataformas registraron mute/unmute en `logs/actions.log`.
 
 ### SourceMail crash recovery
