@@ -40,7 +40,9 @@
 - Document the configuration limits and add focused unit coverage for shortcut and numeric bounds.
 
 ### Platform compatibility
-- Spigot remains unsupported. The shared code still has Adventure and Paper presentation dependencies; no functional Spigot message/chat backend has been implemented in this block.
+- Add a native Spigot message renderer backed only by Bukkit/Bungee chat APIs, including localized messages, typed placeholder safety, action bars, broadcasts, plain-text extraction and supported click/hover actions. Unsupported clipboard actions degrade explicitly to plain text.
+- Add a native Spigot AsyncPlayerChatEvent adapter. It cancels the vanilla event, snapshots recipient UUIDs, moves Bukkit/profile/channel work to the primary thread, and reuses ChatMessageEngine for channel shortcuts, global/channel cooldowns, duplicate suppression and text normalization.
+- The Spigot adapter implements core channel visibility (permission, world, radius), hidden-chat/ignore preferences, anti-link checks, chat history/logging and restricted-channel Discord privacy. Full moderation/mentions/spy parity and bootstrap activation remain assigned to later Block 3 stages; this does not yet certify runtime compatibility.
 ### Validation
 - Final build, runtime and failure-injection certification is intentionally reserved for the dedicated testing block; no new test result is claimed here.
 
