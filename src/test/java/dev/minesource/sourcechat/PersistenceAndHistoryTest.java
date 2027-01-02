@@ -78,7 +78,8 @@ class PersistenceAndHistoryTest {
                 "/bukkit:mail Player private body", "/sourcechat:chatspy", "/2fa 123456")) {
             assertTrue(Logs.isExcludedCommand(Set.of(), command), command);
         }
-        assertFalse(Logs.isExcludedCommand(Set.of("warp"), "/warp home"));
+        assertFalse(Logs.isExcludedCommand(Set.of("warp"), "/spawn home"));
+        assertTrue(Logs.isExcludedCommand(Set.of("warp"), "/warp home"));
         assertTrue(Logs.isExcludedCommand(Set.of("warp"), "/minecraft:warp home"));
     }
 
