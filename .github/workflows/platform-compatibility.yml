@@ -7,6 +7,7 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/platform-compatibility.yml"
+      - ".github/workflows/functional-certification.yml"
       - ".github/workflows/preproduction-integration.yml"
       - "pom.xml"
       - "src/**"
