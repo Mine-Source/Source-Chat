@@ -89,6 +89,6 @@ Las pruebas actuales de moderación son corpus curado y regresiones determinista
 
 ## 6. Decisión provisional
 
-**No publicar todavía 4.2.0.** El crash recovery de SourceMail está cerrado y el nuevo conjunto de 312 pruebas ya compila y pasa. La aceptación final sigue en curso hasta que terminen la matriz funcional y el soak actual de dos horas. La autenticación online-mode y Discord real requieren cuentas/secretos del operador; no se simularán ni se marcarán como aprobadas sin esas credenciales.
+**No publicar todavía 4.2.0.** El crash recovery de SourceMail está cerrado y el nuevo conjunto de 312 pruebas ya compila y pasa. La matriz funcional, el build, el SHA-256 y la compatibilidad de plataformas ya están aprobados. La aceptación final sigue en curso únicamente hasta que termine y se revisen los artefactos del soak actual de dos horas. La autenticación online-mode y Discord real requieren cuentas/secretos del operador; no se simularán ni se marcarán como aprobadas sin esas credenciales.
 
 La release estable 4.1.1 permanece intacta.
