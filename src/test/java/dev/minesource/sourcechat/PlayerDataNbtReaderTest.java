@@ -124,6 +124,13 @@ class PlayerDataNbtReaderTest {
         return file;
     }
 
+    private Path writeFixture(String name, String nonce, String marker, int markerCount,
+                              int diamondTotal, boolean duplicate) throws Exception {
+        Path file = directory.resolve(name);
+        Files.write(file, fixture(nonce, marker, markerCount, diamondTotal, duplicate));
+        return file;
+    }
+
     private static byte[] fixture(String nonce, String marker, int markerCount, int diamondTotal) throws IOException {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         try (DataOutputStream out = new DataOutputStream(new GZIPOutputStream(bytes))) {
