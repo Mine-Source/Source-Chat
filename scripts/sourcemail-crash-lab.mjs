@@ -100,7 +100,7 @@ try {
   server.stdin.write(`give CrashSender minecraft:diamond[minecraft:custom_name='{"text":"${tokenName}"}'] 1\n`);
   await waitFor(() => inventoryTokenCount(sender) === 1, 'unique token in sender inventory');
   // Establish a durable pre-transaction baseline: E1 is before SourceMail mutates playerdata.
-  server.stdin.write('save-all flush\\n');
+  server.stdin.write('save-all flush\n');
   await waitFor(() => serverLog.includes('Saved the game'), 'baseline playerdata flush');
   sender.chat('/mail attach CrashRecipient CrashLab|E1 forced process termination');
   const checkpointFile = path.join(work, 'control', 'E1.ready');
