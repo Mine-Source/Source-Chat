@@ -182,3 +182,14 @@ Algunos puntos del checklist son históricos y pueden haber sido cubiertos en et
 En el código actual la matriz E1–E5/C1–C6 no está implementada ni ejecutada. Los 291 tests, la matriz funcional de tres plataformas y los smoke tests siguen siendo válidos para los escenarios cubiertos, pero **no demuestran el crash real de playerdata**.
 
 La prioridad recomendada es: (1) resolver y probar la confirmación real de `Player.saveData()`; (2) añadir la instrumentación de laboratorio aislada; (3) ejecutar E1–E5/C1–C6 más N1–N4 en Paper y Purpur; (4) cerrar los restantes puntos de preproducción; (5) volver a certificar el artefacto final. Hasta entonces, 4.2.0-rc.1 sigue siendo candidata y la 4.1.1 permanece como versión estable.
+
+## 10. Referencias técnicas externas
+
+- [Paper 1.21.11 — Player Javadoc](https://jd.papermc.io/paper/1.21.11/org/bukkit/entity/Player.html): contrato de `saveData()` y ruta de playerdata.
+- [Paper 1.21.11 — CraftPlayer.java](https://github.com/PaperMC/Paper/blob/ver/1.21.11/paper-server/src/main/java/org/bukkit/craftbukkit/entity/CraftPlayer.java): delegación de `saveData()` a `playerIo.save()`.
+- [Paper 1.21.11 — PlayerDataStorage.java.patch](https://github.com/PaperMC/Paper/blob/ver/1.21.11/paper-server/patches/sources/net/minecraft/world/level/storage/PlayerDataStorage.java.patch): early return de `disablePlayerDataSaving`, escritura del snapshot del jugador y captura interna de excepciones.
+- [Paper — configuración spigot.yml](https://docs.papermc.io/paper/reference/spigot-configuration/): `players.disable-saving` y su efecto sobre el guardado de datos de jugador.
+- [Java 21 — Process.destroyForcibly()](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/Process.html#destroyForcibly()): terminación forzada y espera mediante `waitFor()`.
+- [Java 21 — ProcessBuilder](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/ProcessBuilder.html): creación del proceso Paper con directorio de trabajo y logs redirigidos.
+- [GitHub-hosted runners](https://docs.github.com/en/actions/how-tos/manage-runners/github-hosted-runners/use-github-hosted-runners): todos los pasos de un mismo job comparten la VM y el filesystem; la VM se destruye al terminar el job.
+- [Java 21 — FileChannel.force()](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/nio/channels/FileChannel.html#force(boolean)) y [Files.move](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/nio/file/StandardCopyOption.html): límites de durabilidad y reemplazo atómico de archivos.
