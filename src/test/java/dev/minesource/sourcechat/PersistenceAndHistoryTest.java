@@ -67,6 +67,38 @@ class PersistenceAndHistoryTest {
     }
 
     @Test
+    void abruptJvmTerminationLeavesOnlyAnOldOrNewCompleteProfileSnapshot() throws Exception {
+        Path directory = Files.createTempDirectory("sourcechat-profile-crash");
+        Path destination = directory.resolve("data.yml");
+        Path temporary = directory.resolve("data.yml.tmp.3");
+        String oldSnapshot = "old-complete-profile-snapshot";
+        String newSnapshot = "new-complete-profile-snapshot";
+        String javaExecutable = Path.of(System.getProperty("java.home"), "bin",
+                System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("win") ? "java.exe" : "java").toString();
+        String classpath = System.getProperty("surefire.test.class.path", System.getProperty("java.class.path"));
+        try {
+            for (String phase : Set.of("TEMP_FILE_PARTIAL_WRITE", "TEMP_FILE_WRITTEN",
+                    "TEMP_FILE_FORCED", "DESTINATION_REPLACED")) {
+                Files.deleteIfExists(temporary);
+                Files.writeString(destination, oldSnapshot);
+                Process child = new ProcessBuilder(javaExecutable, "-cp", classpath,
+                        ProfileSnapshotCrashHarness.class.getName(), temporary.toString(), destination.toString(), phase)
+                        .redirectErrorStream(true).start();
+                assertTrue(child.waitFor(20, java.util.concurrent.TimeUnit.SECONDS),
+                        "child JVM did not terminate at " + phase);
+                String output = new String(child.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+                assertEquals(74, child.exitValue(), output);
+                String expected = phase.equals("DESTINATION_REPLACED") ? newSnapshot : oldSnapshot;
+                assertEquals(expected, Files.readString(destination), "unexpected destination after " + phase);
+            }
+        } finally {
+            Files.deleteIfExists(temporary);
+            Files.deleteIfExists(destination);
+            Files.deleteIfExists(directory);
+        }
+    }
+
+    @Test
     void profileSnapshotUsesUniqueTemporaryPathPerRevision() {
         Path file = Path.of("plugins", "SourceChat", "data.yml");
         assertNotEquals(ProfileStore.temporaryPath(file, 1), ProfileStore.temporaryPath(file, 2));
