@@ -218,7 +218,7 @@ jobs:
               await wait(500);
               const before=messages.get('FuncObserver').length;
               await sendChat('FuncAdmin','functional hidden chat check 42');
-              if(messages.get('FuncObserver').slice(before).some(message=>message.includes('FUNC-HIDDEN-CHAT')))
+              if(messages.get('FuncObserver').slice(before).some(message=>message.includes('functional hidden chat check 42')))
                 throw new Error('Spigot chat visibility preference did not hide the sender');
               admin.chat('/sourcechat chat');
               await wait(500);
