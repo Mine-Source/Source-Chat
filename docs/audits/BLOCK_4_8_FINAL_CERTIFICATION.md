@@ -33,7 +33,7 @@ Los resultados de 4.7 corresponden al commit de código `e5879d4361217d7318f5e3c
 - No se publicó una release nueva.
 - No se crearon ramas ni PR adicionales.
 
-## 3. Crash real de SourceMail — matriz E/C aprobada; idempotencia en cierre
+## 3. Crash real de SourceMail — matriz E/C e idempotencia aprobadas
 
 **Aprobada:** la matriz de terminación abrupta y su verificación de idempotencia se ejecutaron contra procesos Paper 1.21.11 y Purpur 1.21.11 reales de laboratorio, con `SIGKILL`, reinicios del mismo directorio, replay de reclamación y verificación de inventarios y `mail.yml`.
 
@@ -51,7 +51,7 @@ Paper 1.21.11 permite que `Player.saveData()` retorne normalmente sin que player
 
 La corrección se probó en el runner Paper con `players.disable-saving: true`, un `.dat` no regular/ilegible y un directorio `playerdata` sin escritura. En cada caso el escrow siguió en `prepared` y el objeto permaneció en el inventario activo. También se probaron los eventos de protección del objeto marcado y la recuperación del marcador al respawn en Paper/Purpur. Evidencia consolidada: [Functional certification — run 53288860368](https://github.com/Mine-Source/Source-Chat/actions/runs/53288860368), 310 pruebas sin fallos.
 
-El read-back confirma el contenido del archivo visible al proceso después de `saveData()`; no es una garantía física frente a pérdida de energía o fallo del dispositivo. La matriz E1–E5/C1–C6 ya demostró recuperación tras `SIGKILL` de procesos Paper/Purpur reales; queda completar la repetición de replay y segundo reinicio.
+El read-back confirma el contenido del archivo visible al proceso después de `saveData()`; no es una garantía física frente a pérdida de energía o fallo del dispositivo. La matriz E1–E5/C1–C6 y la repetición de replay/segundo reinicio quedaron aprobadas en Paper/Purpur: 22/22 escenarios en [run 53297788352](https://github.com/Mine-Source/Source-Chat/actions/runs/53297788352).
 
 ## 4. Decisión de certificación
 
