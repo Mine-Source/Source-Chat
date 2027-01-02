@@ -1,0 +1,11 @@
+name: SourceChatMarkerProbe
+version: '1.0.0'
+main: dev.minesource.sourcechat.MarkerProtectionProbePlugin
+api-version: '1.21'
+commands:
+  markprobe:
+    description: Test-only SourceMail marked-item protection probe
+    permission: markerprobe.run
+permissions:
+  markerprobe.run:
+    default: op

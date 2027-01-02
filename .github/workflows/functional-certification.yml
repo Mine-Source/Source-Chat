@@ -120,7 +120,9 @@ jobs:
         run: |
           set -Eeuo pipefail
           mkdir -p smoke/plugins
-          cp plugin/SourceChat-*.jar smoke/plugins/SourceChat.jar
+          PLUGIN_JAR="$(find plugin -maxdepth 1 -type f -name 'SourceChat-*.jar' ! -name '*MarkerProbe*' -print -quit)"
+          test -n "${PLUGIN_JAR}" && test -f "${PLUGIN_JAR}"
+          cp "${PLUGIN_JAR}" smoke/plugins/SourceChat.jar
           cp server.jar smoke/server.jar
           # Seed deterministic moderation rules before the first plugin load. Advanced Filters are Paper/Purpur-only.
           mkdir -p smoke/plugins/SourceChat/filters
@@ -431,7 +433,9 @@ jobs:
             local directory="$1" port="$2" disable_saving="$3"
             mkdir -p "${directory}/plugins"
             cp smoke/server.jar "${directory}/server.jar"
-            cp plugin/SourceChat-*.jar "${directory}/plugins/SourceChat.jar"
+            PLUGIN_JAR="$(find plugin -maxdepth 1 -type f -name 'SourceChat-*.jar' ! -name '*MarkerProbe*' -print -quit)"
+            test -n "${PLUGIN_JAR}" && test -f "${PLUGIN_JAR}"
+            cp "${PLUGIN_JAR}" "${directory}/plugins/SourceChat.jar"
             printf 'eula=true\n' > "${directory}/eula.txt"
             cat > "${directory}/server.properties" <<EOF
           online-mode=false
