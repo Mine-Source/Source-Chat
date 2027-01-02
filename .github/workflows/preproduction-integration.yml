@@ -84,7 +84,6 @@ jobs:
 
       - name: Run live Paper integrations, eight clients and two-hour stability load
         shell: bash
-        env:
         run: |
           set -Eeuo pipefail
           cd lab
