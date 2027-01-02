@@ -1,7 +1,13 @@
 name: Platform compatibility
 
 on:
-  # Explicitly manual: the real-server matrix is reserved for final certification.
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/platform-compatibility.yml"
+      - "pom.xml"
+      - "src/**"
+      - "src/test/**"
   workflow_dispatch:
 
 concurrency:
