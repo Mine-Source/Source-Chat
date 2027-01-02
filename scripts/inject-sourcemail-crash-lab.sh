@@ -52,6 +52,10 @@ import java.util.concurrent.locks.LockSupport;
 final class CrashLabGate {
     private CrashLabGate() {}
     static void hit(String checkpoint) {
+        // Each matrix job requests one checkpoint. Earlier/later gates must be transparent,
+        // otherwise every E2-E5 run would stop at E1 before reaching its intended state.
+        String requested = System.getenv("CRASH_LAB_CHECKPOINT");
+        if (requested == null || !requested.equals(checkpoint)) return;
         String configured = System.getenv("SOURCECHAT_CRASH_LAB_DIR");
         if (configured == null || configured.isBlank()) return;
         Path directory = Path.of(configured).toAbsolutePath().normalize();
