@@ -9,8 +9,8 @@ source = Path('src/main/java/dev/minesource/sourcechat/MailService.java')
 content = source.read_text(encoding='utf-8')
 
 replacements = [
-    ('            save();\n        } catch (IllegalStateException ex) {\n            messages.remove(mail);',
-     '            save();\n            CrashLabGate.hit("E1");\n        } catch (IllegalStateException ex) {\n            messages.remove(mail);'),
+    ('            attachmentStates.put(mail.id(), "prepared");\n        }\n        messages.add(mail);\n        try {\n            save();\n        } catch (IllegalStateException ex) {\n            messages.remove(mail);',
+     '            attachmentStates.put(mail.id(), "prepared");\n        }\n        messages.add(mail);\n        try {\n            save();\n            CrashLabGate.hit("E1");\n        } catch (IllegalStateException ex) {\n            messages.remove(mail);'),
     ('                savePlayerDataVerified(sender, Map.of(mail.id(), originalItem.getAmount()),\n                        Map.of(originalItem.getType(), originalMaterialTotal));',
      '                savePlayerDataVerified(sender, Map.of(mail.id(), originalItem.getAmount()),\n                        Map.of(originalItem.getType(), originalMaterialTotal));\n                CrashLabGate.hit("E2");'),
     ('                attachmentStates.put(mail.id(), "marked");\n                save();',
