@@ -726,42 +726,19 @@ final class PaperChatListener implements Listener {
 
     private Component highlightMentions(Component msg, Set<Player> out, Map<String, Player> candidates,
                                         boolean allowAll, boolean[] hitAll, Settings s) {
-        return msg.replaceText(TextReplacementConfig.builder().match(MENTION).replacement((mr, b) -> {
-            String word = mr.group(1);
-            // Los signos al final ("@Steve." / "@Steve-") no forman parte del nombre.
-            String rest = "";
-            Player t = null;
-            boolean all = false;
-            while (true) {
-                String key = word.toLowerCase(Locale.ROOT);
-                if (allowAll && s.mentionEveryone().contains(key)) {
-                    all = true;
-                    break;
-                }
-                t = candidates.get(key);
-                if (t == null && s.mentionPartial() && key.length() >= 3) {
-                    Player found = null;
-                    int n = 0;
-                    for (Map.Entry<String, Player> en : candidates.entrySet()) {
-                        if (en.getKey().startsWith(key)) {
-                            found = en.getValue();
-                            n++;
-                        }
-                    }
-                    if (n == 1) t = found;
-                }
-                if (t != null || word.length() <= 2) break;
-                char last = word.charAt(word.length() - 1);
-                if (last != '.' && last != '-' && last != '*' && last != '_') break;
-                rest = last + rest;
-                word = word.substring(0, word.length() - 1);
-            }
-            if (!all && t == null) return b;
-            Component shown = Component.text("@" + (all ? word : t.getName()))
+        return msg.replaceText(TextReplacementConfig.builder().match(MENTION).replacement((mr, builder) -> {
+            ChatMessageEngine.MentionMatch<Player> match = engine.resolveMention(
+                    mr.group(1), candidates, allowAll, s.mentionEveryone(), s.mentionPartial());
+            if (!match.matched()) return builder;
+
+            Component shown = Component.text("@" + (match.everyone()
+                            ? match.matchedName() : match.target().getName()))
                     .color(mentionColor(s.mentionColor())).decorate(TextDecoration.BOLD);
-            if (all) hitAll[0] = true;
-            else out.add(t);
-            return rest.isEmpty() ? shown : shown.append(Component.text(rest).color(null).decoration(TextDecoration.BOLD, false));
+            if (match.everyone()) hitAll[0] = true;
+            else out.add(match.target());
+            return match.trailing().isEmpty() ? shown
+                    : shown.append(Component.text(match.trailing()).color(null)
+                    .decoration(TextDecoration.BOLD, false));
         }).build());
     }
 
