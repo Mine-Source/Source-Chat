@@ -26,6 +26,7 @@
 - Keep signature-only chat deletion state truthful: if signature deletion cannot be performed, the entry remains available and is not falsely marked deleted.
 - Reuse the chat timestamp formatter and avoid a redundant per-message scheduler dispatch for mention/spy notifications.
 - Cache the bounded chat-history capacity instead of reading Bukkit configuration for every asynchronous chat entry, and defensively snapshot each entry's viewer set.
+- Bound custom chat placeholders to 128 entries and validate trigger, text, hover, click and permission lengths; cap emoji configuration at 256 entries while preserving configured order.
 - Document the configuration limits and add focused unit coverage for shortcut and numeric bounds.
 
 ### Platform compatibility
