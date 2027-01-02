@@ -89,7 +89,9 @@ Run [53295494703](https://github.com/Mine-Source/Source-Chat/actions/runs/532954
 - C1 recupera el adjunto como `committed` y reclamable, con ambos inventarios en cero y sin marcador.
 - C2–C6 dejan exactamente un objeto en el inventario del destinatario, ninguno en el remitente, sin adjunto/estado pendiente en `mail.yml` y sin marcador PDC tras la recuperación.
 
-**Bloque 3 sigue abierto:** E1–E5 y C1–C6 están aprobadas en Paper/Purpur. La verificación de replay y segundo reinicio para C1–C6 también pasó 12/12 escenarios en [run 53297228200](https://github.com/Mine-Source/Source-Chat/actions/runs/53297228200). La repetición equivalente para E1–E5 está ejecutándose en [run 53297788352](https://github.com/Mine-Source/Source-Chat/actions/runs/53297788352). La matriz no demuestra pérdida física de energía ni garantiza fsync del dispositivo.
+**Resultado de idempotencia:** E1–E5 pasó replay y segundo reinicio en 10/10 escenarios Paper/Purpur, [run 53297788352](https://github.com/Mine-Source/Source-Chat/actions/runs/53297788352). C1–C6 pasó las mismas comprobaciones en 12/12 escenarios Paper/Purpur, [run 53297778420](https://github.com/Mine-Source/Source-Chat/actions/runs/53297778420). En todos los casos se reutilizó el mismo directorio, se mantuvo el objeto exactamente una vez, se bloqueó la reclamación repetida y no reapareció el marcador PDC.
+
+**Cierre del crash recovery:** la matriz E1–E5/C1–C6 y sus verificaciones de replay/segundo reinicio quedan aprobadas en Paper y Purpur. Esto no demuestra pérdida física de energía ni garantiza fsync del dispositivo.
 
 
 ## Evidencia adicional del Bloque 2 — 2 de enero de 2027
@@ -101,7 +103,7 @@ Run [53295494703](https://github.com/Mine-Source/Source-Chat/actions/runs/532954
 - [x] Certificación funcional de Paper, Purpur y Spigot: [run 53288860368](https://github.com/Mine-Source/Source-Chat/actions/runs/53288860368).
 - [x] JAR de producción SHA-256: `3c2e9c818db8cf0e5fdac091d84cf97851299db9aa68e4462879c1acaf2cb21a`. El companion `SourceChat-MarkerProbe.jar` se crea en CI desde tests y está ausente del JAR distribuible.
 
-**Estado actualizado:** escrow E1–E5 aprobado en Paper y Purpur (run 53295494703); reclamación C1–C6 aprobada en Paper y Purpur (run 53296196399); replay y segundo reinicio C1–C6 aprobados 12/12 (run 53297228200). Sigue en curso la repetición de replay/segundo reinicio para E1–E5; no se cierra el Bloque 3 hasta que pase.
+**Estado actualizado:** escrow E1–E5 aprobado en Paper y Purpur (run 53295494703); reclamación C1–C6 aprobada en Paper y Purpur (run 53296196399); replay y segundo reinicio E1–E5 aprobados 10/10 (run 53297788352); replay y segundo reinicio C1–C6 aprobados 12/12 (run 53297778420). El criterio de crash recovery del Bloque 3 queda cerrado, sujeto al límite documentado de pérdida física de energía.
 
 
 ## Evidencia funcional posterior — 2 de enero de 2027
