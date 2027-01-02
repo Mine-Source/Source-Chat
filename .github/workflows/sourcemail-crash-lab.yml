@@ -104,3 +104,5 @@ jobs:
           path: crash-lab-work/*.log
           if-no-files-found: ignore
           retention-days: 7
+
+# E1 harness correction: detect the uniquely issued diamond by inventory item type.
