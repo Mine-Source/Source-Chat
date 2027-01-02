@@ -16,13 +16,6 @@ import java.util.function.Predicate;
  */
 final class ChatMessageEngine {
 
-    record Shortcut(String channelId, String prefix) {
-        Shortcut {
-            if (channelId == null || channelId.isBlank()) throw new IllegalArgumentException("channelId");
-            prefix = prefix == null ? "" : prefix;
-        }
-    }
-
     record ChannelSelection(String channelId, String message) {
     }
 
@@ -51,17 +44,21 @@ final class ChatMessageEngine {
      * Resolves the first usable shortcut in configured order. Repeated prefixes
      * (for example "!!") deliberately escape shortcut routing, matching legacy behavior.
      */
-    ChannelSelection selectShortcut(String message, List<Shortcut> shortcuts,
-                                    Predicate<String> canUseChannel) {
+    <T> ChannelSelection selectShortcut(String message, Iterable<T> channels,
+                                        java.util.function.Function<T, String> channelId,
+                                        java.util.function.Function<T, String> shortcut,
+                                        Predicate<T> canUseChannel) {
         if (message == null) throw new NullPointerException("message");
-        if (shortcuts == null) throw new NullPointerException("shortcuts");
+        if (channels == null) throw new NullPointerException("channels");
+        if (channelId == null) throw new NullPointerException("channelId");
+        if (shortcut == null) throw new NullPointerException("shortcut");
         if (canUseChannel == null) throw new NullPointerException("canUseChannel");
-        for (Shortcut shortcut : shortcuts) {
-            String prefix = shortcut.prefix();
-            if (!prefix.isEmpty() && message.length() > prefix.length()
+        for (T channel : channels) {
+            String prefix = shortcut.apply(channel);
+            if (prefix != null && !prefix.isEmpty() && message.length() > prefix.length()
                     && message.startsWith(prefix) && !message.startsWith(prefix + prefix)
-                    && canUseChannel.test(shortcut.channelId())) {
-                return new ChannelSelection(shortcut.channelId(),
+                    && canUseChannel.test(channel)) {
+                return new ChannelSelection(channelId.apply(channel),
                         message.substring(prefix.length()).stripLeading());
             }
         }
