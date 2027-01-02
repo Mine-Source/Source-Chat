@@ -88,3 +88,15 @@ Para que cada punto de corte sea determinista, la instrumentación debe vivir fu
 - [x] JAR de producción SHA-256: `3c2e9c818db8cf0e5fdac091d84cf97851299db9aa68e4462879c1acaf2cb21a`. El companion `SourceChat-MarkerProbe.jar` se crea en CI desde tests y está ausente del JAR distribuible.
 
 **Sigue pendiente:** la terminación forzada del proceso Paper real en cada frontera E1–E5/C1–C6, con reinicio del mismo directorio y auditoría de los inventarios reales. Esa prueba forma parte del Bloque 3 y no se marca como aprobada por el read-back ni por los eventos sintéticos de Bukkit.
+
+
+## Evidencia funcional posterior — 2 de enero de 2027
+
+- [x] Run [53290277210](https://github.com/Mine-Source/Source-Chat/actions/runs/53290277210): build y matriz funcional completados con éxito en Paper 1.21.11, Purpur 1.21.11 y Spigot 1.21.11.
+- [x] Paper y Purpur: tres clientes reales de prueba; canales local/global; GUI; comandos y permisos; filtros; FAQ/flows privados; escrow y reclamación única de SourceMail; reconexión y persistencia de perfil.
+- [x] Spigot: menú nativo, canales, visibilidad de chat, persistencia de perfil y reconexión. SourceMail y filtros avanzados no se atribuyen a Spigot.
+- [x] Paper: pruebas negativas adicionales de players.disable-saving, playerdata corrupto y directorio playerdata no escribible; transacciones mantenidas en prepared y objetos del remitente preservados.
+- [x] Build Maven: 310 pruebas, 0 fallos, 0 errores y 0 omitidas; auditoría de dependencias y APIs empaquetadas aprobada.
+- [x] JAR de producción generado por ese run: SHA-256 ef68f77a19cb24f3cb20f4ec816218ed0959fe69cfbc49b854650c40cc58a0e7.
+
+**Límite de esta evidencia:** el run anterior no ejecuta SIGKILL en los puntos E1–E5/C1–C6. Por tanto, no cambia el estado de aprobación de la matriz de crash real descrita arriba; el Bloque 3 continúa abierto hasta obtener esa evidencia.
