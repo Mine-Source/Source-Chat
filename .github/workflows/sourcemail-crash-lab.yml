@@ -47,7 +47,7 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
-  crash-recovery-e1:
+  crash-recovery-escrow:
     needs: instrumented-build
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -55,6 +55,7 @@ jobs:
       fail-fast: false
       matrix:
         platform: [paper, purpur]
+        checkpoint: [E1, E2, E3, E4, E5]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-java@v5
@@ -89,10 +90,10 @@ jobs:
           test "$(stat -c %s server.jar)" -gt 1000000
       - name: Install isolated player harness
         run: npm install --no-save mineflayer@4.35.0 yaml@2.8.1
-      - name: Force Paper/Purpur process crash at E1 and verify recovery
+      - name: Force Paper/Purpur process crash at ${{ matrix.checkpoint }} and verify recovery
         env:
           CRASH_LAB_PLATFORM: ${{ matrix.platform }}
-          CRASH_LAB_CHECKPOINT: E1
+          CRASH_LAB_CHECKPOINT: ${{ matrix.checkpoint }}
           CRASH_LAB_SERVER_JAR: server.jar
           CRASH_LAB_PLUGIN_JAR: ${{ github.workspace }}/lab/SourceChat-4.2.0-rc.1.jar
         run: node scripts/sourcemail-crash-lab.mjs
@@ -100,7 +101,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: sourcemail-crash-E1-${{ matrix.platform }}
+          name: sourcemail-crash-${{ matrix.checkpoint }}-${{ matrix.platform }}
           path: crash-lab-work/*.log
           if-no-files-found: ignore
           retention-days: 7
@@ -112,3 +113,5 @@ jobs:
 # Re-run isolated E1 after persisting the pre-transaction playerdata baseline.
 
 # Retry after correcting command newline escaping in the baseline flush.
+
+# Expand isolated SIGKILL matrix to sender escrow checkpoints E1-E5.
