@@ -1,7 +1,7 @@
 # SourceChat — mapa de migración del backend de mensajes
 
 **Revisión:** 2 de enero de 2027  
-**Estado actual:** contrato neutral, motor común, adaptadores Paper/Spigot y bootstrap nativo Spigot implementados. El runtime Spigot ofrece chat/canales/perfiles/auditoría y un menú Bukkit propio; los módulos Paper/Adventure se mantienen aislados y no se cargan en Spigot. La paridad avanzada de moderación y módulos queda explícitamente fuera del runtime Spigot hasta que exista una implementación nativa equivalente; certificación aún pendiente.
+**Estado actual:** contrato neutral, motor común, adaptadores Paper/Spigot y bootstrap nativo Spigot implementados. La matriz de CI ahora valida el arranque real de Spigot como backend soportado, no como rechazo esperado. Las pruebas estáticas verifican el aislamiento de clases nativas y la selección de backend; la certificación ejecutada sigue pendiente de la etapa 3.8. La paridad avanzada de moderación y módulos Paper continúa fuera del runtime Spigot.
 
 ## Implementado
 
@@ -112,3 +112,14 @@
 - No tocar SourceGames ni introducir Velocity, BungeeCord o MySQL.
 
 **Decisión:** mantener PR #51 en Draft. El siguiente hito es migrar los mensajes complejos y demostrar equivalencia Paper/Purpur antes de implementar el backend y listener Spigot.
+
+
+## CI y pruebas de compatibilidad — etapa 3.7
+
+- Corregido el workflow `.github/workflows/platform-compatibility.yml`: la matriz Paper/Purpur/Spigot ya no espera que Spigot desactive el plugin por falta de Adventure.
+- El smoke test Spigot exige que SourceChat entre en la fase de habilitación y complete el bootstrap nativo, y falla ante desactivación, errores de enlace, excepciones de hilo o ausencia del mensaje de backend activo.
+- Paper/Purpur mantienen comprobaciones de habilitación, comando de información y recarga de configuración/idiomas.
+- La matriz construye Spigot con BuildTools para la misma versión de Minecraft y conserva logs individuales como artefactos para diagnosticar fallos.
+- Ampliadas las pruebas arquitectónicas para exigir que los adaptadores Spigot no contengan referencias a namespaces Paper, Paper legacy o Adventure; se valida además que el bootstrap nativo no construya consumidores Paper.
+- Ampliadas las pruebas de `PlatformRuntime` para comprobar las cuatro combinaciones de disponibilidad de Adventure y AsyncChatEvent, además de fallos de enlace y classloaders nulos.
+- La matriz de servidor real permanece en ejecución manual para no lanzar servidores externos durante el trabajo de implementación. No se ejecutaron compilaciones, pruebas ni smoke tests en esta etapa; su ejecución y corrección final corresponden a 3.8.
