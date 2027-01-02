@@ -13,7 +13,7 @@ El repositorio dispone de tres niveles distintos de validación:
 
 1. **Build & Release** — compilación Maven, suite JUnit, smoke test Paper 1.21.11 y artefacto JAR.
 2. **Platform compatibility** — compilación y arranque aislado en Paper, Purpur y Spigot 1.21.11. Spigot se construye mediante BuildTools.
-3. **Preproduction integration lab** — laboratorio manual de Paper con integraciones opcionales, ocho clientes Mineflayer y carga extendida. Su workflow está en modo manual y no se ejecuta automáticamente con cada commit.
+3. **Preproduction integration lab** — laboratorio Paper con integraciones opcionales, ocho clientes Mineflayer y carga extendida. Se puede ejecutar manualmente y también se dispara en `main` ante cambios de código, POM, scripts o del propio workflow; no se ejecuta por cambios exclusivamente documentales.
 
 Los servidores de las matrices se ejecutan en runners efímeros de GitHub Actions. No se conectan al servidor de producción del usuario ni requieren instalar el plugin allí. Es un laboratorio aislado automatizado, pero **no es una instancia local en el PC del usuario ni un runner físico autohospedado**. No se afirma lo contrario.
 
@@ -58,7 +58,7 @@ Esta evidencia acredita build, pruebas unitarias y smoke de arranque/comandos in
 ## 4. Laboratorio de integración disponible
 
 `.github/workflows/preproduction-integration.yml`:
-- Es manual (`workflow_dispatch`), con timeout de 140 minutos.
+- Acepta `workflow_dispatch` y push acotado a cambios relevantes en `main`, con timeout de 140 minutos.
 - Construye y prueba el JAR en Java 21.
 - Descarga Paper 1.21.11, LuckPerms, Vault, EssentialsX y PlaceholderAPI; verifica hashes cuando el proveedor los publica.
 - Usa ocho clientes Mineflayer offline para escenarios funcionales y carga.
@@ -76,7 +76,7 @@ Límites conocidos:
 
 1. El README aún contenía afirmaciones obsoletas de que Spigot no era compatible y que Purpur seguía pendiente. Se corrigen en esta etapa para reflejar exactamente el alcance demostrado.
 2. Hay documentación histórica de migración que conserva frases de etapas anteriores (por ejemplo, “certificación pendiente” y “bootstrap Spigot pendiente”). No se debe usar esa descripción antigua como estado actual; la evidencia de CI del commit auditado prevalece. La limpieza documental se realizará sin alterar resultados históricos.
-3. La matriz actual no ejecuta pruebas E2E con jugadores en Spigot o Purpur. La etapa 4.3 debe cubrir funcionalidad por plataforma y marcar explícitamente qué módulos son Paper/Purpur-only.
+3. La matriz original de esta auditoría no ejecutaba E2E con jugadores en Spigot o Purpur; esa brecha se cerró posteriormente en 4.3 y se repitió en la certificación funcional del 2 de enero de 2027.
 4. La matriz de arranque no valida la configuración de producción del usuario, sus permisos, sus canales ni los plugins de su servidor.
 5. No existe evidencia de un runner local/autohospedado conectado a esta sesión. Las pruebas reproducibles disponibles son los runners efímeros aislados de GitHub Actions; no se debe afirmar que fueron ejecutadas localmente en el PC del usuario.
 6. No se modificará ni instalará nada en producción. La release 4.1.1 permanece intacta.
