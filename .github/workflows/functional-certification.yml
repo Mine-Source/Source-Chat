@@ -102,9 +102,9 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          mkdir -p smoke/plugins
+          mkdir -p smoke/plugins/SourceChat
           cp plugin/SourceChat-*.jar smoke/plugins/SourceChat.jar
-          cp ../src/main/resources/config.yml smoke/plugins/SourceChat/config.yml
+          cp src/main/resources/config.yml smoke/plugins/SourceChat/config.yml
           awk '/^# Moderación/ && !added { print "    staff:"; print "      display: \"<dark_gray>[Staff]</dark_gray> \""; print "      permission: \"sourcechat.channel.staff\""; added=1 } { print }' smoke/plugins/SourceChat/config.yml > smoke/plugins/SourceChat/config.yml.tmp
           mv smoke/plugins/SourceChat/config.yml.tmp smoke/plugins/SourceChat/config.yml
           cp server.jar smoke/server.jar
