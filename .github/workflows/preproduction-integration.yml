@@ -1,4 +1,5 @@
 name: Preproduction integration lab
+# Release candidate soak must complete against the exact commit intended for publication.
 
 on:
   workflow_dispatch:
