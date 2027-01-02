@@ -1,7 +1,7 @@
 # SourceChat — mapa de migración del backend de mensajes
 
 **Revisión:** 2 de enero de 2027  
-**Estado actual:** contrato neutral de mensajes, `MessageTemplate`, motor común y adaptadores iniciales Paper/Spigot implementados. El renderer Spigot usa Bukkit/Bungee chat sin imports Adventure/Paper; el listener usa `AsyncPlayerChatEvent`, mueve las operaciones Bukkit al hilo principal y aplica las políticas base de canales/rate/duplicados/visibilidad. La activación desde el bootstrap sigue pendiente de aislamiento multiplataforma; aún no se declara compatibilidad runtime Spigot.
+**Estado actual:** contrato neutral, motor común y adaptadores Paper/Spigot implementados. La etapa 3.5 integra en Spigot los filtros configurables, restricciones de canal, silencios, antispam, anti-enlaces, logs, historial y ChatSpy de canales restringidos. La activación desde bootstrap y el aislamiento completo de módulos Paper siguen pendientes de 3.6; todavía no se declara compatibilidad runtime Spigot.
 
 ## Implementado
 
@@ -42,6 +42,16 @@
 - Los adaptadores visuales están aislados y listos para ser seleccionados por el bootstrap; los menús heredados `Menus`/`Gui`, efectos Paper `Fx`/`Toast` y consumidores Adventure aún requieren el aislamiento y la selección del backend en 3.6. No se afirma todavía equivalencia completa de interfaz ni habilitación Spigot.
 - No se ejecutó compilación ni pruebas; se reservan para 3.8.
 
+## Integración de canales, moderación, ChatSpy y auditoría — etapa 3.5
+
+- El listener Spigot aplica el preflight de Extras (antibot y tiempo de novato), mute global y por canal, bloqueo global, selección por atajo/canal activo, permisos y restricciones de mundo/radio.
+- Integra el mismo motor Filters que usa Paper: módulos de moderación activos, sanciones/alertas/historial de infracciones, regla de bloqueo y reemplazo, límites de regex y política fail-closed ante errores. También conserva los bloqueos legacy configurados y la sustitución anti-flood.
+- Mantiene rate-limit global y por canal, duplicados, corrección de mayúsculas, antienlaces con whitelist, ignorados y preferencia de chat visible.
+- Añade ChatSpy para canales restringidos: solo los UUID autorizados en state.spies reciben el aviso, y no se duplica a quien ya recibió el mensaje en la audiencia normal.
+- ChatLog conserva el documento de línea y ahora registra únicamente los UUID que realmente recibieron el mensaje (incluido el emisor), evitando que el historial atribuya visibilidad a destinatarios descartados por filtros de audiencia.
+- Logs.chat conserva la política de no registrar canales restringidos salvo opt-in explícito; Discord sigue respetando discord.include-restricted.
+- En este adaptador, el preflight/commit de moderación ocurre en el hilo principal, igual que el resto de operaciones Bukkit. La evaluación de reglas tiene presupuestos internos; la optimización de su ejecución asíncrona y la equivalencia completa de funciones visuales/consumidores quedan fuera de esta etapa y deben revisarse durante 3.6–3.8.
+- No se ejecutaron compilaciones, pruebas ni smoke tests por la instrucción de reservar toda validación para 3.8. No se afirma todavía soporte funcional certificado para Spigot.
 ## Pendiente
 
 - Las rutas heredadas con placeholders complejos, componentes dinámicos, paginación y acciones todavía usan `PaperMessages`, `Component` y `TagResolver`. El nuevo modelo `MessageTemplate` está disponible, pero esos consumidores aún deben migrarse gradualmente. Los avisos del pipeline Paper, chatspy y actionbar de menciones ya usan el contrato neutral; el listener sigue siendo Paper-only por su evento y renderizado.
