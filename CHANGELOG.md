@@ -18,6 +18,14 @@
 - Spigot intentionally does not start Paper-only Filters, Extras, Discord, JoinQuit/MOTD, minigames, Mail or PlaceholderAPI consumers. Advanced Filters parity on Spigot remains unimplemented and is not claimed.
 - No build or tests run; certification remains deferred to stage 3.8.
 
+### CI and compatibility tests — etapa 3.7
+- Correct the Paper/Purpur/Spigot compatibility matrix so Spigot is required to enable through its native Bukkit/Bungee backend rather than being expected to reject the plugin.
+- Require native Spigot bootstrap confirmation and fail on plugin disablement, linkage errors or uncaught runtime exceptions.
+- Keep Paper/Purpur smoke checks for startup, module information and configuration/language reload.
+- Add architectural tests that keep Paper/Adventure namespaces out of native Spigot adapters and prevent Paper-only consumers from being constructed in the Spigot bootstrap.
+- Expand runtime capability tests for Adventure and Paper AsyncChatEvent combinations, including broken linkage.
+- Keep real-server matrix execution manual; builds, tests and smoke checks remain reserved for stage 3.8.
+
 ### Reliability
 - Refuse to remain enabled when the required Paper chat listener cannot be loaded or registered; a chatless partial enable is no longer accepted.
 - Load SourceMail snapshots into temporary collections and publish them only after the complete mailbox validates.
@@ -26,7 +34,7 @@
 - Force chatbot persistence snapshots before replacement, attempt an atomic move and directory sync, and disable persistent conversation writes after a storage failure.
 
 ### Compatibility and scope
-- Keep the current source candidate distinct from stable 4.1.1; Spigot remains unsupported until its real backend is implemented and certified.
+- Keep the current source candidate distinct from stable 4.1.1; the native Spigot backend is implemented but remains uncertified until the final compatibility pass.
 - Clarify that the future certification checklist targets the isolated Mine Source lab, not the user's production server or a third-party staging server.
 
 ### Moderation and anti-spam
