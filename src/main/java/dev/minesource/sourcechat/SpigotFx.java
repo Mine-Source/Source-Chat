@@ -53,6 +53,52 @@ final class SpigotFx {
         }, 5L, 5L);
     }
 
+    private static String phase(int frame) {
+        return String.format(Locale.ROOT, "%.2f", ((frame * 0.08) % 2.0) - 1.0);
+    }
+
+    private static int animationSeconds(SourceChat plugin) {
+        return Math.max(1, Math.min(30, plugin.getConfig().getInt("fx.animation-seconds", 5)));
+    }
+
+    static boolean animated(String template) {
+        return template != null && template.contains("{phase}");
+    }
+
+    static void actionbar(SourceChat plugin, Player player, String template) {
+        if (!animated(template)) { actionbar(player, template); return; }
+        int frames = animationSeconds(plugin) * 10;
+        BukkitTask[] task = new BukkitTask[1];
+        task[0] = Bukkit.getScheduler().runTaskTimer(plugin, new Runnable() {
+            int frame;
+            @Override public void run() {
+                if (!player.isOnline() || frame >= frames) { task[0].cancel(); return; }
+                actionbar(player, template.replace("{phase}", phase(frame++)));
+            }
+        }, 0L, 2L);
+    }
+
+    static void title(SourceChat plugin, Player player, String title, String subtitle,
+                      int fadeIn, int stay, int fadeOut) {
+        if (!animated(title) && !animated(subtitle)) {
+            title(player, title, subtitle, fadeIn, stay, fadeOut);
+            return;
+        }
+        int frames = Math.max(1, (fadeIn + stay) / 4);
+        BukkitTask[] task = new BukkitTask[1];
+        task[0] = Bukkit.getScheduler().runTaskTimer(plugin, new Runnable() {
+            int frame;
+            @Override public void run() {
+                if (!player.isOnline()) { task[0].cancel(); return; }
+                boolean last = frame >= frames;
+                String currentPhase = phase(frame * 2);
+                title(player, title.replace("{phase}", currentPhase), subtitle.replace("{phase}", currentPhase),
+                        frame == 0 ? Math.min(fadeIn, 6) : 0, last ? 4 : 8, last ? fadeOut : 0);
+                if (last) task[0].cancel(); else frame++;
+            }
+        }, 0L, 4L);
+    }
+
     /** Spigot has no safe public toast API; action bar is the documented fallback. */
     static void toast(Player player, String title) { actionbar(player, title); }
 }
