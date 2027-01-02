@@ -27,3 +27,14 @@
 - Validación de carga prolongada, corpus de moderación revisado por humanos, identidad online-mode y pruebas externas de Discord.
 
 No se marca Source-Chat como listo para producción en este bloque. La 4.1.1 estable no se modifica y no se publica una release.
+
+
+## Evidencia de cierre del bloque
+
+- Commit de código final: `624002382705971fb6df9914f9360c660f4c5160`.
+- [Functional certification — run 53284864589](https://github.com/Mine-Source/Source-Chat/actions/runs/53284864589): **success**. Maven `verify`: 301 pruebas, 0 fallos, 0 errores, 0 omitidas; auditoría del JAR y dependencias aprobada; jobs Paper, Purpur y Spigot aprobados.
+- [Documentation validation — run 53284685651](https://github.com/Mine-Source/Source-Chat/actions/runs/53284685651): **success**.
+- Evidencia Mineflayer: Paper y Purpur completaron FAQ privada, flujo privado, escrow de SourceMail y reclamo único; Spigot completó su backend nativo y pruebas de chat/GUI. La matriz no atribuye SourceMail ni ChatBots a Spigot.
+- La release estable 4.1.1 no se modificó y no se publicó una nueva versión.
+
+La prueba de cierre forzado de Paper durante transacciones de playerdata, y el vaciado de escrituras ante terminación abrupta, siguen fuera del alcance aprobado de este bloque.
