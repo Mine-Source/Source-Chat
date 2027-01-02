@@ -2,13 +2,12 @@
 
 ## 4.2.0-rc.1 — Bloques 1–2 y avances del Bloque 3 (pre-release; no estable)
 
-### Spigot chat parity — etapa 3.5
-- Integrate configured Filters moderation modules into the Spigot chat path, including rule actions, infractions, staff alerts, history and fail-closed handling.
-- Apply antibot/newbie chat gates, global and channel mutes, channel permissions/world/radius restrictions, cooldowns, duplicate protection, anti-flood and blocked-link policies.
-- Deliver restricted-channel ChatSpy notices without duplicating messages to viewers already in the normal audience.
-- Record the actual delivered viewer UUIDs in ChatLog so replay/delete visibility checks do not overstate the original audience.
-- Preserve restricted-chat logging opt-in and Discord restricted-channel policy.
-- Validation remains deferred to stage 3.8 as requested; this commit does not certify runtime Spigot support.
+### Chat pipeline parity work — etapa 3.5
+- Keep the full configured Filters moderation pipeline, infractions, staff alerts, history, logs and restricted-channel ChatSpy on Paper/Purpur.
+- Implement the Bukkit-safe subset in the native Spigot listener: channel routing/restrictions, mutes, cooldowns, duplicates, Settings legacy block rules, anti-flood, anti-links, ignore/chat visibility, logs, history and restricted-channel ChatSpy.
+- The advanced Filters module itself is not Spigot-compatible because it owns Paper/Adventure UI and effects; the Spigot bootstrap therefore does not load it. Do not treat advanced moderation parity as delivered on Spigot.
+- Record only actual delivered viewer UUIDs in ChatLog and preserve restricted-chat logging opt-in.
+- Build and tests remain deferred to stage 3.8.
 
 ### Platform isolation and native Spigot bootstrap — etapa 3.6
 - Select the Paper backend only when both Adventure and Paper's AsyncChatEvent are available; otherwise enter the native Bukkit/Bungee Spigot bootstrap.
