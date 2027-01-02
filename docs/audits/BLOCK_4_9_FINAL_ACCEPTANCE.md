@@ -74,6 +74,17 @@ El workflow `.github/workflows/preproduction-integration.yml` ahora se ejecuta m
 
 Las pruebas actuales de moderación son corpus curado y regresiones deterministas, no una auditoría lingüística independiente ni una garantía de detección de toda expresión contextual. Los diez diccionarios son configurables y su cobertura depende de la comunidad/idioma.
 
+### Procedimiento para cerrar las validaciones externas
+
+Estas pruebas necesitan credenciales o un servidor bajo control del operador; no se deben enviar contraseñas ni tokens por el chat.
+
+1. **Online-mode real:** desplegar el JAR candidato en un staging aislado con `online-mode=true`; entrar con una cuenta de prueba autorizada, comprobar UUID/perfil, desconectar, reiniciar y volver a entrar. Verificar que preferencias y silencios persisten sin crear perfiles duplicados.
+2. **Webhook saliente:** definir `SOURCECHAT_DISCORD_WEBHOOK` como variable de entorno del proceso, habilitar el módulo Discord en un canal de prueba y enviar un mensaje en el canal global seleccionado. Confirmar entrega y que canales restringidos/privados no se publican con `include-restricted: false`.
+3. **Gateway entrante:** definir `SOURCECHAT_DISCORD_TOKEN` como secreto del proceso; habilitar Message Content Intent y permisos mínimos del bot; configurar una ruta de canal con `trusted: true`, permiso explícito y `console: false`. Probar un mensaje autorizado, uno de canal no autorizado y uno que deba ser bloqueado por moderación.
+4. Rotar/eliminar las credenciales de prueba después de la aceptación y adjuntar logs sanitizados, nunca tokens ni URLs de webhook.
+
+Discord es opt-in: si el servidor no habilita el módulo, la ausencia de una E2E real no afecta al chat principal; sí debe completarse antes de activar esa integración en producción.
+
 ## 5. Criterios de publicación
 
 - [x] Estable 4.1.1 / build-1275 preservada.
