@@ -625,8 +625,11 @@ jobs:
           CRASH_LAB_PLATFORM: ${{ matrix.platform }}
           CRASH_LAB_CHECKPOINT: E1
           CRASH_LAB_SERVER_JAR: server.jar
-          CRASH_LAB_PLUGIN_JAR: ${{ github.workspace }}/target/SourceChat-4.2.0-rc.1.jar
-        run: node scripts/sourcemail-crash-lab.mjs
+        run: |
+          set -Eeuo pipefail
+          PLUGIN_JAR="$(find target -maxdepth 1 -type f -name 'SourceChat-*.jar' ! -name '*MarkerProbe*' -print -quit)"
+          test -n "${PLUGIN_JAR}" && test -f "${PLUGIN_JAR}"
+          CRASH_LAB_PLUGIN_JAR="${GITHUB_WORKSPACE}/${PLUGIN_JAR}" node scripts/sourcemail-crash-lab.mjs
       - name: Upload E1 crash evidence
         if: always()
         uses: actions/upload-artifact@v6
