@@ -44,14 +44,12 @@
 
 ## Integración de canales, moderación, ChatSpy y auditoría — etapa 3.5
 
-- El listener Spigot aplica el preflight de Extras (antibot y tiempo de novato), mute global y por canal, bloqueo global, selección por atajo/canal activo, permisos y restricciones de mundo/radio.
-- Integra el mismo motor Filters que usa Paper: módulos de moderación activos, sanciones/alertas/historial de infracciones, regla de bloqueo y reemplazo, límites de regex y política fail-closed ante errores. También conserva los bloqueos legacy configurados y la sustitución anti-flood.
-- Mantiene rate-limit global y por canal, duplicados, corrección de mayúsculas, antienlaces con whitelist, ignorados y preferencia de chat visible.
-- Añade ChatSpy para canales restringidos: solo los UUID autorizados en state.spies reciben el aviso, y no se duplica a quien ya recibió el mensaje en la audiencia normal.
-- ChatLog conserva el documento de línea y ahora registra únicamente los UUID que realmente recibieron el mensaje (incluido el emisor), evitando que el historial atribuya visibilidad a destinatarios descartados por filtros de audiencia.
-- Logs.chat conserva la política de no registrar canales restringidos salvo opt-in explícito; Discord sigue respetando discord.include-restricted.
-- En este adaptador, el preflight/commit de moderación ocurre en el hilo principal, igual que el resto de operaciones Bukkit. La evaluación de reglas tiene presupuestos internos; la optimización de su ejecución asíncrona y la equivalencia completa de funciones visuales/consumidores quedan fuera de esta etapa y deben revisarse durante 3.6–3.8.
-- No se ejecutaron compilaciones, pruebas ni smoke tests por la instrucción de reservar toda validación para 3.8. No se afirma todavía soporte funcional certificado para Spigot.
+- El pipeline Paper conserva la integración completa de Filters, canales, silencios, antispam, reglas de moderación, logs, historial, ChatSpy, menciones y política de Discord.
+- El listener Spigot implementa los controles nativos que no requieren tipos Paper: mute global y por canal, bloqueo global, selección por atajo/canal activo, permisos y restricciones de mundo/radio, cooldowns, duplicados, reglas legacy configuradas en Settings, anti-flood, anti-enlaces, ignorados, logs, historial y ChatSpy de canales restringidos.
+- La integración inicial de Filters en `SpigotChatListener` se retiró al separar el bootstrap: `Filters` contiene dependencias Adventure/Paper (UI, títulos, sonidos y componentes) y no puede cargarse con seguridad en el runtime Spigot. El bootstrap Spigot no crea esa instancia; no afirmar que las reglas avanzadas de Filters corran allí.
+- ChatLog conserva el documento de línea y registra solo los UUID que realmente recibieron el mensaje; Logs conserva la política de no registrar canales restringidos salvo opt-in; Discord restringido permanece controlado por configuración únicamente en Paper.
+- La evaluación avanzada de reglas, sanciones, alertas e historial de Filters es funcional en Paper/Purpur; una implementación equivalente completamente nativa Spigot queda como brecha explícita y no se certificará como paridad hasta resolverla.
+- No se ejecutaron compilaciones ni pruebas; la validación queda reservada para 3.8.
 ## Aislamiento y bootstrap multiplataforma — etapa 3.6
 
 - `PlatformRuntime.supportsPaperRuntime` exige tanto Adventure como `AsyncChatEvent` de Paper; la mera presencia parcial de Adventure ya no selecciona el backend Paper.
