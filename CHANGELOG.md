@@ -23,6 +23,11 @@
 - Keep placeholder trust explicit: literal and untrusted values render as text; only explicitly trusted markup is parsed. Bound templates to 16,384 characters and 128 arguments.
 - Add focused template compilation and Paper renderer regression coverage; execution remains reserved for final certification.
 
+### Common chat engine
+- Extract deterministic chat decisions into a platform-neutral engine with no Bukkit, Paper or Adventure imports.
+- Move channel shortcut selection, per-player global/channel cooldown state, duplicate suppression, grammar/caps normalization, mention resolution and restricted-channel Discord forwarding policy out of the Paper event listener.
+- Keep Bukkit event lifecycle, permissions, filter services, Adventure rendering, audience selection and delivery in the Paper adapter; the upcoming Spigot adapter can reuse the same engine decisions.
+- Add pure unit coverage for shortcut ordering, cooldowns, duplicate handling, Unicode-aware text normalization, mention matching and Discord privacy policy. Tests remain unexecuted until final certification.
 ### Channels, formatting and delivery
 - Bound advanced channel configuration to 128 channels and 128 format files; validate IDs and shortcuts, disable duplicate shortcuts, and clamp radius, cooldown, priority, permissions, world lists and display/format lengths.
 - Fail closed when a configured channel permission or world restriction is invalid instead of silently widening the channel to public access; reject invalid negative radii as zero-range.
