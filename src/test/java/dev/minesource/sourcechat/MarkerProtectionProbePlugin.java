@@ -154,7 +154,7 @@ public final class MarkerProtectionProbePlugin extends JavaPlugin {
         player.getInventory().setItemInOffHand(originalOffhand);
         player.getInventory().setItem(0, originalHotbarZero);
         ender.setItem(0, originalEnderZero);
-        return List.copyOf(passed);
+        return passed;
     }
 
     private void runDeathDropProbes(Player player, List<String> passed) {
