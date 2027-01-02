@@ -55,11 +55,11 @@ La revisión de la matriz encontró una ambigüedad en `claim-added`: ese estado
 - E2E Mineflayer comprueba escrow, GUI, reclamación única, replay bloqueado y recuperación tras `/sourcechat reload`.
 - Reinicio limpio de Paper con el mismo directorio comprobó que el destinatario reclama exactamente un objeto y que un segundo clic no duplica.
 
-## Prueba abrupta pendiente — requisitos de aceptación
+## Prueba abrupta — evidencia E1–E5 y aceptación C1–C6
 
-La prueba pendiente debe usar un Paper real de laboratorio, un directorio de mundo/usuario desechable y un proceso controlador externo. No debe incorporar un comando oculto, permiso especial, propiedad JVM ni kill switch en el JAR distribuible.
+La matriz de escrow E1–E5 ya se ejecutó con éxito en Paper 1.21.11 y Purpur 1.21.11. Cada caso utilizó un proceso real, terminación `SIGKILL`, reinicio sobre el mismo directorio y verificación de inventarios y `mail.yml`. La matriz de reclamación C1–C6 está en ejecución con el mismo diseño.
 
-Para que cada punto de corte sea determinista, la instrumentación debe vivir fuera del código de producción: por ejemplo, una variante de laboratorio compilada desde un parche temporal no publicable o un agente externo de test que observe las llamadas Bukkit relevantes. El controlador externo debe terminar el proceso Paper con señal equivalente a `SIGKILL`/terminación forzada, volver a arrancar el mismo directorio y validar el inventario y `mail.yml`.
+La instrumentación permanece fuera del JAR de producción: CI parchea una copia desechable del checkout y compila un JAR de laboratorio con `CrashLabGate`. La puerta solo se detiene en el checkpoint solicitado por cada job; las demás son transparentes. El JAR normal no contiene el helper ni el kill switch.
 
 ### Invariantes obligatorios en cada corte
 
@@ -69,13 +69,25 @@ Para que cada punto de corte sea determinista, la instrumentación debe vivir fu
 4. Repetir la reclamación, reconectar o reiniciar de nuevo no crea otro objeto.
 5. Si `mail.yml` o playerdata no pueden leerse/guardarse de forma segura, SourceMail debe fallar cerrado y conservar la evidencia para recuperación; no debe adivinar ni sobrescribir.
 
-### Matriz que debe automatizar el laboratorio
+### Resultado de la matriz de escrow E1–E5
 
-- Escrow: inmediatamente después de cada guardado de snapshot y cada `Player.saveData()` de la secuencia `prepared → marked → item removed → committed`.
-- Claim: inmediatamente después de cada guardado de snapshot y cada `Player.saveData()` de la secuencia `claim-prepared → item added → claim-added → claimed → marker removed → terminal cleanup`.
-- Para cada corte: kill abrupto, reinicio con el mismo directorio, inspección de inventarios y buzón, reconexión de ambos jugadores, replay del claim y segundo reinicio para comprobar idempotencia.
+Run [53295494703](https://github.com/Mine-Source/Source-Chat/actions/runs/53295494703): **10/10 escenarios aprobados** (E1–E5 en Paper y Purpur).
 
-**No aprobado todavía:** hasta que esa matriz termine en un proceso Paper real y sus artefactos demuestren las cinco invariantes, el crash abrupto entre escrituras de inventario Bukkit sigue siendo un bloqueo de preproducción. No se debe presentar la recuperación unitaria, el snapshot harness, `/sourcechat reload` ni el apagado limpio como sustitutos de esta prueba.
+- E1–E3: después del reinicio, el remitente conserva exactamente un objeto; el destinatario conserva cero; no queda adjunto reclamable en el buzón.
+- E4–E5: el remitente conserva cero; el destinatario conserva cero; el buzón conserva exactamente un adjunto con estado `committed`.
+- Los diez escenarios usaron `SIGKILL`, PID del proceso Paper/Purpur verificado y el mismo directorio de servidor en el reinicio.
+
+### Matriz de reclamación C1–C6 en ejecución
+
+- C1: cierre tras persistir `claim-prepared`, antes de añadir el objeto al inventario.
+- C2: cierre tras guardar el objeto marcado en playerdata, antes de `claim-added`.
+- C3: cierre tras persistir `claim-added`.
+- C4: cierre tras persistir `claimed`, con marcador aún presente.
+- C5: cierre tras retirar el marcador y verificar playerdata.
+- C6: cierre tras limpiar el estado terminal.
+- Cada escenario debe demostrar inventario exactamente una vez, adjunto conservado o retirado según el punto de corte, ausencia del marcador tras recuperar y reinicio sobre el mismo directorio.
+
+**Bloque 3 sigue abierto:** E1–E5 ya están aprobadas, pero no se certificará la recuperación de reclamaciones ni se cerrará el bloque hasta que C1–C6 pasen en Paper y Purpur y se completen las verificaciones de replay, reconexión y segundo reinicio. La matriz no demuestra pérdida física de energía ni garantiza fsync del dispositivo.
 
 
 ## Evidencia adicional del Bloque 2 — 2 de enero de 2027
@@ -87,7 +99,7 @@ Para que cada punto de corte sea determinista, la instrumentación debe vivir fu
 - [x] Certificación funcional de Paper, Purpur y Spigot: [run 53288860368](https://github.com/Mine-Source/Source-Chat/actions/runs/53288860368).
 - [x] JAR de producción SHA-256: `3c2e9c818db8cf0e5fdac091d84cf97851299db9aa68e4462879c1acaf2cb21a`. El companion `SourceChat-MarkerProbe.jar` se crea en CI desde tests y está ausente del JAR distribuible.
 
-**Sigue pendiente:** la terminación forzada del proceso Paper real en cada frontera E1–E5/C1–C6, con reinicio del mismo directorio y auditoría de los inventarios reales. Esa prueba forma parte del Bloque 3 y no se marca como aprobada por el read-back ni por los eventos sintéticos de Bukkit.
+**Estado actualizado:** la matriz real de escrow E1–E5 ya pasó en Paper y Purpur (run 53295494703). La matriz C1–C6 sigue pendiente de aprobación; no se considera terminada por el éxito de E1–E5 ni por las pruebas unitarias/read-back.
 
 
 ## Evidencia funcional posterior — 2 de enero de 2027
