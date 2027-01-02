@@ -1,15 +1,15 @@
 # SourceChat — mapa de migración del backend de mensajes
 
-**Rama:** `audit/sourcechat-spigot-platform-boundary`  
-**Revisión:** 15 de diciembre de 2026  
-**Estado:** modelo neutral inicial y renderer Paper implementados. Se migraron 260 entregas mediante MessageService en 18 clases; los argumentos dinámicos se clasifican explícitamente por confianza. Los mensajes complejos y los consumidores Paper restantes todavía requieren migración. No existe soporte funcional Spigot.
+**Revisión:** 2 de enero de 2027  
+**Estado actual:** el contrato neutral inicial sigue siendo la base. Se añadió `MessageTemplate` y el segmento neutral `Template`, que preserva el texto MiniMessage completo junto con argumentos tipados e inmutables. El renderer Paper interpreta la plantilla completa para conservar los ámbitos de formato que atraviesan placeholders. La migración de consumidores heredados y la equivalencia completa entre renderers siguen pendientes; no existe soporte funcional Spigot.
 
 ## Implementado
 
 - `MessageRequest`: request inmutable con argumentos `LITERAL`, `TRUSTED_MARKUP` y `UNTRUSTED_TEXT`.
 - `MessageService`: contrato común Bukkit sin tipos Adventure/Paper en firmas; admite entrega localizada, entrega en idioma predeterminado, broadcasts, actionbar y documentos neutrales.
 - `SourceChatPlatformAPI` v1: API pública neutral registrada en Bukkit ServicesManager; publica texto literal o `MessageDocument` sin exponer Adventure/Paper. `SourceChatAPI` se conserva como puente de compatibilidad Adventure.
-- `MessageDocument` y `MessageSegment`: segmentos inmutables y ordenados para texto literal, placeholders tipados, identidad de jugador y acciones asociadas al segmento concreto.
+- `MessageDocument` y `MessageSegment`: segmentos inmutables y ordenados para texto literal, plantillas completas, placeholders tipados, identidad de jugador y acciones asociadas al segmento concreto. `Template` mantiene la fuente completa para no romper estilos/gradientes/hover que abren antes de un placeholder y cierran después.
+- `MessageTemplate`: compilador neutral que valida límites de longitud y cantidad de argumentos, conserva el markup de configuración como fuente y mantiene la clasificación explícita de confianza de cada argumento. El renderer Paper resuelve argumentos `LITERAL`/`UNTRUSTED_TEXT` como texto y solo interpreta como markup los `TRUSTED_MARKUP`.
 - `PaperMessageService`: renderiza documentos neutrales, interpreta solo markup explícitamente confiable y aplica click/hover al segmento correspondiente.
 - Pruebas unitarias para inmutabilidad, confianza, identidad, acciones, renderizado Paper y argumentos tipados inmutables sin servidor activo.
 - 258 entregas a través del servicio neutral: AdminCommand (37), Announcer (14), ChatLog (3), Commands (23), CustomCommands (2), DiscordGateway (2), Extras (6), FilterListener (1), Filters (62), LegacyArcadeRecovery (2), MailService (4), MenuFile (7), Menus (16, incluidas cuatro broadcasts), ModCommands (27), PaperChatListener (19, incluidas actionbar y chatspy), PartyGames (10), ProfileCommands (23) y Prompts (2).
@@ -18,7 +18,7 @@
 
 ## Pendiente
 
-- Las rutas con placeholders complejos, componentes dinámicos, paginación y acciones todavía usan `PaperMessages`, `Component` y `TagResolver`. Los avisos del pipeline Paper, chatspy y actionbar de menciones ya usan el contrato neutral; el listener sigue siendo Paper-only por su evento y renderizado.
+- Las rutas heredadas con placeholders complejos, componentes dinámicos, paginación y acciones todavía usan `PaperMessages`, `Component` y `TagResolver`. El nuevo modelo `MessageTemplate` está disponible, pero esos consumidores aún deben migrarse gradualmente. Los avisos del pipeline Paper, chatspy y actionbar de menciones ya usan el contrato neutral; el listener sigue siendo Paper-only por su evento y renderizado.
 - No se ha demostrado equivalencia del renderer neutral con todos los mensajes heredados.
 - No hay `SpigotMessageService` ni listener Spigot funcional.
 - GUI, títulos, bossbar, perfiles, metadatos de ítems y fallback de actionbar Spigot requieren adaptadores/versionado; la API neutral v1 no habilita por sí sola soporte Spigot.
@@ -47,8 +47,8 @@
 
 ## Secuencia segura
 
-1. Extender el modelo neutral con segmentos y acciones por segmento — primera versión completada.
-2. Implementar renderer Paper y pruebas puras — primera versión completada; equivalencia global pendiente.
+1. Extender el modelo neutral con segmentos, acciones y plantillas completas tipadas — primera versión implementada.
+2. Implementar renderer Paper y pruebas puras — primera versión implementada; equivalencia global y migración de consumidores pendientes.
 3. Migrar respuestas, broadcasts y actionbar — 260 entregas neutrales en 18 clases.
 4. Mantener clasificación explícita de confianza; migrar nombres dinámicos enriquecidos, mensajes privados y placeholders de componentes.
 5. Migrar moderación, Join/Quit, Discord, anuncios y logs preservando permisos, privacidad y destinatarios.
