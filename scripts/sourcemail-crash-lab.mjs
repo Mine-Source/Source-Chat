@@ -193,63 +193,65 @@ try {
   let replayBlocked = false;
   let secondRestartIdempotent = false;
   let mailboxAttachmentAfterReplay = shouldRemainClaimable;
-  if (checkpoint.startsWith('C')) {
-    await flushPlayerData(`post-recovery playerdata flush for ${checkpoint}`);
-    if (persistedMarkerFound()) throw new Error(`${checkpoint} recovery left a transaction marker in playerdata`);
-    if (checkpoint === 'C1') {
-      if (!labRows[0].attachment || labRows[0]['attachment-state'] !== 'committed')
-        throw new Error('C1 must leave the original attachment claimable exactly once');
-    } else if (labRows[0].attachment || labRows[0]['attachment-state']) {
-      throw new Error(`${checkpoint} recovery did not finalize and clear the claimed mailbox transaction`);
-    }
+  const shouldClaimAfterRecovery = ['E4', 'E5', 'C1'].includes(checkpoint);
+  const expectedRecipientAfterReplay = shouldClaimAfterRecovery ? 1 : expectedRecipientCount;
 
-    const recipient = bots.get('CrashRecipient');
-    if (checkpoint === 'C1') {
-      const claimableDetail = await openLabMailDetail(recipient, 'C1 post-recovery claim');
-      if (claimableDetail.slots[16]?.name !== 'hopper')
-        throw new Error('C1 recovery did not expose the one committed attachment for its first claim');
-      recipient.clickWindow(16, 0, 0).catch(() => {});
-      await waitFor(() => inventoryTokenCount(recipient) === 1
-        && readLabRows().every(row => !row.attachment && !row['attachment-state']),
-        'exactly one post-recovery C1 claim');
-      mailboxAttachmentAfterReplay = false;
-    }
-
-    const replayDetail = await openLabMailDetail(recipient, `${checkpoint} replay verification`);
-    if (replayDetail.slots[16]?.name === 'hopper')
-      throw new Error(`${checkpoint} replay exposed a second claim action after the attachment was finalized`);
-    if (inventoryTokenCount(recipient) !== 1)
-      throw new Error(`${checkpoint} replay changed the recipient inventory count`);
-    replayBlocked = true;
-
-    await flushPlayerData(`${checkpoint} pre-second-restart playerdata flush`);
-    if (persistedMarkerFound()) throw new Error(`${checkpoint} replay left a transaction marker in playerdata`);
-    await stopCleanly();
-    disconnectAll();
-
-    await startServer(false);
-    const secondSender = await connect('CrashSender');
-    const secondRecipient = await connect('CrashRecipient');
-    await waitFor(() => inventoryTokenCount(secondSender) === 0
-      && inventoryTokenCount(secondRecipient) === 1,
-      `${checkpoint} inventory remains exactly once after second restart`);
-    await delay(1200);
-    reportRows = readLabRows();
-    if (reportRows.length !== 1 || reportRows[0].attachment || reportRows[0]['attachment-state'])
-      throw new Error(`${checkpoint} second restart recreated or retained a claimable mailbox attachment`);
-    await flushPlayerData(`${checkpoint} second-restart playerdata flush`);
-    if (persistedMarkerFound()) throw new Error(`${checkpoint} second restart left a transaction marker in playerdata`);
-    reportSender = secondSender;
-    reportRecipient = secondRecipient;
-    secondRestartIdempotent = true;
+  await flushPlayerData(`post-recovery playerdata flush for ${checkpoint}`);
+  if (persistedMarkerFound()) throw new Error(`${checkpoint} recovery left a transaction marker in playerdata`);
+  if (shouldRemainClaimable) {
+    if (!labRows[0].attachment || labRows[0]['attachment-state'] !== 'committed')
+      throw new Error(`${checkpoint} must leave exactly one committed attachment claimable`);
+  } else if (labRows[0].attachment || labRows[0]['attachment-state']) {
+    throw new Error(`${checkpoint} recovery did not clear the aborted/claimed mailbox transaction`);
   }
+
+  const recipient = bots.get('CrashRecipient');
+  if (shouldClaimAfterRecovery) {
+    const claimableDetail = await openLabMailDetail(recipient, `${checkpoint} post-recovery claim`);
+    if (claimableDetail.slots[16]?.name !== 'hopper')
+      throw new Error(`${checkpoint} recovery did not expose the one committed attachment for its first claim`);
+    recipient.clickWindow(16, 0, 0).catch(() => {});
+    await waitFor(() => inventoryTokenCount(recipient) === 1
+      && readLabRows().every(row => !row.attachment && !row['attachment-state']),
+      `exactly one post-recovery ${checkpoint} claim`);
+    mailboxAttachmentAfterReplay = false;
+  }
+
+  const replayDetail = await openLabMailDetail(recipient, `${checkpoint} replay verification`);
+  if (replayDetail.slots[16]?.name === 'hopper')
+    throw new Error(`${checkpoint} replay exposed a second claim action after the attachment was finalized`);
+  if (inventoryTokenCount(reportRecipient) !== expectedRecipientAfterReplay
+      || inventoryTokenCount(recipient) !== expectedRecipientAfterReplay)
+    throw new Error(`${checkpoint} replay changed the expected recipient inventory count`);
+  replayBlocked = true;
+
+  await flushPlayerData(`${checkpoint} pre-second-restart playerdata flush`);
+  if (persistedMarkerFound()) throw new Error(`${checkpoint} replay left a transaction marker in playerdata`);
+  await stopCleanly();
+  disconnectAll();
+
+  await startServer(false);
+  const secondSender = await connect('CrashSender');
+  const secondRecipient = await connect('CrashRecipient');
+  await waitFor(() => inventoryTokenCount(secondSender) === expectedSenderCount
+    && inventoryTokenCount(secondRecipient) === expectedRecipientAfterReplay,
+    `${checkpoint} inventories remain exactly once after second restart`);
+  await delay(1200);
+  reportRows = readLabRows();
+  if (reportRows.length !== 1 || reportRows[0].attachment || reportRows[0]['attachment-state'])
+    throw new Error(`${checkpoint} second restart recreated or retained a claimable mailbox attachment`);
+  await flushPlayerData(`${checkpoint} second-restart playerdata flush`);
+  if (persistedMarkerFound()) throw new Error(`${checkpoint} second restart left a transaction marker in playerdata`);
+  reportSender = secondSender;
+  reportRecipient = secondRecipient;
+  secondRestartIdempotent = true;
   await stopCleanly();
   console.log(JSON.stringify({ result: 'PASS', checkpoint, platform, forcedSignal: 'SIGKILL', paperPid: pid,
     senderTokenCount: inventoryTokenCount(reportSender), recipientTokenCount: inventoryTokenCount(reportRecipient),
     mailboxAttachment: mailboxAttachmentAfterReplay, attachmentState: reportRows[0]['attachment-state'] ?? null,
-    markerAbsent: checkpoint.startsWith('C') ? true : undefined,
-    replayBlocked: checkpoint.startsWith('C') ? replayBlocked : undefined,
-    secondRestartIdempotent: checkpoint.startsWith('C') ? secondRestartIdempotent : undefined,
+    markerAbsent: true,
+    replayBlocked,
+    secondRestartIdempotent,
     serverDirectoryReused: true }, null, 2));
 } catch (error) {
   console.error(error.stack || String(error));
