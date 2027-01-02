@@ -414,6 +414,7 @@ public final class SourceChat extends JavaPlugin {
         if (extras != null) extras.load();
         if (customCommands != null) customCommands.load();
         if (chatBots != null) chatBots.load();
+        if (chatLog != null) chatLog.reload();
         if (doctor != null) doctor.logSummary();
         startModules();
         return true;
