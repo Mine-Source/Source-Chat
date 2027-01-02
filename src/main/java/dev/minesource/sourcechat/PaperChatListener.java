@@ -775,9 +775,7 @@ final class PaperChatListener implements Listener {
         for (Profile other : plugin.profiles().all()) {
             if (e.getPlayer().getUniqueId().equals(other.conv)) other.conv = null;
         }
-        plugin.state().spies.remove(e.getPlayer().getUniqueId());
-        plugin.state().cmdSpies.remove(e.getPlayer().getUniqueId());
-        plugin.state().contentSpies.remove(e.getPlayer().getUniqueId());
+        plugin.state().forget(e.getPlayer().getUniqueId());
         plugin.names().removeTeam(e.getPlayer());
         Cosmo.clear(e.getPlayer());
         if (plugin.filters() != null) plugin.filters().clearContentSpyCache(e.getPlayer().getUniqueId());
