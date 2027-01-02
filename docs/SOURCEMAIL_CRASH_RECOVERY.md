@@ -4,13 +4,17 @@
 
 Definir qué debe verificarse cuando Paper/JVM termina abruptamente durante el escrow de un adjunto o su reclamación. Este documento distingue las garantías inferidas del código y las pruebas ya ejecutadas de los escenarios que aún necesitan una prueba de proceso Paper real.
 
-## Hallazgo adicional de la investigación 4.8
+## Hallazgo de persistencia y corrección del Bloque 2
 
-Antes de ejecutar la matriz de proceso Paper, se debe corregir y probar la confirmación de escritura de playerdata. En Paper 1.21.11, `CraftPlayer.saveData()` delega a `PlayerDataStorage.save()`; esta ruta puede retornar sin escribir cuando `players.disable-saving` está habilitado y captura errores de escritura internamente. Por tanto, que `Player.saveData()` retorne sin lanzar una excepción no demuestra que el inventario haya quedado persistido. El `try/catch RuntimeException` actual de SourceMail no es suficiente para detectar esos fallos.
+En Paper 1.21.11, `CraftPlayer.saveData()` delega a `PlayerDataStorage.save()`; esta ruta puede retornar sin escribir cuando `players.disable-saving` está habilitado y captura errores de escritura internamente. Por tanto, el retorno normal de `Player.saveData()` no demuestra que el inventario haya quedado persistido.
 
-Esto puede producir, condicionalmente, duplicación durante escrow o pérdida durante claim porque `MailService` guarda el siguiente estado de transacción después de la llamada. Antes de aprobar el crash test se necesita read-back verificable del archivo playerdata y pruebas negativas con el guardado desactivado y con el directorio no escribible.
+**Corrección implementada:** SourceMail utiliza `PlayerDataCommitVerifier`. Antes de una transición crítica añade un nonce temporal al PDC del jugador, llama a `saveData()` y lee de nuevo el `.dat` comprimido. El lector NBT de solo lectura valida el nonce bajo `BukkitValues`, la lista `Inventory`, el UUID y la cantidad del marcador `mail-transaction`, y los totales de material esperados. La transición a `marked`, `committed`, `claim-added` o la limpieza terminal solo avanza tras verificar la representación persistida. Si no puede leerse o no coincide, SourceMail falla cerrado y bloquea nuevas transacciones de adjuntos para ese jugador hasta una recuperación verificada.
 
-La investigación y el plan exacto de instrumentación, matriz E1–E5/C1–C6, auditoría de identidad del objeto y criterios de aceptación están en [SOURCEMAIL_CRASH_LAB_RESEARCH.md](audits/SOURCEMAIL_CRASH_LAB_RESEARCH.md).
+**Pruebas negativas aprobadas en Paper 1.21.11:** `players.disable-saving: true`, `.dat` no regular/ilegible y directorio `playerdata` sin permiso de escritura. En las tres, el buzón se mantiene en `prepared` y el objeto permanece en el inventario activo; no se confirma el escrow. Run [53288860368](https://github.com/Mine-Source/Source-Chat/actions/runs/53288860368), artefactos `sourcechat-functional-paper` y `sourcechat-functional-jar`.
+
+Esta verificación demuestra read-after-write del archivo accesible en el sistema de archivos de laboratorio. No equivale a una garantía física frente a pérdida de energía, fallo del dispositivo o corrupción del almacenamiento después de la verificación.
+
+La investigación del origen de este hallazgo, el diseño del laboratorio, la matriz E1–E5/C1–C6 y los criterios de aceptación continúan en [SOURCEMAIL_CRASH_LAB_RESEARCH.md](audits/SOURCEMAIL_CRASH_LAB_RESEARCH.md).
 
 ## Semántica que implementa MailService
 
@@ -66,3 +70,15 @@ Para que cada punto de corte sea determinista, la instrumentación debe vivir fu
 - Para cada corte: kill abrupto, reinicio con el mismo directorio, inspección de inventarios y buzón, reconexión de ambos jugadores, replay del claim y segundo reinicio para comprobar idempotencia.
 
 **No aprobado todavía:** hasta que esa matriz termine en un proceso Paper real y sus artefactos demuestren las cinco invariantes, el crash abrupto entre escrituras de inventario Bukkit sigue siendo un bloqueo de preproducción. No se debe presentar la recuperación unitaria, el snapshot harness, `/sourcechat reload` ni el apagado limpio como sustitutos de esta prueba.
+
+
+## Evidencia adicional del Bloque 2 — 2 de enero de 2027
+
+- [x] 310 pruebas unitarias, 0 fallos, 0 errores y 0 omitidas.
+- [x] Playerdata read-back con nonce, validación del inventario y del marcador SourceMail.
+- [x] 16 probes de protección aprobados tanto en Paper como en Purpur: shift-click, tecla numérica/hotbar, drag, ender chest, movimiento hopper, recogida de inventario/entidad, drop, intercambio de manos, interacción, interacción con entidad, daño, consumo, drops durante una transacción activa, limpieza de marcador terminal y recuperación de marcador huérfano al respawn.
+- [x] Pruebas negativas en Paper: guardado deshabilitado, playerdata no regular/ilegible y directorio no escribible; los objetos no se pierden y la transacción no avanza más allá de `prepared`.
+- [x] Certificación funcional de Paper, Purpur y Spigot: [run 53288860368](https://github.com/Mine-Source/Source-Chat/actions/runs/53288860368).
+- [x] JAR de producción SHA-256: `3c2e9c818db8cf0e5fdac091d84cf97851299db9aa68e4462879c1acaf2cb21a`. El companion `SourceChat-MarkerProbe.jar` se crea en CI desde tests y está ausente del JAR distribuible.
+
+**Sigue pendiente:** la terminación forzada del proceso Paper real en cada frontera E1–E5/C1–C6, con reinicio del mismo directorio y auditoría de los inventarios reales. Esa prueba forma parte del Bloque 3 y no se marca como aprobada por el read-back ni por los eventos sintéticos de Bukkit.

@@ -1,5 +1,25 @@
 # SourceChat — lista de verificación de preproducción
 
+## Estado del desarrollo — Bloques 1 y 2 (2 de enero de 2027)
+
+**Bloque 1:** completado y certificado.  
+**Bloque 2:** completado y certificado en el commit `a6839ada46d4584d5d6f6aa90c35c88d1d9109aa`.
+
+- [x] Maven/JUnit: **310 pruebas, 0 fallos, 0 errores, 0 omitidas**.
+- [x] Paper 1.21.11, Purpur 1.21.11 y Spigot 1.21.11: certificación funcional aprobada.
+- [x] SourceMail: escrow, reclamación única y replay bloqueado.
+- [x] Playerdata read-back con nonce, validación NBT del inventario y confirmación de marcador/cantidad antes de avanzar transacciones.
+- [x] Paper: `players.disable-saving: true`, playerdata no regular/ilegible y directorio `playerdata` sin escritura; en cada caso el objeto se conserva y el escrow permanece en `prepared`.
+- [x] Paper/Purpur: 16 probes de protección de objetos marcados, incluyendo inventario, hotbar, drag, ender chest, hopper, drops, intercambio, interacción, daño, consumo, muerte y respawn.
+- [x] JAR de producción separado del companion temporal de test; el companion no está dentro de `SourceChat-4.2.0-rc.1.jar`.
+- [ ] **Bloqueo restante de preproducción:** terminar abruptamente un proceso Paper real en cada frontera E1–E5/C1–C6, reiniciar el mismo directorio y probar las invariantes de no pérdida/no duplicación/idempotencia. Esto se reserva para el Bloque 3; no se sustituye por reload, apagado limpio, read-back ni eventos simulados.
+- [ ] No publicar 4.2.0 hasta completar el Bloque 3 y repetir la certificación final sobre el artefacto definitivo.
+
+Evidencia: [Functional certification — run 53288860368](https://github.com/Mine-Source/Source-Chat/actions/runs/53288860368). Artefacto JAR de producción: SHA-256 `3c2e9c818db8cf0e5fdac091d84cf97851299db9aa68e4462879c1acaf2cb21a`.
+
+---
+
+
 > Esta lista contiene evidencias históricas y criterios de aceptación. La certificación final se realizará en un laboratorio aislado controlado por Mine Source, después de terminar los tres bloques de desarrollo. No se requiere instalar SourceChat en el servidor del usuario ni depender de un servidor externo de staging. Los resultados históricos de GitHub Actions son antecedentes, no sustituyen la certificación del commit final en el entorno propio.
 
 ## Validación automatizada registrada

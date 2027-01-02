@@ -47,13 +47,13 @@ Eso no equivale a matar el proceso Paper real inmediatamente después de cada `P
 
 No se añade un kill switch ni una ruta de fallo de laboratorio al JAR distribuible. Para cerrar esta prueba se necesita instrumentación externa al plugin y un controlador que pueda terminar y reiniciar el proceso Paper con el mismo directorio de datos. Los runners efímeros disponibles no aportan un entorno persistente ya preparado para esa instrumentación. No se inventa ni se declara una prueba que no se ejecutó.
 
-## 3 bis. Hallazgo adicional: `Player.saveData()` no confirma persistencia
+## 3 bis. Hallazgo de `Player.saveData()` y corrección del Bloque 2
 
-La revisión directa del código Paper 1.21.11 descubrió que `CraftPlayer.saveData()` delega en `PlayerDataStorage.save()`, cuya implementación puede omitir el guardado cuando `players.disable-saving` está activo y captura errores de escritura sin propagarlos al plugin. El método público retorna `void`. En consecuencia, el retorno normal de `Player.saveData()` no es una señal fiable de que playerdata llegó al estado esperado.
+Paper 1.21.11 permite que `Player.saveData()` retorne normalmente sin que playerdata se haya escrito: el guardado puede deshabilitarse y los errores internos de escritura no necesariamente se propagan. Este riesgo ya no queda sin mitigación: SourceMail ahora emplea `PlayerDataCommitVerifier`, que escribe un nonce temporal en el PDC, fuerza `saveData()` y verifica mediante lectura NBT del `.dat` real el nonce, el inventario, el marcador de transacción y la cantidad esperada antes de avanzar cada estado.
 
-En el código SourceMail actual se guarda el estado siguiente de escrow/claim después de esa llamada. Si el guardado de playerdata fue omitido o falló, el escrow puede comprometer el buzón manteniendo el objeto antiguo en el remitente; una reclamación puede marcar el adjunto como reclamado sin que el objeto sobreviva al reinicio. Son riesgos demostrables por inspección del código, aún no resultados de una ejecución de fallo.
+La corrección se probó en el runner Paper con `players.disable-saving: true`, un `.dat` no regular/ilegible y un directorio `playerdata` sin escritura. En cada caso el escrow siguió en `prepared` y el objeto permaneció en el inventario activo. También se probaron los eventos de protección del objeto marcado y la recuperación del marcador al respawn en Paper/Purpur. Evidencia consolidada: [Functional certification — run 53288860368](https://github.com/Mine-Source/Source-Chat/actions/runs/53288860368), 310 pruebas sin fallos.
 
-**Acción obligatoria antes de la matriz E1–E5/C1–C6:** añadir read-back del archivo playerdata que valide el marcador/objeto esperado y bloquear la transición cuando el estado real no se pueda confirmar. Añadir pruebas negativas con `players.disable-saving: true` y con `playerdata/` no escribible. El diseño completo está en [SOURCEMAIL_CRASH_LAB_RESEARCH.md](SOURCEMAIL_CRASH_LAB_RESEARCH.md).
+El read-back confirma el contenido del archivo visible al proceso después de `saveData()`; no es una garantía física frente a pérdida de energía o fallo del dispositivo. La matriz de terminación abrupta E1–E5/C1–C6 todavía debe demostrar las invariantes tras matar y reiniciar un proceso Paper real.
 
 ## 4. Decisión de certificación
 
