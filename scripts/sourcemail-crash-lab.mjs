@@ -6,7 +6,7 @@ import { spawn } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
 import YAML from 'yaml';
 
-const root = process.cwd();
+// Keep the real-process crash controller isolated to ephemeral CI workspaces.\nconst root = process.cwd();
 const serverJar = path.resolve(process.env.CRASH_LAB_SERVER_JAR || 'server.jar');
 const pluginJar = path.resolve(process.env.CRASH_LAB_PLUGIN_JAR || 'SourceChat-lab.jar');
 const platform = process.env.CRASH_LAB_PLATFORM || 'paper';
