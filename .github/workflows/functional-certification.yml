@@ -400,7 +400,7 @@ jobs:
             await until(()=>{
               if(!fs.existsSync(actionLogPath)) return false;
               const actionLog=fs.readFileSync(actionLogPath,'utf8');
-              return /\\| mute \\| FuncAdmin \\|/.test(actionLog) && /\\| unmute \\| FuncAdmin \\|/.test(actionLog);
+              return /\| mute \| FuncAdmin \|/.test(actionLog) && /\| unmute \| FuncAdmin \|/.test(actionLog);
             },'local mute and unmute moderation audit entries');
 
             // Spigot has a dedicated profile chat-visibility toggle in its native menu command.
