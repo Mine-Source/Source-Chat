@@ -41,6 +41,14 @@ jobs:
           cache: maven
       - name: Run unit and functional policy tests
         run: mvn -B --no-transfer-progress verify
+      - name: Build test-only SourceMail marker probe companion JAR
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          mkdir -p target/marker-probe/dev/minesource/sourcechat
+          cp target/test-classes/dev/minesource/sourcechat/MarkerProtectionProbePlugin.class target/marker-probe/dev/minesource/sourcechat/
+          cp src/test/resources/marker-probe-plugin.yml target/marker-probe/plugin.yml
+          jar --create --file target/SourceChat-MarkerProbe.jar -C target/marker-probe .
       - name: Audit dependencies and packaged platform APIs
         shell: bash
         run: |
@@ -56,6 +64,7 @@ jobs:
             target/SourceChat-*.jar
             target/dependency-tree.txt
             target/platform-artifact-audit.txt
+            target/SourceChat-MarkerProbe.jar
           if-no-files-found: error
           retention-days: 14
 
@@ -123,6 +132,9 @@ jobs:
           PLUGIN_JAR="$(find plugin -maxdepth 1 -type f -name 'SourceChat-*.jar' ! -name '*MarkerProbe*' -print -quit)"
           test -n "${PLUGIN_JAR}" && test -f "${PLUGIN_JAR}"
           cp "${PLUGIN_JAR}" smoke/plugins/SourceChat.jar
+          if [ "${{ matrix.platform }}" != "spigot" ]; then
+            cp plugin/SourceChat-MarkerProbe.jar smoke/plugins/SourceChatMarkerProbe.jar
+          fi
           cp server.jar smoke/server.jar
           # Seed deterministic moderation rules before the first plugin load. Advanced Filters are Paper/Purpur-only.
           mkdir -p smoke/plugins/SourceChat/filters
@@ -314,6 +326,18 @@ jobs:
               await guest.clickWindow(16,0,0);
               await wait(800);
               if(countDiamonds()!==1) throw new Error('SourceMail allowed a duplicate attachment claim');
+
+              const markerProbeBefore=messages.get('FuncAdmin').length;
+              admin.chat('/markprobe');
+              await until(()=>messages.get('FuncAdmin').slice(markerProbeBefore).some(message=>message.includes('MARKER_PROTECTION_PASS=')),
+                'SourceMail marked item protection probe');
+              const markerProbeMessage=messages.get('FuncAdmin').slice(markerProbeBefore).find(message=>message.includes('MARKER_PROTECTION_PASS='));
+              const markerProbes=markerProbeMessage?.split('MARKER_PROTECTION_PASS=')[1]||'';
+              const expectedMarkerProbes=['shift-click','number-key-hotbar','drag','ender-chest','hopper-move',
+                'inventory-pickup','entity-pickup','player-drop','swap-hands','interact','interact-entity','item-damage','consume'];
+              for(const probe of expectedMarkerProbes) {
+                if(!markerProbes.split(',').includes(probe)) throw new Error('SourceMail marker protection probe missing: '+probe);
+              }
             }
 
             // Full moderation rules are certified on Paper/Purpur. Native Spigot deliberately does not load Paper Filters.
