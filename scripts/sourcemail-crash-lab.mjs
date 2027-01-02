@@ -158,7 +158,7 @@ try {
     throw new Error(`${checkpoint} exactly-once invariant failed after recovery`);
   if (checkpoint.startsWith('C')) {
     const beforeRecoveryFlush = serverLog.length;
-    server.stdin.write('save-all flush\\n');
+    server.stdin.write('save-all flush\n');
     await waitFor(() => serverLog.slice(beforeRecoveryFlush).includes('Saved the game'),
       `post-recovery playerdata flush for ${checkpoint}`);
     const playerDataDir = path.join(work, 'world', 'playerdata');
