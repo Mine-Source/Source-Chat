@@ -141,7 +141,10 @@ final class PaperChatListener implements Listener {
                 gate.cancel(() -> event.setCancelled(true));
             }
             if (preparationTask != null && !preparationTask.isDone()) preparationTask.cancel(false);
-            if (evaluationTask != null && !evaluationTask.isDone()) evaluationTask.cancel(true);
+            if (evaluationTask != null && !evaluationTask.isDone()) {
+                if (activeExecutor != null) activeExecutor.cancel(evaluationTask, true);
+                else evaluationTask.cancel(true);
+            }
             if (completionTask != null && !completionTask.isDone()) completionTask.cancel(false);
             plugin.chatPipelineMetrics().record(ChatPipelineMetrics.Stage.ASYNC_WAIT,
                     System.nanoTime() - waitStarted);
