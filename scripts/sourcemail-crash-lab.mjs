@@ -119,7 +119,7 @@ try {
     await recipient.clickWindow(10, 0, 0);
     await waitFor(() => recipient.currentWindow?.slots?.length >= 27
       && recipient.currentWindow.slots[16]?.name === 'hopper', 'SourceMail attachment claim button');
-    await recipient.clickWindow(16, 0, 0);
+    recipient.clickWindow(16, 0, 0).catch(() => {});
   }
   const checkpointFile = path.join(work, 'control', `${checkpoint}.ready`);
   await waitFor(() => fs.existsSync(checkpointFile) || serverLog.includes(`CRASH_LAB_READY=${checkpoint} PID=`), `${checkpoint} durable checkpoint signal`, 45000);
