@@ -58,7 +58,8 @@ final class SpigotMessageService implements MessageService {
     }
 
     @Override public void send(CommandSender recipient, MessageDocument document) {
-        Objects.requireNonNull(recipient, "recipient").spigot().sendMessage(renderDocument(document));
+        Objects.requireNonNull(recipient, "recipient").spigot().sendMessage(
+                TextComponent.fromLegacyText(renderDocument(document)));
     }
 
     @Override public String plainText(CommandSender recipient, MessageRequest request) {
