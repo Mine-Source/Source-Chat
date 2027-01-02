@@ -8,6 +8,7 @@ on:
       - "pom.xml"
       - "src/**"
       - "src/test/**"
+      - "scripts/**"
   workflow_dispatch:
 
 concurrency:
