@@ -45,6 +45,7 @@ La revisión de comandos encontró que `plugin.yml` registraba `/chatmute` y `/c
 
 ### Separación de plugins y plataformas
 
+- [Platform compatibility — run 53301088067](https://github.com/Mine-Source/Source-Chat/actions/runs/53301088067) terminó en **success**: bootstrap Paper, Purpur y Spigot con `online-mode=true`, sin clientes autenticados. Esto valida el arranque en ese modo, no una sesión Microsoft/Mojang real.
 - `plugin.yml` no declara dependencia dura ni opcional de SourceAdmin, SourceCore, SourceEconomy u otros plugins Source.
 - `CommandOwnershipTest` protege la propiedad de comandos; el workflow funcional ejecuta SourceChat sin instalar SourceAdmin.
 - Paper/Purpur incluyen módulos avanzados; Spigot conserva el backend Bukkit/Bungee nativo. No se afirma paridad de filtros avanzados, SourceMail o ChatBots en Spigot.
