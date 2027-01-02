@@ -11,7 +11,7 @@ import java.util.UUID;
  * behavior wraps the exact segment it belongs to instead of decorating an entire message.</p>
  */
 public sealed interface MessageSegment
-        permits MessageSegment.Literal, MessageSegment.Markup, MessageSegment.Placeholder,
+        permits MessageSegment.Literal, MessageSegment.Template, MessageSegment.Placeholder,
                 MessageSegment.Player, MessageSegment.Interactive {
 
     /** Plain text that must never be parsed as MiniMessage or another markup language. */
@@ -23,12 +23,22 @@ public sealed interface MessageSegment
 
 
     /**
-     * Administrator-authored template markup. This is the only segment variant that
-     * renderers may parse as platform formatting; it must never contain player input.
+     * Complete administrator-authored template with typed arguments. Keeping the
+     * source intact lets each platform parser preserve formatting scopes across
+     * placeholder boundaries while inserting untrusted values strictly as data.
      */
-    record Markup(String value) implements MessageSegment {
-        public Markup {
-            Objects.requireNonNull(value, "value");
+    record Template(String source, java.util.List<MessageRequest.Argument> arguments)
+            implements MessageSegment {
+        public Template {
+            Objects.requireNonNull(source, "source");
+            arguments = java.util.List.copyOf(Objects.requireNonNull(arguments, "arguments"));
+            java.util.Set<String> names = new java.util.HashSet<>();
+            for (MessageRequest.Argument argument : arguments) {
+                Objects.requireNonNull(argument, "argument");
+                if (!names.add(argument.name())) {
+                    throw new IllegalArgumentException("Duplicate template argument: " + argument.name());
+                }
+            }
         }
     }
 
