@@ -131,6 +131,14 @@ final class Logs implements Listener {
         return enabled && (!restricted || includeRestricted);
     }
 
+    /** Bounds log records and removes control/bidi characters before any disk or Discord sink. */
+    static String sanitizeText(String text) {
+        if (text == null || text.isEmpty()) return "";
+        String bounded = text.length() > 2000 ? text.substring(0, 2000) : text;
+        String clean = bounded.replaceAll("[\\p{Cc}\\u202A-\\u202E\\u2066-\\u2069]", " ");
+        return clean.length() > 600 ? clean.substring(0, 600) : clean;
+    }
+
     void chat(Player p, String channel, String text, boolean restricted) {
         if (!shouldLogChat(chat, chatRestricted, restricted)) return;
         add("chat", p.getWorld().getName() + " | " + channel + " | " + p.getName() + " | " + text);
@@ -187,9 +195,7 @@ final class Logs implements Listener {
     // ------------------------------------------------------------ escritura
 
     private void add(String kind, String text) {
-        String bounded = text.length() > 2000 ? text.substring(0, 2000) : text;
-        String clean = bounded.replaceAll("[\\p{Cc}\\u202A-\\u202E\\u2066-\\u2069]", " ");
-        if (clean.length() > 600) clean = clean.substring(0, 600);
+        String clean = sanitizeText(text);
         Line line = new Line(kind, LocalDate.now().toString(), LocalDateTime.now().format(TIME) + " | " + clean);
         boolean direct;
         synchronized (writerLock) {
