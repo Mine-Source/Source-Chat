@@ -106,3 +106,5 @@ jobs:
           retention-days: 7
 
 # E1 harness correction: detect the uniquely issued diamond by inventory item type.
+
+# Re-run E1 after correcting the controller's inventory matcher.
