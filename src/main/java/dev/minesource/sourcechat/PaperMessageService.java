@@ -115,6 +115,9 @@ final class PaperMessageService implements MessageService {
         if (segment instanceof MessageSegment.Literal literal) {
             return Component.text(literal.value());
         }
+        if (segment instanceof MessageSegment.Markup markup) {
+            return Text.MM.deserialize(markup.value());
+        }
         if (segment instanceof MessageSegment.Placeholder placeholder) {
             MessageRequest.Argument argument = placeholder.argument();
             return switch (argument.kind()) {
