@@ -2,6 +2,7 @@
 set -Eeuo pipefail
 
 # Applies crash checkpoints to this disposable CI checkout only. Never run against a release workspace.
+# The companion controller kills the direct Paper/Purpur child after observing a checkpoint.
 python3 - <<'PY'
 from pathlib import Path
 
