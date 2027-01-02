@@ -6,6 +6,7 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.inventory.InventoryHolder;
 
 /** Routes clicks and close callbacks for SpigotGui without loading the Paper Gui class. */
@@ -18,6 +19,12 @@ final class SpigotMenuListener implements Listener {
         if (!(event.getWhoClicked() instanceof Player player) || !player.equals(gui.viewer())) return;
         if (event.getClickedInventory() != event.getView().getTopInventory()) return;
         gui.click(event.getRawSlot(), event.getClick());
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onDrag(InventoryDragEvent event) {
+        InventoryHolder holder = event.getView().getTopInventory().getHolder();
+        if (holder instanceof SpigotGui) event.setCancelled(true);
     }
 
     @EventHandler
