@@ -27,6 +27,14 @@ La publicación de 4.2.0 queda bloqueada hasta:
 - SHA-256 del JAR candidato construido y auditado en ese run: `ef68f77a19cb24f3cb20f4ec816218ed0959fe69cfbc49b854650c40cc58a0e7`.
 - El primer intento fallido de esta nueva prueba fue un error del fixture Java (se escribió una secuencia de escape literal); se corrigió usando `Normalizer.NFD` y `Character.toString(0x200B)`. No se modificó el motor de producción.
 
+### Hallazgo de propiedad y despacho de comandos locales
+
+La revisión de comandos encontró que `plugin.yml` registraba `/chatmute` y `/chatunmute`, pero `ModCommands` solo despachaba los nombres internos antiguos `mute`/`unmute`. Se corrigió con una normalización explícita compartida por ejecución y TAB; no se expusieron de nuevo los comandos globales `/mute`/`/unmute`.
+
+- Código y prueba de despacho: commits `fe05e061`, `8de00656` y `6433da34`.
+- La matriz funcional añade E2E para comprobar que el silencio bloquea chat público, mensajes privados y SourceMail, y que `/chatunmute` restaura el chat: workflow commit `d97747b2`.
+- La suite de build ya registró **312 pruebas, 0 fallos, 0 errores y 0 omitidas**. La ejecución funcional que contiene el nuevo E2E está en cola/pendiente: [run 53301186376](https://github.com/Mine-Source/Source-Chat/actions/runs/53301186376).
+
 ### SourceMail crash recovery
 
 - Escrow E1–E5: 10/10 cortes Paper/Purpur, [run 53295494703](https://github.com/Mine-Source/Source-Chat/actions/runs/53295494703).
@@ -43,9 +51,9 @@ La publicación de 4.2.0 queda bloqueada hasta:
 
 ## 3. Validación prolongada de la candidata actual
 
-El workflow `.github/workflows/preproduction-integration.yml` ahora se ejecuta manualmente o ante cambios de código/workflow relevantes en `main`. La ejecución de la candidata actual está en curso:
+El workflow `.github/workflows/preproduction-integration.yml` ahora se ejecuta manualmente o ante cambios de código/workflow relevantes en `main`. La ejecución anterior se canceló al corregir el despacho de comandos. La corrida vigente de la candidata corregida está en curso:
 
-- [Preproduction integration lab — run 53299943323](https://github.com/Mine-Source/Source-Chat/actions/runs/53299943323).
+- [Preproduction integration lab — run 53301088167](https://github.com/Mine-Source/Source-Chat/actions/runs/53301088167), HEAD de código `6433da34`.
 - Paper 1.21.11, ocho clientes Mineflayer, LuckPerms, Vault, EssentialsX y PlaceholderAPI.
 - Escenarios de SourceMail GUI/escrow/reclamación única, permisos, placeholders, corpus benigno ES/EN y carga sintética de dos horas.
 - Recopila métricas del pipeline, presión del executor, heap y memoria nativa.
