@@ -67,4 +67,9 @@ Las APIs publican mensajes de sistema confiables. No suplantan mensajes de jugad
 
 ## Compatibilidad
 
-La API neutral está registrada en los runtimes donde SourceChat se habilita actualmente: Paper y Purpur 1.21.11. **Spigot todavía no está soportado**: el plugin se desactiva preventivamente cuando falta Adventure. El backend Spigot y el listener `AsyncPlayerChatEvent` siguen pendientes de implementación y validación.
+- **SourceChatPlatformAPI v1:** registrada en Paper, Purpur y Spigot 1.21.11. Es la opción recomendada para integraciones que necesiten enviar mensajes a canales sin depender de Adventure.
+- **SourceChatAPI v1:** API heredada basada en Adventure; disponible únicamente en Paper y Purpur.
+- **SourceMailAPI:** servicio de correo y adjuntos transaccionales; disponible únicamente en Paper y Purpur. El módulo Mail no se inicializa en el backend nativo Spigot.
+- **ChatBots y flujos conversacionales:** módulos Paper/Purpur; no forman parte del runtime nativo Spigot.
+
+El backend Spigot usa Bukkit/Bungee y no carga clases Adventure/Paper. La presencia de `SourceChatPlatformAPI` en Spigot no implica que los módulos Paper-only o `SourceMailAPI` estén disponibles allí.
