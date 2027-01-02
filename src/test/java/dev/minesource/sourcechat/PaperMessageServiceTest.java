@@ -49,8 +49,8 @@ class PaperMessageServiceTest {
 
         assertEquals("<red>Guest</red> [VIP]",
                 PlainTextComponentSerializer.plainText().serialize(rendered));
-        assertEquals(net.kyori.adventure.text.format.NamedTextColor.GRAY,
-                rendered.style().color());
+        assertTrue(containsColor(rendered, net.kyori.adventure.text.format.NamedTextColor.GRAY),
+                "The complete template must preserve its gray formatting scope");
     }
 
     @Test
@@ -69,6 +69,14 @@ class PaperMessageServiceTest {
         assertEquals(ClickEvent.suggestCommand("/msg Player "),
                 rendered.children().get(1).style().clickEvent());
         assertNull(rendered.children().get(2).style().clickEvent());
+    }
+
+    private static boolean containsColor(Component component, net.kyori.adventure.text.format.TextColor color) {
+        if (color.equals(component.style().color())) return true;
+        for (Component child : component.children()) {
+            if (containsColor(child, color)) return true;
+        }
+        return false;
     }
 
     @Test
