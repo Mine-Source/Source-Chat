@@ -361,6 +361,36 @@ jobs:
             await sendChat('FuncAdmin','functional global chat check 42');
             await until(()=>has('FuncGuest',/functional global chat check 42/) && has('FuncObserver',/functional global chat check 42/),'global channel broadcast');
 
+            // Local SourceChat mute commands must dispatch under their public command names.
+            admin.chat('/chatmute FuncAdmin');
+            await wait(500);
+            const mutePublicMarker='functional local mute public probe';
+            const observerBeforeMute=messages.get('FuncObserver').length;
+            await sendChat('FuncAdmin',mutePublicMarker);
+            if(messages.get('FuncObserver').slice(observerBeforeMute).some(message=>message.includes(mutePublicMarker)))
+              throw new Error('chatmute did not block public chat delivery');
+            const guestBeforePrivateMute=messages.get('FuncGuest').length;
+            admin.chat('/msg FuncGuest functional local mute private probe');
+            await wait(900);
+            if(messages.get('FuncGuest').slice(guestBeforePrivateMute).some(message=>message.includes('functional local mute private probe')))
+              throw new Error('chatmute did not block private message delivery');
+            let mutedMailBlocked=false;
+            if(process.env.PLATFORM!=='spigot') {
+              const mailPath='plugins/SourceChat/mail.yml';
+              const mailMarker='FUNCTIONAL-LOCAL-MUTE-MAIL-PROBE';
+              const senderBeforeMail=messages.get('FuncAdmin').length;
+              admin.chat('/mail send FuncGuest mute-probe | '+mailMarker);
+              await until(()=>messages.get('FuncAdmin').slice(senderBeforeMail).some(message=>/silenciado|muted/i.test(message)),
+                'block SourceMail from a locally muted sender');
+              if(!fs.existsSync(mailPath) || fs.readFileSync(mailPath,'utf8').includes(mailMarker))
+                throw new Error('chatmute allowed a SourceMail message from a locally muted sender');
+              mutedMailBlocked=true;
+            }
+            admin.chat('/chatunmute FuncAdmin');
+            await wait(500);
+            await sendChat('FuncAdmin','functional local mute restored 42');
+            await until(()=>has('FuncObserver',/functional local mute restored 42/),'chatunmute restores public chat delivery');
+
             // Spigot has a dedicated profile chat-visibility toggle in its native menu command.
             let spigotToggleVerified=false;
             if(process.env.PLATFORM==='spigot') {
