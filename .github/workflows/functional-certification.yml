@@ -219,7 +219,7 @@ jobs:
             if(process.env.PLATFORM==='spigot') guest.chat('/sourcechat channel staff');
             else guest.chat('/channel staff');
             await wait(700);
-            if(!has('FuncGuest',/Unknown channel|canal.*permiso|No tienes permiso|permission/i))
+            if(!has('FuncGuest',/Unknown channel|canal.*(permiso|acceso)|No tienes permiso|permission/i))
               throw new Error('Guest was not denied access to the restricted staff channel');
 
             // Return to global and verify public delivery to a second real client.
