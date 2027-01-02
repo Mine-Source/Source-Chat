@@ -7,8 +7,6 @@ import org.bukkit.scheduler.BukkitTask;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -346,13 +344,10 @@ final class Discord {
 
     private boolean post(String json) throws InterruptedException {
         try {
-            HttpRequest req = HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(8))
-                    .header("Content-Type", "application/json")
-                    .POST(HttpRequest.BodyPublishers.ofString(json)).build();
-            HttpResponse<Void> res = http.send(req, HttpResponse.BodyHandlers.discarding());
-            int status = res.statusCode();
+            DiscordWebhookTransport.Result response = DiscordWebhookTransport.post(http, uri, json);
+            int status = response.statusCode();
             if (status == 429) {
-                scheduleRetry(retryDelayNanos(res.headers().firstValue("Retry-After").orElse(null)));
+                scheduleRetry(retryDelayNanos(response.retryAfter()));
                 return false;
             }
             if (status >= 500) {
