@@ -33,7 +33,7 @@ La revisión de comandos encontró que `plugin.yml` registraba `/chatmute` y `/c
 
 - Código y prueba de despacho: commits `fe05e061`, `8de00656` y `6433da34`.
 - La matriz funcional añade E2E para comprobar que el silencio bloquea chat público, mensajes privados y SourceMail, y que `/chatunmute` restaura el chat: workflow commit `d97747b2`.
-- La suite de build registró **312 pruebas, 0 fallos, 0 errores y 0 omitidas**. La ejecución funcional con el nuevo E2E es [run 53301555610](https://github.com/Mine-Source/Source-Chat/actions/runs/53301555610); el escenario Purpur ya pasó y Paper/Spigot están pendientes.
+- La suite de build registró **312 pruebas, 0 fallos, 0 errores y 0 omitidas**. La ejecución funcional con el E2E actualizado y la aserción de `logs/actions.log` corregida es [run 53302757538](https://github.com/Mine-Source/Source-Chat/actions/runs/53302757538); la ejecución previa probó Paper/Purpur y la nueva debe completar Spigot y validar la auditoría en las tres plataformas.
 
 ### SourceMail crash recovery
 
@@ -45,7 +45,8 @@ La revisión de comandos encontró que `plugin.yml` registraba `/chatmute` y `/c
 
 ### Separación de plugins y plataformas
 
-- [Platform compatibility — run 53301088067](https://github.com/Mine-Source/Source-Chat/actions/runs/53301088067) terminó en **success**: bootstrap Paper, Purpur y Spigot con `online-mode=true`, sin clientes autenticados. Esto valida el arranque en ese modo, no una sesión Microsoft/Mojang real.
+- [Platform compatibility — run 53302304258](https://github.com/Mine-Source/Source-Chat/actions/runs/53302304258) terminó en **success** sobre el código nativo actualizado: bootstrap Paper, Purpur y Spigot con `online-mode=true`, sin clientes autenticados. Esto valida el arranque en ese modo, no una sesión Microsoft/Mojang real.
+- Spigot incorpora `SpigotModCommands`, un ejecutor Bukkit-only para `/chatmute` y `/chatunmute`, y un `ModLog` nativo para auditar ambas acciones. En Spigot el silencio se aplica al chat público; mensajes privados y SourceMail siguen siendo Paper/Purpur-only.
 - `plugin.yml` no declara dependencia dura ni opcional de SourceAdmin, SourceCore, SourceEconomy u otros plugins Source.
 - `CommandOwnershipTest` protege la propiedad de comandos; el workflow funcional ejecuta SourceChat sin instalar SourceAdmin.
 - Paper/Purpur incluyen módulos avanzados; Spigot conserva el backend Bukkit/Bungee nativo. No se afirma paridad de filtros avanzados, SourceMail o ChatBots en Spigot.
