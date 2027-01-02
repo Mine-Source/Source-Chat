@@ -201,15 +201,15 @@ jobs:
             if(process.env.PLATFORM==='spigot') admin.chat('/sourcechat channel local');
             else admin.chat('/channel local');
             await wait(900);
-            await sendChat('FuncAdmin','[FUNC-LOCAL-CHANNEL]');
-            await until(()=>has('FuncObserver',/FUNC-LOCAL-CHANNEL/),'local channel delivery');
+            await sendChat('FuncAdmin','functional local channel check 42');
+            await until(()=>has('FuncObserver',/functional local channel check 42/),'local channel delivery');
 
             // Return to global and verify public delivery to a second real client.
             if(process.env.PLATFORM==='spigot') admin.chat('/sourcechat channel global');
             else admin.chat('/channel global');
             await wait(900);
-            await sendChat('FuncAdmin','[FUNC-GLOBAL-CHAT]');
-            await until(()=>has('FuncGuest',/FUNC-GLOBAL-CHAT/) && has('FuncObserver',/FUNC-GLOBAL-CHAT/),'global channel broadcast');
+            await sendChat('FuncAdmin','functional global chat check 42');
+            await until(()=>has('FuncGuest',/functional global chat check 42/) && has('FuncObserver',/functional global chat check 42/),'global channel broadcast');
 
             // Spigot has a dedicated profile chat-visibility toggle in its native menu command.
             let spigotToggleVerified=false;
@@ -217,13 +217,13 @@ jobs:
               admin.chat('/sourcechat chat');
               await wait(500);
               const before=messages.get('FuncObserver').length;
-              await sendChat('FuncAdmin','[FUNC-HIDDEN-CHAT]');
+              await sendChat('FuncAdmin','functional hidden chat check 42');
               if(messages.get('FuncObserver').slice(before).some(message=>message.includes('FUNC-HIDDEN-CHAT')))
                 throw new Error('Spigot chat visibility preference did not hide the sender');
               admin.chat('/sourcechat chat');
               await wait(500);
-              await sendChat('FuncAdmin','[FUNC-RESTORED-CHAT]');
-              await until(()=>has('FuncObserver',/FUNC-RESTORED-CHAT/),'restore Spigot chat visibility');
+              await sendChat('FuncAdmin','functional restored chat check 42');
+              await until(()=>has('FuncObserver',/functional restored chat check 42/),'restore Spigot chat visibility');
               spigotToggleVerified=true;
             }
 
@@ -283,7 +283,7 @@ jobs:
           else
             grep -Eq '^[[:space:]]*lang: en$' plugins/SourceChat/data.yml
           fi
-          if grep -E 'OutOfMemoryError|Error occurred while enabling SourceChat|NoClassDefFoundError|Exception in thread' server.log; then exit 1; fi
+          if grep -E 'OutOfMemoryError|Error occurred while enabling SourceChat|NoClassDefFoundError|Exception in thread|Could not pass event .* to SourceChat|Unhandled exception' server.log; then exit 1; fi
       - name: Upload functional evidence
         if: always()
         uses: actions/upload-artifact@v6
