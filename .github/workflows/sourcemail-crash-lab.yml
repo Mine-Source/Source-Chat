@@ -110,3 +110,5 @@ jobs:
 # Re-run E1 after correcting the controller's inventory matcher.
 
 # Re-run isolated E1 after persisting the pre-transaction playerdata baseline.
+
+# Retry after correcting command newline escaping in the baseline flush.
