@@ -1,7 +1,11 @@
 name: Build & Release
 
 on:
-  # Manual only during the three development blocks; the owned lab performs final certification.
+  push:
+    branches: [main]
+    tags: ['*']
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 # El trabajo de compilación y pruebas nunca necesita permisos de escritura.
