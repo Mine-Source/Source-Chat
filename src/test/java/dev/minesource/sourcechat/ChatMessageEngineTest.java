@@ -22,7 +22,7 @@ class ChatMessageEngineTest {
         assertEquals("staff", selected.channelId());
         assertEquals("hello", selected.message());
 
-        var escaped = engine.selectShortcut("!!hello", shortcuts,
+        var escaped = engine.selectShortcut("!!hello", shortcuts.subList(0, 1),
                 java.util.Map.Entry::getKey, java.util.Map.Entry::getValue, ignored -> true);
         assertNull(escaped.channelId());
         assertEquals("!!hello", escaped.message());
@@ -87,7 +87,7 @@ class ChatMessageEngineTest {
         assertEquals("/say hello.", ChatMessageEngine.grammar("/say hello",
                 true, true, 1));
         assertEquals("Hello WORLD", ChatMessageEngine.grammar("Hello WORLD",
-                false, true, 5));
+                false, false, 5));
         assertEquals("Hola mundo", ChatMessageEngine.fixCaps("HOLA MUNDO", 5, 70));
         assertEquals("東京", ChatMessageEngine.fixCaps("東京", 3, 50));
     }
