@@ -54,7 +54,7 @@ La revisión de comandos encontró que `plugin.yml` registraba `/chatmute` y `/c
 
 ## 3. Validación prolongada de la candidata actual
 
-El workflow `.github/workflows/preproduction-integration.yml` ahora se ejecuta manualmente o ante cambios de código/workflow relevantes en `main`. La ejecución anterior se canceló al corregir el despacho de comandos. La corrida vigente de la candidata corregida está en curso:
+El workflow `.github/workflows/preproduction-integration.yml` se ejecuta manualmente o ante cambios de código/workflow relevantes en `main`. La corrida final de la candidata corregida terminó y sus artefactos fueron descargados y revisados:
 
 - [Preproduction integration lab — run 53302304270](https://github.com/Mine-Source/Source-Chat/actions/runs/53302304270), HEAD de código `acb4529373a43a66abe379d2109fe19fd9713be9`: **success**.
 - Paper 1.21.11, ocho clientes Mineflayer conectados; 10.248 mensajes benignos sintéticos ES/EN durante 7.200 segundos (dos horas de tráfico).
@@ -101,8 +101,12 @@ Discord es opt-in: si el servidor no habilita el módulo, la ausencia de una E2E
 - [x] Reconciliar el checklist histórico para que los puntos obsoletos queden marcados como cubiertos por evidencia posterior o como límites externos reales.
 - [x] Auditar releases/branches/PRs: estable `build-1275` preservada, solo `main`, sin PRs abiertos; no se publicó una release nueva en esta fase.
 
-## 6. Decisión provisional
+## 6. Decisión final
 
-**No publicar todavía 4.2.0.** El crash recovery de SourceMail está cerrado y el nuevo conjunto de 312 pruebas ya compila y pasa. La matriz funcional, el build, el SHA-256 y la compatibilidad de plataformas ya están aprobados. La matriz funcional, el build, la compatibilidad y el soak de dos horas ya están aprobados; los artefactos del soak se descargaron y revisaron. La aceptación automatizada de preproducción queda cerrada con los límites externos de la sección 4 explícitos. La autenticación online-mode y Discord real requieren cuentas/secretos del operador; no se simularán ni se marcarán como aprobadas sin esas credenciales.
+<badge> Aceptación automatizada aprobada </badge>
 
-La release estable 4.1.1 permanece intacta.
+**La certificación automatizada de preproducción de SourceChat 4.2.0-rc.1 queda cerrada como aprobada.** El crash recovery de SourceMail, las 312 pruebas, la matriz funcional Paper/Purpur/Spigot, el SHA-256 del JAR candidato, el bootstrap `online-mode=true` y el soak de dos horas con ocho clientes y artefactos revisados están en verde.
+
+Los límites externos de la sección 4 permanecen explícitos: autenticación real Microsoft/Mojang, Discord real con credenciales del operador, soak multidiario/comunidad y durabilidad ante pérdida física de energía. El soak de dos horas usó clientes offline; no se atribuye autenticación real ni integración Discord a esa ejecución.
+
+**No se publicó una release nueva.** La estable 4.1.1 / build-1275 permanece intacta. La publicación de 4.2.0 es una decisión separada y requiere autorización explícita del operador; este cierre de aceptación no la ejecuta.
