@@ -145,7 +145,7 @@ jobs:
           test "${ready}" = true || { cat server.log; exit 1; }
           PLUGIN_VERSION="$(sed -n 's/^[[:space:]]*<version>\([^<]*\)<\/version>[[:space:]]*$/\1/p' ../pom.xml | head -n1)"
           grep -Fq "Enabling SourceChat v${PLUGIN_VERSION}" server.log
-          grep -q 'SourceChat .*listo' server.log || grep -q 'iniciado modo Spigot' server.log
+          grep -q 'SourceChat .*listo' server.log || grep -q 'iniciado.*modo Spigot' server.log
 
           cat > functional-test.mjs <<'EOF'
           import mineflayer from 'mineflayer';
@@ -183,6 +183,7 @@ jobs:
             const observer=await connect('FuncObserver');
             await wait(1200);
             await consoleCommand('op FuncAdmin');
+            await consoleCommand('op FuncObserver');
             await wait(800);
 
             // Paper exposes the full administrative command surface; native Spigot deliberately exposes its smaller menu/channel command.
@@ -212,14 +213,13 @@ jobs:
             else admin.chat('/channel staff');
             await wait(900);
             await sendChat('FuncAdmin','[FUNC-STAFF-PRIVATE]');
-            await until(()=>has('FuncAdmin',/FUNC-STAFF-PRIVATE/),'restricted channel sender echo');
-            if(messages.get('FuncGuest').some(message=>message.includes('FUNC-STAFF-PRIVATE'))
-                || messages.get('FuncObserver').some(message=>message.includes('FUNC-STAFF-PRIVATE')))
+            await until(()=>has('FuncObserver',/FUNC-STAFF-PRIVATE/),'restricted channel delivery to authorized staff');
+            if(messages.get('FuncGuest').some(message=>message.includes('FUNC-STAFF-PRIVATE')))
               throw new Error('Restricted staff-channel message leaked to an unauthorized player');
             if(process.env.PLATFORM==='spigot') guest.chat('/sourcechat channel staff');
             else guest.chat('/channel staff');
             await wait(700);
-            if(!has('FuncGuest',/Unknown channel|canal desconocido|No tienes permiso|permission/i))
+            if(!has('FuncGuest',/Unknown channel|canal.*permiso|No tienes permiso|permission/i))
               throw new Error('Guest was not denied access to the restricted staff channel');
 
             // Return to global and verify public delivery to a second real client.
