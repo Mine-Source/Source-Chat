@@ -240,3 +240,17 @@ Después de cambiar cualquier archivo:
 5. Prueba el comportamiento con una cuenta sin permisos administrativos.
 
 La documentación completa de cada opción adicional está en el [README principal](../README.md).
+
+
+## Límites de configuración de formato y mensajes
+
+Para evitar cargas desproporcionadas o formatos que consuman memoria y tiempo de procesamiento:
+
+- `custom-placeholders`: máximo 128 entradas.
+- Trigger de placeholder: máximo 64 caracteres.
+- Texto y hover de placeholder: máximo 1024 caracteres cada uno.
+- Acción click: máximo 32 caracteres; valor click: máximo 2048 caracteres.
+- Permiso de placeholder: máximo 128 caracteres.
+- `emojis`: máximo 256 entradas; clave de máximo 32 caracteres y valor de máximo 64 caracteres.
+
+Las entradas que exceden estos límites se ignoran y se registra una advertencia. El orden configurado se conserva para no cambiar la precedencia de reemplazo de placeholders.
