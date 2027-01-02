@@ -6,6 +6,9 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/platform-compatibility.yml"
+      - "pom.xml"
+      - "src/**"
+      - "scripts/**"
 
 concurrency:
   group: sourcechat-platform-compat-${{ github.ref }}
