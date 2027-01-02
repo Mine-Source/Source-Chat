@@ -103,8 +103,6 @@ Discord es opt-in: si el servidor no habilita el módulo, la ausencia de una E2E
 
 ## 6. Decisión final
 
-<badge> Aceptación automatizada aprobada </badge>
-
 **La certificación automatizada de preproducción de SourceChat 4.2.0-rc.1 queda cerrada como aprobada.** El crash recovery de SourceMail, las 312 pruebas, la matriz funcional Paper/Purpur/Spigot, el SHA-256 del JAR candidato, el bootstrap `online-mode=true` y el soak de dos horas con ocho clientes y artefactos revisados están en verde.
 
 Los límites externos de la sección 4 permanecen explícitos: autenticación real Microsoft/Mojang, Discord real con credenciales del operador, soak multidiario/comunidad y durabilidad ante pérdida física de energía. El soak de dos horas usó clientes offline; no se atribuye autenticación real ni integración Discord a esa ejecución.
