@@ -40,6 +40,7 @@
 - Document the configuration limits and add focused unit coverage for shortcut and numeric bounds.
 
 ### Platform compatibility
+- Add Spigot-native visual adapters: string-based inventories with click/close routing, item metadata and texture heads using Bukkit PlayerProfile, titles/action bars/animated effects, boss bars, and a safe toast-to-actionbar fallback. These classes do not import Adventure or Paper APIs.
 - Add a native Spigot message renderer backed only by Bukkit/Bungee chat APIs, including localized messages, typed placeholder safety, action bars, broadcasts, plain-text extraction and supported click/hover actions. Unsupported clipboard actions degrade explicitly to plain text.
 - Add a native Spigot AsyncPlayerChatEvent adapter. It cancels the vanilla event, snapshots recipient UUIDs, moves Bukkit/profile/channel work to the primary thread, and reuses ChatMessageEngine for channel shortcuts, global/channel cooldowns, duplicate suppression and text normalization.
 - The Spigot adapter implements core channel visibility (permission, world, radius), hidden-chat/ignore preferences, anti-link checks, chat history/logging and restricted-channel Discord privacy. Full moderation/mentions/spy parity and bootstrap activation remain assigned to later Block 3 stages; this does not yet certify runtime compatibility.
