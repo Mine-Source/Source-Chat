@@ -120,7 +120,7 @@ jobs:
           cp plugin/SourceChat-*.jar smoke/plugins/SourceChat.jar
           printf 'eula=true\n' > smoke/eula.txt
           cat > smoke/server.properties <<'EOF'
-          online-mode=false
+          online-mode=true
           server-port=25565
           max-players=5
           view-distance=4
@@ -165,6 +165,7 @@ jobs:
           }
 
           require_log "Enabling SourceChat v${PLUGIN_VERSION}" "SourceChat did not enter its enable phase on ${{ matrix.platform }}."
+          echo "Verified bootstrap with online-mode=true; no authenticated player session is exercised by this job."
           if [ "${{ matrix.platform }}" = "spigot" ]; then
             require_log "iniciado en modo Spigot: chat, canales, perfiles, API neutral e historial activos" "Native Spigot bootstrap did not complete."
           else
