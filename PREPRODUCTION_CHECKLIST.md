@@ -377,3 +377,11 @@ La compilación y las pruebas automatizadas del repositorio son necesarias, pero
 - [ ] Probar `/chatmute` y `/chatunmute`: deben bloquear/restaurar chat público, mensajes privados y SourceMail según la configuración local, sin afectar el estado de otros plugins.
 - [ ] Confirmar que SourceChat no registra `/mute`, `/unmute`, `/helpop` ni `/staffchat`; esas herramientas administrativas no son responsabilidad de SourceChat.
 - [ ] Instalar un proveedor externo de sanciones y verificar únicamente sus propias funciones. No afirmar que SourceChat sincroniza sanciones globales con mensajes privados/SourceMail hasta disponer de un adaptador probado.
+
+
+### Evidencia funcional consolidada — 2 de enero de 2027
+
+- [x] Run 53290277210: build + Paper + Purpur + Spigot, todos completados con éxito.
+- [x] 310 pruebas Maven: 0 fallos, 0 errores, 0 omitidas.
+- [x] Paper: guardado deshabilitado, playerdata corrupto y directorio no escribible; SourceMail falla cerrado y conserva el objeto.
+- [ ] Matriz de terminación forzada del proceso Paper E1–E5/C1–C6 con reinicio del mismo directorio, auditoría de inventarios/mailbox y replay idempotente. Esta casilla sigue bloqueando el cierre del Bloque 3.
