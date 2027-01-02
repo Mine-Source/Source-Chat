@@ -136,9 +136,20 @@ final class Logs implements Listener {
         add("chat", p.getWorld().getName() + " | " + channel + " | " + p.getName() + " | " + text);
     }
 
+    private static String commandRoot(String message) {
+        if (message == null || message.isBlank()) return "";
+        String command = message.stripLeading();
+        while (command.startsWith("/")) command = command.substring(1);
+        int end = 0;
+        while (end < command.length() && !Character.isWhitespace(command.charAt(end))) end++;
+        String root = command.substring(0, end).toLowerCase(Locale.ROOT);
+        int namespace = root.lastIndexOf(':');
+        return namespace >= 0 ? root.substring(namespace + 1) : root;
+    }
+
     static boolean isExcludedCommand(Set<String> excludedCommands, String message) {
         if (message == null || message.isBlank()) return false;
-        String root = Filters.commandRoot(message);
+        String root = commandRoot(message);
         String raw = message.stripLeading().replaceFirst("^/+", "");
         String first = raw.split("\\s+", 2)[0].toLowerCase(Locale.ROOT);
         return SENSITIVE_COMMANDS.contains(root)
