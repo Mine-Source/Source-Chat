@@ -1,7 +1,7 @@
 # SourceChat — mapa de migración del backend de mensajes
 
 **Revisión:** 2 de enero de 2027  
-**Estado actual:** contrato neutral, motor común y adaptadores Paper/Spigot implementados. La etapa 3.5 integra en Spigot los filtros configurables, restricciones de canal, silencios, antispam, anti-enlaces, logs, historial y ChatSpy de canales restringidos. La activación desde bootstrap y el aislamiento completo de módulos Paper siguen pendientes de 3.6; todavía no se declara compatibilidad runtime Spigot.
+**Estado actual:** contrato neutral, motor común, adaptadores Paper/Spigot y bootstrap nativo Spigot implementados. El runtime Spigot ofrece chat/canales/perfiles/auditoría y un menú Bukkit propio; los módulos Paper/Adventure se mantienen aislados y no se cargan en Spigot. La paridad avanzada de moderación y módulos queda explícitamente fuera del runtime Spigot hasta que exista una implementación nativa equivalente; certificación aún pendiente.
 
 ## Implementado
 
@@ -52,6 +52,17 @@
 - Logs.chat conserva la política de no registrar canales restringidos salvo opt-in explícito; Discord sigue respetando discord.include-restricted.
 - En este adaptador, el preflight/commit de moderación ocurre en el hilo principal, igual que el resto de operaciones Bukkit. La evaluación de reglas tiene presupuestos internos; la optimización de su ejecución asíncrona y la equivalencia completa de funciones visuales/consumidores quedan fuera de esta etapa y deben revisarse durante 3.6–3.8.
 - No se ejecutaron compilaciones, pruebas ni smoke tests por la instrucción de reservar toda validación para 3.8. No se afirma todavía soporte funcional certificado para Spigot.
+## Aislamiento y bootstrap multiplataforma — etapa 3.6
+
+- `PlatformRuntime.supportsPaperRuntime` exige tanto Adventure como `AsyncChatEvent` de Paper; la mera presencia parcial de Adventure ya no selecciona el backend Paper.
+- `SourceChat.onEnable` selecciona dos rutas antes de inicializar consumidores específicos: bootstrap Paper/Purpur existente o bootstrap Bukkit/Bungee nativo Spigot.
+- El bootstrap Spigot inicializa configuración, idiomas, perfiles/persistencia, servicio neutral de mensajes, historial, logs, API neutral de canales y el listener `AsyncPlayerChatEvent`; registra también el listener y el comando del menú nativo.
+- El apagado Spigot evita llamar al ciclo de parada de módulos Paper y persiste perfiles/cierra logs sin cargar consumidores Adventure.
+- `SpigotPlatform` reúne GUI Bukkit, items, cabezas, perfiles de skin, títulos, actionbar, bossbar y fallback de toast; `SpigotMenuListener` cancela clicks/arrastres en inventarios propios y ejecuta callbacks de cierre.
+- `/sourcechat` abre el menú nativo de canales; permite seleccionar canal y activar/desactivar el chat. `/sourcechat channel <id>` y `/sourcechat chat` también funcionan sin Adventure.
+- El camino Spigot no instancia `Menus`, `JoinListener`, `Filters`, `Extras`, `Discord`, ni APIs Paper. Por eso no se declara paridad de esos módulos en Spigot: las reglas avanzadas de Filters, GUI administrativa completa, efectos MOTD/JoinQuit, minijuegos, Mail, PlaceholderAPI y Discord siguen siendo funciones del runtime Paper/Purpur. La ruta Spigot conserva únicamente las reglas legacy configuradas en Settings, antispam, anti-link, canales, restricciones, perfiles y auditoría.
+- La interfaz neutral `SourceChatPlatformAPI` se registra en ambos backends; `SourceChatAPI` (Adventure) permanece exclusivo del backend Paper.
+- No se ejecutaron compilaciones ni pruebas: toda la validación queda reservada para 3.8. No afirmar compatibilidad certificada hasta completar CI y las pruebas reales de plataforma.
 ## Pendiente
 
 - Las rutas heredadas con placeholders complejos, componentes dinámicos, paginación y acciones todavía usan `PaperMessages`, `Component` y `TagResolver`. El nuevo modelo `MessageTemplate` está disponible, pero esos consumidores aún deben migrarse gradualmente. Los avisos del pipeline Paper, chatspy y actionbar de menciones ya usan el contrato neutral; el listener sigue siendo Paper-only por su evento y renderizado.
