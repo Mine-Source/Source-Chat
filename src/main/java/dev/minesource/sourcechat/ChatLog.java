@@ -22,15 +22,25 @@ final class ChatLog {
 
     record Entry(long id, long time, UUID sender, String name, String channel, String text, MessageDocument line,
                  Set<UUID> viewers, Consumer<Player> deleteSignature, boolean restricted) {
+        Entry {
+            viewers = Set.copyOf(viewers);
+        }
     }
 
     private final SourceChat plugin;
     private final AtomicLong seq = new AtomicLong();
     private final ArrayDeque<Entry> ring = new ArrayDeque<>();
     private final Set<Long> deleted = new HashSet<>();
+    private volatile int maxEntries = 300;
 
     ChatLog(SourceChat plugin) {
         this.plugin = plugin;
+        reload();
+    }
+
+    /** Refreshes bounded hot-path settings on the main thread during startup/reload. */
+    void reload() {
+        maxEntries = boundedLogSize(plugin.getConfig().getInt("chat.log-size", 300));
     }
 
     long nextId() {
@@ -41,8 +51,7 @@ final class ChatLog {
     void add(Entry e) {
         synchronized (ring) {
             ring.addLast(e);
-            int max = boundedLogSize(plugin.getConfig().getInt("chat.log-size", 300));
-            while (ring.size() > max) {
+            while (ring.size() > maxEntries) {
                 Entry old = ring.removeFirst();
                 deleted.remove(old.id());
             }
