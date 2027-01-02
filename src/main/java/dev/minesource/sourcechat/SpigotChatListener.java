@@ -68,6 +68,21 @@ final class SpigotChatListener implements Listener {
             plugin.messageService().send(player, MessageRequest.prefixed("chat-locked"));
             return;
         }
+        Extras extras = plugin.extras();
+        boolean bypassFilter = player.hasPermission("sourcechat.bypass.filter");
+        if (extras != null && !bypassFilter) {
+            if (extras.antibotBlocked(player)) {
+                plugin.messageService().send(player, MessageRequest.prefixed("antibot-chat"));
+                return;
+            }
+            long newbieLeft = extras.newbieChatLeft(player);
+            if (newbieLeft > 0L) {
+                plugin.messageService().send(player, MessageRequest.prefixed("newbie-chat")
+                        .with(MessageRequest.Argument.untrustedText("time",
+                                Durations.format(newbieLeft * 1000L))));
+                return;
+            }
+        }
 
         String plain = original;
         ChatMessageEngine.ChannelSelection selection = engine.selectShortcut(plain,
@@ -96,9 +111,43 @@ final class SpigotChatListener implements Listener {
             }
         }
 
+        // Execute the same configured moderation modules as the Paper backend.
+        // This adapter is already on the primary thread, so Bukkit-dependent policy
+        // and punishment commits remain safe. Any filter failure is fail-closed.
+        if (!bypassFilter) {
+            Filters filters = plugin.filters();
+            if (filters != null && filters.hasChatWork(player)) {
+                try {
+                    Filters.Verdict verdict = filters.checkChat(player, plain);
+                    if (verdict != null) {
+                        if (verdict.blocked()) {
+                            if (verdict.message() != null) plugin.messageService().send(player, verdict.message());
+                            else plugin.messageService().send(player, MessageRequest.prefixed("blocked"));
+                            return;
+                        }
+                        plain = verdict.text();
+                    }
+                } catch (RuntimeException failure) {
+                    plugin.failModule("filters", failure);
+                    plugin.messageService().send(player, MessageRequest.prefixed("blocked"));
+                    return;
+                }
+            }
+            int[] regexBudget = {50_000 + Math.min(plain.length(), 4096) * 200};
+            for (java.util.regex.Pattern blocked : settings.blocked()) {
+                List<String> matches = Settings.findAllWithinBudget(blocked, plain, regexBudget);
+                if (matches == null || !matches.isEmpty()) {
+                    plugin.messageService().send(player, MessageRequest.prefixed("blocked"));
+                    return;
+                }
+            }
+            if (settings.floodPattern() != null) {
+                plain = settings.floodPattern().matcher(plain).replaceAll(settings.floodReplacement());
+            }
+        }
         ChatMessageEngine.RateDecision rate = engine.checkRate(id, now,
-                settings.cooldownMs(), plain, settings.blockDupes()
-                        && !player.hasPermission("sourcechat.bypass.filter"));
+                Math.max(settings.cooldownMs(), plugin.state().slowSeconds * 1000L), plain,
+                settings.blockDupes() && !bypassFilter);
         if (rate.rejection() == ChatMessageEngine.Rejection.COOLDOWN) {
             plugin.messageService().send(player, MessageRequest.prefixed("cooldown")
                     .with(MessageRequest.Argument.untrustedText("seconds",
@@ -129,10 +178,11 @@ final class SpigotChatListener implements Listener {
                 || !selected.permission().isEmpty() || !selected.worlds().isEmpty()
                 || settings.worldChatFor(selected.id());
         Set<UUID> allowed = Set.copyOf(recipientIds);
+        Set<UUID> deliveredViewers = new java.util.HashSet<>();
         for (UUID recipientId : allowed) {
             Player recipient = Bukkit.getPlayer(recipientId);
             if (recipient == null || !recipient.isOnline() || recipient.equals(player)) continue;
-            if (!recipientIds.contains(recipientId) || !selected.canUse(recipient)) continue;
+            if (!selected.canUse(recipient)) continue;
             if (!recipient.hasPermission("sourcechat.bypass.ignore")
                     && plugin.profiles().of(recipient).ignored.contains(id)) continue;
             if (!plugin.profiles().of(recipient).chat) continue;
@@ -146,16 +196,32 @@ final class SpigotChatListener implements Listener {
                     && !settings.worldGroup(player.getWorld().getName())
                     .equals(settings.worldGroup(recipient.getWorld().getName()))) continue;
             recipient.sendMessage(line);
+            deliveredViewers.add(recipientId);
         }
         player.sendMessage(line);
+        deliveredViewers.add(player.getUniqueId());
         if (plugin.chatLog() != null) {
             plugin.chatLog().add(new ChatLog.Entry(plugin.chatLog().nextId(), now, player.getUniqueId(),
                     player.getName(), selected.id(), body,
                     MessageDocument.of(new MessageSegment.Literal(ChatColor.stripColor(line))),
-                    Set.copyOf(recipientIds), null, restricted));
+                    Set.copyOf(deliveredViewers), null, restricted));
         }
         Logs logs = plugin.logs();
         if (logs != null) logs.chat(player, selected.id(), body, restricted);
+
+        // Restricted-channel ChatSpy is deliberately separate from the normal audience.
+        // A spy never receives a second copy if already eligible to see the message.
+        if (restricted) {
+            for (UUID spyId : Set.copyOf(plugin.state().spies)) {
+                Player spy = Bukkit.getPlayer(spyId);
+                if (spy == null || !spy.isOnline() || spy.equals(player)
+                        || deliveredViewers.contains(spyId)) continue;
+                plugin.messageService().send(spy, MessageRequest.of("spy-chat")
+                        .with(MessageRequest.Argument.untrustedText("channel", selected.id()))
+                        .with(MessageRequest.Argument.untrustedText("player", player.getName()))
+                        .with(MessageRequest.Argument.untrustedText("message", body)));
+            }
+        }
         Discord discord = plugin.discord();
         if (discord != null && ChatMessageEngine.shouldForwardToDiscord(
                 settings.discordChannels().contains(selected.id()), restricted,
