@@ -2,6 +2,14 @@
 
 ## 4.2.0-rc.1 — Bloques 1–2 y avances del Bloque 3 (pre-release; no estable)
 
+### Spigot chat parity — etapa 3.5
+- Integrate configured Filters moderation modules into the Spigot chat path, including rule actions, infractions, staff alerts, history and fail-closed handling.
+- Apply antibot/newbie chat gates, global and channel mutes, channel permissions/world/radius restrictions, cooldowns, duplicate protection, anti-flood and blocked-link policies.
+- Deliver restricted-channel ChatSpy notices without duplicating messages to viewers already in the normal audience.
+- Record the actual delivered viewer UUIDs in ChatLog so replay/delete visibility checks do not overstate the original audience.
+- Preserve restricted-chat logging opt-in and Discord restricted-channel policy.
+- Validation remains deferred to stage 3.8 as requested; this commit does not certify runtime Spigot support.
+
 ### Reliability
 - Refuse to remain enabled when the required Paper chat listener cannot be loaded or registered; a chatless partial enable is no longer accepted.
 - Load SourceMail snapshots into temporary collections and publish them only after the complete mailbox validates.
