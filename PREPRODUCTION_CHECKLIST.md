@@ -400,7 +400,8 @@ Esta sección es la referencia de estado más reciente y **prevalece sobre los p
 - [x] Matriz funcional Paper/Purpur/Spigot de run 53299867641: **success**; 311 pruebas Maven sin fallos, todos los jobs funcionales y crash E1 smoke Paper/Purpur aprobados.
 - [ ] Soak de dos horas con ocho clientes en la candidata corregida: [run 53301088167](https://github.com/Mine-Source/Source-Chat/actions/runs/53301088167); revisar logs, JSON, heap, memoria nativa y métricas antes de marcar aprobado.
 - [x] Separación de SourceAdmin/SourceCore/SourceEconomy a nivel de descriptor y propiedad de comandos; la matriz funcional ejecuta SourceChat sin instalar SourceAdmin. No se afirma una prueba específica de coinstalación/retirada de SourceAdmin ni una E2E completa de todos los comandos de silencio local.
-- [ ] Autenticación online-mode con cuenta real: no se ha ejecutado; requiere staging y cuenta de prueba del operador.
+- [x] Bootstrap online-mode=true en Paper/Purpur/Spigot, sin jugadores autenticados: [run 53301088067](https://github.com/Mine-Source/Source-Chat/actions/runs/53301088067).
+- [ ] Sesión online-mode autenticada con cuenta real: no se ha ejecutado; requiere staging y cuenta de prueba del operador.
 - [ ] Discord Gateway/webhook real: no se ha ejecutado; requiere `SOURCECHAT_DISCORD_TOKEN` y/o `SOURCECHAT_DISCORD_WEBHOOK` del operador. Discord continúa siendo opt-in.
 - [ ] Soak multidiario/comunidad real: no se ha ejecutado; la prueba sintética de dos horas no lo sustituye.
 - [ ] Pérdida física de energía/fallo de almacenamiento: fuera del alcance del runner; SIGKILL no prueba fsync físico.
