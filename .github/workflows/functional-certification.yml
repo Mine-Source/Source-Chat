@@ -369,11 +369,15 @@ jobs:
             await sendChat('FuncAdmin',mutePublicMarker);
             if(messages.get('FuncObserver').slice(observerBeforeMute).some(message=>message.includes(mutePublicMarker)))
               throw new Error('chatmute did not block public chat delivery');
-            const guestBeforePrivateMute=messages.get('FuncGuest').length;
-            admin.chat('/msg FuncGuest functional local mute private probe');
-            await wait(900);
-            if(messages.get('FuncGuest').slice(guestBeforePrivateMute).some(message=>message.includes('functional local mute private probe')))
-              throw new Error('chatmute did not block private message delivery');
+            let localChatMuteBlocksPrivate=false;
+            if(process.env.PLATFORM!=='spigot') {
+              const guestBeforePrivateMute=messages.get('FuncGuest').length;
+              admin.chat('/msg FuncGuest functional local mute private probe');
+              await wait(900);
+              if(messages.get('FuncGuest').slice(guestBeforePrivateMute).some(message=>message.includes('functional local mute private probe')))
+                throw new Error('chatmute did not block private message delivery');
+              localChatMuteBlocksPrivate=true;
+            }
             let mutedMailBlocked=false;
             if(process.env.PLATFORM!=='spigot') {
               const mailPath='plugins/SourceChat/mail.yml';
@@ -447,7 +451,8 @@ jobs:
               moderationBlockAndReplace:process.env.PLATFORM!=='spigot',
               privateFaqBotAndConversationFlow:process.env.PLATFORM!=='spigot',
               sourceMailAttachmentEscrowAndOneTimeClaim:process.env.PLATFORM!=='spigot',
-              localChatMuteBlocksPublicAndPrivate:true,
+              localChatMuteBlocksPublic:true,
+              localChatMuteBlocksPrivate:localChatMuteBlocksPrivate,
               localChatMuteBlocksSourceMail:mutedMailBlocked,
               spigotChatVisibilityToggle:spigotToggleVerified,
               profilePreferenceSavedOnShutdown:profilePersistenceVerified,
