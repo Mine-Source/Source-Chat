@@ -862,7 +862,6 @@ class FiltersRegexTest {
         assertTrue(java.util.Arrays.stream(state.alternatingScratch).allMatch(java.util.Objects::isNull));
     }
 
-}
 
     @Test
     void multilingualAdversarialCorpusNormalizesUnicodeConfusablesAndFormatControls() {
@@ -888,3 +887,4 @@ class FiltersRegexTest {
                 Filters.normalizeSpamText("h-e-y-y-y"));
     }
 
+}
