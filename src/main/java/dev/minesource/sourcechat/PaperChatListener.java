@@ -46,9 +46,7 @@ final class PaperChatListener implements Listener {
     }
 
     private final SourceChat plugin;
-    private final Map<UUID, Long> lastTime = new ConcurrentHashMap<>();
-    private final Map<UUID, String> lastText = new ConcurrentHashMap<>();
-    private final Map<UUID, Map<String, Long>> channelLast = new ConcurrentHashMap<>();
+    private final ChatMessageEngine engine = new ChatMessageEngine();
     private final Set<String> warnedRegexBudget = ConcurrentHashMap.newKeySet();
 
     PaperChatListener(SourceChat plugin) {
@@ -242,16 +240,13 @@ final class PaperChatListener implements Listener {
         }
 
         // 2) Canal (atajo tipo "!" o canal activo del jugador).
-        Channel picked = null;
-        for (Channel c : s.channels().values()) {
-            String sc = c.shortcut();
-            if (!sc.isEmpty() && plain.length() > sc.length() && plain.startsWith(sc)
-                    && !plain.startsWith(sc + sc) && c.canUse(p)) {
-                picked = c;
-                plain = plain.substring(sc.length()).stripLeading();
-                break;
-            }
-        }
+        List<ChatMessageEngine.Shortcut> shortcuts = s.channels().values().stream()
+                .map(channel -> new ChatMessageEngine.Shortcut(channel.id(), channel.shortcut()))
+                .toList();
+        ChatMessageEngine.ChannelSelection selection = engine.selectShortcut(
+                plain, shortcuts, channelId -> s.channels().get(channelId).canUse(p));
+        Channel picked = selection.channelId() == null ? null : s.channels().get(selection.channelId());
+        plain = selection.message();
         // 2b) Conversación privada automática (/conv): lo que escribe va a esa persona. Un atajo de canal la omite.
         if (picked == null && me.conv != null) {
             e.setCancelled(true);
@@ -289,17 +284,15 @@ final class PaperChatListener implements Listener {
             return null;
         }
         if (ch.cooldown() > 0 && !p.hasPermission("sourcechat.bypass.filter")) {
-            long nowC = System.currentTimeMillis();
-            Map<String, Long> playerChannelTimes = channelLast.computeIfAbsent(id, ignored -> new ConcurrentHashMap<>());
-            Long lc = playerChannelTimes.get(ch.id());
-            if (lc != null && nowC - lc < ch.cooldown() * 1000L) {
+            long remaining = engine.reserveChannel(id, ch.id(), System.currentTimeMillis(),
+                    ch.cooldown() * 1000L);
+            if (remaining > 0L) {
                 e.setCancelled(true);
                 plugin.messageService().send(p, MessageRequest.prefixed("cooldown")
                         .with(MessageRequest.Argument.untrustedText("seconds",
-                                String.valueOf((ch.cooldown() * 1000L - (nowC - lc)) / 1000 + 1))));
+                                String.valueOf(remaining / 1000L + 1L))));
                 return null;
             }
-            playerChannelTimes.put(ch.id(), nowC);
         }
 
         Filters filters = null;
@@ -411,16 +404,15 @@ final class PaperChatListener implements Listener {
                 }
                 long now = System.currentTimeMillis();
                 long wait = Math.max(s.cooldownMs(), plugin.state().slowSeconds * 1000L);
-                Long last = lastTime.get(id);
-                if (last != null && now - last < wait) {
+                ChatMessageEngine.RateDecision rate = engine.checkRate(id, now, wait, plain, s.blockDupes());
+                if (rate.rejection() == ChatMessageEngine.Rejection.COOLDOWN) {
                     e.setCancelled(true);
-                    double left = (wait - (now - last)) / 1000.0;
+                    double left = rate.remainingMillis() / 1000.0;
                     plugin.messageService().send(p, MessageRequest.prefixed("cooldown")
                             .with(MessageRequest.Argument.untrustedText("seconds", String.format(Locale.ROOT, "%.1f", left))));
                     return;
                 }
-                String prev = lastText.get(id);
-                if (s.blockDupes() && prev != null && prev.equalsIgnoreCase(plain)) {
+                if (rate.rejection() == ChatMessageEngine.Rejection.DUPLICATE) {
                     e.setCancelled(true);
                     plugin.messageService().send(p, MessageRequest.prefixed("duplicate"));
                     return;
@@ -457,7 +449,7 @@ final class PaperChatListener implements Listener {
                 if (s.floodPattern() != null) {
                     plain = s.floodPattern().matcher(plain).replaceAll(s.floodReplacement());
                 }
-                plain = fixCaps(plain, s);
+                plain = ChatMessageEngine.fixCaps(plain, s.capsMin(), s.capsPercent());
                 Pattern uni = s.unicodeAllowed();
                 if (uni != null) {
                     StringBuilder sb = new StringBuilder(plain.length());
@@ -491,8 +483,7 @@ final class PaperChatListener implements Listener {
             e.setCancelled(true);
             return;
         }
-        lastTime.put(id, System.currentTimeMillis());
-        lastText.put(id, plain);
+        engine.recordAccepted(id, System.currentTimeMillis(), plain);
 
         // 4) Emojis (:smile: -> ☺).
         if (p.hasPermission("sourcechat.emoji")) {
@@ -532,7 +523,8 @@ final class PaperChatListener implements Listener {
 
         // 7) Mensaje: color de chat o estilos permitidos -> tokens -> placeholders propios -> menciones.
         // La gramática (mayúscula inicial / punto final) solo cambia lo que se ve, no lo que valida el minijuego.
-        final String shown = bypassFilter ? text : grammar(text, s);
+        final String shown = bypassFilter ? text : ChatMessageEngine.grammar(
+                text, s.grammarCap(), s.grammarDot(), s.grammarMin());
         Component msg = style != null ? Text.SAFE.deserialize(style + Text.MM.escapeTags(shown)) : Text.user(p, shown);
         if (s.module("tokens")) {
             try {
@@ -663,15 +655,11 @@ final class PaperChatListener implements Listener {
         Discord discord = plugin.discord();
         boolean discordChannelSelected = s.discordChannels().contains(ch.id());
         boolean includeRestrictedInDiscord = plugin.getConfig().getBoolean("discord.include-restricted", false);
-        if (discord != null && shouldForwardToDiscord(discordChannelSelected, restricted, includeRestrictedInDiscord)) {
+        if (discord != null && ChatMessageEngine.shouldForwardToDiscord(discordChannelSelected, restricted, includeRestrictedInDiscord)) {
             discord.send(p.getName(), text);
         }
         plugin.chatPipelineMetrics().record(ChatPipelineMetrics.Stage.DELIVERY,
                 System.nanoTime() - deliveryStarted);
-    }
-
-    static boolean shouldForwardToDiscord(boolean selectedChannel, boolean restricted, boolean includeRestricted) {
-        return selectedChannel && (!restricted || includeRestricted);
     }
 
     private Boolean hasBadLink(String text, Settings s, int[] budget) {
@@ -777,22 +765,6 @@ final class PaperChatListener implements Listener {
         }).build());
     }
 
-    private static String grammar(String text, Settings s) {
-        if (text.isEmpty()) return text;
-        if (s.grammarCap() && !text.startsWith("/")) {
-            int i = 0;
-            while (i < text.length() && !Character.isLetter(text.charAt(i)) && !Character.isDigit(text.charAt(i))) i++;
-            if (i < text.length() && Character.isLowerCase(text.charAt(i))) {
-                text = text.substring(0, i) + Character.toUpperCase(text.charAt(i)) + text.substring(i + 1);
-            }
-        }
-        if (s.grammarDot() && text.length() >= s.grammarMin() && text.indexOf(' ') > 0) {
-            char last = text.charAt(text.length() - 1);
-            if (Character.isLetterOrDigit(last)) text += ".";
-        }
-        return text;
-    }
-
     private MessageDocument toLogDocument(Component line) {
         try {
             return MessageDocument.of(new MessageSegment.Placeholder(
@@ -821,38 +793,10 @@ final class PaperChatListener implements Listener {
         plugin.sounds().play(to, "mention");
     }
 
-    private static String fixCaps(String text, Settings s) {
-        int letters = 0, upper = 0;
-        for (int i = 0; i < text.length();) {
-            int cp = text.codePointAt(i);
-            i += Character.charCount(cp);
-            if (Character.isLetter(cp)) {
-                letters++;
-                if (Character.isUpperCase(cp)) upper++;
-            }
-        }
-        if (letters < s.capsMin() || upper * 100L / letters < s.capsPercent()) return text;
-
-        // Sentence case is easier to read than forcing the entire message to lowercase.
-        String lowered = text.toLowerCase(Locale.ROOT);
-        for (int i = 0; i < lowered.length();) {
-            int cp = lowered.codePointAt(i);
-            if (Character.isLetter(cp)) {
-                int end = i + Character.charCount(cp);
-                return lowered.substring(0, i) + new String(Character.toChars(cp)).toUpperCase(Locale.ROOT)
-                        + lowered.substring(end);
-            }
-            i += Character.charCount(cp);
-        }
-        return lowered;
-    }
-
     @EventHandler
     public void onQuit(PlayerQuitEvent e) {
         UUID id = plugin.profiles().id(e.getPlayer());
-        lastTime.remove(id);
-        lastText.remove(id);
-        channelLast.remove(id);
+        engine.forget(id);
         plugin.profiles().of(e.getPlayer()).conv = null;
         for (Profile other : plugin.profiles().all()) {
             if (e.getPlayer().getUniqueId().equals(other.conv)) other.conv = null;
