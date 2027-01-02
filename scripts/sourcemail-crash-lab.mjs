@@ -90,7 +90,7 @@ async function waitFor(check, description, timeout = 30000) {
   throw new Error('Timeout waiting for ' + description);
 }
 function inventoryTokenCount(bot) {
-  return bot.inventory.items().reduce((sum, item) => sum + (item.customName?.includes(tokenName) || item.displayName?.includes(tokenName) ? item.count : 0), 0);
+  return bot.inventory.items().reduce((sum, item) => sum + (String(item.customName ?? '') .includes(tokenName) || String(item.displayName ?? '').includes(tokenName) ? item.count : 0), 0);
 }
 try {
   await startServer(true);
