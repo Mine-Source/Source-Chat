@@ -215,7 +215,7 @@ Ejecución exitosa [#49171091085](https://github.com/Mine-Source/Source-Chat/act
 - Ocho clientes conectados, 1.290 mensajes benignos sintéticos ES/EN en 900 segundos, integraciones de permisos/economía/placeholders, Discord Gateway autenticado y webhook saliente HTTP 2xx.
 - Las muestras de heap/memoria y logs se conservaron en el artefacto. El resumen JSON registra la reclamación única y la carga, pero no incluye un campo separado para la aserción de reload; esa comprobación queda respaldada por el código del test, el éxito del job completo y la ausencia de excepción.
 
-Esta prueba acredita recuperación ante `/sourcechat reload` con el servidor vivo. No equivale a un cierre abrupto de JVM, reinicio físico, pérdida de energía ni crash entre escrituras del inventario Bukkit. Esas pruebas destructivas y el staging prolongado siguen pendientes.
+Esta prueba acredita recuperación ante `/sourcechat reload` con el servidor vivo. No equivale por sí sola a un cierre abrupto de JVM entre escrituras de inventario. Esa frontera quedó cubierta posteriormente por la matriz real E1–E5/C1–C6 con `SIGKILL` en Paper/Purpur y replay/segundo reinicio, documentada abajo. La pérdida física de energía y el staging prolongado siguen fuera de lo demostrado.
 
 
 ## SourceMail: persistencia tras reinicio limpio de Paper — aprobada
@@ -229,3 +229,16 @@ Ejecución completa exitosa [#49177910943](https://github.com/Mine-Source/Source
 - El mismo workflow completó las integraciones generales: ocho clientes, 1.290 mensajes benignos ES/EN en 900 segundos, permisos admin/guest y escenarios SourceMail de escrow, reclamación, doble clic y recuperación tras reload.
 
 **Alcance:** esto valida un apagado limpio y reinicio del proceso Paper con persistencia en el mismo directorio. No simula `SIGKILL` durante la mutación del inventario, caída del host, pérdida de energía ni fallos de almacenamiento. Tampoco sustituye la prueba prolongada de horas/días ni staging con la configuración real.
+
+
+## SourceMail: SIGKILL real en escrow y claim — aprobado
+
+Ejecuciones de certificación:
+- Escrow E1–E5: 10/10 cortes Paper/Purpur, [run 53295494703](https://github.com/Mine-Source/Source-Chat/actions/runs/53295494703).
+- Claim C1–C6: 12/12 cortes Paper/Purpur, [run 53296196399](https://github.com/Mine-Source/Source-Chat/actions/runs/53296196399).
+- Replay y segundo reinicio E1–E5: 10/10 Paper/Purpur, [run 53297788352](https://github.com/Mine-Source/Source-Chat/actions/runs/53297788352).
+- Replay y segundo reinicio C1–C6: 12/12 Paper/Purpur, [run 53297778420](https://github.com/Mine-Source/Source-Chat/actions/runs/53297778420).
+
+Cada escenario termina abruptamente el proceso real de Paper/Purpur, reinicia el mismo directorio y verifica los inventarios reales, `mail.yml`, el marcador PDC, el bloqueo de replay y la persistencia tras un segundo reinicio. El helper de laboratorio se inyecta solo en una copia desechable; no se empaqueta en el JAR de producción.
+
+**Límite:** no simula pérdida física de energía, fallo del host o del dispositivo de almacenamiento. Tampoco sustituye una ventana de soak de horas/días.
