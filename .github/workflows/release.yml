@@ -38,12 +38,12 @@ jobs:
           set -euo pipefail
           for workflow in functional-certification.yml platform-compatibility.yml preproduction-integration.yml; do
             response="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/${workflow}/runs?branch=main&per_page=50")"
-            passed="$(jq --arg sha "${SOURCE_SHA}" '[.workflow_runs[] | select(.head_sha == $sha and .conclusion == "success")] | length' <<< "${response}")"
-            if [[ "${passed}" -lt 1 ]]; then
-              echo "Certification gate ${workflow} has not passed on ${SOURCE_SHA}; release is blocked."
+            latest="$(jq -r --arg sha "${SOURCE_SHA}" '[.workflow_runs[] | select(.head_sha == $sha)][0].conclusion // "missing"' <<< "${response}")"
+            if [[ "${latest}" != "success" ]]; then
+              echo "Latest certification attempt for ${workflow} on ${SOURCE_SHA} is ${latest}; release is blocked."
               exit 1
             fi
-            echo "PASS: ${workflow} on ${SOURCE_SHA}"
+            echo "PASS: latest ${workflow} attempt on ${SOURCE_SHA}"
           done
 
       - name: Validate release version
