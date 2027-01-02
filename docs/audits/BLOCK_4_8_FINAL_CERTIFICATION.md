@@ -47,6 +47,14 @@ Eso no equivale a matar el proceso Paper real inmediatamente después de cada `P
 
 No se añade un kill switch ni una ruta de fallo de laboratorio al JAR distribuible. Para cerrar esta prueba se necesita instrumentación externa al plugin y un controlador que pueda terminar y reiniciar el proceso Paper con el mismo directorio de datos. Los runners efímeros disponibles no aportan un entorno persistente ya preparado para esa instrumentación. No se inventa ni se declara una prueba que no se ejecutó.
 
+## 3 bis. Hallazgo adicional: `Player.saveData()` no confirma persistencia
+
+La revisión directa del código Paper 1.21.11 descubrió que `CraftPlayer.saveData()` delega en `PlayerDataStorage.save()`, cuya implementación puede omitir el guardado cuando `players.disable-saving` está activo y captura errores de escritura sin propagarlos al plugin. El método público retorna `void`. En consecuencia, el retorno normal de `Player.saveData()` no es una señal fiable de que playerdata llegó al estado esperado.
+
+En el código SourceMail actual se guarda el estado siguiente de escrow/claim después de esa llamada. Si el guardado de playerdata fue omitido o falló, el escrow puede comprometer el buzón manteniendo el objeto antiguo en el remitente; una reclamación puede marcar el adjunto como reclamado sin que el objeto sobreviva al reinicio. Son riesgos demostrables por inspección del código, aún no resultados de una ejecución de fallo.
+
+**Acción obligatoria antes de la matriz E1–E5/C1–C6:** añadir read-back del archivo playerdata que valide el marcador/objeto esperado y bloquear la transición cuando el estado real no se pueda confirmar. Añadir pruebas negativas con `players.disable-saving: true` y con `playerdata/` no escribible. El diseño completo está en [SOURCEMAIL_CRASH_LAB_RESEARCH.md](SOURCEMAIL_CRASH_LAB_RESEARCH.md).
+
 ## 4. Decisión de certificación
 
 La **etapa documental y de auditoría 4.8 queda cerrada**. El Bloque 4 tiene la matriz automatizada aprobada para las funciones cubiertas, pero **SourceChat 4.2.0-rc.1 no queda certificado como listo para producción** mientras la matriz de crash real de SourceMail siga pendiente.
