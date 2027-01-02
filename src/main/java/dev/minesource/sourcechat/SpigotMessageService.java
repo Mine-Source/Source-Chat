@@ -162,6 +162,8 @@ final class SpigotMessageService implements MessageService {
         return value.replace("<", "‹").replace(">", "›");
     }
 
+    static String translate(String input) { return legacy(input); }
+
     private static String legacy(String input) {
         String value = LegacyText.toMini(input == null ? "" : input);
         Matcher matcher = TAG.matcher(value);
