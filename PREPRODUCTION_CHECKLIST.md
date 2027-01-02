@@ -1,5 +1,11 @@
 # SourceChat — lista de verificación de preproducción
 
+## Endurecimiento adicional del Bloque 3 — 2 de enero de 2027
+
+- [x] La recuperación de `claim-added` con marcador ausente ahora falla cerrada como estado ambiguo; no vuelve a ofrecer el adjunto, evitando una posible duplicación si el inventario quedó guardado pero el marcador se perdió.
+- [x] Regresión añadida a `ProductionSafeguardsTest`; CI funcional del commit `1c3e1a076fa09af4a6f3825b25198ed58f99c204`: [run 53290277210](https://github.com/Mine-Source/Source-Chat/actions/runs/53290277210).
+- [ ] Esto no cierra el Bloque 3: falta terminar abruptamente un proceso Paper real en E1–E5/C1–C6 y verificar recuperación con el mismo directorio en Paper y Purpur.
+
 ## Estado del desarrollo — Bloques 1 y 2 (2 de enero de 2027)
 
 **Bloque 1:** completado y certificado.  
