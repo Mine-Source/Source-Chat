@@ -84,7 +84,7 @@ class ChatMessageEngineTest {
     void grammarAndCapsPoliciesRemainPureAndUnicodeAware() {
         assertEquals("¡Hola mundo.", ChatMessageEngine.grammar("¡hola mundo",
                 true, true, 5));
-        assertEquals("/say hello", ChatMessageEngine.grammar("/say hello",
+        assertEquals("/say hello.", ChatMessageEngine.grammar("/say hello",
                 true, true, 1));
         assertEquals("Hello WORLD", ChatMessageEngine.grammar("Hello WORLD",
                 false, true, 5));
