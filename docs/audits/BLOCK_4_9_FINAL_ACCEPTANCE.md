@@ -23,8 +23,8 @@ La publicación de 4.2.0 queda bloqueada hasta:
 
 - La suite previa completó 310 pruebas sin fallos.
 - Se añadió una regresión adversarial multilingüe para normalización de acentos NFD/NFC, sharp-s, ancho completo, homógrafos cirílicos/griegos, controles de formato invisibles, leetspeak y separadores.
-- [Functional certification — run 53299867641](https://github.com/Mine-Source/Source-Chat/actions/runs/53299867641) terminó en **success** en su totalidad: **311 pruebas, 0 fallos, 0 errores y 0 omitidas**; Paper, Purpur y Spigot completaron sus escenarios funcionales, y los crash E1 smoke de Paper/Purpur también pasaron.
-- SHA-256 del JAR candidato construido y auditado en ese run: `ef68f77a19cb24f3cb20f4ec816218ed0959fe69cfbc49b854650c40cc58a0e7`.
+- [Functional certification — run 53301555610](https://github.com/Mine-Source/Source-Chat/actions/runs/53301555610) ya completó su trabajo `build` con **312 pruebas, 0 fallos, 0 errores y 0 omitidas**, JAR empaquetado y auditoría de dependencias. La matriz funcional de Paper/Purpur/Spigot y crash E1 está en curso; Purpur ya aprobó la nueva E2E de mute y Paper/Spigot siguen ejecutándose.
+- SHA-256 del JAR candidato corregido construido y auditado en ese run: `add730acf0fa8e8eec0b2be54b168e73db98fe30846c2e6eeefd8857f20d373c`.
 - El primer intento fallido de esta nueva prueba fue un error del fixture Java (se escribió una secuencia de escape literal); se corrigió usando `Normalizer.NFD` y `Character.toString(0x200B)`. No se modificó el motor de producción.
 
 ### Hallazgo de propiedad y despacho de comandos locales
@@ -33,7 +33,7 @@ La revisión de comandos encontró que `plugin.yml` registraba `/chatmute` y `/c
 
 - Código y prueba de despacho: commits `fe05e061`, `8de00656` y `6433da34`.
 - La matriz funcional añade E2E para comprobar que el silencio bloquea chat público, mensajes privados y SourceMail, y que `/chatunmute` restaura el chat: workflow commit `d97747b2`.
-- La suite de build ya registró **312 pruebas, 0 fallos, 0 errores y 0 omitidas**. La ejecución funcional que contiene el nuevo E2E está en cola/pendiente: [run 53301186376](https://github.com/Mine-Source/Source-Chat/actions/runs/53301186376).
+- La suite de build registró **312 pruebas, 0 fallos, 0 errores y 0 omitidas**. La ejecución funcional con el nuevo E2E es [run 53301555610](https://github.com/Mine-Source/Source-Chat/actions/runs/53301555610); el escenario Purpur ya pasó y Paper/Spigot están pendientes.
 
 ### SourceMail crash recovery
 
