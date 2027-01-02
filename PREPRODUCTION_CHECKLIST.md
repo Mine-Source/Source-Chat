@@ -396,7 +396,7 @@ Esta sección es la referencia de estado más reciente y **prevalece sobre los p
 - [x] Replay y segundo reinicio de E1–E5/C1–C6: 22/22 Paper/Purpur, [run 53297788352](https://github.com/Mine-Source/Source-Chat/actions/runs/53297788352). No queda pendiente el crash recovery de SourceMail.
 - [x] Corpus adversarial de normalización extendido con NFD/NFC, sharp-s, fullwidth, homógrafos cirílicos/griegos, caracteres de formato invisibles, leetspeak y separadores. Esto refuerza regresiones; no equivale a un corpus lingüístico independiente/exhaustivo.
 - [x] Nueva suite: **311 pruebas, 0 fallos, 0 errores, 0 omitidas** en el job build de [run 53299867641](https://github.com/Mine-Source/Source-Chat/actions/runs/53299867641).
-- [ ] Matriz funcional Paper/Purpur/Spigot de run 53299867641: esperar conclusión de todos los jobs.
+- [x] Matriz funcional Paper/Purpur/Spigot de run 53299867641: **success**; 311 pruebas Maven sin fallos, todos los jobs funcionales y crash E1 smoke Paper/Purpur aprobados.
 - [ ] Soak de dos horas con ocho clientes en la candidata actual: [run 53299943323](https://github.com/Mine-Source/Source-Chat/actions/runs/53299943323); revisar logs, JSON, heap, memoria nativa y métricas antes de marcar aprobado.
 - [x] Separación de SourceAdmin/SourceCore/SourceEconomy a nivel de descriptor y propiedad de comandos; la matriz funcional ejecuta SourceChat sin instalar SourceAdmin. No se afirma una prueba específica de coinstalación/retirada de SourceAdmin ni una E2E completa de todos los comandos de silencio local.
 - [ ] Autenticación online-mode con cuenta real: no se ha ejecutado; requiere staging y cuenta de prueba del operador.
