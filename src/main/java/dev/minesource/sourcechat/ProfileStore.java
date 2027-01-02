@@ -102,12 +102,8 @@ final class ProfileStore {
         if (legacy.getConfigurationSection("balances") == null) return true;
         Path temp = backup.resolveSibling(backup.getFileName() + ".tmp");
         try {
-            Files.writeString(temp, legacy.saveToString(), StandardCharsets.UTF_8);
-            try {
-                Files.move(temp, backup, StandardCopyOption.ATOMIC_MOVE);
-            } catch (java.nio.file.AtomicMoveNotSupportedException ignored) {
-                Files.move(temp, backup);
-            }
+            writeTemporarySnapshot(temp, legacy.saveToString().getBytes(StandardCharsets.UTF_8));
+            replaceSnapshotAtomically(temp, backup);
             plugin.getLogger().warning("Se guardaron saldos de la antigua cartera local en legacy-internal-coins.yml. No se importaron en Vault para evitar duplicados; revisa el archivo si necesitas migrarlos manualmente.");
             return true;
         } catch (IOException ex) {
