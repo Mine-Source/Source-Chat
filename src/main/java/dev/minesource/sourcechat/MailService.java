@@ -23,6 +23,10 @@ import org.bukkit.event.inventory.InventoryMoveItemEvent;
 import org.bukkit.event.inventory.InventoryPickupItemEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerInteractEntityEvent;
+import org.bukkit.event.player.PlayerItemDamageEvent;
+import org.bukkit.event.entity.EntityPickupItemEvent;
+import org.bukkit.event.entity.EntityShootBowEvent;
 import org.bukkit.event.player.PlayerItemConsumeEvent;
 import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.bukkit.configuration.ConfigurationSection;
@@ -71,12 +75,15 @@ final class MailService implements TabExecutor, Listener {
     private final Map<UUID, String> attachments = new HashMap<>();
     private final Map<UUID, String> attachmentStates = new HashMap<>();
     private final NamespacedKey transactionMarker;
+    private final PlayerDataCommitVerifier playerDataCommitVerifier;
+    private final Set<UUID> blockedAttachmentPlayers = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private boolean storageHealthy = true;
 
     MailService(SourceChat plugin) {
         this.plugin = plugin;
         this.file = plugin.getDataFolder().toPath().resolve("mail.yml");
         this.transactionMarker = new NamespacedKey(plugin, "mail-transaction");
+        this.playerDataCommitVerifier = new PlayerDataCommitVerifier(plugin);
         load();
     }
 
@@ -297,52 +304,79 @@ final class MailService implements TabExecutor, Listener {
         return markerValue(item) != null;
     }
 
-    @EventHandler
+    static boolean blocksMarkedInventoryClick(boolean currentItemMarked, boolean cursorMarked,
+                                               boolean hotbarItemMarked) {
+        return currentItemMarked || cursorMarked || hotbarItemMarked;
+    }
+
+    @EventHandler(priority = org.bukkit.event.EventPriority.HIGHEST)
     public void onInventoryClick(InventoryClickEvent event) {
         if (!(event.getWhoClicked() instanceof Player player)) return;
         ItemStack hotbar = event.getHotbarButton() >= 0
                 ? player.getInventory().getItem(event.getHotbarButton()) : null;
-        if (hasTransactionMarker(event.getCurrentItem()) || hasTransactionMarker(event.getCursor())
-                || hasTransactionMarker(hotbar)) event.setCancelled(true);
+        if (blocksMarkedInventoryClick(hasTransactionMarker(event.getCurrentItem()),
+                hasTransactionMarker(event.getCursor()), hasTransactionMarker(hotbar))) event.setCancelled(true);
     }
 
-    @EventHandler
+    @EventHandler(priority = org.bukkit.event.EventPriority.HIGHEST)
     public void onInventoryDrag(InventoryDragEvent event) {
         if (hasTransactionMarker(event.getOldCursor())) event.setCancelled(true);
     }
 
-    @EventHandler
+    @EventHandler(priority = org.bukkit.event.EventPriority.HIGHEST)
     public void onInventoryMove(InventoryMoveItemEvent event) {
         if (hasTransactionMarker(event.getItem())) event.setCancelled(true);
     }
 
-    @EventHandler
+    @EventHandler(priority = org.bukkit.event.EventPriority.HIGHEST)
     public void onInventoryPickup(InventoryPickupItemEvent event) {
         if (hasTransactionMarker(event.getItem().getItemStack())) event.setCancelled(true);
     }
 
-    @EventHandler
+    @EventHandler(priority = org.bukkit.event.EventPriority.HIGHEST)
+    public void onEntityPickup(EntityPickupItemEvent event) {
+        if (hasTransactionMarker(event.getItem().getItemStack())) event.setCancelled(true);
+    }
+
+    @EventHandler(priority = org.bukkit.event.EventPriority.HIGHEST)
     public void onDrop(PlayerDropItemEvent event) {
         if (hasTransactionMarker(event.getItemDrop().getItemStack())) event.setCancelled(true);
     }
 
-    @EventHandler
+    @EventHandler(priority = org.bukkit.event.EventPriority.HIGHEST)
     public void onSwapHands(PlayerSwapHandItemsEvent event) {
         if (hasTransactionMarker(event.getMainHandItem()) || hasTransactionMarker(event.getOffHandItem()))
             event.setCancelled(true);
     }
 
-    @EventHandler
+    @EventHandler(priority = org.bukkit.event.EventPriority.HIGHEST)
     public void onInteract(PlayerInteractEvent event) {
         if (hasTransactionMarker(event.getItem())) event.setCancelled(true);
     }
 
-    @EventHandler
+    @EventHandler(priority = org.bukkit.event.EventPriority.HIGHEST)
+    public void onInteractEntity(PlayerInteractEntityEvent event) {
+        Player player = event.getPlayer();
+        if (hasTransactionMarker(player.getInventory().getItemInMainHand())
+                || hasTransactionMarker(player.getInventory().getItemInOffHand())) event.setCancelled(true);
+    }
+
+    @EventHandler(priority = org.bukkit.event.EventPriority.HIGHEST)
+    public void onShootBow(EntityShootBowEvent event) {
+        if (event.getEntity() instanceof Player && hasTransactionMarker(event.getBow())) event.setCancelled(true);
+    }
+
+    @EventHandler(priority = org.bukkit.event.EventPriority.HIGHEST)
+    public void onItemDamage(PlayerItemDamageEvent event) {
+        if (hasTransactionMarker(event.getItem())) event.setCancelled(true);
+    }
+
+    @EventHandler(priority = org.bukkit.event.EventPriority.HIGHEST)
     public void onConsume(PlayerItemConsumeEvent event) {
         if (hasTransactionMarker(event.getItem())) event.setCancelled(true);
     }
 
-    @EventHandler
+    @EventHandler(priority = org.bukkit.event.EventPriority.HIGHEST)
     public void onRespawn(PlayerRespawnEvent event) {
         org.bukkit.Bukkit.getScheduler().runTask(plugin,
                 () -> recoverPendingTransactions(event.getPlayer()));
@@ -371,62 +405,131 @@ final class MailService implements TabExecutor, Listener {
 
     private java.util.Set<UUID> orphanMarkerIds(Player player) {
         java.util.Set<UUID> orphaned = new java.util.HashSet<>();
-        for (ItemStack item : player.getInventory().getContents()) {
-            String raw = markerValue(item);
-            if (raw == null) continue;
-            try {
-                UUID id = UUID.fromString(raw);
-                if (!attachmentStates.containsKey(id)) orphaned.add(id);
-            } catch (IllegalArgumentException ignored) {
-                // Un marcador inválido no corresponde a una transacción recuperable.
-            }
-        }
-        String offhand = markerValue(player.getInventory().getItemInOffHand());
-        if (offhand != null) {
-            try {
-                UUID id = UUID.fromString(offhand);
-                if (!attachmentStates.containsKey(id)) orphaned.add(id);
-            } catch (IllegalArgumentException ignored) {
-                // Un marcador inválido no corresponde a una transacción recuperable.
-            }
-        }
+        for (ItemStack item : player.getInventory().getStorageContents()) collectOrphanMarker(item, orphaned);
+        for (ItemStack item : player.getInventory().getArmorContents()) collectOrphanMarker(item, orphaned);
+        collectOrphanMarker(player.getInventory().getItemInOffHand(), orphaned);
         return orphaned;
     }
 
-    private boolean hasMarker(Player player, UUID transactionId) {
-        for (ItemStack item : player.getInventory().getContents()) {
-            if (item == null || !item.hasItemMeta()) continue;
-            String value = item.getItemMeta().getPersistentDataContainer().get(transactionMarker, PersistentDataType.STRING);
-            if (transactionId.toString().equals(value)) return true;
+    private void collectOrphanMarker(ItemStack item, java.util.Set<UUID> orphaned) {
+        String raw = markerValue(item);
+        if (raw == null) return;
+        try {
+            UUID id = UUID.fromString(raw);
+            if (!attachmentStates.containsKey(id)) orphaned.add(id);
+        } catch (IllegalArgumentException ignored) {
+            // Malformed markers are handled as an unverifiable playerdata snapshot.
         }
-        ItemStack offhand = player.getInventory().getItemInOffHand();
-        return offhand.hasItemMeta() && transactionId.toString().equals(
-                offhand.getItemMeta().getPersistentDataContainer().get(transactionMarker, PersistentDataType.STRING));
+    }
+
+    private boolean hasMarker(Player player, UUID transactionId) {
+        for (ItemStack item : player.getInventory().getStorageContents()) {
+            if (transactionId.toString().equals(markerValue(item))) return true;
+        }
+        for (ItemStack item : player.getInventory().getArmorContents()) {
+            if (transactionId.toString().equals(markerValue(item))) return true;
+        }
+        return transactionId.toString().equals(markerValue(player.getInventory().getItemInOffHand()));
     }
 
     private void removeMarker(Player player, UUID transactionId) {
-        ItemStack[] contents = player.getInventory().getContents();
-        for (int i = 0; i < contents.length; i++) {
-            ItemStack item = contents[i];
-            if (item == null || !item.hasItemMeta()) continue;
-            var meta = item.getItemMeta();
-            String value = meta.getPersistentDataContainer().get(transactionMarker, PersistentDataType.STRING);
-            if (transactionId.toString().equals(value)) {
+        ItemStack[] storage = player.getInventory().getStorageContents();
+        for (int i = 0; i < storage.length; i++) {
+            ItemStack item = storage[i];
+            if (transactionId.toString().equals(markerValue(item))) {
+                var meta = item.getItemMeta();
                 meta.getPersistentDataContainer().remove(transactionMarker);
                 item.setItemMeta(meta);
-                player.getInventory().setItem(i, item);
+                storage[i] = item;
             }
+        }
+        player.getInventory().setStorageContents(storage);
+
+        ItemStack[] armor = player.getInventory().getArmorContents();
+        for (int i = 0; i < armor.length; i++) {
+            ItemStack item = armor[i];
+            if (transactionId.toString().equals(markerValue(item))) {
+                var meta = item.getItemMeta();
+                meta.getPersistentDataContainer().remove(transactionMarker);
+                item.setItemMeta(meta);
+                armor[i] = item;
+            }
+        }
+        player.getInventory().setArmorContents(armor);
+
+        ItemStack offhand = player.getInventory().getItemInOffHand();
+        if (transactionId.toString().equals(markerValue(offhand))) {
+            var meta = offhand.getItemMeta();
+            meta.getPersistentDataContainer().remove(transactionMarker);
+            offhand.setItemMeta(meta);
+            player.getInventory().setItemInOffHand(offhand);
+        }
+    }
+
+    private Map<UUID, Integer> currentMarkerExpectations(Player player) {
+        Map<UUID, Integer> result = new HashMap<>();
+        for (ItemStack item : player.getInventory().getStorageContents()) addMarkerExpectation(result, item);
+        for (ItemStack item : player.getInventory().getArmorContents()) addMarkerExpectation(result, item);
+        addMarkerExpectation(result, player.getInventory().getItemInOffHand());
+        return result;
+    }
+
+    private boolean hasMalformedTransactionMarker(Player player) {
+        for (ItemStack item : player.getInventory().getStorageContents()) {
+            if (hasMalformedMarkerValue(item)) return true;
+        }
+        for (ItemStack item : player.getInventory().getArmorContents()) {
+            if (hasMalformedMarkerValue(item)) return true;
+        }
+        return hasMalformedMarkerValue(player.getInventory().getItemInOffHand());
+    }
+
+    private boolean hasMalformedMarkerValue(ItemStack item) {
+        String raw = markerValue(item);
+        if (raw == null) return false;
+        try {
+            UUID.fromString(raw);
+            return false;
+        } catch (IllegalArgumentException ex) {
+            return true;
+        }
+    }
+
+    private void addMarkerExpectation(Map<UUID, Integer> expected, ItemStack item) {
+        String raw = markerValue(item);
+        if (raw == null) return;
+        try {
+            expected.putIfAbsent(UUID.fromString(raw), item.getAmount());
+        } catch (IllegalArgumentException ex) {
+            // The verifier rejects malformed marker UUIDs directly from the on-disk NBT.
+        }
+    }
+
+    private void savePlayerDataVerified(Player player, Map<UUID, Integer> expectedMarkers,
+                                        Map<Material, Long> expectedMaterialTotals) {
+        PlayerDataCommitVerifier.Verification result = playerDataCommitVerifier.saveAndVerify(
+                player, expectedMarkers, expectedMaterialTotals);
+        UUID playerId = player.getUniqueId();
+        if (!result.verified()) {
+            blockedAttachmentPlayers.add(playerId);
+            plugin.getLogger().severe("SourceMail no pudo verificar playerdata para " + playerId
+                    + "; se bloquean nuevas transacciones de adjuntos para este jugador: " + result.reason());
+            throw new IllegalStateException("No se pudo verificar el guardado de playerdata: " + result.reason());
+        }
+        blockedAttachmentPlayers.remove(playerId);
+    }
+
+    private static long inventoryMaterialCount(Player player, Material material) {
+        long total = 0L;
+        for (ItemStack item : player.getInventory().getStorageContents()) {
+            if (item != null && item.getType() == material) total += item.getAmount();
+        }
+        for (ItemStack item : player.getInventory().getArmorContents()) {
+            if (item != null && item.getType() == material) total += item.getAmount();
         }
         ItemStack offhand = player.getInventory().getItemInOffHand();
-        if (offhand.hasItemMeta()) {
-            var meta = offhand.getItemMeta();
-            String value = meta.getPersistentDataContainer().get(transactionMarker, PersistentDataType.STRING);
-            if (transactionId.toString().equals(value)) {
-                meta.getPersistentDataContainer().remove(transactionMarker);
-                offhand.setItemMeta(meta);
-                player.getInventory().setItemInOffHand(offhand);
-            }
-        }
+        if (offhand != null && offhand.getType() == material) total += offhand.getAmount();
+        return total;
     }
 
     @EventHandler
@@ -442,13 +545,31 @@ final class MailService implements TabExecutor, Listener {
     /** Resolves interrupted sender escrow/recipient claims before the player can interact. */
     private void recoverPendingTransactions(Player player) {
         if (!storageHealthy) return;
+        if (hasMalformedTransactionMarker(player)) {
+            blockedAttachmentPlayers.add(player.getUniqueId());
+            plugin.getLogger().severe("SourceMail encontró un marcador de transacción inválido en el inventario de "
+                    + player.getUniqueId() + "; se bloquean las operaciones de adjuntos hasta una revisión segura.");
+            return;
+        }
+        if (blockedAttachmentPlayers.contains(player.getUniqueId())) {
+            try {
+                savePlayerDataVerified(player, currentMarkerExpectations(player), Map.of());
+            } catch (IllegalStateException ex) {
+                plugin.getLogger().warning("SourceMail mantiene bloqueadas las transacciones de adjuntos para "
+                        + player.getUniqueId() + " hasta poder verificar su playerdata.");
+                return;
+            }
+        }
         java.util.Set<UUID> orphanMarkers = orphanMarkerIds(player);
         if (!orphanMarkers.isEmpty()) {
             for (UUID transactionId : orphanMarkers) removeMarker(player, transactionId);
+            Map<UUID, Integer> expectedAbsent = new HashMap<>();
+            orphanMarkers.forEach(id -> expectedAbsent.put(id, 0));
             try {
-                player.saveData();
+                savePlayerDataVerified(player, expectedAbsent, Map.of());
             } catch (RuntimeException ex) {
-                plugin.getLogger().warning("SourceMail no pudo guardar la limpieza de marcadores huérfanos: " + ex.getMessage());
+                plugin.getLogger().warning("SourceMail no pudo confirmar la limpieza de marcadores huérfanos: " + ex.getMessage());
+                return;
             }
         }
         if (attachmentStates.isEmpty()) return;
@@ -516,6 +637,7 @@ final class MailService implements TabExecutor, Listener {
             try {
                 save();
             } catch (IllegalStateException ex) {
+                blockedAttachmentPlayers.add(player.getUniqueId());
                 plugin.getLogger().severe("SourceMail no pudo guardar la recuperación de adjuntos; los marcadores se conservan para reintentar.");
                 return;
             }
@@ -530,16 +652,19 @@ final class MailService implements TabExecutor, Listener {
         }
         if (!terminalToClear.isEmpty()) {
             for (UUID transactionId : terminalToClear) removeMarker(player, transactionId);
+            Map<UUID, Integer> expectedAbsent = new HashMap<>();
+            terminalToClear.forEach(id -> expectedAbsent.put(id, 0));
             try {
-                player.saveData();
+                savePlayerDataVerified(player, expectedAbsent, Map.of());
             } catch (RuntimeException ex) {
-                plugin.getLogger().severe("SourceMail no pudo guardar la limpieza de marcadores; el estado terminal se conserva para reintentar: " + ex.getMessage());
+                plugin.getLogger().severe("SourceMail no pudo confirmar la limpieza de marcadores; el estado terminal se conserva para reintentar: " + ex.getMessage());
                 return;
             }
             for (UUID transactionId : terminalToClear) attachmentStates.remove(transactionId);
             try {
                 save();
             } catch (IllegalStateException ex) {
+                blockedAttachmentPlayers.add(player.getUniqueId());
                 plugin.getLogger().severe("SourceMail no pudo cerrar los estados terminales; se limpiarán en la próxima recuperación.");
             }
         }
@@ -922,6 +1047,7 @@ final class MailService implements TabExecutor, Listener {
             return true;
         }
         ItemStack originalItem = null;
+        long originalMaterialTotal = -1L;
         if (heldItem != null) {
             if (heldItem.getType().isAir() || heldItem.getAmount() < 1) {
                 tell(sender, "mail-attachment-empty");
@@ -931,7 +1057,12 @@ final class MailService implements TabExecutor, Listener {
                 tell(sender, "mail-attachment-changed");
                 return true;
             }
+            if (blockedAttachmentPlayers.contains(sender.getUniqueId())) {
+                tell(sender, "mail-attachment-pending");
+                return true;
+            }
             originalItem = heldItem.clone();
+            originalMaterialTotal = inventoryMaterialCount(sender, originalItem.getType());
             byte[] serialized;
             try {
                 serialized = originalItem.serializeAsBytes();
@@ -974,20 +1105,21 @@ final class MailService implements TabExecutor, Listener {
         // This prevents a failed/crashed attachment transfer from bypassing the sender cooldown.
         lastSend.put(senderId, now);
         if (originalItem != null) {
-            boolean removed = false;
             try {
                 sender.getInventory().setItemInMainHand(marked(originalItem, mail.id()));
-                sender.saveData();
+                savePlayerDataVerified(sender, Map.of(mail.id(), originalItem.getAmount()),
+                        Map.of(originalItem.getType(), originalMaterialTotal));
                 attachmentStates.put(mail.id(), "marked");
                 save();
                 sender.getInventory().setItemInMainHand(null);
-                removed = true;
-                sender.saveData();
+                savePlayerDataVerified(sender, Map.of(mail.id(), 0),
+                        Map.of(originalItem.getType(), originalMaterialTotal - originalItem.getAmount()));
                 attachmentStates.put(mail.id(), "committed");
                 save();
             } catch (RuntimeException ex) {
                 // Never guess whether playerdata or mail.yml reached disk. Keep the marker/state
                 // for deterministic recovery on join/reload rather than risking a duplicate item.
+                blockedAttachmentPlayers.add(sender.getUniqueId());
                 tell(sender, "mail-attachment-pending");
                 return true;
             }
@@ -1197,6 +1329,10 @@ final class MailService implements TabExecutor, Listener {
 
     private boolean claimAttachment(Player player, Mail mail) {
         if (!requireMailboxAccess(player)) return false;
+        if (blockedAttachmentPlayers.contains(player.getUniqueId())) {
+            tell(player, "mail-attachment-pending");
+            return false;
+        }
         if (!mail.recipientId().equals(plugin.profiles().id(player))) {
             tell(player, "mail-attachment-not-yours");
             return false;
@@ -1232,21 +1368,26 @@ final class MailService implements TabExecutor, Listener {
             tell(player, "mail-attachment-inventory-full");
             return false;
         }
+        long materialTotalBefore = inventoryMaterialCount(player, item.getType());
+        long materialTotalAfter = materialTotalBefore + item.getAmount();
         try {
             player.getInventory().setItem(freeSlot, tagged);
-            player.saveData();
+            savePlayerDataVerified(player, Map.of(mail.id(), item.getAmount()),
+                    Map.of(item.getType(), materialTotalAfter));
             attachmentStates.put(mail.id(), "claim-added");
             save();
             attachments.remove(mail.id());
             attachmentStates.put(mail.id(), "claimed");
             save();
             removeMarker(player, mail.id());
-            player.saveData();
+            savePlayerDataVerified(player, Map.of(mail.id(), 0),
+                    Map.of(item.getType(), materialTotalAfter));
             attachmentStates.remove(mail.id());
             save();
             tell(player, "mail-attachment-claimed");
             return true;
         } catch (RuntimeException ex) {
+            blockedAttachmentPlayers.add(player.getUniqueId());
             tell(player, "mail-attachment-pending");
             return false;
         }

@@ -690,6 +690,15 @@ class ProductionSafeguardsTest {
     }
 
     @Test
+    void sourceMailBlocksMarkedItemsInCurrentSlotCursorAndNumberKeyHotbarPaths() {
+        assertTrue(MailService.blocksMarkedInventoryClick(true, false, false));
+        assertTrue(MailService.blocksMarkedInventoryClick(false, true, false));
+        assertTrue(MailService.blocksMarkedInventoryClick(false, false, true));
+        assertTrue(MailService.blocksMarkedInventoryClick(true, true, true));
+        assertFalse(MailService.blocksMarkedInventoryClick(false, false, false));
+    }
+
+    @Test
     void sourceMailSanitizesControlCharactersAndBoundsStoredText() {
         assertEquals("hello\nworld", MailService.bounded("hello" + (char) 0 + "\nworld", 20));
         assertEquals("abc", MailService.bounded("abcdef", 3));
