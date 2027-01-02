@@ -84,9 +84,10 @@ class PersistenceAndHistoryTest {
 
     @Test
     void logSanitizationRemovesControlsAndBoundsPersistedContent() {
-        String clean = Logs.sanitizeText("hello\u0000world\u202E!");
-        assertFalse(clean.contains("\u0000"));
-        assertFalse(clean.contains("\u202E"));
+        String malicious = "hello" + (char) 0 + "world" + (char) 0x202E + "!";
+        String clean = Logs.sanitizeText(malicious);
+        assertEquals(-1, clean.indexOf(0));
+        assertEquals(-1, clean.indexOf((char) 0x202E));
         assertTrue(clean.startsWith("hello world"));
         assertEquals(600, Logs.sanitizeText("x".repeat(2500)).length());
         assertEquals("", Logs.sanitizeText(null));
