@@ -68,9 +68,7 @@ public final class SourceChat extends JavaPlugin {
         // consumers; this guard makes the unsupported Spigot state explicit and
         // prevents a half-enabled plugin with a linkage error during bootstrap.
         if (!PlatformRuntime.hasAdventure(getClass().getClassLoader())) {
-            getLogger().severe("Este build de SourceChat requiere Paper o Purpur: falta Adventure en el runtime. "
-                    + "El plugin se desactivará sin inicializar módulos ni registrar servicios.");
-            getServer().getPluginManager().disablePlugin(this);
+            enableSpigotRuntime();
             return;
         }
 
@@ -169,6 +167,57 @@ public final class SourceChat extends JavaPlugin {
                 + (profiles.nameMode() ? "nombre (servidor no premium)" : "UUID") + " · idiomas: " + lang.codes());
     }
 
+
+    /**
+     * Minimal native-Spigot bootstrap. Paper-only consumers are deliberately not
+     * constructed here: their Adventure/Paper method descriptors must never be
+     * reached by a Spigot classloader. The neutral channel API, profile persistence,
+     * audit log and native chat pipeline remain available.
+     */
+    private void enableSpigotRuntime() {
+        getLogger().info("Adventure no detectado: iniciando backend Bukkit/Bungee nativo para Spigot.");
+        saveDefaultConfig();
+        Cfg.migrate(this);
+        state = new ChatState();
+        lang = new Lang(this);
+        lang.load();
+        settings = new Settings(this);
+        messageService = new SpigotMessageService(this);
+        profiles = new ProfileStore(this);
+        profiles.load();
+        profiles.start();
+        chatLog = new ChatLog(this);
+        logs = new Logs(this);
+        logs.load();
+        platformApi = new SourceChatPlatformAPI(this);
+        getServer().getServicesManager().register(SourceChatPlatformAPI.class, platformApi,
+                this, ServicePriority.Normal);
+        getServer().getPluginManager().registerEvents(logs, this);
+        getServer().getPluginManager().registerEvents(new SpigotMenuListener(), this);
+        if (!registerSpigotChatListener()) {
+            getLogger().severe("No se pudo cargar el listener nativo Spigot; se desactiva SourceChat.");
+            getServer().getPluginManager().disablePlugin(this);
+            return;
+        }
+        getLogger().info("SourceChat " + getPluginMeta().getVersion()
+                + " iniciado en modo Spigot: chat, canales, perfiles, API neutral e historial activos. "
+                + "Los módulos que requieren Adventure/Paper no se inicializan en este runtime.");
+    }
+
+    private boolean registerSpigotChatListener() {
+        try {
+            Class<?> adapter = Class.forName("dev.minesource.sourcechat.SpigotChatListener");
+            Object instance = adapter.getDeclaredConstructor(SourceChat.class).newInstance(this);
+            if (!(instance instanceof org.bukkit.event.Listener listener)) {
+                throw new IllegalStateException("SpigotChatListener no implementa Listener");
+            }
+            getServer().getPluginManager().registerEvents(listener, this);
+            return true;
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException ex) {
+            getLogger().log(Level.SEVERE, "No se pudo cargar el adaptador nativo Spigot.", ex);
+            return false;
+        }
+    }
 
     /**
      * Loads the Paper chat adapter only when the runtime provides its API.
