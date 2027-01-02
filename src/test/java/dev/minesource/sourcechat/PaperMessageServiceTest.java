@@ -50,7 +50,7 @@ class PaperMessageServiceTest {
         assertEquals("<red>Guest</red> [VIP]",
                 PlainTextComponentSerializer.plainText().serialize(rendered));
         assertEquals(net.kyori.adventure.text.format.NamedTextColor.GRAY,
-                rendered.children().get(0).style().color());
+                rendered.style().color());
     }
 
     @Test
