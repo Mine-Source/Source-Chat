@@ -100,6 +100,6 @@ Los tres resúmenes funcionales confirman tres clientes conectados y éxito. Pap
 - [x] Build y smoke de Paper correctos.
 - [x] Release estable 4.1.1 intacta; no se publicó una versión nueva.
 
-Las pruebas se ejecutaron en servidores temporales de GitHub Actions y mocks locales; no se utilizó producción, ni credenciales reales de Discord, ni el PC del usuario. La prueba de crash abrupto de SourceMail y la E2E con Discord real no se consideran aprobadas por esta etapa.
+Las pruebas se ejecutaron en servidores temporales de GitHub Actions y mocks locales; no se utilizó producción, ni credenciales reales de Discord, ni el PC del usuario. La prueba de crash abrupto de SourceMail se aprobó posteriormente en el Bloque 4.8 (matrices E1–E5/C1–C6 e idempotencia Paper/Purpur). La E2E con Discord real sigue sin ejecutarse por falta de credenciales/webhook reales; el transporte y Gateway se validaron con mocks y pruebas de protocolo.
 
 **Decisión:** etapa 4.5 cerrada. `4.2.0-rc.1` continúa como candidata hasta completar las etapas restantes del Bloque 4.
