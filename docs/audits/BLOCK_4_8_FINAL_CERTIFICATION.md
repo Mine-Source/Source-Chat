@@ -33,19 +33,18 @@ Los resultados de 4.7 corresponden al commit de código `e5879d4361217d7318f5e3c
 - No se publicó una release nueva.
 - No se crearon ramas ni PR adicionales.
 
-## 3. Bloqueo de preproducción: crash real de SourceMail
+## 3. Crash real de SourceMail — matriz E/C aprobada; idempotencia en cierre
 
-**No aprobado:** la prueba de terminación abrupta de una JVM Paper real entre cada escritura de inventario/playerdata de Bukkit sigue pendiente.
+**Aprobada:** la matriz de terminación abrupta se ejecutó contra procesos Paper 1.21.11 y Purpur 1.21.11 reales de laboratorio, con `SIGKILL`, reinicio del mismo directorio y verificación de los inventarios y `mail.yml`.
 
-La evidencia actual cubre:
-- Estados y resultados de recuperación mediante pruebas unitarias.
-- Terminación abrupta de proceso hijo durante snapshots YAML.
-- Pruebas funcionales de escrow, GUI, reclamación única, replay y persistencia tras recarga.
-- Reinicio limpio de Paper con el mismo directorio.
+- Escrow E1–E5: 10/10 escenarios aprobados (Paper y Purpur), [run 53295494703](https://github.com/Mine-Source/Source-Chat/actions/runs/53295494703).
+- Reclamación C1–C6: 12/12 escenarios aprobados (Paper y Purpur), [run 53296196399](https://github.com/Mine-Source/Source-Chat/actions/runs/53296196399).
+- Los puntos C1–C6 comprobaron el inventario exactamente una vez y la ausencia del marcador PDC después de recuperar.
+- La instrumentación se inyecta solo en un checkout/JAR desechable de laboratorio; `CrashLabGate` no está presente en el JAR de producción.
 
-Eso no equivale a matar el proceso Paper real inmediatamente después de cada `Player.saveData()`, reiniciar el mismo directorio y verificar inventarios reales. La matriz de aceptación y las cinco invariantes permanecen definidas en [SOURCEMAIL_CRASH_RECOVERY.md](../SOURCEMAIL_CRASH_RECOVERY.md).
+La comprobación integral adicional de replay, reconexión y segundo reinicio se está ejecutando en [run 53297788352](https://github.com/Mine-Source/Source-Chat/actions/runs/53297788352), que repite E1–E5 y C1–C6 con esas aserciones. Hasta que ese run termine verde, la certificación final de idempotencia permanece condicionada.
 
-No se añade un kill switch ni una ruta de fallo de laboratorio al JAR distribuible. Para cerrar esta prueba se necesita instrumentación externa al plugin y un controlador que pueda terminar y reiniciar el proceso Paper con el mismo directorio de datos. Los runners efímeros disponibles no aportan un entorno persistente ya preparado para esa instrumentación. No se inventa ni se declara una prueba que no se ejecutó.
+La matriz no demuestra pérdida física de energía ni garantiza fsync del dispositivo. El diseño, resultados y límites están documentados en [SOURCEMAIL_CRASH_RECOVERY.md](../SOURCEMAIL_CRASH_RECOVERY.md).
 
 ## 3 bis. Hallazgo de `Player.saveData()` y corrección del Bloque 2
 
@@ -53,15 +52,15 @@ Paper 1.21.11 permite que `Player.saveData()` retorne normalmente sin que player
 
 La corrección se probó en el runner Paper con `players.disable-saving: true`, un `.dat` no regular/ilegible y un directorio `playerdata` sin escritura. En cada caso el escrow siguió en `prepared` y el objeto permaneció en el inventario activo. También se probaron los eventos de protección del objeto marcado y la recuperación del marcador al respawn en Paper/Purpur. Evidencia consolidada: [Functional certification — run 53288860368](https://github.com/Mine-Source/Source-Chat/actions/runs/53288860368), 310 pruebas sin fallos.
 
-El read-back confirma el contenido del archivo visible al proceso después de `saveData()`; no es una garantía física frente a pérdida de energía o fallo del dispositivo. La matriz de terminación abrupta E1–E5/C1–C6 todavía debe demostrar las invariantes tras matar y reiniciar un proceso Paper real.
+El read-back confirma el contenido del archivo visible al proceso después de `saveData()`; no es una garantía física frente a pérdida de energía o fallo del dispositivo. La matriz E1–E5/C1–C6 ya demostró recuperación tras `SIGKILL` de procesos Paper/Purpur reales; queda completar la repetición de replay y segundo reinicio.
 
 ## 4. Decisión de certificación
 
-La **etapa documental y de auditoría 4.8 queda cerrada**. El Bloque 4 tiene la matriz automatizada aprobada para las funciones cubiertas, pero **SourceChat 4.2.0-rc.1 no queda certificado como listo para producción** mientras la matriz de crash real de SourceMail siga pendiente.
+La **etapa documental y de auditoría 4.8 queda cerrada**. La matriz de crash real E1–E5/C1–C6 está aprobada en Paper y Purpur; **SourceChat 4.2.0-rc.1 todavía no queda certificado como listo para producción** hasta que finalice el replay/segundo reinicio y se reconcilien los demás requisitos de preproducción.
 
 Antes de publicar 4.2.0:
-1. Ejecutar la matriz de crash de escrow y claim en Paper real de laboratorio.
-2. Verificar las cinco invariantes indicadas en `docs/SOURCEMAIL_CRASH_RECOVERY.md` en cada punto de corte.
+1. Completar verde la matriz integral de replay y segundo reinicio para E1–E5/C1–C6.
+2. Reconciliar las limitaciones de corpus multilingüe, soak de horas/días, autenticación online-mode y E2E de Discord real/simulado según los informes 4.1–4.7.
 3. Adjuntar artefactos de inventarios, `mail.yml`, logs de reinicio y resultados de replay.
 4. Repetir Build, Functional certification y Platform compatibility sobre el commit candidato definitivo.
 
