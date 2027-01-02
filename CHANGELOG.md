@@ -10,6 +10,15 @@
 - Preserve restricted-chat logging opt-in and Discord restricted-channel policy.
 - Validation remains deferred to stage 3.8 as requested; this commit does not certify runtime Spigot support.
 
+### Platform isolation and native Spigot bootstrap — etapa 3.6
+- Select the Paper backend only when both Adventure and Paper's AsyncChatEvent are available; otherwise enter the native Bukkit/Bungee Spigot bootstrap.
+- Add a Spigot bootstrap for configuration, language, profiles, neutral message service, chat history, logs, neutral channel API and AsyncPlayerChatEvent listener.
+- Keep Paper-only modules and Adventure consumers out of the Spigot startup/shutdown path.
+- Add SpigotPlatform facade for Bukkit inventories, items, player heads/skins, titles, action bars, boss bars and action-bar toast fallback.
+- Register a native Spigot channel menu at /sourcechat, with channel selection and chat visibility toggle; support /sourcechat channel <id> and /sourcechat chat.
+- Spigot intentionally does not start Paper-only Filters, Extras, Discord, JoinQuit/MOTD, minigames, Mail or PlaceholderAPI consumers. Advanced Filters parity on Spigot remains unimplemented and is not claimed.
+- No build or tests run; certification remains deferred to stage 3.8.
+
 ### Reliability
 - Refuse to remain enabled when the required Paper chat listener cannot be loaded or registered; a chatless partial enable is no longer accepted.
 - Load SourceMail snapshots into temporary collections and publish them only after the complete mailbox validates.
