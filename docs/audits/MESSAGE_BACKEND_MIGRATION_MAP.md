@@ -14,7 +14,7 @@
 - Pruebas unitarias para inmutabilidad, confianza, identidad, acciones, renderizado Paper y argumentos tipados inmutables sin servidor activo.
 - 258 entregas a través del servicio neutral: AdminCommand (37), Announcer (14), ChatLog (3), Commands (23), CustomCommands (2), DiscordGateway (2), Extras (6), FilterListener (1), Filters (62), LegacyArcadeRecovery (2), MailService (4), MenuFile (7), Menus (16, incluidas cuatro broadcasts), ModCommands (27), PaperChatListener (19, incluidas actionbar y chatspy), PartyGames (10), ProfileCommands (23) y Prompts (2).
 - Los argumentos se clasifican explícitamente como LITERAL, TRUSTED_MARKUP o UNTRUSTED_TEXT. Los datos de jugador/canal/comando/razón se insertan como texto no confiable; el markup se reserva para valores de configuración controlados. El factory común de mute conserva esta frontera en comandos, filtros, chat y correo.
-- Guard previo al bootstrap que rechaza Spigot sin Adventure de forma limpia.
+- Detección de capacidades previa al bootstrap: Paper/Purpur se selecciona solo con Adventure y AsyncChatEvent; sin ambas capacidades se selecciona el backend Bukkit/Bungee nativo de Spigot.
 
 ## Motor común de chat — etapa 3.2
 
