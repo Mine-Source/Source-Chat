@@ -396,6 +396,12 @@ jobs:
             await wait(500);
             await sendChat('FuncAdmin','functional local mute restored 42');
             await until(()=>has('FuncObserver',/functional local mute restored 42/),'chatunmute restores public chat delivery');
+            const actionLogPath='plugins/SourceChat/logs/actions.log';
+            await until(()=>{
+              if(!fs.existsSync(actionLogPath)) return false;
+              const actionLog=fs.readFileSync(actionLogPath,'utf8');
+              return /\\| mute \\| FuncAdmin \\|/.test(actionLog) && /\\| unmute \\| FuncAdmin \\|/.test(actionLog);
+            },'local mute and unmute moderation audit entries');
 
             // Spigot has a dedicated profile chat-visibility toggle in its native menu command.
             let spigotToggleVerified=false;
@@ -454,6 +460,7 @@ jobs:
               localChatMuteBlocksPublic:true,
               localChatMuteBlocksPrivate:localChatMuteBlocksPrivate,
               localChatMuteBlocksSourceMail:mutedMailBlocked,
+              localMuteActionsAudited:true,
               spigotChatVisibilityToggle:spigotToggleVerified,
               profilePreferenceSavedOnShutdown:profilePersistenceVerified,
               playerReconnect:true
