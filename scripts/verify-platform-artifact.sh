@@ -27,7 +27,7 @@ for prefix in \
   'net/kyori/adventure/' \
   'net/md_5/bungee/' \
   'me/clip/placeholderapi/' \
-  'net/milkbowl/vault/; do
+  'net/milkbowl/vault/'; do
   if grep -qE "^(${prefix})" "${listing}"; then
     echo "Forbidden server/plugin API classes are bundled in the JAR: ${prefix}" >&2
     grep -E "^(${prefix})" "${listing}" >&2
