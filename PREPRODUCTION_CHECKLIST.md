@@ -395,9 +395,10 @@ Esta sección es la referencia de estado más reciente y **prevalece sobre los p
 - [x] SourceMail E1–E5/C1–C6, SIGKILL real Paper/Purpur, mismo directorio, inventarios/mailbox y recuperación: aprobado.
 - [x] Replay y segundo reinicio de E1–E5/C1–C6: 22/22 Paper/Purpur, [run 53297788352](https://github.com/Mine-Source/Source-Chat/actions/runs/53297788352). No queda pendiente el crash recovery de SourceMail.
 - [x] Corpus adversarial de normalización extendido con NFD/NFC, sharp-s, fullwidth, homógrafos cirílicos/griegos, caracteres de formato invisibles, leetspeak y separadores. Esto refuerza regresiones; no equivale a un corpus lingüístico independiente/exhaustivo.
-- [x] Hallazgo de despacho `/chatmute`/`/chatunmute` corregido en ejecución y TAB; prueba unitaria añadida. La E2E para silencio público/privado/SourceMail y restauración está en [run 53301186376](https://github.com/Mine-Source/Source-Chat/actions/runs/53301186376).
-- [x] Nueva suite: **311 pruebas, 0 fallos, 0 errores, 0 omitidas** en el job build de [run 53299867641](https://github.com/Mine-Source/Source-Chat/actions/runs/53299867641).
-- [x] Matriz funcional Paper/Purpur/Spigot de run 53299867641: **success**; 311 pruebas Maven sin fallos, todos los jobs funcionales y crash E1 smoke Paper/Purpur aprobados.
+- [x] Hallazgo de despacho `/chatmute`/`/chatunmute` corregido en ejecución y TAB; prueba unitaria añadida. La E2E para silencio público/privado/SourceMail y restauración está en [run 53301555610](https://github.com/Mine-Source/Source-Chat/actions/runs/53301555610); Purpur ya pasó, Paper/Spigot siguen pendientes.
+- [x] Nueva suite: **312 pruebas, 0 fallos, 0 errores, 0 omitidas** en el job build de [run 53301555610](https://github.com/Mine-Source/Source-Chat/actions/runs/53301555610).
+- [x] Matriz funcional anterior al hallazgo de mute, run 53299867641: **success**; queda supersedida para aceptación final por la siguiente ejecución.
+- [ ] Matriz funcional corregida con E2E de mute/unmute en Paper/Purpur/Spigot: [run 53301555610](https://github.com/Mine-Source/Source-Chat/actions/runs/53301555610).
 - [ ] Soak de dos horas con ocho clientes en la candidata corregida: [run 53301088167](https://github.com/Mine-Source/Source-Chat/actions/runs/53301088167); revisar logs, JSON, heap, memoria nativa y métricas antes de marcar aprobado.
 - [x] Separación de SourceAdmin/SourceCore/SourceEconomy a nivel de descriptor y propiedad de comandos; la matriz funcional ejecuta SourceChat sin instalar SourceAdmin. No se afirma una prueba específica de coinstalación/retirada de SourceAdmin ni una E2E completa de todos los comandos de silencio local.
 - [x] Bootstrap online-mode=true en Paper/Purpur/Spigot, sin jugadores autenticados: [run 53301088067](https://github.com/Mine-Source/Source-Chat/actions/runs/53301088067).
@@ -405,6 +406,8 @@ Esta sección es la referencia de estado más reciente y **prevalece sobre los p
 - [ ] Discord Gateway/webhook real: no se ha ejecutado; requiere `SOURCECHAT_DISCORD_TOKEN` y/o `SOURCECHAT_DISCORD_WEBHOOK` del operador. Discord continúa siendo opt-in.
 - [ ] Soak multidiario/comunidad real: no se ha ejecutado; la prueba sintética de dos horas no lo sustituye.
 - [ ] Pérdida física de energía/fallo de almacenamiento: fuera del alcance del runner; SIGKILL no prueba fsync físico.
-- [ ] Repetir build, auditoría del JAR, compatibilidad y SHA-256 sobre el HEAD final candidato antes de publicar.
+- [x] Build, 312 pruebas, auditoría de dependencias/artefacto y SHA-256 del JAR candidato corregido: `add730acf0fa8e8eec0b2be54b168e73db98fe30846c2e6eeefd8857f20d373c` en run 53301555610.
+- [x] Compatibilidad bootstrap online-mode=true Paper/Purpur/Spigot: [run 53301088067](https://github.com/Mine-Source/Source-Chat/actions/runs/53301088067).
+- [ ] Esperar la matriz funcional corregida y el soak de dos horas antes de declarar listo para publicar.
 
 **Decisión vigente:** no publicar 4.2.0 hasta que los jobs funcionales y el soak actual terminen en verde y se revise su evidencia. Los límites de cuentas/credenciales y de durabilidad física se mantienen declarados; no se simulan ni se marcan como aprobados. La estable 4.1.1 permanece intacta.
