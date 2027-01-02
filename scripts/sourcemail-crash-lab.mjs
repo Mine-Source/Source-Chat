@@ -94,6 +94,37 @@ async function waitFor(check, description, timeout = 30000) {
 function inventoryTokenCount(bot) {
   return bot.inventory.items().reduce((sum, item) => sum + (item.name === 'diamond' ? item.count : 0), 0);
 }
+function readLabRows() {
+  const mailPath = path.join(work, 'plugins', 'SourceChat', 'mail.yml');
+  if (!fs.existsSync(mailPath)) throw new Error('SourceMail mail.yml missing');
+  const snapshot = YAML.parse(fs.readFileSync(mailPath, 'utf8')) || {};
+  return (Array.isArray(snapshot.messages) ? snapshot.messages : []).filter(row => row.subject === 'CrashLab');
+}
+function persistedMarkerFound() {
+  const playerDataDir = path.join(work, 'world', 'playerdata');
+  return fs.readdirSync(playerDataDir).filter(name => name.endsWith('.dat')).some(name => {
+    const compressed = fs.readFileSync(path.join(playerDataDir, name));
+    return zlib.gunzipSync(compressed).includes(Buffer.from('mail-transaction'));
+  });
+}
+async function flushPlayerData(context) {
+  const before = serverLog.length;
+  server.stdin.write('save-all flush\n');
+  await waitFor(() => serverLog.slice(before).includes('Saved the game'), context);
+}
+async function openLabMailDetail(bot, context) {
+  const previousListId = bot.currentWindow?.id;
+  bot.chat('/mail inbox');
+  await waitFor(() => bot.currentWindow && bot.currentWindow.id !== previousListId
+    && bot.currentWindow.slots?.length >= 54 && bot.currentWindow.slots[10]?.name,
+    context + ' inbox GUI');
+  const inboxId = bot.currentWindow.id;
+  await bot.clickWindow(10, 0, 0);
+  await waitFor(() => bot.currentWindow && bot.currentWindow.id !== inboxId
+    && bot.currentWindow.slots?.length >= 27 && bot.currentWindow.slots[16]?.name,
+    context + ' detail GUI');
+  return bot.currentWindow;
+}
 try {
   await startServer(true);
   const sender = await connect('CrashSender');
@@ -156,29 +187,69 @@ try {
   if (inventoryTokenCount(recoveredSender) !== expectedSenderCount
       || inventoryTokenCount(recoveredRecipient) !== expectedRecipientCount)
     throw new Error(`${checkpoint} exactly-once invariant failed after recovery`);
+  let reportSender = recoveredSender;
+  let reportRecipient = recoveredRecipient;
+  let reportRows = labRows;
+  let replayBlocked = false;
+  let secondRestartIdempotent = false;
+  let mailboxAttachmentAfterReplay = shouldRemainClaimable;
   if (checkpoint.startsWith('C')) {
-    const beforeRecoveryFlush = serverLog.length;
-    server.stdin.write('save-all flush\n');
-    await waitFor(() => serverLog.slice(beforeRecoveryFlush).includes('Saved the game'),
-      `post-recovery playerdata flush for ${checkpoint}`);
-    const playerDataDir = path.join(work, 'world', 'playerdata');
-    const markerFound = fs.readdirSync(playerDataDir).filter(name => name.endsWith('.dat')).some(name => {
-      const compressed = fs.readFileSync(path.join(playerDataDir, name));
-      return zlib.gunzipSync(compressed).includes(Buffer.from('mail-transaction'));
-    });
-    if (markerFound) throw new Error(`${checkpoint} recovery left a transaction marker in playerdata`);
+    await flushPlayerData(`post-recovery playerdata flush for ${checkpoint}`);
+    if (persistedMarkerFound()) throw new Error(`${checkpoint} recovery left a transaction marker in playerdata`);
     if (checkpoint === 'C1') {
       if (!labRows[0].attachment || labRows[0]['attachment-state'] !== 'committed')
         throw new Error('C1 must leave the original attachment claimable exactly once');
     } else if (labRows[0].attachment || labRows[0]['attachment-state']) {
       throw new Error(`${checkpoint} recovery did not finalize and clear the claimed mailbox transaction`);
     }
+
+    const recipient = bots.get('CrashRecipient');
+    if (checkpoint === 'C1') {
+      const claimableDetail = await openLabMailDetail(recipient, 'C1 post-recovery claim');
+      if (claimableDetail.slots[16]?.name !== 'hopper')
+        throw new Error('C1 recovery did not expose the one committed attachment for its first claim');
+      recipient.clickWindow(16, 0, 0).catch(() => {});
+      await waitFor(() => inventoryTokenCount(recipient) === 1
+        && readLabRows().every(row => !row.attachment && !row['attachment-state']),
+        'exactly one post-recovery C1 claim');
+      mailboxAttachmentAfterReplay = false;
+    }
+
+    const replayDetail = await openLabMailDetail(recipient, `${checkpoint} replay verification`);
+    if (replayDetail.slots[16]?.name === 'hopper')
+      throw new Error(`${checkpoint} replay exposed a second claim action after the attachment was finalized`);
+    if (inventoryTokenCount(recipient) !== 1)
+      throw new Error(`${checkpoint} replay changed the recipient inventory count`);
+    replayBlocked = true;
+
+    await flushPlayerData(`${checkpoint} pre-second-restart playerdata flush`);
+    if (persistedMarkerFound()) throw new Error(`${checkpoint} replay left a transaction marker in playerdata`);
+    await stopCleanly();
+    disconnectAll();
+
+    await startServer(false);
+    const secondSender = await connect('CrashSender');
+    const secondRecipient = await connect('CrashRecipient');
+    await waitFor(() => inventoryTokenCount(secondSender) === 0
+      && inventoryTokenCount(secondRecipient) === 1,
+      `${checkpoint} inventory remains exactly once after second restart`);
+    await delay(1200);
+    reportRows = readLabRows();
+    if (reportRows.length !== 1 || reportRows[0].attachment || reportRows[0]['attachment-state'])
+      throw new Error(`${checkpoint} second restart recreated or retained a claimable mailbox attachment`);
+    await flushPlayerData(`${checkpoint} second-restart playerdata flush`);
+    if (persistedMarkerFound()) throw new Error(`${checkpoint} second restart left a transaction marker in playerdata`);
+    reportSender = secondSender;
+    reportRecipient = secondRecipient;
+    secondRestartIdempotent = true;
   }
   await stopCleanly();
   console.log(JSON.stringify({ result: 'PASS', checkpoint, platform, forcedSignal: 'SIGKILL', paperPid: pid,
-    senderTokenCount: inventoryTokenCount(recoveredSender), recipientTokenCount: inventoryTokenCount(recoveredRecipient),
-    mailboxAttachment: shouldRemainClaimable, attachmentState: labRows[0]['attachment-state'] ?? null,
+    senderTokenCount: inventoryTokenCount(reportSender), recipientTokenCount: inventoryTokenCount(reportRecipient),
+    mailboxAttachment: mailboxAttachmentAfterReplay, attachmentState: reportRows[0]['attachment-state'] ?? null,
     markerAbsent: checkpoint.startsWith('C') ? true : undefined,
+    replayBlocked: checkpoint.startsWith('C') ? replayBlocked : undefined,
+    secondRestartIdempotent: checkpoint.startsWith('C') ? secondRestartIdempotent : undefined,
     serverDirectoryReused: true }, null, 2));
 } catch (error) {
   console.error(error.stack || String(error));
