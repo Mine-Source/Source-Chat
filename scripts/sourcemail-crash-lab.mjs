@@ -114,10 +114,10 @@ try {
     }, 'committed escrow attachment before recipient claim', 45000);
     const recipient = bots.get('CrashRecipient');
     recipient.chat('/mail inbox');
-    await waitFor(() => recipient.currentWindow?.slots?.length === 54
+    await waitFor(() => recipient.currentWindow?.slots?.length >= 54
       && recipient.currentWindow.slots[10]?.name, 'SourceMail inbox GUI');
     await recipient.clickWindow(10, 0, 0);
-    await waitFor(() => recipient.currentWindow?.slots?.length === 27
+    await waitFor(() => recipient.currentWindow?.slots?.length >= 27
       && recipient.currentWindow.slots[16]?.name === 'hopper', 'SourceMail attachment claim button');
     await recipient.clickWindow(16, 0, 0);
   }
