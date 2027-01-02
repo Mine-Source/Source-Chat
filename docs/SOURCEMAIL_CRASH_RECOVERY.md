@@ -42,6 +42,12 @@ El identificador del correo también identifica la transacción. El estado se pe
 | Marcador retirado y playerdata guardado, estado terminal aún presente | `claimed` | Objeto normal | Limpiar el estado terminal; no volver a entregar. |
 | Estado terminal limpiado | Sin estado de transacción | Objeto normal | La reclamación ya está cerrada; los replays no entregan otro objeto. |
 
+## Endurecimiento adicional del Bloque 3 — 2 de enero de 2027
+
+La revisión de la matriz encontró una ambigüedad en `claim-added`: ese estado solo se escribe después de verificar en disco el inventario del destinatario con el marcador de transacción. Si al recuperar aparece `claim-added` pero el marcador no está, devolver el adjunto al buzón podría duplicar un objeto que ya quedó guardado sin marcador (por corrupción externa, modificación de otro plugin o una anomalía del almacenamiento).
+
+**Corrección:** esa combinación ahora se clasifica como `invalid` y falla cerrada. SourceMail conserva la transacción para revisión/reintento seguro en lugar de volver a ofrecer el adjunto. `claim-prepared` sin marcador sigue siendo recuperable como `committed`, porque todavía no se ha confirmado el guardado del objeto en el inventario. La regresión está cubierta en `ProductionSafeguardsTest`; la ejecución CI del commit debe confirmar la suite.
+
 ## Evidencia ya ejecutada
 
 - Pruebas unitarias de `recoveryOutcome` cubren las combinaciones de estados y presencia/ausencia del marcador.
