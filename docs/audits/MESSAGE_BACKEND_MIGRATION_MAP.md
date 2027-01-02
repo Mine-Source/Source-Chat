@@ -33,12 +33,21 @@
 - El adaptador aplica estado de silencio/chat oculto/bloqueo, mute por canal, permisos y restricciones de mundo/radio, filtros anti-enlace, ignorados, logs/historial y privacidad de Discord para canales restringidos.
 - No se ha ejecutado compilación ni pruebas por la instrucción de reservar toda validación para 3.8. El listener y renderer aún no se seleccionan desde el bootstrap: el guard y los consumidores Paper se aíslan en 3.6. Por tanto, esta etapa implementa los adaptadores, pero no certifica todavía que el plugin pueda habilitarse en Spigot.
 
+## Adaptación visual Spigot — etapa 3.4
+
+- `SpigotGui` crea inventarios con títulos legacy, soporte de tipos de inventario con fallback a cofre, renderer por repintado, acciones por slot, bordes/fondo, sonidos y callbacks de cierre. `SpigotMenuListener` bloquea interacción externa y enruta clicks/cierres sin cargar `Gui` ni `SourceHolder` de Paper.
+- `SpigotItems` crea ítems con nombre/lore legacy, brillo compatible y cabezas con texturas mediante `org.bukkit.profile.PlayerProfile`/`PlayerTextures`; si el servidor no admite la textura, conserva una cabeza estándar.
+- `SpigotSkinProfile` consulta texturas a través de la API Bukkit neutral. El puente de `Pics` intenta Paper y después el perfil Bukkit sin enlazar directamente tipos Paper.
+- `SpigotFx` cubre títulos, actionbar, animaciones `{phase}`, bossbars nativas Bukkit y fallback de toast a actionbar. Spigot no ofrece el API público de toast temporal equivalente al mecanismo Paper, por lo que la degradación es intencional.
+- Los adaptadores visuales están aislados y listos para ser seleccionados por el bootstrap; los menús heredados `Menus`/`Gui`, efectos Paper `Fx`/`Toast` y consumidores Adventure aún requieren el aislamiento y la selección del backend en 3.6. No se afirma todavía equivalencia completa de interfaz ni habilitación Spigot.
+- No se ejecutó compilación ni pruebas; se reservan para 3.8.
+
 ## Pendiente
 
 - Las rutas heredadas con placeholders complejos, componentes dinámicos, paginación y acciones todavía usan `PaperMessages`, `Component` y `TagResolver`. El nuevo modelo `MessageTemplate` está disponible, pero esos consumidores aún deben migrarse gradualmente. Los avisos del pipeline Paper, chatspy y actionbar de menciones ya usan el contrato neutral; el listener sigue siendo Paper-only por su evento y renderizado.
 - No se ha demostrado equivalencia del renderer neutral con todos los mensajes heredados.
 - La activación del backend Spigot desde el bootstrap y la compatibilidad de los módulos restantes siguen pendientes de la etapa 3.6.
-- GUI, títulos, bossbar, perfiles, metadatos de ítems y fallback de actionbar Spigot requieren adaptadores/versionado; la API neutral v1 no habilita por sí sola soporte Spigot.
+- Integrar la selección de los adaptadores visuales Spigot en el bootstrap y migrar los consumidores GUI/efectos que todavía están acoplados a Adventure/Paper (etapa 3.6).
 - No hay aceptación manual con clientes reales.
 
 ## Validación del código
