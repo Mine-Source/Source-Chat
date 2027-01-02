@@ -163,7 +163,7 @@ public final class SourceChat extends JavaPlugin {
         bind(extras, "players", "staff");
         bind(new ProfileCommands(this), "nick", "realname", "lang");
 
-        getLogger().info("SourceChat " + getPluginMeta().getVersion() + " listo · identidad: "
+        getLogger().info("SourceChat " + getDescription().getVersion() + " listo · identidad: "
                 + (profiles.nameMode() ? "nombre (servidor no premium)" : "UUID") + " · idiomas: " + lang.codes());
     }
 
@@ -201,7 +201,7 @@ public final class SourceChat extends JavaPlugin {
             getServer().getPluginManager().disablePlugin(this);
             return;
         }
-        getLogger().info("SourceChat " + getPluginMeta().getVersion()
+        getLogger().info("SourceChat " + getDescription().getVersion()
                 + " iniciado en modo Spigot: chat, canales, perfiles, API neutral e historial activos. "
                 + "Los módulos que requieren Adventure/Paper no se inicializan en este runtime.");
     }
