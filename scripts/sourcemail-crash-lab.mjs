@@ -5,6 +5,7 @@ import os from 'node:os';
 import { spawn } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
 import YAML from 'yaml';
+import zlib from 'node:zlib';
 
 // Keep the real-process crash controller isolated to ephemeral CI workspaces.
 const root = process.cwd();
@@ -16,7 +17,7 @@ const port = Number(process.env.CRASH_LAB_PORT || 25575);
 const work = path.resolve(process.env.CRASH_LAB_WORKDIR || 'crash-lab-work');
 const tokenName = `SOURCECHAT-CRASHLAB-${checkpoint}-TOKEN`;
 
-if (!['E1', 'E2', 'E3', 'E4', 'E5'].includes(checkpoint)) throw new Error('Unsupported escrow checkpoint: ' + checkpoint);
+if (!['E1', 'E2', 'E3', 'E4', 'E5', 'C1', 'C2', 'C3', 'C4', 'C5', 'C6'].includes(checkpoint)) throw new Error('Unsupported SourceMail checkpoint: ' + checkpoint);
 for (const file of [serverJar, pluginJar]) if (!fs.existsSync(file)) throw new Error('Missing lab input: ' + file);
 fs.rmSync(work, { recursive: true, force: true });
 fs.mkdirSync(path.join(work, 'plugins'), { recursive: true });
@@ -102,7 +103,24 @@ try {
   // Establish a durable pre-transaction baseline: E1 is before SourceMail mutates playerdata.
   server.stdin.write('save-all flush\n');
   await waitFor(() => serverLog.includes('Saved the game'), 'baseline playerdata flush');
-  sender.chat('/mail attach CrashRecipient CrashLab|E1 forced process termination');
+  sender.chat(`/mail attach CrashRecipient CrashLab|${checkpoint} forced process termination`);
+  if (checkpoint.startsWith('C')) {
+    const mailPathBeforeClaim = path.join(work, 'plugins', 'SourceChat', 'mail.yml');
+    await waitFor(() => {
+      if (!fs.existsSync(mailPathBeforeClaim)) return false;
+      const data = YAML.parse(fs.readFileSync(mailPathBeforeClaim, 'utf8')) || {};
+      return (Array.isArray(data.messages) ? data.messages : [])
+        .some(row => row.subject === 'CrashLab' && row['attachment-state'] === 'committed' && row.attachment);
+    }, 'committed escrow attachment before recipient claim', 45000);
+    const recipient = bots.get('CrashRecipient');
+    recipient.chat('/mail inbox');
+    await waitFor(() => recipient.currentWindow?.slots?.length === 54
+      && recipient.currentWindow.slots[10]?.name, 'SourceMail inbox GUI');
+    await recipient.clickWindow(10, 0, 0);
+    await waitFor(() => recipient.currentWindow?.slots?.length === 27
+      && recipient.currentWindow.slots[16]?.name === 'hopper', 'SourceMail attachment claim button');
+    await recipient.clickWindow(16, 0, 0);
+  }
   const checkpointFile = path.join(work, 'control', `${checkpoint}.ready`);
   await waitFor(() => fs.existsSync(checkpointFile) || serverLog.includes(`CRASH_LAB_READY=${checkpoint} PID=`), `${checkpoint} durable checkpoint signal`, 45000);
   const pid = fs.existsSync(checkpointFile)
@@ -116,8 +134,11 @@ try {
   await startServer(false);
   const recoveredSender = await connect('CrashSender');
   const recoveredRecipient = await connect('CrashRecipient');
-  const expectedSenderCount = ['E1', 'E2', 'E3'].includes(checkpoint) ? 1 : 0;
-  await waitFor(() => inventoryTokenCount(recoveredSender) === expectedSenderCount, `sender inventory reaches expected ${expectedSenderCount} after ${checkpoint} recovery`);
+  const expectedSenderCount = checkpoint.startsWith('C') ? 0 : (['E1', 'E2', 'E3'].includes(checkpoint) ? 1 : 0);
+  const expectedRecipientCount = checkpoint.startsWith('C') && checkpoint !== 'C1' ? 1 : 0;
+  await waitFor(() => inventoryTokenCount(recoveredSender) === expectedSenderCount
+    && inventoryTokenCount(recoveredRecipient) === expectedRecipientCount,
+    `sender/recipient inventories reach expected counts after ${checkpoint} recovery`);
   await delay(1500);
   const mailPath = path.join(work, 'plugins', 'SourceChat', 'mail.yml');
   if (!fs.existsSync(mailPath)) throw new Error('SourceMail mail.yml missing after recovery');
@@ -125,19 +146,35 @@ try {
   const rows = Array.isArray(snapshot.messages) ? snapshot.messages : [];
   const labRows = rows.filter(row => row.subject === 'CrashLab');
   if (labRows.length !== 1) throw new Error('Expected exactly one crash-lab message row, got ' + labRows.length);
-  const shouldRemainClaimable = ['E4', 'E5'].includes(checkpoint);
+  const shouldRemainClaimable = ['E4', 'E5', 'C1'].includes(checkpoint);
   if (shouldRemainClaimable) {
     if (!labRows[0].attachment || labRows[0]['attachment-state'] !== 'committed')
       throw new Error(`${checkpoint} recovery did not preserve exactly one committed mailbox attachment`);
   } else if (labRows[0].attachment || labRows[0]['attachment-state']) {
     throw new Error(`${checkpoint} recovery left a reclaimable or pending attachment`);
   }
-  if (inventoryTokenCount(recoveredSender) !== expectedSenderCount || inventoryTokenCount(recoveredRecipient) !== 0)
+  if (inventoryTokenCount(recoveredSender) !== expectedSenderCount
+      || inventoryTokenCount(recoveredRecipient) !== expectedRecipientCount)
     throw new Error(`${checkpoint} exactly-once invariant failed after recovery`);
+  if (checkpoint.startsWith('C')) {
+    const playerDataDir = path.join(work, 'world', 'playerdata');
+    const markerFound = fs.readdirSync(playerDataDir).filter(name => name.endsWith('.dat')).some(name => {
+      const compressed = fs.readFileSync(path.join(playerDataDir, name));
+      return zlib.gunzipSync(compressed).includes(Buffer.from('mail-transaction'));
+    });
+    if (markerFound) throw new Error(`${checkpoint} recovery left a transaction marker in playerdata`);
+    if (checkpoint === 'C1') {
+      if (!labRows[0].attachment || labRows[0]['attachment-state'] !== 'committed')
+        throw new Error('C1 must leave the original attachment claimable exactly once');
+    } else if (labRows[0].attachment || labRows[0]['attachment-state']) {
+      throw new Error(`${checkpoint} recovery did not finalize and clear the claimed mailbox transaction`);
+    }
+  }
   await stopCleanly();
   console.log(JSON.stringify({ result: 'PASS', checkpoint, platform, forcedSignal: 'SIGKILL', paperPid: pid,
     senderTokenCount: inventoryTokenCount(recoveredSender), recipientTokenCount: inventoryTokenCount(recoveredRecipient),
     mailboxAttachment: shouldRemainClaimable, attachmentState: labRows[0]['attachment-state'] ?? null,
+    markerAbsent: checkpoint.startsWith('C') ? true : undefined,
     serverDirectoryReused: true }, null, 2));
 } catch (error) {
   console.error(error.stack || String(error));
