@@ -19,9 +19,9 @@ import java.util.UUID;
  * Native Spigot chat adapter. The asynchronous Bukkit event is cancelled immediately;
  * all Bukkit/profile/channel access and delivery then occurs on the server thread.
  *
- * <p>This adapter intentionally uses the shared ChatMessageEngine for deterministic
- * routing and rate decisions. Feature-specific moderation and rich formatting are
- * connected in the subsequent platform-integration stages.</p>
+ * <p>This adapter intentionally uses the shared ChatMessageEngine and Bukkit-safe
+ * Settings policies. Paper-only Filters, Extras and Discord are not loaded by the
+ * native Spigot bootstrap; the supported subset is documented in the migration map.</p>
  */
 final class SpigotChatListener implements Listener {
     private final SourceChat plugin;
