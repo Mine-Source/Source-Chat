@@ -11,7 +11,7 @@ Una solución modular de Mine Source, diseñada para administradores que quieren
 | Idiomas incluidos | Español e inglés |
 | Integraciones opcionales | Vault, PlaceholderAPI, LuckPerms y Discord |
 
-La matriz automatizada ejecuta 266 pruebas unitarias y pruebas con tres clientes reales de laboratorio en Paper, Purpur y Spigot 1.21.11: comandos, permisos donde están disponibles, menús, canales, entrega de mensajes, reconexión y persistencia de preferencias. En Spigot está disponible el backend nativo con un subconjunto de funciones; no se debe asumir paridad completa con Paper/Purpur. La certificación integral del Bloque 4 sigue en curso.
+La matriz automatizada ejecuta 273 pruebas unitarias y pruebas con tres clientes reales de laboratorio en Paper, Purpur y Spigot 1.21.11. En Paper/Purpur también verifica reglas de moderación BLOCK y REPLACE con jugadores conectados. En Spigot está disponible el backend nativo con un subconjunto de funciones; el motor avanzado Filters depende de Paper/Adventure y no se carga allí. No se debe asumir paridad completa entre plataformas. La certificación integral del Bloque 4 sigue en curso.
 
 > **Importante:** SourceChat es un plugin de chat. No sustituye una economía, un sistema de permisos ni un plugin proxy. Vault permite integrarse con una economía externa; por ejemplo, SourceEconomy.
 
@@ -95,7 +95,7 @@ La disponibilidad de subcomandos depende de los permisos asignados. Consulta [Me
 - No uses `/reload` de Bukkit para actualizar plugins; reemplaza el JAR con el servidor detenido y vuelve a iniciarlo.
 - La matriz automatizada de compatibilidad valida el alcance descrito en sus pruebas; no sustituye la certificación funcional completa ni la validación de tus integraciones.
 
-Consulta la [lista de preproducción](PREPRODUCTION_CHECKLIST.md) y la [auditoría del laboratorio del Bloque 4.1](docs/audits/BLOCK_4_1_LAB_AUDIT.md) para conocer los criterios y límites de las pruebas.
+Consulta la [lista de preproducción](PREPRODUCTION_CHECKLIST.md), la [auditoría del laboratorio del Bloque 4.1](docs/audits/BLOCK_4_1_LAB_AUDIT.md), la [certificación funcional del Bloque 4.3](docs/audits/BLOCK_4_3_FUNCTIONAL_CERTIFICATION.md) y la [certificación de moderación y seguridad del Bloque 4.4](docs/audits/BLOCK_4_4_MODERATION_SECURITY.md) para conocer los criterios y límites de las pruebas.
 
 ## Desarrollo y contribuciones
 
