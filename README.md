@@ -97,7 +97,9 @@ La disponibilidad de subcomandos depende de los permisos asignados. Consulta [Me
 
 Consulta la [lista de preproducción](PREPRODUCTION_CHECKLIST.md), la [auditoría del laboratorio del Bloque 4.1](docs/audits/BLOCK_4_1_LAB_AUDIT.md), la [certificación funcional del Bloque 4.3](docs/audits/BLOCK_4_3_FUNCTIONAL_CERTIFICATION.md) y la [certificación de moderación y seguridad del Bloque 4.4](docs/audits/BLOCK_4_4_MODERATION_SECURITY.md) para conocer los criterios y límites de las pruebas.
 
-La certificación de integraciones del Bloque 4.5 está documentada en [la auditoría de SourceMail, Discord y ChatBots](docs/audits/BLOCK_4_5_INTEGRATIONS.md). La auditoría de registros, historial, ChatSpy y persistencia del Bloque 4.6 está en [la certificación de persistencia y recuperación](docs/audits/BLOCK_4_6_PERSISTENCE_RECOVERY.md).\n\n## Desarrollo y contribuciones
+La certificación de integraciones del Bloque 4.5 está documentada en [la auditoría de SourceMail, Discord y ChatBots](docs/audits/BLOCK_4_5_INTEGRATIONS.md). La auditoría de registros, historial, ChatSpy y persistencia del Bloque 4.6 está en [la certificación de persistencia y recuperación](docs/audits/BLOCK_4_6_PERSISTENCE_RECOVERY.md).
+
+## Desarrollo y contribuciones
 
 - Código fuente: [Mine-Source/Source-Chat](https://github.com/Mine-Source/Source-Chat)
 - Historial de cambios: [Releases](https://github.com/Mine-Source/Source-Chat/releases)
