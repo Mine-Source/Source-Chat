@@ -188,15 +188,17 @@ final class SpigotChatListener implements Listener {
 
     private String renderFormat(String configured, Player player, Channel channel, String message) {
         String format = LegacyText.toMini(configured == null ? "" : configured);
-        format = format.replace("<player>", player.getDisplayName())
-                .replace("<world>", player.getWorld().getName())
-                .replace("<message>", message)
+        format = format.replace("<player>", escape(player.getDisplayName()))
+                .replace("<world>", escape(player.getWorld().getName()))
+                .replace("<message>", escape(message))
                 .replace("<channel>", channel.display())
                 .replace("<prefix>", plugin.getConfig().getString("prefix", ""))
                 .replace("<tag>", "");
         format = format.replaceAll("</?(?:player|world|message|channel|prefix|tag)>", "");
-        return SpigotMessageServiceColor.translate(format);
+        return SpigotMessageService.translate(format);
     }
+
+    private static String escape(String value) { return value == null ? "" : value.replace("<", "‹").replace(">", "›"); }
 
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
