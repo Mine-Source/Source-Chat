@@ -4,7 +4,8 @@
 
 - [x] La recuperación de `claim-added` con marcador ausente ahora falla cerrada como estado ambiguo; no vuelve a ofrecer el adjunto, evitando una posible duplicación si el inventario quedó guardado pero el marcador se perdió.
 - [x] Regresión añadida a `ProductionSafeguardsTest`; CI funcional del commit `1c3e1a076fa09af4a6f3825b25198ed58f99c204`: [run 53290277210](https://github.com/Mine-Source/Source-Chat/actions/runs/53290277210).
-- [ ] Esto no cierra el Bloque 3: falta terminar abruptamente un proceso Paper real en E1–E5/C1–C6 y verificar recuperación con el mismo directorio en Paper y Purpur.
+- [x] Matriz de terminación abrupta E1–E5/C1–C6 aprobada en Paper y Purpur con `SIGKILL`, mismo directorio, inventarios reales y `mail.yml`: E1–E5 [run 53295494703](https://github.com/Mine-Source/Source-Chat/actions/runs/53295494703); C1–C6 [run 53296196399](https://github.com/Mine-Source/Source-Chat/actions/runs/53296196399).
+- [x] Replay y segundo reinicio idempotente: E1–E5 10/10 [run 53297788352](https://github.com/Mine-Source/Source-Chat/actions/runs/53297788352); C1–C6 12/12 [run 53297778420](https://github.com/Mine-Source/Source-Chat/actions/runs/53297778420).
 
 ## Estado del desarrollo — Bloques 1 y 2 (2 de enero de 2027)
 
@@ -18,8 +19,8 @@
 - [x] Paper: `players.disable-saving: true`, playerdata no regular/ilegible y directorio `playerdata` sin escritura; en cada caso el objeto se conserva y el escrow permanece en `prepared`.
 - [x] Paper/Purpur: 16 probes de protección de objetos marcados, incluyendo inventario, hotbar, drag, ender chest, hopper, drops, intercambio, interacción, daño, consumo, muerte y respawn.
 - [x] JAR de producción separado del companion temporal de test; el companion no está dentro de `SourceChat-4.2.0-rc.1.jar`.
-- [ ] **Bloqueo restante de preproducción:** terminar abruptamente un proceso Paper real en cada frontera E1–E5/C1–C6, reiniciar el mismo directorio y probar las invariantes de no pérdida/no duplicación/idempotencia. Esto se reserva para el Bloque 3; no se sustituye por reload, apagado limpio, read-back ni eventos simulados.
-- [ ] No publicar 4.2.0 hasta completar el Bloque 3 y repetir la certificación final sobre el artefacto definitivo.
+- [x] **Bloque 3 — crash recovery de SourceMail:** E1–E5/C1–C6 y sus pruebas de replay/segundo reinicio aprobadas en Paper y Purpur. El helper de crash se inyecta solo en el JAR desechable del laboratorio y no forma parte del JAR distribuible.
+- [ ] No publicar 4.2.0 hasta reconciliar los límites externos restantes: corpus multilingüe adversarial, decisión sobre soak de horas/días, autenticación online-mode con cuentas reales y E2E de Discord con credenciales/webhooks reales.
 
 Evidencia: [Functional certification — run 53288860368](https://github.com/Mine-Source/Source-Chat/actions/runs/53288860368). Artefacto JAR de producción: SHA-256 `3c2e9c818db8cf0e5fdac091d84cf97851299db9aa68e4462879c1acaf2cb21a`.
 
@@ -48,7 +49,7 @@ Evidencia: [Functional certification — run 53288860368](https://github.com/Min
 - [x] E2E de entrega exacta: el detalle GUI mostró un diamante y el destinatario recibió exactamente uno; ocho clientes, 1.290 mensajes/15 minutos, integraciones y Discord Gateway/webhook HTTP 2xx. [Run #49102851671](https://github.com/Mine-Source/Source-Chat/actions/runs/49102851671), evidencias [16671703171](https://github.com/Mine-Source/Source-Chat/actions/runs/49102851671/artifacts/16671703171).
 - [x] Repetición del mismo clic de reclamación: tras recibir el diamante, Mineflayer volvió a pulsar la ranura 16 y el inventario permaneció en exactamente una unidad (`sourceMailDuplicateClaimBlocked: true`). Ocho clientes, 1.290 mensajes/15 minutos; Discord Gateway y webhook HTTP 2xx. [E2E #49105160915](https://github.com/Mine-Source/Source-Chat/actions/runs/49105160915), evidencias [16673097312](https://github.com/Mine-Source/Source-Chat/actions/runs/49105160915/artifacts/16673097312).
 - [x] E2E de `/sourcechat reload` con un adjunto `committed` esperando en el buzón: recarga confirmada, mensaje y adjunto visibles de nuevo en GUI, reclamación exacta y replay del clic bloqueado. El artefacto registra `sourceMailReloadRecoveryPreservedCommittedAttachment: true`. [Laboratorio #49174071516](https://github.com/Mine-Source/Source-Chat/actions/runs/49174071516), evidencias [16702182316](https://github.com/Mine-Source/Source-Chat/actions/runs/49174071516/artifacts/16702182316).
-- [ ] Persistencia/crash de transacciones de inventario en el proceso Paper aislado del laboratorio propio; el harness de snapshots de archivos y los tests de estados no sustituyen la terminación abrupta durante escrituras reales de inventario.
+- [x] Persistencia/crash de transacciones de inventario: terminación abrupta real E1–E5/C1–C6 en Paper/Purpur, reinicio del mismo directorio, inventarios y mailbox verificados; replay y segundo reinicio aprobados. Ver `docs/SOURCEMAIL_CRASH_RECOVERY.md`.
 - [x] Persistencia del adjunto `committed` después de detener y volver a iniciar Paper: el workflow completo [#49177910943](https://github.com/Mine-Source/Source-Chat/actions/runs/49177910943) terminó en success. El resumen de artefacto [16703744801](https://github.com/Mine-Source/Source-Chat/actions/runs/49177910943/artifacts/16703744801) registra los cinco flags de reinicio/reclamación en `true`; el log confirma apagado limpio, nuevo arranque con el mismo directorio, remitente sin diamante reaparecido, reclamación exacta y replay bloqueado. Esto no sustituye crash abrupto ni pérdida de energía.
 
 ## 0. Laboratorio automatizado de integraciones y carga
@@ -242,7 +243,7 @@ La compilación y las pruebas automatizadas del repositorio son necesarias, pero
 
 ## Bloqueos de alcance antes de declarar preproducción
 
-- [ ] SourceMail y el panel gráfico de filtros están implementados; aún deben pasar los escenarios de fallo de escritura, crash abrupto y recuperación en el Paper aislado del laboratorio propio.
+- [x] SourceMail pasó los escenarios de fallo de escritura, crash abrupto y recuperación E1–E5/C1–C6 en Paper/Purpur, con replay y segundo reinicio. El panel gráfico de filtros sigue sujeto a los escenarios de alcance documentados.
 - [ ] La GUI permite activar/desactivar módulos y reglas. La creación de expresiones Regex complejas, condiciones encadenadas, grupos de comandos y acciones personalizadas sigue requiriendo YAML; no se debe prometer un editor visual para esas capacidades todavía.
 - [ ] Ejecutar benchmarks reproducibles de latencia/CPU/memoria con tráfico sintético en el servidor Paper local del laboratorio; repetir exactamente las mismas condiciones al comparar versiones.
 - [ ] Validar falsos positivos/negativos con un corpus multilingüe y casos adversariales, no solo pruebas unitarias de helpers.
@@ -296,7 +297,7 @@ La compilación y las pruebas automatizadas del repositorio son necesarias, pero
 - [x] El mismo recorrido verificó SourceMail GUI, escrow, retirada del objeto del remitente, reclamación exacta, bloqueo de reclamación duplicada y recuperación tras `/sourcechat reload`.
 - [x] LuckPerms, Vault/Economy, PlaceholderAPI y Discord Gateway entrante autenticaron/conectaron; Discord saliente confirmó respuesta HTTP 2xx.
 - [x] Se subió el artefacto `sourcechat-preproduction-lab` con logs, resumen de clientes, heap, memoria nativa y señales de estabilidad: [artefacto 16726363213](https://github.com/Mine-Source/Source-Chat/actions/runs/49218908969/artifacts/16726363213).
-- [ ] Esta ejecución sigue siendo carga sintética en laboratorio. No demuestra uso real de jugadores, prueba multidiaria ni terminación abrupta de Paper durante cada frontera de persistencia de inventario; el bloqueo descrito en `docs/SOURCEMAIL_CRASH_RECOVERY.md` permanece abierto.
+- [x] Esta ejecución acredita carga sintética de dos horas en laboratorio, no uso real de jugadores ni prueba multidiaria. La terminación abrupta de Paper durante cada frontera de persistencia de inventario quedó certificada posteriormente en las matrices E1–E5/C1–C6; no demuestra pérdida física de energía.
 
 
 ## Revalidación de seguridad Discord — commit c602911fa04ec26901e4cd20afa0bf5c80adb49e
@@ -384,4 +385,4 @@ La compilación y las pruebas automatizadas del repositorio son necesarias, pero
 - [x] Run 53290277210: build + Paper + Purpur + Spigot, todos completados con éxito.
 - [x] 310 pruebas Maven: 0 fallos, 0 errores, 0 omitidas.
 - [x] Paper: guardado deshabilitado, playerdata corrupto y directorio no escribible; SourceMail falla cerrado y conserva el objeto.
-- [ ] Matriz de terminación forzada del proceso Paper E1–E5/C1–C6 con reinicio del mismo directorio, auditoría de inventarios/mailbox y replay idempotente. Esta casilla sigue bloqueando el cierre del Bloque 3.
+- [x] Matriz de terminación forzada del proceso Paper/Purpur E1–E5/C1–C6 con reinicio del mismo directorio, auditoría de inventarios/mailbox, replay bloqueado y segundo reinicio idempotente: aprobada. Ver runs 53295494703, 53296196399, 53297788352 y 53297778420.
