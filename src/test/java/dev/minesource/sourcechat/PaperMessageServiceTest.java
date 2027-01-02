@@ -39,6 +39,21 @@ class PaperMessageServiceTest {
     }
 
     @Test
+    void rendersCompleteTemplatesWithoutParsingUntrustedPlaceholderMarkup() {
+        var request = MessageRequest.of("template")
+                .with(MessageRequest.Argument.untrustedText("player", "<red>Guest</red>"))
+                .with(MessageRequest.Argument.trustedMarkup("rank", "<gold>[VIP]</gold>"));
+        var document = MessageTemplate.compile("<gray><player></gray> <rank>", request);
+
+        Component rendered = PaperMessageService.renderDocument(document);
+
+        assertEquals("<red>Guest</red> [VIP]",
+                PlainTextComponentSerializer.plainText().serialize(rendered));
+        assertEquals(net.kyori.adventure.text.format.NamedTextColor.GRAY,
+                rendered.children().get(0).style().color());
+    }
+
+    @Test
     void attachesClickBehaviorOnlyToTheWrappedSegment() {
         var action = new MessageService.MessageInteraction(
                 MessageService.Action.SUGGEST_COMMAND, "/msg Player ", "Send a private message");
