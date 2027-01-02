@@ -12,7 +12,7 @@
 **Bloque 1:** completado y certificado.  
 **Bloque 2:** completado y certificado en el commit `a6839ada46d4584d5d6f6aa90c35c88d1d9109aa`.
 
-- [x] Maven/JUnit: **310 pruebas, 0 fallos, 0 errores, 0 omitidas**.
+- [x] Maven/JUnit en la certificación previa: **310 pruebas, 0 fallos, 0 errores, 0 omitidas**.
 - [x] Paper 1.21.11, Purpur 1.21.11 y Spigot 1.21.11: certificación funcional aprobada.
 - [x] SourceMail: escrow, reclamación única y replay bloqueado.
 - [x] Playerdata read-back con nonce, validación NBT del inventario y confirmación de marcador/cantidad antes de avanzar transacciones.
@@ -386,3 +386,23 @@ La compilación y las pruebas automatizadas del repositorio son necesarias, pero
 - [x] 310 pruebas Maven: 0 fallos, 0 errores, 0 omitidas.
 - [x] Paper: guardado deshabilitado, playerdata corrupto y directorio no escribible; SourceMail falla cerrado y conserva el objeto.
 - [x] Matriz de terminación forzada del proceso Paper/Purpur E1–E5/C1–C6 con reinicio del mismo directorio, auditoría de inventarios/mailbox, replay bloqueado y segundo reinicio idempotente: aprobada, 22/22 en [run 53297788352](https://github.com/Mine-Source/Source-Chat/actions/runs/53297788352).
+
+
+## Reconciliación vigente — aceptación final 4.9 (2 de enero de 2027)
+
+Esta sección es la referencia de estado más reciente y **prevalece sobre los pendientes históricos anteriores** cuando existe evidencia posterior. El detalle está en [BLOCK_4_9_FINAL_ACCEPTANCE.md](docs/audits/BLOCK_4_9_FINAL_ACCEPTANCE.md).
+
+- [x] SourceMail E1–E5/C1–C6, SIGKILL real Paper/Purpur, mismo directorio, inventarios/mailbox y recuperación: aprobado.
+- [x] Replay y segundo reinicio de E1–E5/C1–C6: 22/22 Paper/Purpur, [run 53297788352](https://github.com/Mine-Source/Source-Chat/actions/runs/53297788352). No queda pendiente el crash recovery de SourceMail.
+- [x] Corpus adversarial de normalización extendido con NFD/NFC, sharp-s, fullwidth, homógrafos cirílicos/griegos, caracteres de formato invisibles, leetspeak y separadores. Esto refuerza regresiones; no equivale a un corpus lingüístico independiente/exhaustivo.
+- [x] Nueva suite: **311 pruebas, 0 fallos, 0 errores, 0 omitidas** en el job build de [run 53299867641](https://github.com/Mine-Source/Source-Chat/actions/runs/53299867641).
+- [ ] Matriz funcional Paper/Purpur/Spigot de run 53299867641: esperar conclusión de todos los jobs.
+- [ ] Soak de dos horas con ocho clientes en la candidata actual: [run 53299943323](https://github.com/Mine-Source/Source-Chat/actions/runs/53299943323); revisar logs, JSON, heap, memoria nativa y métricas antes de marcar aprobado.
+- [x] Separación de SourceAdmin/SourceCore/SourceEconomy a nivel de descriptor y propiedad de comandos; la matriz funcional ejecuta SourceChat sin instalar SourceAdmin. No se afirma una prueba específica de coinstalación/retirada de SourceAdmin ni una E2E completa de todos los comandos de silencio local.
+- [ ] Autenticación online-mode con cuenta real: no se ha ejecutado; requiere staging y cuenta de prueba del operador.
+- [ ] Discord Gateway/webhook real: no se ha ejecutado; requiere `SOURCECHAT_DISCORD_TOKEN` y/o `SOURCECHAT_DISCORD_WEBHOOK` del operador. Discord continúa siendo opt-in.
+- [ ] Soak multidiario/comunidad real: no se ha ejecutado; la prueba sintética de dos horas no lo sustituye.
+- [ ] Pérdida física de energía/fallo de almacenamiento: fuera del alcance del runner; SIGKILL no prueba fsync físico.
+- [ ] Repetir build, auditoría del JAR, compatibilidad y SHA-256 sobre el HEAD final candidato antes de publicar.
+
+**Decisión vigente:** no publicar 4.2.0 hasta que los jobs funcionales y el soak actual terminen en verde y se revise su evidencia. Los límites de cuentas/credenciales y de durabilidad física se mantienen declarados; no se simulan ni se marcan como aprobados. La estable 4.1.1 permanece intacta.
