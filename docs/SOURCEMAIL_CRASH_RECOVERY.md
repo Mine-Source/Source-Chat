@@ -4,6 +4,14 @@
 
 Definir qué debe verificarse cuando Paper/JVM termina abruptamente durante el escrow de un adjunto o su reclamación. Este documento distingue las garantías inferidas del código y las pruebas ya ejecutadas de los escenarios que aún necesitan una prueba de proceso Paper real.
 
+## Hallazgo adicional de la investigación 4.8
+
+Antes de ejecutar la matriz de proceso Paper, se debe corregir y probar la confirmación de escritura de playerdata. En Paper 1.21.11, `CraftPlayer.saveData()` delega a `PlayerDataStorage.save()`; esta ruta puede retornar sin escribir cuando `players.disable-saving` está habilitado y captura errores de escritura internamente. Por tanto, que `Player.saveData()` retorne sin lanzar una excepción no demuestra que el inventario haya quedado persistido. El `try/catch RuntimeException` actual de SourceMail no es suficiente para detectar esos fallos.
+
+Esto puede producir, condicionalmente, duplicación durante escrow o pérdida durante claim porque `MailService` guarda el siguiente estado de transacción después de la llamada. Antes de aprobar el crash test se necesita read-back verificable del archivo playerdata y pruebas negativas con el guardado desactivado y con el directorio no escribible.
+
+La investigación y el plan exacto de instrumentación, matriz E1–E5/C1–C6, auditoría de identidad del objeto y criterios de aceptación están en [SOURCEMAIL_CRASH_LAB_RESEARCH.md](audits/SOURCEMAIL_CRASH_LAB_RESEARCH.md).
+
 ## Semántica que implementa MailService
 
 El identificador del correo también identifica la transacción. El estado se persiste en `plugins/SourceChat/mail.yml`; el marcador PDC `mail-transaction` se guarda en el inventario del jugador. La recuperación inspecciona ambos registros antes de permitir que el jugador continúe.
