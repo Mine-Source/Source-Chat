@@ -410,4 +410,4 @@ Esta sección es la referencia de estado más reciente y **prevalece sobre los p
 - [x] Compatibilidad bootstrap online-mode=true Paper/Purpur/Spigot: [run 53302304258](https://github.com/Mine-Source/Source-Chat/actions/runs/53302304258).
 - [ ] Esperar la matriz funcional corregida y el soak de dos horas antes de declarar listo para publicar.
 
-**Decisión vigente:** no publicar 4.2.0 hasta que los jobs funcionales y el soak actual terminen en verde y se revise su evidencia. Los límites de cuentas/credenciales y de durabilidad física se mantienen declarados; no se simulan ni se marcan como aprobados. La estable 4.1.1 permanece intacta.
+**Decisión vigente:** la matriz funcional, el build y la compatibilidad de plataformas ya están en verde. No publicar 4.2.0 hasta que el soak actual de dos horas termine en verde y se revisen sus artefactos. Los límites de cuentas/credenciales y de durabilidad física se mantienen declarados; no se simulan ni se marcan como aprobados. La estable 4.1.1 permanece intacta.
