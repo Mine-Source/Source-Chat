@@ -400,14 +400,14 @@ Esta sección es la referencia de estado más reciente y **prevalece sobre los p
 - [x] Matriz funcional anterior al hallazgo de mute, run 53299867641: **success**; queda supersedida para aceptación final por la siguiente ejecución.
 - [ ] Matriz funcional corregida con E2E de mute/unmute en Paper/Purpur/Spigot: [run 53302757538](https://github.com/Mine-Source/Source-Chat/actions/runs/53302757538).
 - [ ] Soak de dos horas con ocho clientes en la candidata corregida: [run 53302304270](https://github.com/Mine-Source/Source-Chat/actions/runs/53302304270); revisar logs, JSON, heap, memoria nativa y métricas antes de marcar aprobado.
-- [x] Separación de SourceAdmin/SourceCore/SourceEconomy a nivel de descriptor y propiedad de comandos; la matriz funcional ejecuta SourceChat sin instalar SourceAdmin. No se afirma una prueba específica de coinstalación/retirada de SourceAdmin ni una E2E completa de todos los comandos de silencio local.
+- [x] Separación de SourceAdmin/SourceCore/SourceEconomy a nivel de descriptor y propiedad de comandos; la matriz funcional ejecuta SourceChat sin instalar SourceAdmin. No se afirma una prueba específica de coinstalación/retirada de SourceAdmin; el E2E actual valida silencio público en las tres plataformas y privados/SourceMail en Paper/Purpur.
 - [x] Bootstrap online-mode=true en Paper/Purpur/Spigot, sin jugadores autenticados: [run 53302304258](https://github.com/Mine-Source/Source-Chat/actions/runs/53302304258).
 - [ ] Sesión online-mode autenticada con cuenta real: no se ha ejecutado; requiere staging y cuenta de prueba del operador.
 - [ ] Discord Gateway/webhook real: no se ha ejecutado; requiere `SOURCECHAT_DISCORD_TOKEN` y/o `SOURCECHAT_DISCORD_WEBHOOK` del operador. Discord continúa siendo opt-in.
 - [ ] Soak multidiario/comunidad real: no se ha ejecutado; la prueba sintética de dos horas no lo sustituye.
 - [ ] Pérdida física de energía/fallo de almacenamiento: fuera del alcance del runner; SIGKILL no prueba fsync físico.
-- [x] Build, 312 pruebas, auditoría de dependencias/artefacto y SHA-256 del JAR candidato corregido: `839fd8b1147823404ea409a5a9e20b76484b34c8f01f0e3c8f14ed0de55bee19` en run 53301555610.
-- [x] Compatibilidad bootstrap online-mode=true Paper/Purpur/Spigot: [run 53301088067](https://github.com/Mine-Source/Source-Chat/actions/runs/53301088067).
+- [x] Build, 312 pruebas, auditoría de dependencias/artefacto y SHA-256 del JAR candidato corregido: `839fd8b1147823404ea409a5a9e20b76484b34c8f01f0e3c8f14ed0de55bee19` en run 53302757538.
+- [x] Compatibilidad bootstrap online-mode=true Paper/Purpur/Spigot: [run 53302304258](https://github.com/Mine-Source/Source-Chat/actions/runs/53302304258).
 - [ ] Esperar la matriz funcional corregida y el soak de dos horas antes de declarar listo para publicar.
 
 **Decisión vigente:** no publicar 4.2.0 hasta que los jobs funcionales y el soak actual terminen en verde y se revise su evidencia. Los límites de cuentas/credenciales y de durabilidad física se mantienen declarados; no se simulan ni se marcan como aprobados. La estable 4.1.1 permanece intacta.
