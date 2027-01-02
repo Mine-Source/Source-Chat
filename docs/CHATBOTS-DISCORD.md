@@ -80,6 +80,16 @@ inbound:
 
 No agregues canales privados como rutas públicas de cadena. Configura permisos separados para cada ruta y verifica que el ID sea el del canal correcto.
 
+## Certificación local de integraciones
+
+La certificación automatizada usa únicamente recursos locales y no necesita credenciales de Discord:
+
+- El transporte HTTP saliente de webhooks se prueba contra un servidor mock de loopback. Se verifica el método POST, el cuerpo JSON, `Content-Type`, la respuesta HTTP y la cabecera `Retry-After` usada por el control de rate limit.
+- El validador de destino sigue aceptando únicamente las rutas HTTPS oficiales de Discord; el endpoint HTTP local se utiliza solo directamente contra la capa de transporte durante las pruebas.
+- El Gateway entrante tiene pruebas de confianza explícita por canal, exclusión de bots/webhooks, sanitización de menciones y controles, límite global de cinco mensajes por diez segundos, reensamblado de frames fragmentados y descarte de frames sobredimensionados.
+- La integración funcional Paper/Purpur comprueba que las respuestas FAQ y los flujos conversacionales sean privados y no lleguen a un segundo jugador.
+- No se conecta a Discord real ni se simulan tokens válidos. La prueba E2E con un bot alojado en Discord queda fuera de esta certificación local y requiere credenciales y un servidor de staging administrado por el operador.
+
 ## Privacidad y staging
 
 Antes de producción comprueba:
