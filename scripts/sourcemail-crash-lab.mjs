@@ -14,9 +14,9 @@ const platform = process.env.CRASH_LAB_PLATFORM || 'paper';
 const checkpoint = process.env.CRASH_LAB_CHECKPOINT || 'E1';
 const port = Number(process.env.CRASH_LAB_PORT || 25575);
 const work = path.resolve(process.env.CRASH_LAB_WORKDIR || 'crash-lab-work');
-const tokenName = 'SOURCECHAT-CRASHLAB-E1-TOKEN';
+const tokenName = `SOURCECHAT-CRASHLAB-${checkpoint}-TOKEN`;
 
-if (checkpoint !== 'E1') throw new Error('This controller revision intentionally certifies E1 only.');
+if (!['E1', 'E2', 'E3', 'E4', 'E5'].includes(checkpoint)) throw new Error('Unsupported escrow checkpoint: ' + checkpoint);
 for (const file of [serverJar, pluginJar]) if (!fs.existsSync(file)) throw new Error('Missing lab input: ' + file);
 fs.rmSync(work, { recursive: true, force: true });
 fs.mkdirSync(path.join(work, 'plugins'), { recursive: true });
@@ -103,8 +103,8 @@ try {
   server.stdin.write('save-all flush\n');
   await waitFor(() => serverLog.includes('Saved the game'), 'baseline playerdata flush');
   sender.chat('/mail attach CrashRecipient CrashLab|E1 forced process termination');
-  const checkpointFile = path.join(work, 'control', 'E1.ready');
-  await waitFor(() => fs.existsSync(checkpointFile), 'E1 durable checkpoint', 45000);
+  const checkpointFile = path.join(work, 'control', `${checkpoint}.ready`);
+  await waitFor(() => fs.existsSync(checkpointFile), `${checkpoint} durable checkpoint`, 45000);
   const pid = Number(fs.readFileSync(checkpointFile, 'utf8').trim());
   await delay(250);
   await killAbruptly(pid);
@@ -113,7 +113,8 @@ try {
   await startServer(false);
   const recoveredSender = await connect('CrashSender');
   const recoveredRecipient = await connect('CrashRecipient');
-  await waitFor(() => inventoryTokenCount(recoveredSender) === 1, 'sender retains exactly one original token after recovery');
+  const expectedSenderCount = ['E1', 'E2', 'E3'].includes(checkpoint) ? 1 : 0;
+  await waitFor(() => inventoryTokenCount(recoveredSender) === expectedSenderCount, `sender inventory reaches expected ${expectedSenderCount} after ${checkpoint} recovery`);
   await delay(1500);
   const mailPath = path.join(work, 'plugins', 'SourceChat', 'mail.yml');
   if (!fs.existsSync(mailPath)) throw new Error('SourceMail mail.yml missing after recovery');
@@ -121,13 +122,20 @@ try {
   const rows = Array.isArray(snapshot.messages) ? snapshot.messages : [];
   const labRows = rows.filter(row => row.subject === 'CrashLab');
   if (labRows.length !== 1) throw new Error('Expected exactly one crash-lab message row, got ' + labRows.length);
-  if (labRows[0].attachment || labRows[0]['attachment-state']) throw new Error('E1 recovery left a reclaimable or pending attachment');
-  if (inventoryTokenCount(recoveredSender) !== 1 || inventoryTokenCount(recoveredRecipient) !== 0)
-    throw new Error('E1 exactly-once invariant failed after recovery');
+  const shouldRemainClaimable = ['E4', 'E5'].includes(checkpoint);
+  if (shouldRemainClaimable) {
+    if (!labRows[0].attachment || labRows[0]['attachment-state'] !== 'committed')
+      throw new Error(`${checkpoint} recovery did not preserve exactly one committed mailbox attachment`);
+  } else if (labRows[0].attachment || labRows[0]['attachment-state']) {
+    throw new Error(`${checkpoint} recovery left a reclaimable or pending attachment`);
+  }
+  if (inventoryTokenCount(recoveredSender) !== expectedSenderCount || inventoryTokenCount(recoveredRecipient) !== 0)
+    throw new Error(`${checkpoint} exactly-once invariant failed after recovery`);
   await stopCleanly();
   console.log(JSON.stringify({ result: 'PASS', checkpoint, platform, forcedSignal: 'SIGKILL', paperPid: pid,
     senderTokenCount: inventoryTokenCount(recoveredSender), recipientTokenCount: inventoryTokenCount(recoveredRecipient),
-    mailboxAttachment: false, serverDirectoryReused: true }, null, 2));
+    mailboxAttachment: shouldRemainClaimable, attachmentState: labRows[0]['attachment-state'] ?? null,
+    serverDirectoryReused: true }, null, 2));
 } catch (error) {
   console.error(error.stack || String(error));
   console.error('Server log tail:\n' + serverLog.slice(-8000));
