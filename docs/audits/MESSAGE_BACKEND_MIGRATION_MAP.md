@@ -1,7 +1,7 @@
 # SourceChat — mapa de migración del backend de mensajes
 
 **Revisión:** 2 de enero de 2027  
-**Estado actual:** el contrato neutral inicial sigue siendo la base. Se añadió `MessageTemplate` y el segmento neutral `Template`, que preserva el texto MiniMessage completo junto con argumentos tipados e inmutables. El renderer Paper interpreta la plantilla completa para conservar los ámbitos de formato que atraviesan placeholders. La migración de consumidores heredados y la equivalencia completa entre renderers siguen pendientes; no existe soporte funcional Spigot.
+**Estado actual:** contrato neutral de mensajes y `MessageTemplate` implementados; además se extrajo `ChatMessageEngine`, que concentra decisiones deterministas del pipeline (atajos/canales, cooldowns, duplicados, normalización de mayúsculas, gramática, resolución de menciones y política de Discord) sin importar Bukkit, Paper ni Adventure. `PaperChatListener` delega esas decisiones al motor y conserva únicamente la integración de eventos, servicios Bukkit, renderizado y entrega. La migración de consumidores heredados y la equivalencia completa entre renderers siguen pendientes; no existe soporte funcional Spigot.
 
 ## Implementado
 
@@ -16,6 +16,15 @@
 - Los argumentos se clasifican explícitamente como LITERAL, TRUSTED_MARKUP o UNTRUSTED_TEXT. Los datos de jugador/canal/comando/razón se insertan como texto no confiable; el markup se reserva para valores de configuración controlados. El factory común de mute conserva esta frontera en comandos, filtros, chat y correo.
 - Guard previo al bootstrap que rechaza Spigot sin Adventure de forma limpia.
 
+## Motor común de chat — etapa 3.2
+
+- `ChatMessageEngine` no depende de APIs de plataforma. Sus entradas/salidas son texto, UUID, colecciones neutrales y predicados de autorización suministrados por el adaptador.
+- La selección de atajos conserva el orden configurado, el primer canal utilizable, el escape de prefijos duplicados y el recorte del prefijo.
+- El motor mantiene cooldown global, bloqueo de duplicados y cooldown por canal en mapas concurrentes; solo registra el estado global cuando el adaptador confirma que el mensaje superó la validación.
+- La resolución de menciones soporta coincidencia exacta, coincidencia parcial inequívoca, alias de todos y puntuación final separada para el renderer.
+- La gramática, la corrección de mayúsculas y la política de reenvío a Discord son funciones puras del motor.
+- `PaperChatListener` usa el motor para estas decisiones. Los eventos Paper, la preparación de filtros que requiere Bukkit, los componentes Adventure, la audiencia, los logs y la entrega permanecen en el adaptador hasta las etapas 3.3–3.5.
+- Se añadieron pruebas unitarias puras para las decisiones del motor; su ejecución se reserva para la certificación final 3.8.
 ## Pendiente
 
 - Las rutas heredadas con placeholders complejos, componentes dinámicos, paginación y acciones todavía usan `PaperMessages`, `Component` y `TagResolver`. El nuevo modelo `MessageTemplate` está disponible, pero esos consumidores aún deben migrarse gradualmente. Los avisos del pipeline Paper, chatspy y actionbar de menciones ya usan el contrato neutral; el listener sigue siendo Paper-only por su evento y renderizado.
